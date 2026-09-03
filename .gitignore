@@ -1,0 +1,24 @@
+# Universal
+.DS_Store
+Thumbs.db
+*.swp
+*.log
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+
+# Go
+*.exe
+*.test
+
+# Java
+*.class
+target/
+
+# Editors
+.vscode/
+.idea/
