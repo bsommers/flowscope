@@ -109,7 +109,17 @@ src/
 └── cli/           # argument parsing, exit-code handling (contracts/cli-interface.md)
 
 rules/
-└── python.yaml    # the 9-CWE Phase 1 rule set (contracts/detection-rule-schema.md)
+└── python/        # the 9-CWE Phase 1 rule set, one file per CWE (tasks.md's parallelism note)
+    ├── cwe-020.yaml
+    ├── cwe-022.yaml
+    ├── cwe-078.yaml
+    ├── cwe-079.yaml
+    ├── cwe-089.yaml
+    ├── cwe-094.yaml
+    ├── cwe-434.yaml
+    ├── cwe-502.yaml
+    └── cwe-918.yaml   # loader (src/rules/loader.rs) reads every file in this directory
+                       # (contracts/detection-rule-schema.md's schema is unchanged by the split)
 
 tests/
 ├── contract/      # SARIF-schema validation, CLI exit-code/flag contract tests

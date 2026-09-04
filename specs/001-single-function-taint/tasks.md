@@ -122,7 +122,11 @@ finding, safe samples do not.
 ### Implementation for User Story 1
 
 Each rule file below is fully independent of the others (different file, same shared loader from
-T010) — all 9 are safe to dispatch in parallel.
+T010) — all 9 are safe to dispatch in parallel. Each task also includes verifying the authored
+pattern against the real `corpus/python/cwe-<id>-*/vuln_variant_*.py` and `negative_*.py` sample
+files, not just the CWE definition — research.md §2's sink-shape table is explicitly caveated as
+derived from CWE definitions and corpus slugs, not from reading every sample byte-for-byte, so
+adjust the pattern if a real sample's shape differs from that table.
 
 - [ ] T018 [P] [US1] Author CWE-020 (improper-input-validation) source/sanitizer/sink rules in
       `rules/python/cwe-020.yaml` (research.md §2).
@@ -165,7 +169,11 @@ Foundational engine — independent of every other test in this list, so all 9 a
       and a branch that's sanitized on every path but one still flags on the reachable path
       (spec.md Edge Cases) — in `tests/integration/us1_edge_cases.rs` (depends on T020).
 
-**Checkpoint**: User Story 1 is fully functional and independently testable — this is the MVP.
+**Checkpoint**: User Story 1 is fully functional and independently testable — this is the MVP for
+*detection capability*. Note: FR-006 (full ordered code-flow path) and SC-004 (explainability via
+that path) are feature-wide MUSTs, not scoped to a single story, and are **not yet satisfied** at
+this checkpoint — findings carry only a single (sink) location until User Story 3 lands. Do not
+represent this checkpoint as full spec compliance.
 
 ---
 
@@ -179,9 +187,12 @@ validates against the SARIF v2.1.0 schema and its result's `ruleId` is a bare `C
 
 ### Implementation for User Story 2
 
-- [ ] T037 [US2] Populate `tool.driver.rules[]` with all 9 CWEs' metadata (`id`, `name`,
-      `shortDescription` sourced from each rule file's `description`) in
-      `src/sarif/serialize.rs` (depends on Foundational T013 and all of T018-T026 existing).
+- [ ] T037 [US2] Populate `tool.driver.rules[]` dynamically from whatever `DetectionRule`s the
+      loader (T010) returns at run time (`id`, `name`, `shortDescription` sourced from each
+      loaded rule's `cwe_id`/`description` — never a fixed, hardcoded list of 9) in
+      `src/sarif/serialize.rs` (depends only on Foundational T010 and T013 — genuinely
+      independent of US1's rule-authoring progress, since it reflects whatever is loaded rather
+      than assuming all 9 files already exist).
 - [ ] T038 [P] [US2] Contract test: validate a sample SARIF document against the SARIF v2.1.0
       JSON schema in `tests/contract/sarif_schema.rs` (depends on T037).
 - [ ] T039 [P] [US2] Contract test: assert `results[].ruleId` is always a bare `CWE-###` string,
@@ -247,6 +258,15 @@ parallel with Phase 3/4 by a different agent, since it depends only on the Found
       `tests/`.
 - [ ] T051 Execute every command in `quickstart.md` end-to-end and fix any discrepancy found.
 - [ ] T052 [P] Update `README.md` with build/run instructions, linking to `quickstart.md`.
+- [ ] T053 [P] Benchmark wall-clock time and peak memory across increasing input sizes (one
+      file, 50 files, the full synth Python corpus) and record the results in `PERFORMANCE.md`,
+      satisfying constitution Development Workflow & Quality Gates' requirement that
+      wall-clock/memory scaling be tracked per phase, not assumed.
+- [ ] T054 [P] Integration test: scanning a directory containing multiple fixture files (at
+      least two CWEs' vulnerable/negative samples, plus one deliberately-broken file) in a
+      single invocation produces one consolidated SARIF document covering every parseable file
+      (FR-009, SC-005's untested directory/multi-file case), in
+      `tests/integration/multi_file_directory_scan.rs`.
 
 ---
 
@@ -261,9 +281,12 @@ parallel with Phase 3/4 by a different agent, since it depends only on the Found
   `tests/integration/cwe_*.rs` for US1; `src/sarif/serialize.rs`'s driver-rules/version/
   notifications additions + `tests/contract/*` for US2; `src/engine/propagate.rs`'s path-recording
   + `src/sarif/model.rs`'s codeFlows for US3) — they can be staffed to three parallel agents the
-  moment Phase 2's checkpoint is reached. The one soft conflict is `src/sarif/serialize.rs`,
-  touched by both T037/T042 (US2) and T045 (US3); either sequence those two or have the US3 agent
-  rebase after US2 lands.
+  moment Phase 2's checkpoint is reached. (T037 was originally drafted to depend on all 9 of
+  US1's rule files existing, which would have secretly broken this independence claim — it's
+  fixed to read the rule set dynamically from the T010 loader instead, so US2 no longer waits on
+  US1 at all.) The one remaining soft conflict is `src/sarif/serialize.rs`, touched by both
+  T037/T042 (US2) and T045 (US3); either sequence those two or have the US3 agent rebase after
+  US2 lands.
 - **Polish (Phase 6)**: depends on Phase 3-5 being complete enough to exercise.
 
 ### Within Each User Story
@@ -331,6 +354,8 @@ Agent C: Phase 5 (User Story 3) — src/engine/propagate.rs, src/sarif/model.rs
 3. Phase 3: User Story 1 — dispatch T018-T026 in parallel, then T027-T036
 4. **STOP and VALIDATE**: run `quickstart.md`'s User Story 1 section independently
 5. Demo: a real vulnerable/safe pair from the synth corpus, correctly discriminated
+6. Note: this increment does not yet satisfy FR-006/SC-004 (full code-flow path) — that requires
+   User Story 3. Don't describe it as spec-complete, only as the detection-capability MVP.
 
 ### Incremental Delivery
 
