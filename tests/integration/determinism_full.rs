@@ -6,7 +6,7 @@ use std::process::Command;
 fn full_corpus_scan_is_byte_identical_across_runs() {
     let corpus =
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/synth/corpus/python");
-    let exe = env!("CARGO_BIN_EXE_taintscope");
+    let exe = env!("CARGO_BIN_EXE_flowscope");
 
     let run = || {
         Command::new(exe)
@@ -14,7 +14,7 @@ fn full_corpus_scan_is_byte_identical_across_runs() {
             .arg("scan")
             .arg(&corpus)
             .output()
-            .expect("failed to execute taintscope binary")
+            .expect("failed to execute flowscope binary")
             .stdout
     };
 

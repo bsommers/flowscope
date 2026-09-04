@@ -1,8 +1,8 @@
 # Source Proposal: GA-SAST (Graph-Augmented Static Application Security Testing)
 
 **Preserved verbatim** as the raw input this feature was distilled from. See `spec.md` in this
-same directory for the taintscope-specific feature specification derived from it — including
-which parts of this proposal are adopted, which are superseded by decisions taintscope has
+same directory for the flowscope-specific feature specification derived from it — including
+which parts of this proposal are adopted, which are superseded by decisions flowscope has
 already made, and why.
 
 **Attribution**: pasted into the project by the user on 2026-09-03 as "a detailed,

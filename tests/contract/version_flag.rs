@@ -3,21 +3,21 @@ use std::process::Command;
 
 #[test]
 fn version_flag_prints_semver() {
-    let exe = env!("CARGO_BIN_EXE_taintscope");
+    let exe = env!("CARGO_BIN_EXE_flowscope");
     let output = Command::new(exe)
         .arg("--version")
         .output()
-        .expect("failed to execute taintscope binary");
+        .expect("failed to execute flowscope binary");
 
     assert!(output.status.success());
     let stdout = String::from_utf8_lossy(&output.stdout);
     let stdout = stdout.trim();
     assert!(
-        stdout.starts_with("taintscope "),
+        stdout.starts_with("flowscope "),
         "unexpected --version output: {stdout:?}"
     );
 
-    let version = stdout.trim_start_matches("taintscope ").trim();
+    let version = stdout.trim_start_matches("flowscope ").trim();
     let parts: Vec<&str> = version.split('.').collect();
     assert_eq!(
         parts.len(),

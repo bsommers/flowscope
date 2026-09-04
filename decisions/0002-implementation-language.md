@@ -10,7 +10,7 @@ SARIF emitter built for Phase 1.
 
 Principle II requires scoring at least two candidate languages against memory footprint, runtime
 speed, long-term maintainability, and the language's ability to precisely express the problem
-domain, before implementation begins. This ADR covers the language taintscope itself is
+domain, before implementation begins. This ADR covers the language flowscope itself is
 **implemented in** — not the language it analyzes (Python; see ADR 0001).
 
 Phase 1's three components (IR/frontend adapter over the parsed AST, the intraprocedural taint
@@ -64,7 +64,7 @@ profile diverges enough to justify its own ADR (e.g., a web-facing results dashb
 
 ## Consequences
 
-- New dependency: a Rust toolchain (stable channel) is required to build and test taintscope.
+- New dependency: a Rust toolchain (stable channel) is required to build and test flowscope.
 - `Cargo.toml` pins exact dependency versions; `tree-sitter` + `tree-sitter-python`, `petgraph`,
   `serde`/`serde_json`, and `clap` are the primary crates (see `plan.md` Technical Context).
 - Tool releases (the compiled CLI binary, not this constitution) follow semantic versioning per

@@ -1,4 +1,4 @@
-//! Shared test helpers: run the built `taintscope` binary and inspect its SARIF output.
+//! Shared test helpers: run the built `flowscope` binary and inspect its SARIF output.
 //! Not a test binary itself — included via `#[path = "../common/mod.rs"] mod common;`. Each
 //! test binary that includes it only exercises the subset of helpers relevant to that test,
 //! so `#[allow(dead_code)]` here is expected, not a real-code smell.
@@ -25,18 +25,18 @@ pub struct ScanOutcome {
     pub exit_code: i32,
 }
 
-/// Runs `taintscope scan <paths>` and parses stdout as SARIF JSON. Panics (failing the test)
+/// Runs `flowscope scan <paths>` and parses stdout as SARIF JSON. Panics (failing the test)
 /// if the process can't run or its stdout isn't valid JSON — a scan that "fails" in the sense
 /// this feature cares about (a bad file among good ones) still exits 0 with valid JSON;
 /// only a genuinely broken invocation should hit this panic path.
 pub fn run_scan(paths: &[&Path]) -> ScanOutcome {
-    let exe = env!("CARGO_BIN_EXE_taintscope");
+    let exe = env!("CARGO_BIN_EXE_flowscope");
     let output = Command::new(exe)
         .current_dir(repo_root())
         .arg("scan")
         .args(paths)
         .output()
-        .expect("failed to execute taintscope binary");
+        .expect("failed to execute flowscope binary");
 
     let stdout = String::from_utf8_lossy(&output.stdout).to_string();
     let stderr = String::from_utf8_lossy(&output.stderr).to_string();

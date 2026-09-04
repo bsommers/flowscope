@@ -37,9 +37,9 @@ run through `/speckit-clarify`.
 
 - Drafted directly from a user-provided external design proposal (`PROPOSAL.md`), distilled down
   to the one genuinely new capability (AI-assisted remediation) after reconciling the proposal's
-  other two modules against taintscope's own already-decided architecture. No interactive
+  other two modules against flowscope's own already-decided architecture. No interactive
   `/speckit-clarify` pass run, since this is an explicitly unscheduled backlog placeholder.
 - Before this is picked up for `/speckit-plan`: re-confirm this still depends on `001`'s User
   Story 3 (code-flow paths) being implemented, and re-read `PROPOSAL.md`'s "Relationship to the
   original proposal" caveats in spec.md so the graph/IR isn't accidentally re-architected to match
-  the proposal's Module A instead of taintscope's own Principle I.
+  the proposal's Module A instead of flowscope's own Principle I.

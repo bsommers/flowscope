@@ -42,7 +42,7 @@ repository root.
 
 **Purpose**: Project initialization — no detection logic yet.
 
-- [X] T001 Create the Cargo project and module skeleton: `Cargo.toml` (package `taintscope`,
+- [X] T001 Create the Cargo project and module skeleton: `Cargo.toml` (package `flowscope`,
       pinned dependencies `tree-sitter`, `tree-sitter-python`, `petgraph`, `serde`,
       `serde_json`, `clap` — research.md §4-6), plus empty module files
       `src/main.rs`, `src/ir/mod.rs`, `src/rules/mod.rs`, `src/engine/mod.rs`,
@@ -104,7 +104,7 @@ Nothing here is CWE-specific — Phase 3-5 add *content* on top of this *mechani
       produce byte-identical stdout (FR-007), in `tests/integration/determinism_basic.rs`
       (depends on T015).
 
-**Checkpoint**: `taintscope scan <file>` runs end-to-end and emits valid (if rule-less) SARIF.
+**Checkpoint**: `flowscope scan <file>` runs end-to-end and emits valid (if rule-less) SARIF.
 User story work can now begin — and US1/US2/US3 can be staffed in parallel from here (see
 Dependencies section).
 

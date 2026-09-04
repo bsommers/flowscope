@@ -58,7 +58,7 @@ One invocation of the scanner over a requested set of files or directories (FR-0
 | `inputs` | The file/directory paths requested for this run. |
 | `findings` | Zero or more `Finding` records produced across all successfully-parsed input files. |
 | `errors` | Zero or more `ScanError` records, one per file that could not be parsed (FR-008). |
-| `tool_version` | The semver version of the taintscope binary that produced this run (research.md §7), carried into the SARIF `tool.driver.version` field. |
+| `tool_version` | The semver version of the flowscope binary that produced this run (research.md §7), carried into the SARIF `tool.driver.version` field. |
 
 **Relationships**: has many `Finding`s and many `ScanError`s.
 

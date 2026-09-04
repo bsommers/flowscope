@@ -100,7 +100,7 @@ plus the explicit planning-time requirement to adopt semantic versioning for the
 
 ## 7. Tool versioning (semantic versioning requirement)
 
-- **Decision**: the taintscope CLI/binary adopts semantic versioning (MAJOR.MINOR.PATCH),
+- **Decision**: the flowscope CLI/binary adopts semantic versioning (MAJOR.MINOR.PATCH),
   independent of the constitution's own versioning (which governs the governance document, not
   the software artifact). The version lives in `Cargo.toml`'s `version` field and is surfaced via
   a `--version` flag (see `contracts/cli-interface.md`).

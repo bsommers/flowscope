@@ -12,7 +12,7 @@ must target exactly one source language being scanned. The spec (`spec.md` FR-01
 initial coverage of "the full set of taint-flow-shaped vulnerability classes... present in the
 synth benchmark corpus," with the exact CWE list enumerated during planning.
 
-This ADR is about which language taintscope *analyzes* in Phase 1 — not the language taintscope is
+This ADR is about which language flowscope *analyzes* in Phase 1 — not the language flowscope is
 *implemented in* (see ADR 0002).
 
 ## Data gathered

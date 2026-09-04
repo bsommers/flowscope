@@ -7,7 +7,7 @@ use clap::{Parser, Subcommand};
 
 #[derive(Parser, Debug)]
 #[command(
-    name = "taintscope",
+    name = "flowscope",
     version,
     about = "Phase 1: single-function taint detection"
 )]

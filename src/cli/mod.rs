@@ -18,12 +18,12 @@ use crate::sarif;
 use args::{Cli, Command};
 
 /// Phase 1 loads its rule set relative to the current working directory by default, overridable
-/// via `TAINTSCOPE_RULES_DIR` (used by tests that need a different `--output`-URI-relevant CWD,
+/// via `FLOWSCOPE_RULES_DIR` (used by tests that need a different `--output`-URI-relevant CWD,
 /// e.g. `tests/integration/phase0_smoke.rs` running from inside the cloned synth corpus so its
 /// SARIF URIs match `gold.sarif.json`'s). A fully packaged, location-independent binary would
 /// need embedded rule data — out of scope for this phase.
 fn default_rules_dir() -> PathBuf {
-    if let Ok(dir) = std::env::var("TAINTSCOPE_RULES_DIR") {
+    if let Ok(dir) = std::env::var("FLOWSCOPE_RULES_DIR") {
         return PathBuf::from(dir);
     }
     PathBuf::from("rules/python")

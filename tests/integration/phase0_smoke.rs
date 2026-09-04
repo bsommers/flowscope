@@ -10,23 +10,23 @@ use std::process::Command;
 #[test]
 fn recall_against_synth_gold_meets_the_published_baseline_floor() {
     let synth_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/synth");
-    let exe = env!("CARGO_BIN_EXE_taintscope");
+    let exe = env!("CARGO_BIN_EXE_flowscope");
 
     let rules_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("rules/python");
     let scan_output = Command::new(exe)
         .current_dir(&synth_dir)
-        .env("TAINTSCOPE_RULES_DIR", &rules_dir)
+        .env("FLOWSCOPE_RULES_DIR", &rules_dir)
         .arg("scan")
         .arg("corpus/python")
         .output()
-        .expect("failed to run taintscope");
+        .expect("failed to run flowscope");
     assert!(
         scan_output.status.success(),
         "scan failed: {}",
         String::from_utf8_lossy(&scan_output.stderr)
     );
 
-    let scanner_sarif_path = std::env::temp_dir().join("taintscope-phase0-smoke.sarif.json");
+    let scanner_sarif_path = std::env::temp_dir().join("flowscope-phase0-smoke.sarif.json");
     std::fs::write(&scanner_sarif_path, &scan_output.stdout)
         .expect("failed to write scanner SARIF output");
 

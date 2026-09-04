@@ -2,16 +2,16 @@
 
 **Feature**: `specs/001-single-function-taint/spec.md`
 
-This is the external interface taintscope exposes to its users for Phase 1 (FR-009). It is a
+This is the external interface flowscope exposes to its users for Phase 1 (FR-009). It is a
 contract other tooling (CI configs, wrapper scripts, a future different-language reimplementation)
 can be written against without reading the Rust source.
 
 ## Invocation
 
 ```text
-taintscope scan <PATH>... [--output <FILE>] [--format sarif]
-taintscope --version
-taintscope --help
+flowscope scan <PATH>... [--output <FILE>] [--format sarif]
+flowscope --version
+flowscope --help
 ```
 
 - `<PATH>...`: one or more file or directory paths to scan (FR-009). Directories are scanned
@@ -21,7 +21,7 @@ taintscope --help
 - `--format sarif`: reserved for forward compatibility with a future non-SARIF output format.
   Phase 1 only implements `sarif`, which is also the default — the flag may be omitted.
 - `--version`: print the tool's semantic version (research.md §7) and exit 0. Output is exactly
-  the version string (e.g., `taintscope 0.1.0`), suitable for scripts to parse.
+  the version string (e.g., `flowscope 0.1.0`), suitable for scripts to parse.
 
 ## Exit codes
 
@@ -51,7 +51,7 @@ since the run still produced a valid, partial result (SC-005).
     {
       "tool": {
         "driver": {
-          "name": "taintscope",
+          "name": "flowscope",
           "version": "<semver, e.g. 0.1.0>",
           "rules": [
             { "id": "CWE-078", "name": "os-command-injection", "shortDescription": { "text": "..." } }
@@ -87,7 +87,7 @@ since the run still produced a valid, partial result (SC-005).
 ```
 
 - `runs[0].tool.driver.rules[].id` and `results[].ruleId` are always a CWE ID (FR-004) — never a
-  taintscope-internal code.
+  flowscope-internal code.
 - `results[].codeFlows[0].threadFlows[0].locations` always has at least two entries: the source
   and the sink, plus any intermediate propagator steps in between, in path order (FR-006).
 - A file that failed to parse (FR-008) is not represented as a `result` — it is surfaced via
@@ -97,7 +97,7 @@ since the run still produced a valid, partial result (SC-005).
 
 ## Determinism contract (FR-007, SC-003)
 
-Given byte-identical input files and the same taintscope version, two invocations MUST produce
+Given byte-identical input files and the same flowscope version, two invocations MUST produce
 byte-identical SARIF output (aside from any explicitly-timestamped field, which Phase 1 does not
 emit — no `invocations[].startTimeUtc` or similar is included in the output, specifically to keep
 the full document byte-comparable).

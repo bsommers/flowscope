@@ -6,7 +6,7 @@
 
 **Status**: Draft
 
-**Input**: User description: "read from @BETTER_SCANNER.md" — Phase 1 of the taintscope roadmap
+**Input**: User description: "read from @BETTER_SCANNER.md" — Phase 1 of the flowscope roadmap
 (BETTER_SCANNER.md §5.7): single-function semantic taint detection, the first phase that delivers
 new detection capability beyond baseline pattern parity.
 

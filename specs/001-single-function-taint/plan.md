@@ -16,7 +16,7 @@ requiring any downstream remapping step for SARIF consumers.
 
 ## Technical Context
 
-**Language/Version**: Rust (stable channel) — implementation language of taintscope itself
+**Language/Version**: Rust (stable channel) — implementation language of flowscope itself
 (ADR 0002). Target *source* language being analyzed is Python 3 (ADR 0001) — these are
 deliberately different axes; see research.md §1 and §3.
 

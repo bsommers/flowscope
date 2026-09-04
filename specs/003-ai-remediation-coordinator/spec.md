@@ -9,19 +9,19 @@
 **Input**: A user-provided external design proposal, "GA-SAST: Graph-Augmented Static Application
 Security Testing System," preserved verbatim in [`PROPOSAL.md`](./PROPOSAL.md). Its Module A
 (Graph Extraction Engine) and Module B (Vulnerability Rules Engine) substantially restate
-taintscope's own already-decided architecture under different names; Module C (an "AI Remediation
+flowscope's own already-decided architecture under different names; Module C (an "AI Remediation
 Coordinator" that isolates a vulnerability's sub-graph, drafts a patch via an LLM, and re-verifies
 it) is the genuinely new capability, and is what this feature specifies.
 
 ## Relationship to the original proposal — read before implementing
 
-- **Do not re-architect taintscope's graph/IR layer to match Module A/B verbatim.** The proposal
+- **Do not re-architect flowscope's graph/IR layer to match Module A/B verbatim.** The proposal
   describes a generic external "Graph Database" and a naive per-source-per-sink shortest-path
-  search; taintscope already has a decided architecture for this: constitution Principle I's
+  search; flowscope already has a decided architecture for this: constitution Principle I's
   per-file semantic IR, ADR 0001/0002's language choices, and BETTER_SCANNER.md §5.3's
   compositional, function-summary-based approach — chosen specifically because it scales in ways a
   pairwise shortest-path search over a monolithic graph does not (BETTER_SCANNER.md §5.3's
-  precision/scalability discussion). This feature builds Module C **on top of** taintscope's
+  precision/scalability discussion). This feature builds Module C **on top of** flowscope's
   existing/evolving engine and IR, not as a parallel or replacement system.
 - Any language/library/orchestration choice for this feature still goes through constitution
   Principle II's ADR process when it's picked up. The original proposal's own closing question
@@ -140,7 +140,7 @@ never a direct commit or file write to the repository under analysis.
 - This feature depends on findings that already carry a full code-flow path (`001`'s FR-006 /
   User Story 3) — it cannot usefully isolate a sub-graph from a sink-only finding, so it cannot
   precede that work.
-- The graph/IR this feature reads from is whatever taintscope's engine produces at the time this
+- The graph/IR this feature reads from is whatever flowscope's engine produces at the time this
   is built (constitution Principle I's shared IR) — this feature does not introduce its own
   separate graph representation or persisted graph database, contrary to the original proposal's
   Module A.
@@ -150,5 +150,5 @@ never a direct commit or file write to the repository under analysis.
 ## Out of Scope
 
 - Any automatic application or merging of a generated patch (constitution Principle III).
-- Replacing or duplicating taintscope's own graph/IR architecture with a separate persisted
+- Replacing or duplicating flowscope's own graph/IR architecture with a separate persisted
   "Graph Database" — see "Relationship to the original proposal" above.

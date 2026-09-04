@@ -59,7 +59,7 @@ pub fn to_sarif(run: &ScanRun, rules: &RuleSet) -> SarifDocument {
         runs: vec![Run {
             tool: Tool {
                 driver: Driver {
-                    name: "taintscope".to_string(),
+                    name: "flowscope".to_string(),
                     version: run.tool_version.clone(),
                     rules: driver_rules.into_values().collect(),
                 },

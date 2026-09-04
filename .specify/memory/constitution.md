@@ -31,7 +31,7 @@ Sync Impact Report (1.0.0, superseded above — retained for history)
   mechanism for that choice, per explicit project direction, not an oversight.
 -->
 
-# taintscope Constitution
+# flowscope Constitution
 
 ## Core Principles
 
@@ -129,7 +129,7 @@ first-class output requirement, not a post-hoc reporting nicety.
 
 ## Technology & Tooling Constraints
 
-- taintscope consumes `bsommers/synth` as an external dependency only (cloned or pinned by commit).
+- flowscope consumes `bsommers/synth` as an external dependency only (cloned or pinned by commit).
   It MUST NOT vendor, copy, or modify synth's corpus or scoring logic
   (`tools/evaluate_scanner.py`, `tools/generate_gold.py`).
 - Output MUST target SARIF v2.1.0 specifically — not an earlier or custom variant — for direct
@@ -169,7 +169,7 @@ first-class output requirement, not a post-hoc reporting nicety.
 ## Governance
 
 This constitution supersedes all other project practices, templates, and prior informal
-agreements for taintscope. Amendments require: (1) a written proposal describing the change and
+agreements for flowscope. Amendments require: (1) a written proposal describing the change and
 its rationale, (2) an explicit version bump per the policy below, (3) synchronized updates to any
 dependent templates or commands whose wording assumed the prior text, and (4) a recorded entry in
 this file's Sync Impact Report. Versioning follows semantic versioning: MAJOR for

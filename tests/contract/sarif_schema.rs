@@ -26,7 +26,7 @@ fn output_matches_the_sarif_v2_1_0_shape_this_feature_populates() {
     assert!(doc["runs"].is_array());
 
     let run = &doc["runs"][0];
-    assert!(run["tool"]["driver"]["name"].as_str().unwrap() == "taintscope");
+    assert!(run["tool"]["driver"]["name"].as_str().unwrap() == "flowscope");
     assert!(run["tool"]["driver"]["version"].is_string());
     assert!(run["tool"]["driver"]["rules"].is_array());
 

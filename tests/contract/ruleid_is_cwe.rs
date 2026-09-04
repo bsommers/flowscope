@@ -1,4 +1,4 @@
-//! FR-004: `ruleId` is always a bare CWE identifier, never a taintscope-internal code — the
+//! FR-004: `ruleId` is always a bare CWE identifier, never a flowscope-internal code — the
 //! remap-free contract User Story 2 exists for.
 #[path = "../common/mod.rs"]
 mod common;

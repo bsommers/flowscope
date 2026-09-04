@@ -30,8 +30,8 @@ Using synth's own paired vulnerable/negative Python samples for one in-scope CWE
 e.g. CWE-078:
 
 ```bash
-./target/release/taintscope scan /path/to/synth/corpus/python/cwe-078-os-command-injection/vuln_variant_1.py
-./target/release/taintscope scan /path/to/synth/corpus/python/cwe-078-os-command-injection/negative_1.py
+./target/release/flowscope scan /path/to/synth/corpus/python/cwe-078-os-command-injection/vuln_variant_1.py
+./target/release/flowscope scan /path/to/synth/corpus/python/cwe-078-os-command-injection/negative_1.py
 ```
 
 **Expected outcome**: the first command's SARIF output (`contracts/cli-interface.md`) contains one
@@ -41,7 +41,7 @@ file. This is spec Acceptance Scenarios 1 and 2 under User Story 1.
 ## Validate: User Story 2 — remap-free SARIF (P2)
 
 ```bash
-./target/release/taintscope scan /path/to/synth/corpus/python/cwe-078-os-command-injection/vuln_variant_1.py | jq '.runs[0].results[0].ruleId'
+./target/release/flowscope scan /path/to/synth/corpus/python/cwe-078-os-command-injection/vuln_variant_1.py | jq '.runs[0].results[0].ruleId'
 ```
 
 **Expected outcome**: `"CWE-078"` — a CWE identifier directly, with no separate lookup table
@@ -51,7 +51,7 @@ against the SARIF v2.1.0 JSON schema as part of this check (Principle VI).
 ## Validate: User Story 3 — full code flow path (P3)
 
 ```bash
-./target/release/taintscope scan /path/to/synth/corpus/python/cwe-078-os-command-injection/vuln_variant_1.py \
+./target/release/flowscope scan /path/to/synth/corpus/python/cwe-078-os-command-injection/vuln_variant_1.py \
   | jq '.runs[0].results[0].codeFlows[0].threadFlows[0].locations | length'
 ```
 
@@ -61,8 +61,8 @@ intermediate propagating assignment) — never just the sink's location alone.
 ## Validate: determinism (FR-007, SC-003)
 
 ```bash
-./target/release/taintscope scan /path/to/synth/corpus/python | sha256sum
-./target/release/taintscope scan /path/to/synth/corpus/python | sha256sum
+./target/release/flowscope scan /path/to/synth/corpus/python | sha256sum
+./target/release/flowscope scan /path/to/synth/corpus/python | sha256sum
 ```
 
 **Expected outcome**: identical hashes across both runs.
@@ -71,7 +71,7 @@ intermediate propagating assignment) — never just the sink's location alone.
 
 ```bash
 echo "def f(: syntax error" > /tmp/bad.py
-./target/release/taintscope scan /tmp/bad.py /path/to/synth/corpus/python/cwe-078-os-command-injection/vuln_variant_1.py
+./target/release/flowscope scan /tmp/bad.py /path/to/synth/corpus/python/cwe-078-os-command-injection/vuln_variant_1.py
 echo "exit code: $?"
 ```
 
@@ -80,15 +80,15 @@ output; `/tmp/bad.py`'s failure appears under `toolExecutionNotifications`, not 
 
 ## Validate: Phase 0 sanity floor (research.md §8)
 
-`evaluate_scanner.py` matches findings by URI, so run taintscope from *inside* the synth clone
+`evaluate_scanner.py` matches findings by URI, so run flowscope from *inside* the synth clone
 with a relative corpus path — that way its output's URIs (`corpus/python/...`) line up with
 `gold.sarif.json`'s:
 
 ```bash
 cd /path/to/synth
-TAINTSCOPE_RULES_DIR=/path/to/taintscope/rules/python /path/to/taintscope/target/release/taintscope \
-  scan corpus/python > /tmp/taintscope-results.sarif
-python3 tools/evaluate_scanner.py --gold corpus/python/gold.sarif.json --scanner /tmp/taintscope-results.sarif
+FLOWSCOPE_RULES_DIR=/path/to/flowscope/rules/python /path/to/flowscope/target/release/flowscope \
+  scan corpus/python > /tmp/flowscope-results.sarif
+python3 tools/evaluate_scanner.py --gold corpus/python/gold.sarif.json --scanner /tmp/flowscope-results.sarif
 ```
 
 **Expected outcome**: a JSON report with a `metrics.Recall` at or above 0.03 — the lowest of the
@@ -104,7 +104,7 @@ false-positive count.
 ## Validate: `--version` (research.md §7)
 
 ```bash
-./target/release/taintscope --version
+./target/release/flowscope --version
 ```
 
-**Expected outcome**: a single semver string (e.g., `taintscope 0.1.0`).
+**Expected outcome**: a single semver string (e.g., `flowscope 0.1.0`).

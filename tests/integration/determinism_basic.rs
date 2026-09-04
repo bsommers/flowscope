@@ -7,7 +7,7 @@ use std::process::Command;
 #[test]
 fn repeated_scan_is_byte_identical() {
     let file = common::synth_python_dir("cwe-078-os-command-injection").join("vuln_variant_1.py");
-    let exe = env!("CARGO_BIN_EXE_taintscope");
+    let exe = env!("CARGO_BIN_EXE_flowscope");
 
     let run = || {
         Command::new(exe)
@@ -15,7 +15,7 @@ fn repeated_scan_is_byte_identical() {
             .arg("scan")
             .arg(&file)
             .output()
-            .expect("failed to execute taintscope binary")
+            .expect("failed to execute flowscope binary")
             .stdout
     };
 
