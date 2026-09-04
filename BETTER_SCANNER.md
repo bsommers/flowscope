@@ -101,6 +101,13 @@ this document:
   scalability discussion in [Section 5.3](#53-interprocedural-analysis-via-function-summaries-compositional-not-whole-program).
 - Not multi-language-in-one-pass initially. Cross-file, same-language analysis comes before
   cross-language/cross-service analysis — see [Section 5.7](#57-roadmap-phases).
+- Not a source of MITRE ATT&CK technique detection. ATT&CK describes adversary behavior at
+  runtime, not weaknesses in source code, and most of its catalog has no code-level manifestation
+  a static scanner could ever see, regardless of analysis depth. A bounded, honest adjacent
+  capability — annotating findings with their published CAPEC/ATT&CK cross-references, never
+  claiming to detect a technique directly — is tracked as a separate, unscheduled feature:
+  `specs/002-capec-attack-annotation`. Runtime/behavioral ATT&CK detection itself is tracked as an
+  explicitly out-of-scope, separate future tool in `FUTURE_TOOLS.md`.
 
 ## 5. Architecture proposal
 

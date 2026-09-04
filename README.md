@@ -26,3 +26,11 @@ This repo is scaffolded with the same Spec Kit tooling `synth` uses
 This repo is a **consumer** of [bsommers/synth](https://github.com/bsommers/synth)'s benchmark
 corpus and evaluation harness, not a fork of it. Keeping the tool being benchmarked separate from
 the benchmark itself is deliberate — see `BETTER_SCANNER.md` Section 2 for why.
+
+## Backlog and adjacent work
+
+- [`specs/002-capec-attack-annotation`](./specs/002-capec-attack-annotation/spec.md) — a tracked
+  but unscheduled feature to annotate findings with their MITRE CAPEC/ATT&CK cross-references.
+- [`FUTURE_TOOLS.md`](./FUTURE_TOOLS.md) — ideas that are explicitly **out of scope** for this
+  repo (e.g., runtime/behavioral ATT&CK-technique detection), tracked here rather than folded
+  into taintscope's own codebase or roadmap.
