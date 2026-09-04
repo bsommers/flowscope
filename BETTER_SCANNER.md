@@ -238,6 +238,11 @@ benchmarks. Proposed narrow roles, not a replacement for Sections 5.2-5.4's symb
 
 The core source-to-sink reachability decision stays deterministic and symbolic.
 
+A concrete future instantiation of this hybrid role — drafting a reviewable remediation patch for
+a finding, scoped to an isolated code-flow sub-graph, then re-verified by the deterministic
+scanner rather than trusted on the LLM's word — is tracked as a backlog feature:
+`specs/003-ai-remediation-coordinator`.
+
 ## 8. Open questions / risks
 
 - Where's the actual precision/scalability knee for compositional (bi-abduction-style) summaries

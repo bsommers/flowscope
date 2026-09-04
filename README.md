@@ -31,6 +31,10 @@ the benchmark itself is deliberate — see `BETTER_SCANNER.md` Section 2 for why
 
 - [`specs/002-capec-attack-annotation`](./specs/002-capec-attack-annotation/spec.md) — a tracked
   but unscheduled feature to annotate findings with their MITRE CAPEC/ATT&CK cross-references.
+- [`specs/003-ai-remediation-coordinator`](./specs/003-ai-remediation-coordinator/spec.md) — a
+  tracked but unscheduled feature to draft (never auto-apply) reviewable patches for findings,
+  scoped to an isolated code-flow sub-graph and re-verified by the deterministic scanner. Distilled
+  from an external proposal preserved in that directory's `PROPOSAL.md`.
 - [`FUTURE_TOOLS.md`](./FUTURE_TOOLS.md) — ideas that are explicitly **out of scope** for this
   repo (e.g., runtime/behavioral ATT&CK-technique detection), tracked here rather than folded
   into taintscope's own codebase or roadmap.
