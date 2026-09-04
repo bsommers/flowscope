@@ -1,4 +1,6 @@
-//! The generic intraprocedural taint-propagation engine (FR-001-FR-003, FR-007, FR-010).
+//! The generic intraprocedural taint-propagation engine (FR-001-FR-003, FR-007, FR-010), extended
+//! in Phase 2 (`specs/004-intrafile-function-summaries`) with same-file interprocedural
+//! composition (research.md #1-2, #4-5).
 //!
 //! Design decisions grounded directly in `bsommers/synth`'s actual Python fixtures (verified
 //! per research.md #2's own caveat, not assumed from the CWE definitions alone):
@@ -20,28 +22,18 @@
 //!   *later*, unrelated re-taint of the same variable is tracked as a fresh, unsanitized taint
 //!   instance (spec.md's re-taint edge case), not silently suppressed by the earlier guard.
 //!
-//! **Verified emergent behavior**: calls to a function not matching any sink/sanitizer rule
-//! default to conservative taint-preserving propagation (tainted if any argument is tainted).
-//! This was added so `os.path.realpath`/`os.path.join` chain taint correctly for CWE-022's
-//! guard clause, but it has a valuable side effect: every `bsommers/synth` `vuln_variant_2`
-//! sample (source and sink split across a caller and a same-file helper function) is *also*
-//! caught, because the **caller**'s own analysis conservatively treats the helper's return as
-//! tainted whenever its arguments are, and the sink is reached from there — all within that
-//! one caller function's own body. This is not interprocedural tracking (each function is
-//! still analyzed in isolation, per FR-011); it's simply the sound default a single-function
-//! analyzer must apply to a call it can't see inside of. Verified empirically against every
-//! in-scope CWE's `vuln_variant_2` fixture, not assumed.
-//!
-//! **Known, documented limitation**: because parameters are sources with no caller context,
-//! this engine cannot distinguish "a parameter that happens to be attacker-controlled" from
-//! "a parameter a caller always passes a trusted, configured value for" (e.g. an upload
-//! directory root). `bsommers/synth`'s CWE-434 negative sample validates only the *filename*
-//! parameter's extension and leaves the *directory* parameter completely unchecked; this
-//! engine's sound, non-overfit model (constitution Principle IV forbids tuning detection logic
-//! to make one corpus sample pass) still flags it. This is treated as expected, disclosed
-//! behavior, not a bug — see the CWE-434 rule file and its integration test.
+//! **Phase 2 extension (research.md #1-2)**: when a call resolves by name to a same-file
+//! function *and* that function's `FunctionSummary` is available (composition mode — both are
+//! `None` in Phase 1's original standalone mode, preserving FR-008 exactly), the previous
+//! conservative "any unmatched call preserves taint from its arguments" default is *replaced*,
+//! for that call only, with a precise lookup into the callee's summary — this is what fixes the
+//! false positive the old default caused whenever a same-file helper actually sanitized its
+//! input (FR-003), and what lets a finding's path descend into the callee's real sink line
+//! (FR-009) instead of stopping at an opaque call step. A call that doesn't resolve to a
+//! same-file function (external/stdlib, or same-file but lacking a summary due to a coverage
+//! gap) still falls through to the original, unchanged conservative default.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
 
 use petgraph::graph::NodeIndex;
@@ -50,19 +42,103 @@ use crate::ir::dfg::Dfg;
 use crate::ir::{CallTarget, Expr, FStringPart, FunctionIr, Stmt};
 use crate::rules::{Kind, Pattern, RuleSet, loader::IN_SCOPE_CWES};
 
-use super::model::{CodeFlowStep, Finding};
+use super::model::{CallSite, CodeFlowStep, FunctionSummary};
 
-pub fn analyze_function(file: &Path, func: &FunctionIr, rules: &RuleSet) -> Vec<Finding> {
+pub use super::model::Finding;
+
+/// Every same-file function's `FunctionSummary`, keyed by (function name, CWE id) — Phase 2's
+/// composition input (research.md #3). `None` throughout Phase 1's original call paths.
+pub type SummaryTable = HashMap<(String, String), FunctionSummary>;
+/// Same-file function name -> its parsed `FunctionIr`, used to resolve a call target and read
+/// the callee's parameter names for composition (research.md #1-2).
+pub type FunctionIndex<'a> = HashMap<String, &'a FunctionIr>;
+
+/// One sink hit found while walking a function, with the set of that function's *own*
+/// parameters whose taint contributed to it — used by `engine::summary` to build a
+/// `FunctionSummary`'s `param_sink_paths` (research.md #4).
+#[derive(Debug, Clone)]
+pub struct SinkHit {
+    pub params: BTreeSet<String>,
+    pub path: Vec<CodeFlowStep>,
+}
+
+/// One "this function's return value is tainted" fact, with the contributing parameters —
+/// used to build a `FunctionSummary`'s `param_return_path` (research.md #4-5). Independent of
+/// CWE-079's specific "return value is the sink" rule pattern; needed generically so any CWE's
+/// summary can tell a caller whether a callee's return value is tainted.
+#[derive(Debug, Clone)]
+pub struct ReturnHit {
+    pub params: BTreeSet<String>,
+    pub path: Vec<CodeFlowStep>,
+}
+
+/// A tainted value's DFG node (for path reconstruction) plus the set of this function's own
+/// parameters that contributed to it (research.md #4) — generalizes Phase 1's bare `NodeIndex`
+/// so one walk can populate an entire `FunctionSummary` row instead of one walk per parameter.
+#[derive(Debug, Clone)]
+struct TaintValue {
+    node: NodeIndex,
+    params: BTreeSet<String>,
+}
+
+type Tainted = HashMap<String, TaintValue>;
+
+/// Analyzes `func` as its own standalone entry point (every parameter a source) against every
+/// in-scope CWE. `function_index`/`summaries` both `None` reproduces Phase 1's original
+/// behavior byte-for-byte (FR-008); when supplied (Phase 2), same-file resolved calls are
+/// supplied, same-file resolved calls are composed via the callee's `FunctionSummary`
+/// (research.md #1-2) instead of the conservative default — producing precise cross-function
+/// findings (FR-001/002/003/009).
+pub fn analyze_function_composed(
+    file: &Path,
+    func: &FunctionIr,
+    rules: &RuleSet,
+    function_index: Option<&FunctionIndex>,
+    summaries: Option<&SummaryTable>,
+) -> Vec<Finding> {
     let mut findings = Vec::new();
     for cwe_id in IN_SCOPE_CWES {
-        findings.extend(analyze_for_cwe(file, func, cwe_id, rules));
+        let (f, _hits, _return_hits) =
+            analyze_for_cwe(file, func, cwe_id, rules, function_index, summaries);
+        findings.extend(f);
     }
     findings
 }
 
-fn analyze_for_cwe(file: &Path, func: &FunctionIr, cwe_id: &str, rules: &RuleSet) -> Vec<Finding> {
+/// Phase 2 (`engine::summary`): walks `func` once per CWE to collect the raw per-parameter
+/// facts a `FunctionSummary` is built from, composing into already-known same-file callee
+/// summaries exactly like `analyze_function_composed` does — this *is* the same walk, just
+/// consumed differently (facts grouped by contributing parameter, not emitted as `Finding`s in
+/// their own right; see `engine::summary`).
+pub(crate) fn collect_summary_facts(
+    file: &Path,
+    func: &FunctionIr,
+    cwe_id: &str,
+    rules: &RuleSet,
+    function_index: &FunctionIndex,
+    summaries: &SummaryTable,
+) -> (Vec<SinkHit>, Vec<ReturnHit>) {
+    let (_findings, hits, return_hits) = analyze_for_cwe(
+        file,
+        func,
+        cwe_id,
+        rules,
+        Some(function_index),
+        Some(summaries),
+    );
+    (hits, return_hits)
+}
+
+fn analyze_for_cwe(
+    file: &Path,
+    func: &FunctionIr,
+    cwe_id: &str,
+    rules: &RuleSet,
+    function_index: Option<&FunctionIndex>,
+    summaries: Option<&SummaryTable>,
+) -> (Vec<Finding>, Vec<SinkHit>, Vec<ReturnHit>) {
     let mut dfg = Dfg::new();
-    let mut tainted: HashMap<String, NodeIndex> = HashMap::new();
+    let mut tainted: Tainted = HashMap::new();
     // Sources are data-driven, not hardcoded: the loader (contracts/detection-rule-schema.md)
     // already guarantees every in-scope CWE has a `source` rule, and Phase 1's is always
     // `{parameter: any}` (research.md #2) — but this reads that rule rather than assuming it,
@@ -72,13 +148,22 @@ fn analyze_for_cwe(file: &Path, func: &FunctionIr, cwe_id: &str, rules: &RuleSet
             let node = dfg.record(
                 None,
                 func.start_line,
+                func.name.clone(),
                 format!("source: parameter '{param}'"),
             );
-            tainted.insert(param.clone(), node);
+            tainted.insert(
+                param.clone(),
+                TaintValue {
+                    node,
+                    params: BTreeSet::from([param.clone()]),
+                },
+            );
         }
     }
 
     let mut findings = Vec::new();
+    let mut hits = Vec::new();
+    let mut return_hits = Vec::new();
     let mut ctx = Ctx {
         dfg: &mut dfg,
         rules,
@@ -86,12 +171,16 @@ fn analyze_for_cwe(file: &Path, func: &FunctionIr, cwe_id: &str, rules: &RuleSet
         file,
         func_name: &func.name,
         findings: &mut findings,
+        hits: &mut hits,
+        return_hits: &mut return_hits,
+        function_index,
+        summaries,
     };
     walk_block(&func.body, &mut tainted, &mut ctx);
-    findings
+    (findings, hits, return_hits)
 }
 
-/// Threaded through the recursive walk so its many small helper functions don't need eight
+/// Threaded through the recursive walk so its many small helper functions don't need a dozen
 /// positional parameters each.
 struct Ctx<'a> {
     dfg: &'a mut Dfg,
@@ -100,9 +189,15 @@ struct Ctx<'a> {
     file: &'a Path,
     func_name: &'a str,
     findings: &'a mut Vec<Finding>,
+    /// Phase 2: every sink/return hit found, for `engine::summary` to build a `FunctionSummary`
+    /// from (unused by Phase 1's own standalone callers, harmless to populate regardless).
+    hits: &'a mut Vec<SinkHit>,
+    return_hits: &'a mut Vec<ReturnHit>,
+    /// Phase 2 composition inputs (research.md #1-2) — both `None` in Phase 1's original
+    /// standalone mode.
+    function_index: Option<&'a FunctionIndex<'a>>,
+    summaries: Option<&'a SummaryTable>,
 }
-
-type Tainted = HashMap<String, NodeIndex>;
 
 /// Walks one block, mutating `tainted` in place and appending any findings to `ctx.findings`.
 /// Returns whether this block unconditionally exits (`raise`/`return` reached) — used by `If`
@@ -117,13 +212,20 @@ fn walk_block(stmts: &[Stmt], tainted: &mut Tainted, ctx: &mut Ctx) -> bool {
             } => {
                 check_sinks_in_expr(value, tainted, ctx);
                 match eval_taint(value, tainted, ctx) {
-                    Some(pred) => {
+                    Some(tv) => {
                         let node = ctx.dfg.record(
-                            Some(pred),
+                            Some(tv.node),
                             *line,
+                            ctx.func_name.to_string(),
                             format!("propagator: assigned to '{target}'"),
                         );
-                        tainted.insert(target.clone(), node);
+                        tainted.insert(
+                            target.clone(),
+                            TaintValue {
+                                node,
+                                params: tv.params,
+                            },
+                        );
                     }
                     None => {
                         tainted.remove(target);
@@ -138,11 +240,28 @@ fn walk_block(stmts: &[Stmt], tainted: &mut Tainted, ctx: &mut Ctx) -> bool {
                 line,
             } => {
                 check_sinks_in_expr(expr, tainted, ctx);
+                let tv = eval_taint(expr, tainted, ctx);
                 if sink_is_return_value(ctx.rules, ctx.cwe_id)
                     && is_string_building_shape(expr)
-                    && let Some(pred) = eval_taint(expr, tainted, ctx)
+                    && let Some(t) = &tv
                 {
-                    emit_finding(ctx, pred, *line, "sink: function return value".to_string());
+                    emit_finding(
+                        ctx,
+                        t.clone(),
+                        *line,
+                        "sink: function return value".to_string(),
+                    );
+                }
+                // Phase 2 (research.md #4-5): the generic "this function's return is tainted"
+                // fact, independent of CWE-079's specific return-as-sink pattern above — needed
+                // so any CWE's summary can tell a caller whether a callee's return propagates
+                // taint (FR-002).
+                if let Some(t) = tv {
+                    let path = ctx.dfg.path_to(t.node);
+                    ctx.return_hits.push(ReturnHit {
+                        params: t.params,
+                        path,
+                    });
                 }
                 return true;
             }
@@ -154,17 +273,26 @@ fn walk_block(stmts: &[Stmt], tainted: &mut Tainted, ctx: &mut Ctx) -> bool {
                 line,
             } => {
                 check_sinks_in_expr(context_expr, tainted, ctx);
-                if let Some(name) = target {
-                    match eval_taint(context_expr, tainted, ctx) {
-                        Some(pred) => {
+                match eval_taint(context_expr, tainted, ctx) {
+                    Some(tv) => {
+                        if let Some(name) = target {
                             let node = ctx.dfg.record(
-                                Some(pred),
+                                Some(tv.node),
                                 *line,
+                                ctx.func_name.to_string(),
                                 format!("propagator: bound to '{name}'"),
                             );
-                            tainted.insert(name.clone(), node);
+                            tainted.insert(
+                                name.clone(),
+                                TaintValue {
+                                    node,
+                                    params: tv.params,
+                                },
+                            );
                         }
-                        None => {
+                    }
+                    None => {
+                        if let Some(name) = target {
                             tainted.remove(name);
                         }
                     }
@@ -232,7 +360,7 @@ fn walk_if(
 fn union_tainted(a: &Tainted, b: &Tainted) -> Tainted {
     let mut out = a.clone();
     for (k, v) in b {
-        out.entry(k.clone()).or_insert(*v);
+        out.entry(k.clone()).or_insert_with(|| v.clone());
     }
     out
 }
@@ -242,6 +370,22 @@ fn call_dotted_name(target: &CallTarget) -> Option<&str> {
         CallTarget::Name(n) | CallTarget::Dotted(n) => Some(n.as_str()),
         CallTarget::MethodOnExpr { .. } => None,
     }
+}
+
+/// Phase 2 (research.md #1-2): a call resolves to a same-file function only via a bare `Name`
+/// target — `Dotted`/`MethodOnExpr` targets (e.g. `os.system`, `self.method()`) are never
+/// same-file top-level function calls in this IR, so they always fall through to the unchanged
+/// Phase 1 default, per FR-007.
+fn resolve_same_file_call<'a>(
+    target: &'a CallTarget,
+    function_index: &'a FunctionIndex<'a>,
+) -> Option<(&'a str, &'a FunctionIr)> {
+    if let CallTarget::Name(name) = target
+        && let Some(callee) = function_index.get(name)
+    {
+        return Some((name.as_str(), *callee));
+    }
+    None
 }
 
 fn pattern_call_matches(pattern: &Pattern, name: &str) -> bool {
@@ -287,22 +431,48 @@ fn sink_is_list_repetition(rules: &RuleSet, cwe_id: &str) -> bool {
     })
 }
 
-/// Whether `expr` is currently tainted, and if so, the DFG node representing the most
-/// recent contributing taint step (used as the path's predecessor when a sink fires or a new
-/// propagation step is recorded). Deliberately does **not** treat `Expr::Collection` as
-/// tainted just because one of its elements is — see the module doc.
-fn eval_taint(expr: &Expr, tainted: &Tainted, ctx: &Ctx) -> Option<NodeIndex> {
+/// Whether `expr` is currently tainted, and if so, its DFG node (used as the path's predecessor
+/// when a sink fires or a new propagation step is recorded) plus the set of this function's own
+/// parameters that contributed (research.md #4). Deliberately does **not** treat
+/// `Expr::Collection` as tainted just because one of its elements is — see the module doc.
+///
+/// Phase 2 (research.md #1-2): for a call that resolves to a same-file function with a known
+/// `FunctionSummary`, this *replaces* the conservative default below with a precise
+/// composition — the call's result is tainted only if the summary says a tainted argument's
+/// parameter actually reaches the return value, fixing the false positive the old default
+/// caused whenever the callee sanitized its input (FR-003).
+fn eval_taint(expr: &Expr, tainted: &Tainted, ctx: &mut Ctx) -> Option<TaintValue> {
     match expr {
-        Expr::Name { name, .. } => tainted.get(name).copied(),
+        Expr::Name { name, .. } => tainted.get(name).cloned(),
         Expr::BinOp { left, right, .. } => {
-            eval_taint(left, tainted, ctx).or_else(|| eval_taint(right, tainted, ctx))
+            let l = eval_taint(left, tainted, ctx);
+            let r = eval_taint(right, tainted, ctx);
+            match (l, r) {
+                (Some(mut lv), Some(rv)) => {
+                    lv.params.extend(rv.params);
+                    Some(lv)
+                }
+                (Some(lv), None) => Some(lv),
+                (None, Some(rv)) => Some(rv),
+                (None, None) => None,
+            }
         }
-        Expr::FString { parts, .. } => parts.iter().find_map(|p| match p {
-            FStringPart::Interpolation(e) => eval_taint(e, tainted, ctx),
-            FStringPart::Literal(_) => None,
-        }),
+        Expr::FString { parts, .. } => {
+            let mut result: Option<TaintValue> = None;
+            for p in parts {
+                if let FStringPart::Interpolation(e) = p
+                    && let Some(tv) = eval_taint(e, tainted, ctx)
+                {
+                    match &mut result {
+                        Some(acc) => acc.params.extend(tv.params),
+                        None => result = Some(tv),
+                    }
+                }
+            }
+            result
+        }
         Expr::Collection { .. } => None,
-        Expr::Call { target, args, .. } => {
+        Expr::Call { target, args, line } => {
             if let Some(name) = call_dotted_name(target)
                 && ctx
                     .rules
@@ -311,16 +481,93 @@ fn eval_taint(expr: &Expr, tainted: &Tainted, ctx: &Ctx) -> Option<NodeIndex> {
             {
                 return None;
             }
-            args.iter().find_map(|a| eval_taint(a, tainted, ctx))
+
+            if let (Some(fi), Some(sums)) = (ctx.function_index, ctx.summaries)
+                && let Some((name, callee)) = resolve_same_file_call(target, fi)
+            {
+                let call_site = CallSite {
+                    caller_function: ctx.func_name.to_string(),
+                    callee_function: name.to_string(),
+                    line: *line,
+                };
+                let cwe_id = ctx.cwe_id.to_string();
+                let Some(summary) = sums.get(&(call_site.callee_function.clone(), cwe_id)) else {
+                    // Same-file resolved but no summary (e.g. a coverage gap for that
+                    // function) — fall through to the unchanged conservative default below.
+                    return conservative_call_default(args, tainted, ctx);
+                };
+                let mut combined_params: BTreeSet<String> = BTreeSet::new();
+                let mut prefix: Option<NodeIndex> = None;
+                let mut template: Option<Vec<CodeFlowStep>> = None;
+                for (arg_expr, param_name) in args.iter().zip(callee.parameters.iter()) {
+                    if let Some(tv) = eval_taint(arg_expr, tainted, ctx)
+                        && summary.reaches_return(param_name)
+                    {
+                        combined_params.extend(tv.params.clone());
+                        if prefix.is_none() {
+                            prefix = Some(tv.node);
+                        }
+                        if template.is_none() {
+                            template = summary.param_return_path.get(param_name).cloned();
+                        }
+                    }
+                }
+                return prefix.map(|prefix_node| {
+                    let node = ctx.dfg.record_with_splice(
+                        Some(prefix_node),
+                        call_site.line,
+                        call_site.caller_function.clone(),
+                        format!(
+                            "propagator: return of call to '{}'",
+                            call_site.callee_function
+                        ),
+                        template.unwrap_or_default(),
+                    );
+                    TaintValue {
+                        node,
+                        params: combined_params,
+                    }
+                });
+                // Same-file resolved with a summary but no tainted arg reaches the return:
+                // precisely untainted (None) — never falls back to the conservative default,
+                // since that's exactly the false positive this composition exists to fix.
+            }
+
+            conservative_call_default(args, tainted, ctx)
         }
         Expr::Literal { .. } | Expr::Other { .. } => None,
     }
+}
+
+/// Phase 1's original behavior for a call that isn't a recognized sanitizer and doesn't resolve
+/// to a same-file function with a known summary: conservatively assume the result is tainted if
+/// any argument is (documented emergent behavior, module doc above) — unchanged by Phase 2.
+fn conservative_call_default(
+    args: &[Expr],
+    tainted: &Tainted,
+    ctx: &mut Ctx,
+) -> Option<TaintValue> {
+    let mut result: Option<TaintValue> = None;
+    for a in args {
+        if let Some(tv) = eval_taint(a, tainted, ctx) {
+            match &mut result {
+                Some(acc) => acc.params.extend(tv.params),
+                None => result = Some(tv),
+            }
+        }
+    }
+    result
 }
 
 /// Recursively checks `expr` (and its sub-expressions) against every sink rule for the active
 /// CWE, emitting a finding for each match whose relevant argument/operand is tainted. Each
 /// expression already carries its own line (`Expr::line`), so this needs no separate `line`
 /// parameter threaded through the recursion.
+///
+/// Phase 2 (research.md #1-2, FR-001): also composes a same-file resolved call whose summary
+/// says a tainted argument reaches an internal sink — producing a cross-function finding whose
+/// path splices the caller's prefix, the crossing call step, and the callee's own stored sink
+/// path template (research.md #5).
 fn check_sinks_in_expr(expr: &Expr, tainted: &Tainted, ctx: &mut Ctx) {
     match expr {
         Expr::Call {
@@ -328,6 +575,57 @@ fn check_sinks_in_expr(expr: &Expr, tainted: &Tainted, ctx: &mut Ctx) {
             args,
             line: call_line,
         } => {
+            // Skip for a return-value-shaped sink (CWE-079): there, "reaches a sink" and
+            // "reaches the return value" are the *same* fact (the return statement itself is
+            // the sink) — composing it here would wrongly manufacture a new sink hit at every
+            // call site just because the callee's return is tainted, even when the caller does
+            // nothing CWE-079-relevant with it. `eval_taint`'s return-value composition already
+            // propagates that taint correctly (transitively, via `param_return_path`) to
+            // wherever the *caller* itself eventually does something with it.
+            if !sink_is_return_value(ctx.rules, ctx.cwe_id)
+                && let (Some(fi), Some(sums)) = (ctx.function_index, ctx.summaries)
+                && let Some((name, callee)) = resolve_same_file_call(target, fi)
+            {
+                let call_site = CallSite {
+                    caller_function: ctx.func_name.to_string(),
+                    callee_function: name.to_string(),
+                    line: *call_line,
+                };
+                let cwe_id = ctx.cwe_id.to_string();
+                if let Some(summary) = sums.get(&(call_site.callee_function.clone(), cwe_id)) {
+                    for (arg_expr, param_name) in args.iter().zip(callee.parameters.iter()) {
+                        let Some(tv) = eval_taint(arg_expr, tainted, ctx) else {
+                            continue;
+                        };
+                        let Some(sink_paths) = summary.param_sink_paths.get(param_name) else {
+                            continue;
+                        };
+                        for template in sink_paths.clone() {
+                            let mut code_flow = ctx.dfg.path_to(tv.node);
+                            code_flow.push(CodeFlowStep {
+                                line: call_site.line,
+                                message: format!(
+                                    "propagator: call to '{}'",
+                                    call_site.callee_function
+                                ),
+                                function: call_site.caller_function.clone(),
+                            });
+                            let message = template
+                                .last()
+                                .map(|s| {
+                                    s.message
+                                        .strip_prefix("sink: ")
+                                        .unwrap_or(&s.message)
+                                        .to_string()
+                                })
+                                .unwrap_or_default();
+                            code_flow.extend(template);
+                            record_hit_and_finding(ctx, tv.params.clone(), code_flow, message);
+                        }
+                    }
+                }
+            }
+
             match target {
                 CallTarget::Name(name) | CallTarget::Dotted(name) => {
                     let matched_sink = ctx
@@ -337,9 +635,9 @@ fn check_sinks_in_expr(expr: &Expr, tainted: &Tainted, ctx: &mut Ctx) {
                         .cloned();
                     if let Some(sink) = matched_sink
                         && let Some(arg0) = args.first()
-                        && let Some(pred) = eval_taint(arg0, tainted, ctx)
+                        && let Some(tv) = eval_taint(arg0, tainted, ctx)
                     {
-                        emit_finding(ctx, pred, *call_line, sink.description.clone());
+                        emit_finding(ctx, tv, *call_line, sink.description.clone());
                     }
                 }
                 CallTarget::MethodOnExpr { object, .. } => {
@@ -358,7 +656,7 @@ fn check_sinks_in_expr(expr: &Expr, tainted: &Tainted, ctx: &mut Ctx) {
         } => {
             if op == "*"
                 && sink_is_list_repetition(ctx.rules, ctx.cwe_id)
-                && let Some(pred) = list_repetition_operand(left, right, tainted, ctx)
+                && let Some(tv) = list_repetition_operand(left, right, tainted, ctx)
             {
                 let desc = ctx
                     .rules
@@ -374,7 +672,7 @@ fn check_sinks_in_expr(expr: &Expr, tainted: &Tainted, ctx: &mut Ctx) {
                     })
                     .map(|r| r.description.clone())
                     .unwrap_or_default();
-                emit_finding(ctx, pred, *bl, desc);
+                emit_finding(ctx, tv, *bl, desc);
             }
             check_sinks_in_expr(left, tainted, ctx);
             check_sinks_in_expr(right, tainted, ctx);
@@ -401,8 +699,8 @@ fn list_repetition_operand(
     left: &Expr,
     right: &Expr,
     tainted: &Tainted,
-    ctx: &Ctx,
-) -> Option<NodeIndex> {
+    ctx: &mut Ctx,
+) -> Option<TaintValue> {
     match (left, right) {
         (Expr::Collection { .. }, other) => eval_taint(other, tainted, ctx),
         (other, Expr::Collection { .. }) => eval_taint(other, tainted, ctx),
@@ -410,25 +708,37 @@ fn list_repetition_operand(
     }
 }
 
-fn emit_finding(ctx: &mut Ctx, pred: NodeIndex, line: usize, sink_description: String) {
-    let sink_node = ctx
-        .dfg
-        .record(Some(pred), line, format!("sink: {sink_description}"));
-    let code_flow = ctx
-        .dfg
-        .path_to(sink_node)
-        .into_iter()
-        .map(|n| CodeFlowStep {
-            line: n.line,
-            message: n.description.clone(),
-        })
-        .collect();
+fn emit_finding(ctx: &mut Ctx, pred: TaintValue, line: usize, sink_description: String) {
+    let sink_node = ctx.dfg.record(
+        Some(pred.node),
+        line,
+        ctx.func_name.to_string(),
+        format!("sink: {sink_description}"),
+    );
+    let code_flow = ctx.dfg.path_to(sink_node);
+    record_hit_and_finding(ctx, pred.params, code_flow, sink_description);
+}
+
+/// Pushes both the real `Finding` (Phase 1's original output, unaffected in shape) and the
+/// per-parameter `SinkHit` record `engine::summary` needs to build a `FunctionSummary`
+/// (research.md #4) — one shared helper so every sink discovery path (rule-matched, list
+/// repetition, return-value, and Phase 2's composed same-file calls) stays consistent.
+fn record_hit_and_finding(
+    ctx: &mut Ctx,
+    params: BTreeSet<String>,
+    code_flow: Vec<CodeFlowStep>,
+    message: String,
+) {
     ctx.findings.push(Finding {
         cwe_id: ctx.cwe_id.to_string(),
-        message: sink_description,
+        message: message.clone(),
         file: ctx.file.to_path_buf(),
         function: ctx.func_name.to_string(),
-        code_flow,
+        code_flow: code_flow.clone(),
         level: "error",
+    });
+    ctx.hits.push(SinkHit {
+        params,
+        path: code_flow,
     });
 }

@@ -4,14 +4,37 @@
 //! order data moved. This graph *is* a finding's code-flow path (`data-model.md`'s
 //! `Finding.code_flow`), not a separate structure computed after the fact — Phase 1's
 //! User Story 3 (SARIF `codeFlows`) reads directly from `Dfg::path_to`.
+//!
+//! Phase 2 (`specs/004-intrafile-function-summaries`) extends this with `spliced` steps: when a
+//! call crosses into a same-file callee, the crossing node carries the callee's own
+//! already-materialized path template (its `FunctionSummary`'s stored path — research.md #5), so
+//! `path_to` naturally produces one continuous cross-function path without this module needing
+//! to know anything about other functions' `Dfg` graphs.
 
 use petgraph::Direction;
 use petgraph::graph::{DiGraph, NodeIndex};
+
+/// One step of a materialized source-to-sink path (`data-model.md`'s `Finding.code_flow`).
+/// Owned by the `ir` layer (not `engine`) because it's the materialized form of a `Dfg` path,
+/// not an engine-level concept — `engine::model` re-exports it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CodeFlowStep {
+    pub line: usize,
+    pub message: String,
+    /// Which function this step occurred in (Phase 2: `data-model.md`'s extension). Every step
+    /// of a Phase 1 single-function finding carries the same function name.
+    pub function: String,
+}
 
 #[derive(Debug, Clone)]
 pub struct DfgNode {
     pub line: usize,
     pub description: String,
+    pub function: String,
+    /// Extra, already-materialized steps spliced in immediately after this node when a path is
+    /// reconstructed — used to append a same-file callee's own stored path template at the
+    /// point a call crosses into it (Phase 2, research.md #5). Empty for an ordinary node.
+    pub spliced: Vec<CodeFlowStep>,
 }
 
 #[derive(Debug, Default)]
@@ -30,11 +53,29 @@ impl Dfg {
         &mut self,
         from: Option<NodeIndex>,
         line: usize,
+        function: impl Into<String>,
         description: impl Into<String>,
+    ) -> NodeIndex {
+        self.record_with_splice(from, line, function, description, Vec::new())
+    }
+
+    /// Like `record`, but also splices `extra` steps in immediately after this node whenever a
+    /// path through it is materialized (Phase 2 cross-function composition, research.md #5) —
+    /// used for the "crossing" step at a call site that resolves to a same-file function whose
+    /// own summary supplied a path template.
+    pub fn record_with_splice(
+        &mut self,
+        from: Option<NodeIndex>,
+        line: usize,
+        function: impl Into<String>,
+        description: impl Into<String>,
+        extra: Vec<CodeFlowStep>,
     ) -> NodeIndex {
         let node = self.graph.add_node(DfgNode {
             line,
             description: description.into(),
+            function: function.into(),
+            spliced: extra,
         });
         if let Some(f) = from {
             self.graph.add_edge(f, node, ());
@@ -42,22 +83,35 @@ impl Dfg {
         node
     }
 
-    /// The ordered source-to-sink path ending at `end` (data-model.md: "the complete ordered
-    /// sequence of locations data passed through"). Phase 1's propagation only ever gives a
-    /// taint node a single predecessor, so this is a linear walk back through incoming edges,
-    /// not a general shortest-path search.
-    pub fn path_to(&self, end: NodeIndex) -> Vec<&DfgNode> {
-        let mut path = vec![&self.graph[end]];
+    /// The ordered, fully materialized source-to-sink path ending at `end` (data-model.md: "the
+    /// complete ordered sequence of locations data passed through"). Phase 1's propagation only
+    /// ever gives a taint node a single predecessor, so this is a linear walk back through
+    /// incoming edges, not a general shortest-path search. Any node with `spliced` steps
+    /// (Phase 2) has them inserted immediately after it, producing one continuous path across
+    /// function boundaries with no special handling needed by callers.
+    pub fn path_to(&self, end: NodeIndex) -> Vec<CodeFlowStep> {
+        let mut chain = vec![end];
         let mut current = end;
         while let Some(pred) = self
             .graph
             .neighbors_directed(current, Direction::Incoming)
             .next()
         {
-            path.push(&self.graph[pred]);
+            chain.push(pred);
             current = pred;
         }
-        path.reverse();
+        chain.reverse();
+
+        let mut path = Vec::new();
+        for idx in chain {
+            let node = &self.graph[idx];
+            path.push(CodeFlowStep {
+                line: node.line,
+                message: node.description.clone(),
+                function: node.function.clone(),
+            });
+            path.extend(node.spliced.iter().cloned());
+        }
         path
     }
 }

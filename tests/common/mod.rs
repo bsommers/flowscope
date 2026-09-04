@@ -30,13 +30,19 @@ pub struct ScanOutcome {
 /// this feature cares about (a bad file among good ones) still exits 0 with valid JSON;
 /// only a genuinely broken invocation should hit this panic path.
 pub fn run_scan(paths: &[&Path]) -> ScanOutcome {
+    run_scan_with_env(paths, &[])
+}
+
+/// Like `run_scan`, but with additional environment variables set on the child process (e.g.
+/// `FLOWSCOPE_CACHE_DIR`, `FLOWSCOPE_TEST_WORK_BUDGET`).
+pub fn run_scan_with_env(paths: &[&Path], env: &[(&str, &str)]) -> ScanOutcome {
     let exe = env!("CARGO_BIN_EXE_flowscope");
-    let output = Command::new(exe)
-        .current_dir(repo_root())
-        .arg("scan")
-        .args(paths)
-        .output()
-        .expect("failed to execute flowscope binary");
+    let mut cmd = Command::new(exe);
+    cmd.current_dir(repo_root()).arg("scan").args(paths);
+    for (k, v) in env {
+        cmd.env(k, v);
+    }
+    let output = cmd.output().expect("failed to execute flowscope binary");
 
     let stdout = String::from_utf8_lossy(&output.stdout).to_string();
     let stderr = String::from_utf8_lossy(&output.stderr).to_string();

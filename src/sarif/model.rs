@@ -112,6 +112,18 @@ pub struct Invocation {
 
 #[derive(Debug, Serialize)]
 pub struct Notification {
+    /// Phase 2 (`contracts/coverage-gap-output.md`): a fixed, documented id
+    /// (`"flowscope/coverage-gap"`) so tooling can distinguish a coverage gap from Phase 1's
+    /// existing per-file parse-error notification without string-matching `message.text`.
+    /// `None` (omitted) for Phase 1's own notifications, unchanged.
+    #[serde(rename = "descriptor", skip_serializing_if = "Option::is_none")]
+    pub descriptor: Option<NotificationDescriptor>,
+    pub level: String,
     pub message: Message,
     pub locations: Vec<Location>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct NotificationDescriptor {
+    pub id: String,
 }

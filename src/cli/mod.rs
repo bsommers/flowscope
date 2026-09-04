@@ -29,6 +29,18 @@ fn default_rules_dir() -> PathBuf {
     PathBuf::from("rules/python")
 }
 
+/// Phase 2's summary-computation work budget (research.md #3) is deliberately sized well above
+/// any real or held-out sample, so a contract test needs a way to reliably trigger the
+/// coverage-gap path without an impractically large fixture — `FLOWSCOPE_TEST_WORK_BUDGET`
+/// overrides it for exactly that purpose (test-only escape hatch, same pattern as
+/// `FLOWSCOPE_RULES_DIR`/`FLOWSCOPE_CACHE_DIR`).
+fn work_budget() -> usize {
+    std::env::var("FLOWSCOPE_TEST_WORK_BUDGET")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(engine::summary::DEFAULT_WORK_BUDGET)
+}
+
 pub fn run() -> ExitCode {
     let cli = Cli::parse();
     let Command::Scan {
@@ -52,16 +64,45 @@ pub fn run() -> ExitCode {
         ..Default::default()
     };
 
+    let cache_dir = engine::summary::default_cache_dir();
     for file in &files {
         match fs::read_to_string(file) {
             Ok(source) => match ir_parser::parse_file(file, &source) {
                 Ok(source_file) => {
+                    // Phase 2 (specs/004-intrafile-function-summaries): compute every same-file
+                    // function's summary once per file, then compose them at call sites instead
+                    // of Phase 1's conservative default — see engine::propagate's module doc.
+                    let function_index: engine::propagate::FunctionIndex = source_file
+                        .functions
+                        .iter()
+                        .map(|f| (f.name.clone(), f))
+                        .collect();
+                    let computation = engine::summary::compute_summaries_with_budget(
+                        &source_file.path,
+                        &source_file,
+                        &rule_set,
+                        &cache_dir,
+                        work_budget(),
+                    );
+                    if std::env::var("FLOWSCOPE_DEBUG_CACHE").is_ok() {
+                        eprintln!(
+                            "debug: {}: {} summaries reused from cache, {} computed fresh",
+                            source_file.path.display(),
+                            computation.reused_from_cache,
+                            computation.computed_fresh
+                        );
+                    }
+                    scan_run.coverage_gaps.extend(computation.coverage_gaps);
                     for func in &source_file.functions {
-                        scan_run.findings.extend(engine::analyze_function(
-                            &source_file.path,
-                            func,
-                            &rule_set,
-                        ));
+                        scan_run
+                            .findings
+                            .extend(engine::propagate::analyze_function_composed(
+                                &source_file.path,
+                                func,
+                                &rule_set,
+                                Some(&function_index),
+                                Some(&computation.summaries),
+                            ));
                     }
                 }
                 Err(e) => {

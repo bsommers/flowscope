@@ -11,6 +11,7 @@ serde_json = "1.0.151"
 serde_yaml = "0.9.34"
 tree-sitter = "0.26.13"
 tree-sitter-python = "0.25.0"
+twox-hash = { version = "2.1.4", default-features = false, features = ["xxhash64"] }
 
 [[test]]
 name = "cwe_020"
@@ -95,3 +96,59 @@ path = "tests/contract/partial_failure_sarif.rs"
 [[test]]
 name = "codeflows_shape"
 path = "tests/contract/codeflows_shape.rs"
+
+[[test]]
+name = "us1_cross_function_vuln_variant_2"
+path = "tests/integration/us1_cross_function_vuln_variant_2.rs"
+
+[[test]]
+name = "us1_cross_function_multi_hop"
+path = "tests/integration/us1_cross_function_multi_hop.rs"
+
+[[test]]
+name = "us1_cross_function_no_taint"
+path = "tests/integration/us1_cross_function_no_taint.rs"
+
+[[test]]
+name = "us2_helper_sanitizes_before_sink"
+path = "tests/integration/us2_helper_sanitizes_before_sink.rs"
+
+[[test]]
+name = "us2_helper_sanitizes_before_return"
+path = "tests/integration/us2_helper_sanitizes_before_return.rs"
+
+[[test]]
+name = "us2_partial_parameter_sanitization"
+path = "tests/integration/us2_partial_parameter_sanitization.rs"
+
+[[test]]
+name = "us2_multi_hop_sanitization"
+path = "tests/integration/us2_multi_hop_sanitization.rs"
+
+[[test]]
+name = "us3_cross_function_code_flow_order"
+path = "tests/integration/us3_cross_function_code_flow_order.rs"
+
+[[test]]
+name = "us3_single_function_unaffected"
+path = "tests/integration/us3_single_function_unaffected.rs"
+
+[[test]]
+name = "coverage_gap_shape"
+path = "tests/contract/coverage_gap_shape.rs"
+
+[[test]]
+name = "summary_cache_schema"
+path = "tests/contract/summary_cache_schema.rs"
+
+[[test]]
+name = "recursion_termination"
+path = "tests/integration/recursion_termination.rs"
+
+[[test]]
+name = "independent_call_sites"
+path = "tests/integration/independent_call_sites.rs"
+
+[[test]]
+name = "cache_reuse"
+path = "tests/integration/cache_reuse.rs"

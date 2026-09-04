@@ -1,0 +1,268 @@
+//! Persisted function-summary cache (ADR 0003; `contracts/summary-cache-schema.md`): a single
+//! JSON file mapping a version-stable content-hash key to a computed `FunctionSummary`, so a
+//! re-scan of an unchanged file reuses prior work instead of recomputing it (FR-010).
+
+use std::collections::HashMap;
+use std::fs;
+use std::hash::Hasher;
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
+use twox_hash::XxHash64;
+
+use crate::ir::FunctionIr;
+
+use super::model::{CodeFlowStep, FunctionSummary};
+
+const CACHE_VERSION: u32 = 1;
+const DEFAULT_CACHE_DIR: &str = ".flowscope";
+const CACHE_FILE_NAME: &str = "summary-cache.json";
+
+/// The cache directory: `FLOWSCOPE_CACHE_DIR` if set, else `.flowscope/` relative to the
+/// current working directory — mirroring `FLOWSCOPE_RULES_DIR`'s existing override convention
+/// (`src/cli/mod.rs`).
+pub fn cache_dir_from_env() -> PathBuf {
+    if let Ok(dir) = std::env::var("FLOWSCOPE_CACHE_DIR") {
+        return PathBuf::from(dir);
+    }
+    PathBuf::from(DEFAULT_CACHE_DIR)
+}
+
+fn cache_file_path(dir: &Path) -> PathBuf {
+    dir.join(CACHE_FILE_NAME)
+}
+
+/// research.md #6: a version-stable, non-cryptographic hash (`XxHash64` — not
+/// `std::hash::Hasher`'s default, which the standard library explicitly does not guarantee
+/// stable across compiler versions) of the function's own parsed shape — this IR doesn't retain
+/// a raw per-function source-text span, so a structural (`Debug`-formatted AST) hash is used as
+/// a sound proxy: any change big enough to affect analysis changes the parsed shape, and a
+/// comment-only change producing a stale-but-still-correct cache hit is a safe, not unsound,
+/// degradation — plus `cwe_id` and the already-computed cache keys of every same-file function
+/// this one calls (`callee_keys`), so invalidation propagates correctly through callees
+/// (constitution Principle V).
+pub fn compute_key(func: &FunctionIr, cwe_id: &str, callee_keys: &[(String, String)]) -> String {
+    let mut hasher = XxHash64::with_seed(0);
+    hasher.write(format!("{func:?}").as_bytes());
+    hasher.write(cwe_id.as_bytes());
+    let mut sorted = callee_keys.to_vec();
+    sorted.sort();
+    for (name, key) in sorted {
+        hasher.write(name.as_bytes());
+        hasher.write(key.as_bytes());
+    }
+    format!("{:016x}", hasher.finish())
+}
+
+#[derive(Serialize, Deserialize)]
+struct CacheFile {
+    cache_version: u32,
+    summaries: HashMap<String, StoredSummary>,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+struct StoredSummary {
+    function_name: String,
+    cwe_id: String,
+    param_reaches_sink: HashMap<String, Vec<Vec<StoredStep>>>,
+    param_reaches_return: HashMap<String, Vec<StoredStep>>,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+struct StoredStep {
+    line: usize,
+    message: String,
+    function: String,
+}
+
+impl From<&CodeFlowStep> for StoredStep {
+    fn from(s: &CodeFlowStep) -> Self {
+        StoredStep {
+            line: s.line,
+            message: s.message.clone(),
+            function: s.function.clone(),
+        }
+    }
+}
+
+impl From<&StoredStep> for CodeFlowStep {
+    fn from(s: &StoredStep) -> Self {
+        CodeFlowStep {
+            line: s.line,
+            message: s.message.clone(),
+            function: s.function.clone(),
+        }
+    }
+}
+
+/// Loads the persisted cache (`contracts/summary-cache-schema.md`). A missing file, a
+/// `cache_version` mismatch, or invalid JSON are all treated identically as a full cache miss
+/// (an empty map) — never a load error (ADR 0003: the cache is a performance optimization, not
+/// a correctness requirement, so a miss just means recomputing, never a wrong answer).
+pub fn load(cache_dir: &Path) -> HashMap<String, FunctionSummary> {
+    let path = cache_file_path(cache_dir);
+    let Ok(bytes) = fs::read(&path) else {
+        return HashMap::new();
+    };
+    let Ok(file) = serde_json::from_slice::<CacheFile>(&bytes) else {
+        return HashMap::new();
+    };
+    if file.cache_version != CACHE_VERSION {
+        return HashMap::new();
+    }
+    file.summaries
+        .into_iter()
+        .map(|(key, s)| {
+            let summary = FunctionSummary {
+                function_name: s.function_name,
+                cwe_id: s.cwe_id,
+                param_sink_paths: s
+                    .param_reaches_sink
+                    .into_iter()
+                    .map(|(p, paths)| {
+                        (
+                            p,
+                            paths
+                                .iter()
+                                .map(|path| path.iter().map(CodeFlowStep::from).collect())
+                                .collect(),
+                        )
+                    })
+                    .collect(),
+                param_return_path: s
+                    .param_reaches_return
+                    .into_iter()
+                    .map(|(p, path)| (p, path.iter().map(CodeFlowStep::from).collect()))
+                    .collect(),
+                cache_key: key.clone(),
+            };
+            (key, summary)
+        })
+        .collect()
+}
+
+/// Rewrites the cache file in full (`contracts/summary-cache-schema.md`) with every summary
+/// computed or reused during this scan — entries irrelevant to the current scan's function set
+/// are dropped, per the schema's write behavior. Write failures are non-fatal — logged to
+/// stderr, exactly like Phase 1's existing non-fatal file warnings (ADR 0003).
+pub fn save(cache_dir: &Path, summaries: &HashMap<(String, String), FunctionSummary>) {
+    let stored: HashMap<String, StoredSummary> = summaries
+        .values()
+        .filter(|s| !s.cache_key.is_empty())
+        .map(|s| {
+            (
+                s.cache_key.clone(),
+                StoredSummary {
+                    function_name: s.function_name.clone(),
+                    cwe_id: s.cwe_id.clone(),
+                    param_reaches_sink: s
+                        .param_sink_paths
+                        .iter()
+                        .map(|(p, paths)| {
+                            (
+                                p.clone(),
+                                paths
+                                    .iter()
+                                    .map(|path| path.iter().map(StoredStep::from).collect())
+                                    .collect(),
+                            )
+                        })
+                        .collect(),
+                    param_reaches_return: s
+                        .param_return_path
+                        .iter()
+                        .map(|(p, path)| (p.clone(), path.iter().map(StoredStep::from).collect()))
+                        .collect(),
+                },
+            )
+        })
+        .collect();
+    let file = CacheFile {
+        cache_version: CACHE_VERSION,
+        summaries: stored,
+    };
+    if let Err(e) = fs::create_dir_all(cache_dir) {
+        eprintln!(
+            "warning: could not create cache directory {}: {e}",
+            cache_dir.display()
+        );
+        return;
+    }
+    match serde_json::to_string_pretty(&file) {
+        Ok(json) => {
+            if let Err(e) = fs::write(cache_file_path(cache_dir), json) {
+                eprintln!("warning: could not write summary cache: {e}");
+            }
+        }
+        Err(e) => eprintln!("warning: could not serialize summary cache: {e}"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ir::Stmt;
+
+    fn func(name: &str) -> FunctionIr {
+        FunctionIr {
+            name: name.to_string(),
+            parameters: vec!["x".to_string()],
+            body: vec![Stmt::Other { line: 1 }],
+            start_line: 1,
+        }
+    }
+
+    #[test]
+    fn identical_input_yields_identical_key() {
+        let f = func("helper");
+        let k1 = compute_key(&f, "CWE-078", &[]);
+        let k2 = compute_key(&f, "CWE-078", &[]);
+        assert_eq!(k1, k2);
+    }
+
+    #[test]
+    fn different_cwe_yields_different_key() {
+        let f = func("helper");
+        assert_ne!(
+            compute_key(&f, "CWE-078", &[]),
+            compute_key(&f, "CWE-089", &[])
+        );
+    }
+
+    #[test]
+    fn different_callee_key_changes_the_caller_key() {
+        let f = func("caller");
+        let a = compute_key(&f, "CWE-078", &[("helper".to_string(), "aaa".to_string())]);
+        let b = compute_key(&f, "CWE-078", &[("helper".to_string(), "bbb".to_string())]);
+        assert_ne!(a, b);
+    }
+
+    #[test]
+    fn missing_cache_file_is_a_clean_miss() {
+        let dir = std::env::temp_dir().join("flowscope-cache-test-missing");
+        let _ = fs::remove_dir_all(&dir);
+        assert!(load(&dir).is_empty());
+    }
+
+    #[test]
+    fn corrupt_cache_file_is_a_clean_miss_not_an_error() {
+        let dir = std::env::temp_dir().join("flowscope-cache-test-corrupt");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(cache_file_path(&dir), b"not json").unwrap();
+        assert!(load(&dir).is_empty());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn version_mismatch_is_a_clean_miss() {
+        let dir = std::env::temp_dir().join("flowscope-cache-test-version");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(
+            cache_file_path(&dir),
+            br#"{"cache_version": 999, "summaries": {}}"#,
+        )
+        .unwrap();
+        assert!(load(&dir).is_empty());
+        let _ = fs::remove_dir_all(&dir);
+    }
+}

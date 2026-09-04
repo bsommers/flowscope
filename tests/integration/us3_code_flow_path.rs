@@ -1,15 +1,26 @@
 //! User Story 3 (spec.md): a finding with an intermediate assignment reports the full ordered
 //! path, not just the sink location (FR-006).
+//!
+//! Uses a same-file, single-function fixture deliberately: `vuln_variant_2.py` (this test's
+//! original Phase 1 fixture, source and sink split across a caller/helper pair) is now composed
+//! cross-function by Phase 2 (`specs/004-intrafile-function-summaries`) — its path correctly
+//! descends into the callee's own source line, which is *physically later in the file* than the
+//! caller's subsequent steps, so raw line numbers are no longer globally monotonic even though
+//! the path is still causally ordered (see `us1_cross_function_multi_hop.rs` and
+//! `us3_cross_function_code_flow_order.rs` for that property, checked the right way for a
+//! cross-function path). This test's own intent — an intermediate propagator step within one
+//! function — is still exactly served by a genuinely single-function fixture instead.
 #[path = "../common/mod.rs"]
 mod common;
 
-use common::{run_scan, synth_python_dir};
+use common::{repo_root, run_scan};
 
 #[test]
 fn intermediate_assignment_appears_in_order() {
-    // ping_host: command = _build_ping_command(host); os.system(command) — an intermediate
-    // propagator step between the source (parameter `host`) and the sink.
-    let file = synth_python_dir("cwe-078-os-command-injection").join("vuln_variant_2.py");
+    // run(host, other_host): safe = shlex.quote(host); safe = other_host; os.system(safe) — an
+    // intermediate propagator step (the second assignment) between the source (`other_host`)
+    // and the sink, entirely within one function.
+    let file = repo_root().join("tests/fixtures/edge_cases/retaint_after_sanitize.py");
     let outcome = run_scan(&[&file]);
 
     let results = outcome.sarif["runs"][0]["results"].as_array().unwrap();

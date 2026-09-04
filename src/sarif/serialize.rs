@@ -9,9 +9,14 @@ use crate::rules::{Kind, RuleSet};
 
 use super::model::{
     ArtifactLocation, CodeFlow, Driver, Invocation, Location, Message, Notification,
-    PhysicalLocation, Region, ReportingDescriptor, Run, SarifDocument, SarifResult, ThreadFlow,
-    ThreadFlowLocation, Tool,
+    NotificationDescriptor, PhysicalLocation, Region, ReportingDescriptor, Run, SarifDocument,
+    SarifResult, ThreadFlow, ThreadFlowLocation, Tool,
 };
+
+/// Fixed, documented `descriptor.id` for a coverage-gap notification
+/// (`contracts/coverage-gap-output.md`) — distinguishes it from Phase 1's own parse-error
+/// notifications and from a `result` without string-matching `message.text`.
+const COVERAGE_GAP_DESCRIPTOR_ID: &str = "flowscope/coverage-gap";
 
 pub fn to_sarif(run: &ScanRun, rules: &RuleSet) -> SarifDocument {
     let mut driver_rules: BTreeMap<&str, ReportingDescriptor> = BTreeMap::new();
@@ -29,10 +34,12 @@ pub fn to_sarif(run: &ScanRun, rules: &RuleSet) -> SarifDocument {
 
     let results = run.findings.iter().map(finding_to_result).collect();
 
-    let notifications: Vec<Notification> = run
+    let mut notifications: Vec<Notification> = run
         .errors
         .iter()
         .map(|e| Notification {
+            descriptor: None,
+            level: "error".to_string(),
             message: Message {
                 text: e.reason.clone(),
             },
@@ -46,6 +53,27 @@ pub fn to_sarif(run: &ScanRun, rules: &RuleSet) -> SarifDocument {
             }],
         })
         .collect();
+    notifications.extend(run.coverage_gaps.iter().map(|g| Notification {
+        descriptor: Some(NotificationDescriptor {
+            id: COVERAGE_GAP_DESCRIPTOR_ID.to_string(),
+        }),
+        level: "warning".to_string(),
+        message: Message {
+            text: format!(
+                "Same-file summary computation for '{}' did not complete: {}. Cross-function \
+                 findings involving this function may be incomplete.",
+                g.function, g.reason
+            ),
+        },
+        locations: vec![Location {
+            physical_location: PhysicalLocation {
+                artifact_location: ArtifactLocation {
+                    uri: g.file.display().to_string(),
+                },
+                region: Region { start_line: g.line },
+            },
+        }],
+    }));
 
     let invocations = vec![Invocation {
         execution_successful: true,
@@ -87,7 +115,11 @@ fn finding_to_result(finding: &crate::engine::Finding) -> SarifResult {
                 },
             },
             message: Message {
-                text: step.message.clone(),
+                // Phase 2 (specs/004-intrafile-function-summaries, FR-009): embeds which
+                // function each step occurred in, so a cross-function path's steps are
+                // distinguishable without a new SARIF field (data-model.md's `CodeFlowStep`
+                // extension).
+                text: format!("{} (in function '{}')", step.message, step.function),
             },
         })
         .collect();
