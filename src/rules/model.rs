@@ -1,0 +1,73 @@
+//! `DetectionRule` (data-model.md) and its closed `Kind` set (constitution Principle III: the
+//! taint engine's state machine is closed over exactly these four kinds, so an unrecognized
+//! `kind` in a rule file is a load-time error, not a silently-ignored rule — see `loader`).
+
+use serde::Deserialize;
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct DetectionRule {
+    pub cwe_id: String,
+    pub kind: Kind,
+    pub pattern: Pattern,
+    pub description: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Kind {
+    Source,
+    Propagator,
+    Sanitizer,
+    Sink,
+}
+
+/// A rule's structural match against the IR (never raw source text — Principle I).
+///
+/// The pattern vocabulary here is slightly richer than `contracts/detection-rule-schema.md`'s
+/// original single worked example (`{call: "..."}`) showed: verifying every Phase 1 rule
+/// against the real `bsommers/synth` fixtures (research.md #2's own caveat) surfaced two CWEs
+/// whose sink isn't a call at all —
+/// CWE-020 (`[0] * requested_size`, a list-repetition operation) and CWE-079 (the function's
+/// *return value* itself, since the corpus has no HTML-rendering call to key off). Both are
+/// still declarative, structural patterns, not hardcoded per-CWE engine logic — see
+/// `engine::propagate` for how each is matched.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(untagged)]
+pub enum Pattern {
+    /// Matches a call whose flattened dotted name equals `call` (e.g. `"os.system"`,
+    /// `"eval"`). Used by every `source`... no — used by every `sink`/`sanitizer` rule in this
+    /// corpus except CWE-020's and CWE-079's sinks.
+    Call { call: String },
+    /// Matches any function parameter. Phase 1's only source pattern: per
+    /// BETTER_SCANNER.md #5.3's own framing ("given tainted parameter X..."), a function's
+    /// parameters are the taint source, not a named API call — this corpus never calls
+    /// `input()`/reads a request object, it analyzes functions in isolation.
+    Parameter { parameter: String },
+    /// Matches a `list`/`tuple` *repetition* (`[0] * n`) whose non-collection operand is
+    /// tainted — CWE-020's sink shape in this corpus.
+    ListRepetition { list_repetition: bool },
+    /// Matches "the function's return value is tainted" as the sink itself — CWE-079's shape
+    /// in this corpus (no template/response call to key off; see the module-level note above).
+    ReturnValue { return_value: bool },
+}
+
+#[derive(Debug, Default)]
+pub struct RuleSet {
+    pub rules: Vec<DetectionRule>,
+}
+
+impl RuleSet {
+    pub fn for_kind(&self, cwe_id: &str, kind: Kind) -> impl Iterator<Item = &DetectionRule> {
+        self.rules
+            .iter()
+            .filter(move |r| r.cwe_id == cwe_id && r.kind == kind)
+    }
+
+    pub fn sinks(&self) -> impl Iterator<Item = &DetectionRule> {
+        self.rules.iter().filter(|r| r.kind == Kind::Sink)
+    }
+
+    pub fn sanitizers_for(&self, cwe_id: &str) -> impl Iterator<Item = &DetectionRule> {
+        self.for_kind(cwe_id, Kind::Sanitizer)
+    }
+}

@@ -80,15 +80,26 @@ output; `/tmp/bad.py`'s failure appears under `toolExecutionNotifications`, not 
 
 ## Validate: Phase 0 sanity floor (research.md §8)
 
+`evaluate_scanner.py` matches findings by URI, so run taintscope from *inside* the synth clone
+with a relative corpus path — that way its output's URIs (`corpus/python/...`) line up with
+`gold.sarif.json`'s:
+
 ```bash
-./target/release/taintscope scan /path/to/synth/corpus/python > taintscope-results.sarif
-python3 /path/to/synth/tools/evaluate_scanner.py --results taintscope-results.sarif
+cd /path/to/synth
+TAINTSCOPE_RULES_DIR=/path/to/taintscope/rules/python /path/to/taintscope/target/release/taintscope \
+  scan corpus/python > /tmp/taintscope-results.sarif
+python3 tools/evaluate_scanner.py --gold corpus/python/gold.sarif.json --scanner /tmp/taintscope-results.sarif
 ```
 
-**Expected outcome**: recall on the 9 in-scope CWEs meets or exceeds the published Semgrep/Bandit/
-gosec baseline (3-19%, per synth's `docs/SCANNER_COMPARISON.md`) — this is the sanity floor, not
-the feature's real evaluation bar (SC-002 defers that to a dedicated evaluation-methodology
-feature against a held-out set, per constitution Principle IV).
+**Expected outcome**: a JSON report with a `metrics.Recall` at or above 0.03 — the lowest of the
+published Semgrep/Bandit/gosec baselines (3-19% recall, per synth's `docs/SCANNER_COMPARISON.md`).
+This is the sanity floor, not the feature's real evaluation bar (SC-002 defers that to a dedicated
+evaluation-methodology feature against a held-out set, per constitution Principle IV). In this
+session's own measurement against the full corpus (not just the 9 in-scope CWEs' share of it),
+recall was 48.65% and precision 47.37% — see `PERFORMANCE.md`'s sibling discussion in
+`tests/integration/phase0_smoke.rs` for the exact figures and how cross-CWE overlap
+(`rules/python/cwe-079.yaml`'s documented broad `return_value` sink) contributes to the
+false-positive count.
 
 ## Validate: `--version` (research.md §7)
 

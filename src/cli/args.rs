@@ -1,0 +1,33 @@
+//! CLI argument parsing (`contracts/cli-interface.md`): `scan <PATH>...`, `--output`,
+//! `--format`, plus `clap`'s built-in `--version`/`--help`.
+
+use std::path::PathBuf;
+
+use clap::{Parser, Subcommand};
+
+#[derive(Parser, Debug)]
+#[command(
+    name = "taintscope",
+    version,
+    about = "Phase 1: single-function taint detection"
+)]
+pub struct Cli {
+    #[command(subcommand)]
+    pub command: Command,
+}
+
+#[derive(Subcommand, Debug)]
+pub enum Command {
+    /// Scan one or more files or directories and emit SARIF v2.1.0.
+    Scan {
+        /// Files or directories to scan (directories are scanned recursively for `*.py`).
+        #[arg(required = true)]
+        paths: Vec<PathBuf>,
+        /// Write the SARIF document to this file instead of stdout.
+        #[arg(long)]
+        output: Option<PathBuf>,
+        /// Reserved for forward compatibility; Phase 1 only implements "sarif" (the default).
+        #[arg(long, default_value = "sarif")]
+        format: String,
+    },
+}

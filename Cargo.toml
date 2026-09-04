@@ -1,0 +1,97 @@
+[package]
+name = "taintscope"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+clap = { version = "4.6.6", features = ["derive"] }
+petgraph = "0.8.3"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.151"
+serde_yaml = "0.9.34"
+tree-sitter = "0.26.13"
+tree-sitter-python = "0.25.0"
+
+[[test]]
+name = "cwe_020"
+path = "tests/integration/cwe_020.rs"
+
+[[test]]
+name = "cwe_022"
+path = "tests/integration/cwe_022.rs"
+
+[[test]]
+name = "cwe_078"
+path = "tests/integration/cwe_078.rs"
+
+[[test]]
+name = "cwe_079"
+path = "tests/integration/cwe_079.rs"
+
+[[test]]
+name = "cwe_089"
+path = "tests/integration/cwe_089.rs"
+
+[[test]]
+name = "cwe_094"
+path = "tests/integration/cwe_094.rs"
+
+[[test]]
+name = "cwe_434"
+path = "tests/integration/cwe_434.rs"
+
+[[test]]
+name = "cwe_502"
+path = "tests/integration/cwe_502.rs"
+
+[[test]]
+name = "cwe_918"
+path = "tests/integration/cwe_918.rs"
+
+[[test]]
+name = "us1_edge_cases"
+path = "tests/integration/us1_edge_cases.rs"
+
+[[test]]
+name = "partial_failure"
+path = "tests/integration/partial_failure.rs"
+
+[[test]]
+name = "determinism_basic"
+path = "tests/integration/determinism_basic.rs"
+
+[[test]]
+name = "us3_code_flow_path"
+path = "tests/integration/us3_code_flow_path.rs"
+
+[[test]]
+name = "multi_file_directory_scan"
+path = "tests/integration/multi_file_directory_scan.rs"
+
+[[test]]
+name = "phase0_smoke"
+path = "tests/integration/phase0_smoke.rs"
+
+[[test]]
+name = "determinism_full"
+path = "tests/integration/determinism_full.rs"
+
+[[test]]
+name = "sarif_schema"
+path = "tests/contract/sarif_schema.rs"
+
+[[test]]
+name = "ruleid_is_cwe"
+path = "tests/contract/ruleid_is_cwe.rs"
+
+[[test]]
+name = "version_flag"
+path = "tests/contract/version_flag.rs"
+
+[[test]]
+name = "partial_failure_sarif"
+path = "tests/contract/partial_failure_sarif.rs"
+
+[[test]]
+name = "codeflows_shape"
+path = "tests/contract/codeflows_shape.rs"

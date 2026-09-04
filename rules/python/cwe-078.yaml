@@ -1,0 +1,46 @@
+# CWE-078: OS Command Injection (research.md #2; BETTER_SCANNER.md #5.2's worked example).
+#
+# Two sink shapes appear in the corpus: `os.system(<string>)` (vuln_variant_1) and
+# `subprocess.run(<string>, shell=True)` (vuln_variant_3). The negative sample also calls
+# `subprocess.run`, but with a `list` literal as its first argument
+# (`["ping", "-c", "1", host]`, `shell=False`) — per `engine::propagate`'s module doc, a
+# `list`/`tuple` literal never propagates taint as a unit, so this is correctly *not* flagged
+# without needing to inspect the `shell=` keyword argument at all.
+
+- cwe_id: CWE-078
+  kind: source
+  pattern:
+    parameter: any
+  description: >
+    Any function parameter is treated as untrusted input for intraprocedural analysis
+    (BETTER_SCANNER.md #5.3): a per-function scanner without caller context cannot verify a
+    parameter's provenance, so it must conservatively assume it may be attacker-controlled.
+
+- cwe_id: CWE-078
+  kind: sink
+  pattern:
+    call: os.system
+  description: >
+    os.system executes its argument as a shell command; untrusted data reaching it
+    unmodified is OS Command Injection (CWE-078).
+
+- cwe_id: CWE-078
+  kind: sink
+  pattern:
+    call: subprocess.run
+  description: >
+    subprocess.run, when its first argument is a shell-interpretable string (as opposed to a
+    fixed argument list) and untrusted data reaches that string, allows OS Command Injection
+    (CWE-078).
+
+- cwe_id: CWE-078
+  kind: sanitizer
+  pattern:
+    call: shlex.quote
+  description: >
+    shlex.quote escapes shell metacharacters, neutralizing subsequent use of the result in a
+    shell-invoking sink. Not exercised by the bsommers/synth fixtures (its negative sample uses
+    a fixed argument list instead), but a standard, real-world-documented CWE-078 mitigation —
+    included per constitution Principle IV's requirement that sanitizer rules be justified by
+    cited real-world behavior, not invented to pass a specific test — and exercised by
+    tests/integration/us1_edge_cases.rs's re-taint-after-sanitize case.

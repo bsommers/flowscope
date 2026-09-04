@@ -4,21 +4,42 @@ A next-generation static analysis (SAST) scanner, aiming for real cross-module t
 capability — motivated by a real benchmark run documented in
 [bsommers/synth](https://github.com/bsommers/synth).
 
-**Status: pre-spec.** Nothing has been built yet. Start here: [`BETTER_SCANNER.md`](./BETTER_SCANNER.md)
-— a design brief covering motivation, goals, proposed architecture, a 5-phase roadmap to
-cross-module analysis, and an explicit anti-overfitting evaluation methodology.
+**Status: Phase 1 implemented.** Single-function (intraprocedural) taint detection for Python,
+covering 9 CWEs, emitting SARIF v2.1.0 — see [`specs/001-single-function-taint`](./specs/001-single-function-taint/spec.md)
+for the full spec/plan/tasks trail. Design brief for the whole roadmap:
+[`BETTER_SCANNER.md`](./BETTER_SCANNER.md).
+
+## Building and running
+
+```bash
+cargo build --release
+./target/release/taintscope scan path/to/file_or_directory.py
+./target/release/taintscope scan path/to/file_or_directory.py --output findings.sarif
+./target/release/taintscope --version
+```
+
+Run from the repository root (or set `TAINTSCOPE_RULES_DIR` to point elsewhere) — the detection
+rules in `rules/python/` are loaded relative to the current working directory in this phase. See
+[`specs/001-single-function-taint/quickstart.md`](./specs/001-single-function-taint/quickstart.md)
+for a full validation walkthrough (including running against the `bsommers/synth` corpus), and
+[`specs/001-single-function-taint/contracts/cli-interface.md`](./specs/001-single-function-taint/contracts/cli-interface.md)
+for the exact CLI/SARIF contract.
+
+```bash
+cargo test          # 48 tests: unit (ir::cfg), integration, and contract
+cargo clippy --all-targets -- -D warnings
+cargo fmt --check
+```
 
 ## Next steps
 
-This repo is scaffolded with the same Spec Kit tooling `synth` uses
-(`.claude/skills/speckit-*`, `.specify/`), ready to turn `BETTER_SCANNER.md` into a real spec:
+Spec Kit tooling for the next roadmap phases (`.claude/skills/speckit-*`, `.specify/`):
 
 ```text
-/speckit-constitution   → establish this project's own governing principles
-/speckit-specify        → turn BETTER_SCANNER.md's ideas into a formal spec.md
-/speckit-plan            → research.md, data-model.md, contracts/, quickstart.md
-/speckit-tasks            → tasks.md
-/speckit-implement        → the actual scanner code
+/speckit-specify   → spec a new feature (e.g. Phase 2's intra-file interprocedural analysis)
+/speckit-plan      → research.md, data-model.md, contracts/, quickstart.md
+/speckit-tasks     → tasks.md
+/speckit-implement → the code
 ```
 
 ## Relationship to synth

@@ -1,0 +1,27 @@
+# CWE-020: Improper Input Validation (research.md #2).
+#
+# Sink shape in bsommers/synth's Python corpus: `[<literal>] * <count>` — a list-repetition
+# expression whose count operand is an untrusted parameter with no bounds check
+# (corpus/python/cwe-020-improper-input-validation/vuln_variant_1.py:3,
+# .../vuln_variant_2.py:6). The negative sample guards with an inline
+# `if requested_size < 0 or requested_size > MAX_BUFFER_SIZE: raise` — a validating guard
+# clause, not a call to a dedicated sanitizer function, so this rule file declares no
+# `sanitizer` entry; the engine's generic guard-clause taint-clearing
+# (`engine::propagate`'s module doc) handles it structurally.
+
+- cwe_id: CWE-020
+  kind: source
+  pattern:
+    parameter: any
+  description: >
+    Any function parameter is treated as untrusted input for intraprocedural analysis
+    (BETTER_SCANNER.md #5.3): a per-function scanner without caller context cannot verify a
+    parameter's provenance, so it must conservatively assume it may be attacker-controlled.
+
+- cwe_id: CWE-020
+  kind: sink
+  pattern:
+    list_repetition: true
+  description: >
+    A list is repeated (`[x] * n`) using an unvalidated count derived from untrusted input,
+    which can allocate an excessive amount of memory (CWE-020: Improper Input Validation).

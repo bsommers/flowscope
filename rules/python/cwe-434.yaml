@@ -1,0 +1,32 @@
+# CWE-434: Unrestricted Upload of File with Dangerous Type (research.md #2).
+#
+# Sink shape: `open(<path>, "wb")` where the path is built from untrusted input
+# (corpus/python/cwe-434-unrestricted-file-upload/vuln_variant_1.py:3) — the same `open` sink
+# pattern as CWE-022, since both are "a tainted path reaches a file operation"; a fixture
+# matching both is expected to produce both findings, not a bug (see tests/integration/cwe_434.rs).
+#
+# Known, disclosed limitation: the negative sample only validates the *filename* parameter's
+# extension (`if not filename.lower().endswith(ALLOWED_EXTENSIONS): raise`); the *directory*
+# parameter (`upload_dir`) is never checked at all and flows to `open` unmodified. This engine
+# soundly (if conservatively) still flags that sample: per constitution Principle IV, detection
+# logic is not tuned to make a specific corpus sample pass, and a per-function analyzer with no
+# caller context cannot know `upload_dir` is meant to be a trusted, pre-configured value rather
+# than attacker-influenced. See `engine::propagate`'s module doc.
+
+- cwe_id: CWE-434
+  kind: source
+  pattern:
+    parameter: any
+  description: >
+    Any function parameter is treated as untrusted input for intraprocedural analysis
+    (BETTER_SCANNER.md #5.3): a per-function scanner without caller context cannot verify a
+    parameter's provenance, so it must conservatively assume it may be attacker-controlled.
+
+- cwe_id: CWE-434
+  kind: sink
+  pattern:
+    call: open
+  description: >
+    A file is written using a path and/or filename derived from untrusted input with no
+    verified file-type restriction, allowing Unrestricted Upload of File with Dangerous Type
+    (CWE-434).

@@ -1,0 +1,31 @@
+# CWE-022: Path Traversal (research.md #2).
+#
+# Sink shape: a call to `open` whose path argument is built from untrusted input
+# (corpus/python/cwe-022-path-traversal/vuln_variant_1.py:3). The negative sample validates by
+# canonicalizing with `os.path.realpath`/`os.path.join` and then checking
+# `full.startswith(base + os.sep)` before raising — an inline guard clause over the *derived*
+# variable `full`, not a call to a dedicated sanitizer, so no `sanitizer` entry is declared
+# here; `os.path.realpath`/`os.path.join` are treated as ordinary taint-preserving calls (the
+# engine's default for any call that doesn't match a sink/sanitizer rule), and the guard
+# clause's generic taint-clearing (`engine::propagate`'s module doc) does the rest.
+#
+# Shares its `open` sink pattern with CWE-434 (both are "a tainted path reaches a file
+# operation"); a fixture matching one commonly matches both — verified, expected, not a bug.
+
+- cwe_id: CWE-022
+  kind: source
+  pattern:
+    parameter: any
+  description: >
+    Any function parameter is treated as untrusted input for intraprocedural analysis
+    (BETTER_SCANNER.md #5.3): a per-function scanner without caller context cannot verify a
+    parameter's provenance, so it must conservatively assume it may be attacker-controlled.
+
+- cwe_id: CWE-022
+  kind: sink
+  pattern:
+    call: open
+  description: >
+    A file is opened using a path built from untrusted input with no canonicalization/
+    containment check, allowing access outside the intended directory (CWE-022: Path
+    Traversal).

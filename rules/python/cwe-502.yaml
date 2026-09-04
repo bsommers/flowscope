@@ -1,0 +1,24 @@
+# CWE-502: Deserialization of Untrusted Data (research.md #2).
+#
+# Sink shape: `pickle.loads(<bytes>)` on untrusted input
+# (corpus/python/cwe-502-deserialization-of-untrusted-data/vuln_variant_1.py:4). The negative
+# sample uses `json.loads` instead — a different, safe deserializer, not `pickle.loads` with
+# added validation — so it's excluded simply by never matching the sink pattern, with no
+# sanitizer entry needed.
+
+- cwe_id: CWE-502
+  kind: source
+  pattern:
+    parameter: any
+  description: >
+    Any function parameter is treated as untrusted input for intraprocedural analysis
+    (BETTER_SCANNER.md #5.3): a per-function scanner without caller context cannot verify a
+    parameter's provenance, so it must conservatively assume it may be attacker-controlled.
+
+- cwe_id: CWE-502
+  kind: sink
+  pattern:
+    call: pickle.loads
+  description: >
+    pickle.loads can execute arbitrary code while deserializing; calling it on untrusted bytes
+    is Deserialization of Untrusted Data (CWE-502).

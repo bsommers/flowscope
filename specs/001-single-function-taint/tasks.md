@@ -42,14 +42,14 @@ repository root.
 
 **Purpose**: Project initialization — no detection logic yet.
 
-- [ ] T001 Create the Cargo project and module skeleton: `Cargo.toml` (package `taintscope`,
+- [X] T001 Create the Cargo project and module skeleton: `Cargo.toml` (package `taintscope`,
       pinned dependencies `tree-sitter`, `tree-sitter-python`, `petgraph`, `serde`,
       `serde_json`, `clap` — research.md §4-6), plus empty module files
       `src/main.rs`, `src/ir/mod.rs`, `src/rules/mod.rs`, `src/engine/mod.rs`,
       `src/sarif/mod.rs`, `src/cli/mod.rs`, and directories `tests/contract/`,
       `tests/integration/`, `tests/unit/`, `rules/python/`.
-- [ ] T002 [P] Add `rustfmt.toml` and `clippy.toml` lint configuration at repo root.
-- [ ] T003 [P] Clone `bsommers/synth` at a pinned commit into a gitignored fixtures location
+- [X] T002 [P] Add `rustfmt.toml` and `clippy.toml` lint configuration at repo root.
+- [X] T003 [P] Clone `bsommers/synth` at a pinned commit into a gitignored fixtures location
       and record the pinned commit SHA in `tests/fixtures/SYNTH_COMMIT` (Technology & Tooling
       Constraints: consumed read-only, never vendored).
 
@@ -65,42 +65,42 @@ Nothing here is CWE-specific — Phase 3-5 add *content* on top of this *mechani
 
 **⚠️ CRITICAL**: No user story task may start until this phase's checkpoint is reached.
 
-- [ ] T004 Define the shared IR node/edge types (AST + CFG + DFG shape, constitution Principle I)
+- [X] T004 Define the shared IR node/edge types (AST + CFG + DFG shape, constitution Principle I)
       in `src/ir/mod.rs`.
-- [ ] T005 Implement the `tree-sitter` + `tree-sitter-python` adapter that parses Python source
+- [X] T005 Implement the `tree-sitter` + `tree-sitter-python` adapter that parses Python source
       into the IR types from T004, in `src/ir/parser.rs` (depends on T004).
-- [ ] T006 Implement control-flow graph construction over the parsed IR in `src/ir/cfg.rs`
+- [X] T006 Implement control-flow graph construction over the parsed IR in `src/ir/cfg.rs`
       (depends on T005).
-- [ ] T007 Implement data-flow edges (assignment/parameter/call-argument flow) over the CFG in
+- [X] T007 Implement data-flow edges (assignment/parameter/call-argument flow) over the CFG in
       `src/ir/dfg.rs`, completing the CPG-style IR (depends on T006).
-- [ ] T008 [P] Define the `DetectionRule` struct and its `Kind` enum (`Source` / `Propagator` /
+- [X] T008 [P] Define the `DetectionRule` struct and its `Kind` enum (`Source` / `Propagator` /
       `Sanitizer` / `Sink`, data-model.md's closed set) in `src/rules/model.rs`.
-- [ ] T009 [P] Define the `Finding`, `ScanRun`, and `ScanError` structs (data-model.md) in
+- [X] T009 [P] Define the `Finding`, `ScanRun`, and `ScanError` structs (data-model.md) in
       `src/engine/model.rs`.
-- [ ] T010 Implement the rule-set loader over every YAML file in `rules/python/`, enforcing
+- [X] T010 Implement the rule-set loader over every YAML file in `rules/python/`, enforcing
       `contracts/detection-rule-schema.md`'s three load-time validations (unknown `cwe_id`
       rejected, unknown `kind` rejected, every in-scope CWE has ≥1 `source` and ≥1 `sink` rule),
       in `src/rules/loader.rs` (depends on T008).
-- [ ] T011 Implement the generic intraprocedural taint-propagation engine — deterministic
+- [X] T011 Implement the generic intraprocedural taint-propagation engine — deterministic
       source→...→sink reachability walk over the IR, sanitizer interruption, one `Finding` per
       distinct unsanitized path (FR-001–FR-003, FR-007, FR-010) — in `src/engine/propagate.rs`
       (depends on T007, T009, T010).
-- [ ] T012 [P] Define the minimal SARIF v2.1.0 typed model (`tool.driver.name`/`version`,
+- [X] T012 [P] Define the minimal SARIF v2.1.0 typed model (`tool.driver.name`/`version`,
       `results[].ruleId`/`message`/single `location`) in `src/sarif/model.rs` (depends on T009
       only — independent of the engine internals, so parallel with T010/T011).
-- [ ] T013 Implement the SARIF serializer (`ScanRun` → JSON via `serde_json`) in
+- [X] T013 Implement the SARIF serializer (`ScanRun` → JSON via `serde_json`) in
       `src/sarif/serialize.rs` (depends on T012).
-- [ ] T014 [P] Implement CLI argument parsing (`scan <PATH>...`, `--output`, `--format`,
+- [X] T014 [P] Implement CLI argument parsing (`scan <PATH>...`, `--output`, `--format`,
       `--version`, `--help`, exit codes 0/1/2 per `contracts/cli-interface.md`) in
       `src/cli/args.rs` using `clap` (depends on T001 only — independent of the IR/engine track).
-- [ ] T015 Wire the CLI entrypoint: walk requested paths, parse each file with per-file
+- [X] T015 Wire the CLI entrypoint: walk requested paths, parse each file with per-file
       error isolation (FR-008), run the loaded rules through the engine, serialize to SARIF,
       write to stdout or `--output`, in `src/cli/main.rs` (depends on T005, T010, T011, T013,
       T014).
-- [ ] T016 [P] Foundational test: partial-failure isolation — one unparseable file plus one
+- [X] T016 [P] Foundational test: partial-failure isolation — one unparseable file plus one
       well-formed file in the same invocation exits `0` and still reports the well-formed file's
       result (FR-008, SC-005), in `tests/integration/partial_failure.rs` (depends on T015).
-- [ ] T017 [P] Foundational test: basic determinism — two runs over one small fixture file
+- [X] T017 [P] Foundational test: basic determinism — two runs over one small fixture file
       produce byte-identical stdout (FR-007), in `tests/integration/determinism_basic.rs`
       (depends on T015).
 
@@ -128,43 +128,43 @@ files, not just the CWE definition — research.md §2's sink-shape table is exp
 derived from CWE definitions and corpus slugs, not from reading every sample byte-for-byte, so
 adjust the pattern if a real sample's shape differs from that table.
 
-- [ ] T018 [P] [US1] Author CWE-020 (improper-input-validation) source/sanitizer/sink rules in
+- [X] T018 [P] [US1] Author CWE-020 (improper-input-validation) source/sanitizer/sink rules in
       `rules/python/cwe-020.yaml` (research.md §2).
-- [ ] T019 [P] [US1] Author CWE-022 (path-traversal) rules in `rules/python/cwe-022.yaml`.
-- [ ] T020 [P] [US1] Author CWE-078 (os-command-injection) rules in `rules/python/cwe-078.yaml`
+- [X] T019 [P] [US1] Author CWE-022 (path-traversal) rules in `rules/python/cwe-022.yaml`.
+- [X] T020 [P] [US1] Author CWE-078 (os-command-injection) rules in `rules/python/cwe-078.yaml`
       (the worked example in BETTER_SCANNER.md §5.2).
-- [ ] T021 [P] [US1] Author CWE-079 (cross-site-scripting) rules in `rules/python/cwe-079.yaml`.
-- [ ] T022 [P] [US1] Author CWE-089 (sql-injection) rules in `rules/python/cwe-089.yaml`.
-- [ ] T023 [P] [US1] Author CWE-094 (code-injection) rules in `rules/python/cwe-094.yaml`.
-- [ ] T024 [P] [US1] Author CWE-434 (unrestricted-file-upload) rules in
+- [X] T021 [P] [US1] Author CWE-079 (cross-site-scripting) rules in `rules/python/cwe-079.yaml`.
+- [X] T022 [P] [US1] Author CWE-089 (sql-injection) rules in `rules/python/cwe-089.yaml`.
+- [X] T023 [P] [US1] Author CWE-094 (code-injection) rules in `rules/python/cwe-094.yaml`.
+- [X] T024 [P] [US1] Author CWE-434 (unrestricted-file-upload) rules in
       `rules/python/cwe-434.yaml`.
-- [ ] T025 [P] [US1] Author CWE-502 (deserialization-of-untrusted-data) rules in
+- [X] T025 [P] [US1] Author CWE-502 (deserialization-of-untrusted-data) rules in
       `rules/python/cwe-502.yaml`.
-- [ ] T026 [P] [US1] Author CWE-918 (ssrf) rules in `rules/python/cwe-918.yaml`.
+- [X] T026 [P] [US1] Author CWE-918 (ssrf) rules in `rules/python/cwe-918.yaml`.
 
 Each integration test below depends only on its own rule file (T018-T026, matched 1:1) plus the
 Foundational engine — independent of every other test in this list, so all 9 are parallel-safe.
 
-- [ ] T027 [P] [US1] Integration test for CWE-020 — vulnerable sample flagged, safe sample not
+- [X] T027 [P] [US1] Integration test for CWE-020 — vulnerable sample flagged, safe sample not
       flagged, no-data-flow-connection control not flagged (Acceptance Scenarios 1-3) — in
       `tests/integration/cwe_020.rs` (depends on T018).
-- [ ] T028 [P] [US1] Integration test for CWE-022 in `tests/integration/cwe_022.rs` (depends on
+- [X] T028 [P] [US1] Integration test for CWE-022 in `tests/integration/cwe_022.rs` (depends on
       T019).
-- [ ] T029 [P] [US1] Integration test for CWE-078 in `tests/integration/cwe_078.rs` (depends on
+- [X] T029 [P] [US1] Integration test for CWE-078 in `tests/integration/cwe_078.rs` (depends on
       T020).
-- [ ] T030 [P] [US1] Integration test for CWE-079 in `tests/integration/cwe_079.rs` (depends on
+- [X] T030 [P] [US1] Integration test for CWE-079 in `tests/integration/cwe_079.rs` (depends on
       T021).
-- [ ] T031 [P] [US1] Integration test for CWE-089 in `tests/integration/cwe_089.rs` (depends on
+- [X] T031 [P] [US1] Integration test for CWE-089 in `tests/integration/cwe_089.rs` (depends on
       T022).
-- [ ] T032 [P] [US1] Integration test for CWE-094 in `tests/integration/cwe_094.rs` (depends on
+- [X] T032 [P] [US1] Integration test for CWE-094 in `tests/integration/cwe_094.rs` (depends on
       T023).
-- [ ] T033 [P] [US1] Integration test for CWE-434 in `tests/integration/cwe_434.rs` (depends on
+- [X] T033 [P] [US1] Integration test for CWE-434 in `tests/integration/cwe_434.rs` (depends on
       T024).
-- [ ] T034 [P] [US1] Integration test for CWE-502 in `tests/integration/cwe_502.rs` (depends on
+- [X] T034 [P] [US1] Integration test for CWE-502 in `tests/integration/cwe_502.rs` (depends on
       T025).
-- [ ] T035 [P] [US1] Integration test for CWE-918 in `tests/integration/cwe_918.rs` (depends on
+- [X] T035 [P] [US1] Integration test for CWE-918 in `tests/integration/cwe_918.rs` (depends on
       T026).
-- [ ] T036 [US1] Edge-case tests using the CWE-078 fixture as the representative case: re-taint
+- [X] T036 [US1] Edge-case tests using the CWE-078 fixture as the representative case: re-taint
       after sanitization still flags, one tainted value reaching two sinks produces two findings,
       and a branch that's sanitized on every path but one still flags on the reachable path
       (spec.md Edge Cases) — in `tests/integration/us1_edge_cases.rs` (depends on T020).
@@ -187,25 +187,25 @@ validates against the SARIF v2.1.0 schema and its result's `ruleId` is a bare `C
 
 ### Implementation for User Story 2
 
-- [ ] T037 [US2] Populate `tool.driver.rules[]` dynamically from whatever `DetectionRule`s the
+- [X] T037 [US2] Populate `tool.driver.rules[]` dynamically from whatever `DetectionRule`s the
       loader (T010) returns at run time (`id`, `name`, `shortDescription` sourced from each
       loaded rule's `cwe_id`/`description` — never a fixed, hardcoded list of 9) in
       `src/sarif/serialize.rs` (depends only on Foundational T010 and T013 — genuinely
       independent of US1's rule-authoring progress, since it reflects whatever is loaded rather
       than assuming all 9 files already exist).
-- [ ] T038 [P] [US2] Contract test: validate a sample SARIF document against the SARIF v2.1.0
+- [X] T038 [P] [US2] Contract test: validate a sample SARIF document against the SARIF v2.1.0
       JSON schema in `tests/contract/sarif_schema.rs` (depends on T037).
-- [ ] T039 [P] [US2] Contract test: assert `results[].ruleId` is always a bare `CWE-###` string,
+- [X] T039 [P] [US2] Contract test: assert `results[].ruleId` is always a bare `CWE-###` string,
       never an internal code, in `tests/contract/ruleid_is_cwe.rs` (depends on T037).
-- [ ] T040 [P] [US2] Implement `--version`, printing the semver from `Cargo.toml`
+- [X] T040 [P] [US2] Implement `--version`, printing the semver from `Cargo.toml`
       (research.md §7), in `src/cli/args.rs` (depends on Foundational T014 only — independent
       file from T037-T039, safe to run in parallel with them).
-- [ ] T041 [P] [US2] Contract test for `--version` output shape in
+- [X] T041 [P] [US2] Contract test for `--version` output shape in
       `tests/contract/version_flag.rs` (depends on T040).
-- [ ] T042 [US2] Extend the SARIF serializer to emit `toolExecutionNotifications[]` for each
+- [X] T042 [US2] Extend the SARIF serializer to emit `toolExecutionNotifications[]` for each
       per-file `ScanError` (FR-008's SARIF-level representation) in `src/sarif/serialize.rs`
       (depends on T037 — same file, sequential with it).
-- [ ] T043 [P] [US2] Contract test validating the partial-failure SARIF notification shape in
+- [X] T043 [P] [US2] Contract test validating the partial-failure SARIF notification shape in
       `tests/contract/partial_failure_sarif.rs` (depends on T042).
 
 **Checkpoint**: User Stories 1 and 2 both work independently; output is SARIF-schema-valid and
@@ -227,16 +227,16 @@ parallel with Phase 3/4 by a different agent, since it depends only on the Found
 
 ### Implementation for User Story 3
 
-- [ ] T044 [US3] Extend the taint-propagation engine to record the ordered list of every node
+- [X] T044 [US3] Extend the taint-propagation engine to record the ordered list of every node
       visited (source, each propagator hop, the sink) per `Finding`, in
       `src/engine/propagate.rs` (depends on Foundational T011).
-- [ ] T045 [US3] Extend the SARIF model and serializer to emit
+- [X] T045 [US3] Extend the SARIF model and serializer to emit
       `codeFlows[0].threadFlows[0].locations[]` from that recorded path in `src/sarif/model.rs`
       and `src/sarif/serialize.rs` (depends on T044 and Foundational T012/T013).
-- [ ] T046 [P] [US3] Integration test: for a CWE-078 finding with an intermediate assignment,
+- [X] T046 [P] [US3] Integration test: for a CWE-078 finding with an intermediate assignment,
       `codeFlows` has ≥2 ordered locations including the intermediate step, in
       `tests/integration/us3_code_flow_path.rs` (depends on T045).
-- [ ] T047 [P] [US3] Contract test validating the `codeFlows` JSON shape against the worked
+- [X] T047 [P] [US3] Contract test validating the `codeFlows` JSON shape against the worked
       example in `contracts/cli-interface.md`, in `tests/contract/codeflows_shape.rs` (depends
       on T045).
 
@@ -248,21 +248,21 @@ parallel with Phase 3/4 by a different agent, since it depends only on the Found
 
 **Purpose**: Whole-pipeline validation spanning every story; safe to run once Phase 3-5 land.
 
-- [ ] T048 [P] Full-corpus determinism test: two runs over `bsommers/synth`'s entire Python
+- [X] T048 [P] Full-corpus determinism test: two runs over `bsommers/synth`'s entire Python
       corpus produce byte-identical SHA256 output (quickstart.md), in
       `tests/integration/determinism_full.rs`.
-- [ ] T049 [P] Phase-0 sanity-floor smoke test: scan the synth Python corpus and confirm recall
+- [X] T049 [P] Phase-0 sanity-floor smoke test: scan the synth Python corpus and confirm recall
       on the 9 in-scope CWEs meets or exceeds the published Semgrep/Bandit/gosec baseline via
       synth's `tools/evaluate_scanner.py` (research.md §8), in `tests/integration/phase0_smoke.rs`.
-- [ ] T050 [P] `cargo clippy -- -D warnings` and `cargo fmt --check` clean across `src/` and
+- [X] T050 [P] `cargo clippy -- -D warnings` and `cargo fmt --check` clean across `src/` and
       `tests/`.
-- [ ] T051 Execute every command in `quickstart.md` end-to-end and fix any discrepancy found.
-- [ ] T052 [P] Update `README.md` with build/run instructions, linking to `quickstart.md`.
-- [ ] T053 [P] Benchmark wall-clock time and peak memory across increasing input sizes (one
+- [X] T051 Execute every command in `quickstart.md` end-to-end and fix any discrepancy found.
+- [X] T052 [P] Update `README.md` with build/run instructions, linking to `quickstart.md`.
+- [X] T053 [P] Benchmark wall-clock time and peak memory across increasing input sizes (one
       file, 50 files, the full synth Python corpus) and record the results in `PERFORMANCE.md`,
       satisfying constitution Development Workflow & Quality Gates' requirement that
       wall-clock/memory scaling be tracked per phase, not assumed.
-- [ ] T054 [P] Integration test: scanning a directory containing multiple fixture files (at
+- [X] T054 [P] Integration test: scanning a directory containing multiple fixture files (at
       least two CWEs' vulnerable/negative samples, plus one deliberately-broken file) in a
       single invocation produces one consolidated SARIF document covering every parseable file
       (FR-009, SC-005's untested directory/multi-file case), in

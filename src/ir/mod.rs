@@ -1,0 +1,153 @@
+//! Shared semantic IR (constitution Principle I): a per-file structure combining parsed
+//! functions, their statement/expression shape, and (via `cfg`/`dfg`) the control- and
+//! data-flow edges the taint engine walks. Phase 1 only needs the subset of Python's grammar
+//! that appears in the corpus this feature targets (research.md #2) — assignments, calls,
+//! attribute access, binary `+`, f-strings, `if`/`raise`/`return`, and `with`. Anything else
+//! parses to `Stmt::Other`/`Expr::Other` rather than failing the whole file.
+//!
+//! Several fields below (most `line`s, `Stmt::If.cond`'s full expression,
+//! `CallTarget::MethodOnExpr.attr`, the literal text inside `FStringPart::Literal`) aren't read
+//! by Phase 1's specific engine pass (`engine::propagate`) — it only needs `cond_identifiers`
+//! for guard-clause handling, not `cond` itself, for example. They're kept because this is
+//! meant to be one shared IR later phases build on (Principle I), not redesigned per phase, and
+//! every one of them reflects something the parser genuinely observed, not speculative
+//! plumbing.
+#![allow(dead_code)]
+
+pub mod cfg;
+pub mod dfg;
+pub mod parser;
+
+use std::path::PathBuf;
+
+/// One parsed source file, with every top-level (and, for now, only top-level) function.
+#[derive(Debug, Clone)]
+pub struct SourceFile {
+    pub path: PathBuf,
+    pub functions: Vec<FunctionIr>,
+}
+
+#[derive(Debug, Clone)]
+pub struct FunctionIr {
+    pub name: String,
+    pub parameters: Vec<String>,
+    pub body: Vec<Stmt>,
+    pub start_line: usize,
+}
+
+#[derive(Debug, Clone)]
+#[allow(clippy::enum_variant_names)] // `ExprStmt` (expression statement) is the standard AST term.
+pub enum Stmt {
+    Assign {
+        target: String,
+        value: Expr,
+        line: usize,
+    },
+    ExprStmt {
+        expr: Expr,
+        line: usize,
+    },
+    Return {
+        value: Option<Expr>,
+        line: usize,
+    },
+    /// `raise ...` — Phase 1 only needs to know a statement unconditionally exits the
+    /// function, not the exception's shape.
+    Raise {
+        line: usize,
+    },
+    If {
+        cond: Expr,
+        /// Every identifier referenced anywhere in `cond`, collected at parse time (see
+        /// `parser::collect_identifiers`). This is what the engine's guard-clause
+        /// taint-clearing (`engine::propagate`) checks — not `cond` itself, since Phase 1
+        /// doesn't evaluate conditions, only recognizes "an early exit gated on this
+        /// variable" as a validating guard (BETTER_SCANNER.md #5.2 / #1.2).
+        cond_identifiers: Vec<String>,
+        then_branch: Vec<Stmt>,
+        else_branch: Vec<Stmt>,
+        line: usize,
+    },
+    /// `with <expr> as <name>: <body>` — modeled as a binding (like `Assign`) followed by a
+    /// nested block, since that's exactly how the corpus uses it (`with open(path) as f:`).
+    With {
+        context_expr: Expr,
+        target: Option<String>,
+        body: Vec<Stmt>,
+        line: usize,
+    },
+    /// Any statement kind Phase 1 doesn't need to model precisely (e.g. a bare `import`).
+    /// Never taint-relevant, but must not abort parsing of the rest of the function.
+    Other {
+        line: usize,
+    },
+}
+
+#[derive(Debug, Clone)]
+pub enum Expr {
+    Name {
+        name: String,
+        line: usize,
+    },
+    Call {
+        target: CallTarget,
+        args: Vec<Expr>,
+        line: usize,
+    },
+    /// `left <op> right` — Phase 1 only cares about `+` (string/collection concatenation) and
+    /// `*` (needed for CWE-020's `[0] * requested_size` list-repetition sink shape), but keeps
+    /// the operator generic rather than hardcoding two variants.
+    BinOp {
+        left: Box<Expr>,
+        op: String,
+        right: Box<Expr>,
+        line: usize,
+    },
+    FString {
+        parts: Vec<FStringPart>,
+        line: usize,
+    },
+    /// A plain string/number/bool/None literal with no sub-expressions — never tainted.
+    Literal {
+        line: usize,
+    },
+    /// A `list`/`tuple` literal. Deliberately its own variant, not folded into `Literal`:
+    /// per BETTER_SCANNER.md #5.2, a fixed argument list (`["ping", host]`) must NOT be
+    /// treated as tainted as a whole just because one element is — that's exactly what
+    /// distinguishes `subprocess.run([...], shell=False)` (safe) from
+    /// `subprocess.run(f"...{host}", shell=True)` (vulnerable). See `is_tainted` in
+    /// `engine::propagate`.
+    Collection {
+        elements: Vec<Expr>,
+        line: usize,
+    },
+    /// Anything else (dict/set literals, comprehensions, lambdas, ...). Never tainted; kept
+    /// as its own variant (not folded into `Literal`) so future phases can extend it without
+    /// re-reading "Literal" to mean "definitely no sub-expressions."
+    Other {
+        line: usize,
+    },
+}
+
+#[derive(Debug, Clone)]
+pub enum FStringPart {
+    Literal(String),
+    Interpolation(Expr),
+}
+
+#[derive(Debug, Clone)]
+pub enum CallTarget {
+    /// A bare call, e.g. `eval(x)`, `open(x)`.
+    Name(String),
+    /// A dotted call rooted at an identifier, e.g. `os.system(x)`, `cursor.execute(x)`.
+    /// Flattened to `"os.system"` / `"cursor.execute"` at parse time rather than kept as a
+    /// nested attribute chain, since every sink/sanitizer pattern in `rules/python/*.yaml`
+    /// matches on the flattened dotted name.
+    Dotted(String),
+    /// A method call on an arbitrary expression that isn't a plain identifier chain — e.g.
+    /// `urllib.request.urlopen(url).read()`, where `.read()`'s object is itself a `call`.
+    /// No fixture needs to match a sink/sanitizer against one of these directly, but the
+    /// engine still needs `object` (boxed here) to recurse into so a sink nested inside it
+    /// (`urlopen(url)`) isn't silently skipped.
+    MethodOnExpr { object: Box<Expr>, attr: String },
+}

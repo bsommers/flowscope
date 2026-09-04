@@ -1,0 +1,34 @@
+# CWE-918: Server-Side Request Forgery (research.md #2).
+#
+# Sink shape: `urllib.request.urlopen(<url>)` on an untrusted URL
+# (corpus/python/cwe-918-ssrf/vuln_variant_1.py:3). In `vuln_variant_1.py`'s actual code the
+# call is `urllib.request.urlopen(user_supplied_url).read()` — a method call on the result of
+# the sink call — so the parser's `CallTarget::MethodOnExpr` case (`ir::parser`) matters here to
+# reach the nested `urlopen` call at all.
+#
+# Known, disclosed limitation (same shape as CWE-434's): the negative sample's guard validates
+# a *derived* value — `host = urllib.parse.urlparse(user_supplied_url).hostname` — against an
+# allowlist, then raises if it fails. The engine's guard-clause taint-clearing correctly clears
+# `host`, but the sink is called with `user_supplied_url` itself, which was never in the guard
+# condition and is never cleared. This engine soundly (if conservatively) still flags that
+# sample: per constitution Principle IV, detection logic is not tuned to make one corpus
+# sample's specific validation idiom (validate a derived field, use the original value at the
+# sink) pass. See `engine::propagate`'s module doc.
+
+- cwe_id: CWE-918
+  kind: source
+  pattern:
+    parameter: any
+  description: >
+    Any function parameter is treated as untrusted input for intraprocedural analysis
+    (BETTER_SCANNER.md #5.3): a per-function scanner without caller context cannot verify a
+    parameter's provenance, so it must conservatively assume it may be attacker-controlled.
+
+- cwe_id: CWE-918
+  kind: sink
+  pattern:
+    call: urllib.request.urlopen
+  description: >
+    urllib.request.urlopen fetches whatever URL it's given; fetching a URL built from
+    untrusted input with no host allowlist/validation allows Server-Side Request Forgery
+    (CWE-918).

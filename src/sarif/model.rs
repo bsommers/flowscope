@@ -1,0 +1,117 @@
+//! Minimal typed SARIF v2.1.0 model (research.md #6, `contracts/cli-interface.md`) — only the
+//! subset this feature populates: `tool.driver`, `results[]` with `ruleId`/`message`/
+//! `locations`/`codeFlows`, and `invocations[].toolExecutionNotifications` for per-file scan
+//! errors (FR-008). A typed model (not loosely-typed `serde_json::json!`) gives the same
+//! compile-time exhaustiveness ADR 0002 cites as the reason for choosing Rust at all.
+
+use serde::Serialize;
+
+#[derive(Debug, Serialize)]
+pub struct SarifDocument {
+    #[serde(rename = "$schema")]
+    pub schema: String,
+    pub version: String,
+    pub runs: Vec<Run>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Run {
+    pub tool: Tool,
+    pub results: Vec<SarifResult>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub invocations: Vec<Invocation>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Tool {
+    pub driver: Driver,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Driver {
+    pub name: String,
+    pub version: String,
+    pub rules: Vec<ReportingDescriptor>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct ReportingDescriptor {
+    pub id: String,
+    pub name: String,
+    #[serde(rename = "shortDescription")]
+    pub short_description: Message,
+}
+
+#[derive(Debug, Serialize, Clone)]
+pub struct Message {
+    pub text: String,
+}
+
+#[derive(Debug, Serialize)]
+pub struct SarifResult {
+    #[serde(rename = "ruleId")]
+    pub rule_id: String,
+    pub level: String,
+    pub message: Message,
+    pub locations: Vec<Location>,
+    #[serde(rename = "codeFlows", skip_serializing_if = "Vec::is_empty")]
+    pub code_flows: Vec<CodeFlow>,
+}
+
+#[derive(Debug, Serialize, Clone)]
+pub struct Location {
+    #[serde(rename = "physicalLocation")]
+    pub physical_location: PhysicalLocation,
+}
+
+#[derive(Debug, Serialize, Clone)]
+pub struct PhysicalLocation {
+    #[serde(rename = "artifactLocation")]
+    pub artifact_location: ArtifactLocation,
+    pub region: Region,
+}
+
+#[derive(Debug, Serialize, Clone)]
+pub struct ArtifactLocation {
+    pub uri: String,
+}
+
+#[derive(Debug, Serialize, Clone)]
+pub struct Region {
+    #[serde(rename = "startLine")]
+    pub start_line: usize,
+}
+
+#[derive(Debug, Serialize)]
+pub struct CodeFlow {
+    #[serde(rename = "threadFlows")]
+    pub thread_flows: Vec<ThreadFlow>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct ThreadFlow {
+    pub locations: Vec<ThreadFlowLocation>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct ThreadFlowLocation {
+    pub location: Location,
+    pub message: Message,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Invocation {
+    #[serde(rename = "executionSuccessful")]
+    pub execution_successful: bool,
+    #[serde(
+        rename = "toolExecutionNotifications",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub tool_execution_notifications: Vec<Notification>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Notification {
+    pub message: Message,
+    pub locations: Vec<Location>,
+}

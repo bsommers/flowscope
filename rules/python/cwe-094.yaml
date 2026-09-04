@@ -1,0 +1,23 @@
+# CWE-094: Code Injection (research.md #2).
+#
+# Sink shape: `eval(<string>)` where the evaluated expression is untrusted input
+# (corpus/python/cwe-094-code-injection/vuln_variant_1.py:3). The negative sample never calls
+# `eval` at all (it dispatches on a fixed set of operation names instead), so no sanitizer
+# entry is needed — the sink simply isn't reached.
+
+- cwe_id: CWE-094
+  kind: source
+  pattern:
+    parameter: any
+  description: >
+    Any function parameter is treated as untrusted input for intraprocedural analysis
+    (BETTER_SCANNER.md #5.3): a per-function scanner without caller context cannot verify a
+    parameter's provenance, so it must conservatively assume it may be attacker-controlled.
+
+- cwe_id: CWE-094
+  kind: sink
+  pattern:
+    call: eval
+  description: >
+    eval executes its argument as Python code; untrusted data reaching it unmodified is Code
+    Injection (CWE-094).

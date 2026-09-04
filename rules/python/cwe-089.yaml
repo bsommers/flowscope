@@ -1,0 +1,28 @@
+# CWE-089: SQL Injection (research.md #2).
+#
+# Sink shape: `cursor.execute(<string>)` where the query string itself is built from untrusted
+# input (corpus/python/cwe-089-sql-injection/vuln_variant_1.py:4). The negative sample uses
+# parameterized queries — `cursor.execute("...WHERE id = ?", (user_id,))` — where the untrusted
+# value is passed as a *separate* argument, not concatenated into the query string. This rule
+# needs no dedicated sanitizer entry: checking only `argument_list[0]` (the query string)
+# already discriminates correctly, since a bare string literal with a placeholder is never
+# "tainted" under this engine's model regardless of what taint flows through the *other*
+# positional argument.
+
+- cwe_id: CWE-089
+  kind: source
+  pattern:
+    parameter: any
+  description: >
+    Any function parameter is treated as untrusted input for intraprocedural analysis
+    (BETTER_SCANNER.md #5.3): a per-function scanner without caller context cannot verify a
+    parameter's provenance, so it must conservatively assume it may be attacker-controlled.
+
+- cwe_id: CWE-089
+  kind: sink
+  pattern:
+    call: cursor.execute
+  description: >
+    cursor.execute runs its first argument as a SQL query; building that query string by
+    concatenating or interpolating untrusted input, instead of using a parameterized
+    placeholder, is SQL Injection (CWE-089).
