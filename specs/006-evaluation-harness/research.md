@@ -225,3 +225,34 @@ documented way (`eval/README.md`'s own usage example), and is exactly the kind o
 dependent fragility Principle III's determinism spirit warns against even outside its literal
 scope (the same reasoning `contracts/harness-cli-interface.md`'s Determinism section already
 applies to this component).
+
+## 12. Resolving tasks.md T037: the unpaired-safe-sample target-CWE fallback
+
+**Decision**: DiverseVul/PrimeVul ingestion uses the already-implemented shortcut — every ingested
+sample, vulnerable or safe, must carry its own explicit CWE from the dataset record itself (item
+4's `_extract_cwe`); a safe record with no CWE field is skipped entirely, never checked against
+every covered CWE. `eval/ingest/diversevul.py` and `eval/ingest/primevul.py` return a flat
+`list[tuple[ExtractedSample, str]]` — `(sample, target_cwe)` pairs — the same shape
+`eval/harness.py` normalizes CVEfixes' paired output into internally (`_normalize_samples`), so
+the harness's classification loop is a single, format-agnostic pass over `(sample, cwe)` pairs
+regardless of which ingester produced them.
+
+**Rationale**: `contracts/sample-outcome-classification.md`'s originally-described fallback for an
+unpaired safe sample — "every covered CWE class flowscope covers is checked in turn" — would
+multiply every CWE-less DiverseVul/PrimeVul safe record's presence in a report ninefold (one
+classification per covered CWE) with no dataset-level signal backing any of those extra checks
+beyond the first. Since these two sources are explicitly supplements, not the primary evaluation
+source (item 4, constitution Principle IV), the simpler, already-implemented behavior is the
+right default: report exactly what the dataset actually asserts, nothing inferred on top of it.
+
+**Consequence, disclosed**: a DiverseVul/PrimeVul dataset whose safe (`target: 0`) records
+generally omit a `cwe` field — plausible, since "not vulnerable" doesn't imply "not vulnerable to
+CWE-X specifically" — will contribute few or no safe samples from these two sources, leaning User
+Story 2's safe-code false-positive rate more heavily on whatever CVEfixes pairs are also in the
+same run. This is an accepted, documented limitation of treating these two sources as supplements
+rather than a primary source, not a bug.
+
+**Alternatives considered**: the full "check every covered CWE" fallback from the original
+contract wording — rejected for now per the rationale above; revisit specifically if DiverseVul or
+PrimeVul is ever promoted from a supplemental to a primary evaluation source, at which point the
+ninefold report-volume cost becomes worth paying for the completeness it buys.

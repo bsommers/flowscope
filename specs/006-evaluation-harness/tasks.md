@@ -223,29 +223,25 @@ Task: "Unit test precision/recall/F1 computation in eval/tests/test_metrics.py"
 
 ---
 
-## Deferred Follow-Up (open, not part of any user story's Independent Test)
+## Deferred Follow-Up — Resolved
 
-`eval/ingest/diversevul.py` and `eval/ingest/primevul.py` (T031, T032) are implemented and unit-
-tested standalone, but **not wired into `eval/harness.py`'s `run` command dispatch** — the CLI
-contract already declares `--dataset-format {cvefixes|diversevul|primevul}`, but `harness.py`'s
-`_INGESTERS` dict currently maps `cvefixes` only. CVEfixes' pre/post-fix pairing gives every safe
-sample an unambiguous target CWE for free (research.md #3-4); an unpaired DiverseVul/PrimeVul
-safe sample has no such pairing, and `classify.classify()` requires an explicit `safe_target_cwe`
-for a safe sample — orchestrating that correctly needs a design decision `harness.py`'s current
-paired-tuple outcome loop doesn't make: either restrict these two supplemental ingesters to only
-their CWE-labeled safe records (already how both modules parse today) and pass that CWE straight
-through, or implement contracts/sample-outcome-classification.md's originally-described fallback
-("every covered CWE is checked in turn" for an unpaired safe sample) at real cost — one
-`classify()` call per (sample, covered CWE) pair, multiplying report volume for these two sources.
+`eval/ingest/diversevul.py` and `eval/ingest/primevul.py` (T031, T032) are now wired into
+`eval/harness.py`'s `run` command dispatch, per the design resolved in research.md #12.
 
-- [ ] T037 Decide and document (research.md addendum) which fallback `harness.py` uses for an
+- [X] T037 Decide and document (research.md addendum) which fallback `harness.py` uses for an
   unpaired DiverseVul/PrimeVul safe sample's target CWE — the already-parsed-CWE-only shortcut
   (simpler, already what T031/T032 implement) or the full "check every covered CWE" contract
-  fallback (matches `contracts/sample-outcome-classification.md`'s original wording, costs more)
-- [ ] T038 Extend `eval/harness.py`'s `run` command to dispatch `--dataset-format diversevul` and
+  fallback (matches `contracts/sample-outcome-classification.md`'s original wording, costs more).
+  **Resolved**: the shortcut (research.md #12) — every ingested sample carries its own explicit
+  CWE from the dataset record; a CWE-less record is skipped, never checked against every covered
+  CWE.
+- [X] T038 Extend `eval/harness.py`'s `run` command to dispatch `--dataset-format diversevul` and
   `--dataset-format primevul` through T037's chosen design, add `diversevul`/`primevul` to
   `_INGESTERS`, and add an integration test analogous to `eval/tests/test_run_integration.py`
-  using a small synthetic JSON Lines fixture
+  using a small synthetic JSON Lines fixture. **Done**: `_normalize_samples` in `eval/harness.py`
+  turns any ingester's native output into a uniform `(sample, target_cwe)` list the
+  classification loop consumes format-agnostically; `eval/tests/test_diversevul_run_integration.py`
+  covers both new formats end-to-end.
 
 ## Notes
 

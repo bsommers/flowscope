@@ -8,10 +8,11 @@ versus contracts/sample-outcome-classification.md's fallback for an *unpaired* s
 dataset's row count ninefold in every report with no dataset-level signal backing each of those
 extra checks. Revisit if DiverseVul ever becomes a primary (not supplemental) source.
 
-NOT YET wired into eval/harness.py's `run` dispatch: CVEfixes' pre/post-fix pairing gives every
-safe sample an unambiguous target CWE for free (research.md #3-4); an unpaired safe sample here
-has no such pairing, and orchestrating that correctly needs `eval/harness.py`'s outcome loop to
-carry an explicit per-sample target CWE, not just look up a pair - left as follow-up work.
+Wired into eval/harness.py's `run` dispatch via `_normalize_samples` - see research.md #12 for
+the resolved design (tasks.md T037): every sample here already carries its own explicit CWE (a
+record with none is skipped, never checked against every covered CWE), so `ingest` returns
+`(sample, target_cwe)` pairs directly, the same shape `_normalize_samples` produces from
+CVEfixes' paired output.
 """
 
 from __future__ import annotations
@@ -30,9 +31,10 @@ def _extract_cwe(record: dict) -> str | None:
     return None
 
 
-def ingest(dataset_path: str, covered_cwes: set[str]) -> list[ExtractedSample]:
-    """Returns a flat list of standalone ExtractedSamples (no pairing - research.md #4)."""
-    samples: list[ExtractedSample] = []
+def ingest(dataset_path: str, covered_cwes: set[str]) -> list[tuple[ExtractedSample, str]]:
+    """Returns a flat list of (ExtractedSample, target_cwe) pairs (no pairing between samples
+    themselves - research.md #4, #12)."""
+    samples: list[tuple[ExtractedSample, str]] = []
     with open(dataset_path, encoding="utf-8") as f:
         for i, line in enumerate(f):
             line = line.strip()
@@ -48,24 +50,21 @@ def ingest(dataset_path: str, covered_cwes: set[str]) -> list[ExtractedSample]:
             lines = func.splitlines()
             sample_id = f"diversevul:{i}"
             if record.get("target"):
-                samples.append(
-                    ExtractedSample(
-                        id=sample_id,
-                        kind="vulnerable",
-                        files=(("sample.py", func),),
-                        label=SampleLabel(
-                            cwe=cwe, file="sample.py", start_line=1, end_line=max(len(lines), 1)
-                        ),
-                        source_lines=len(lines),
-                    )
+                sample = ExtractedSample(
+                    id=sample_id,
+                    kind="vulnerable",
+                    files=(("sample.py", func),),
+                    label=SampleLabel(
+                        cwe=cwe, file="sample.py", start_line=1, end_line=max(len(lines), 1)
+                    ),
+                    source_lines=len(lines),
                 )
             else:
-                samples.append(
-                    ExtractedSample(
-                        id=sample_id,
-                        kind="safe",
-                        files=(("sample.py", func),),
-                        source_lines=len(lines),
-                    )
+                sample = ExtractedSample(
+                    id=sample_id,
+                    kind="safe",
+                    files=(("sample.py", func),),
+                    source_lines=len(lines),
                 )
+            samples.append((sample, cwe))
     return samples

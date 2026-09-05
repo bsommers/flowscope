@@ -22,8 +22,8 @@ import materialize
 import metrics
 import report as report_module
 import scaling as scaling_module
-from ingest import cvefixes
-from model import EvaluationReport, HeldOutDataset, SampleOutcome
+from ingest import cvefixes, diversevul, primevul
+from model import EvaluationReport, ExtractedSample, HeldOutDataset, SampleOutcome
 
 _EVAL_DIR = os.path.dirname(os.path.abspath(__file__))
 _FLOWSCOPE_REPO_ROOT = os.path.dirname(_EVAL_DIR)
@@ -31,7 +31,27 @@ _RESULTS_DIR = os.path.join(_EVAL_DIR, "results")
 
 _INGESTERS = {
     "cvefixes": cvefixes.ingest,
+    "diversevul": diversevul.ingest,
+    "primevul": primevul.ingest,
 }
+
+
+def _normalize_samples(
+    dataset_format: str, ingested
+) -> list[tuple[ExtractedSample, str]]:
+    """Normalizes any ingester's native return shape into a flat list of (sample, target_cwe)
+    pairs (research.md #12, tasks.md T037) - the shape the rest of `_run`'s classification loop
+    operates on regardless of which dataset format produced the samples (FR-006, SC-004)."""
+    if dataset_format == "cvefixes":
+        # CVEfixes returns (vulnerable, safe) pairs sharing one CWE (research.md #3-4).
+        flat: list[tuple[ExtractedSample, str]] = []
+        for vulnerable, safe in ingested:
+            cwe = vulnerable.label.cwe
+            flat.append((vulnerable, cwe))
+            flat.append((safe, cwe))
+        return flat
+    # diversevul / primevul already return flat (sample, target_cwe) pairs (research.md #12).
+    return ingested
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -59,10 +79,11 @@ def _run(args: argparse.Namespace) -> int:
         return 1
 
     try:
-        pairs = ingest_fn(args.dataset, covered)
+        ingested = ingest_fn(args.dataset, covered)
     except (OSError, ValueError) as e:
         print(f"error: could not ingest dataset {args.dataset!r}: {e}", file=sys.stderr)
         return 1
+    normalized_samples = _normalize_samples(args.dataset_format, ingested)
 
     started_at = datetime.now(timezone.utc).isoformat()
 
@@ -79,22 +100,18 @@ def _run(args: argparse.Namespace) -> int:
 
     outcomes: list[tuple[str, SampleOutcome]] = []
     with tempfile.TemporaryDirectory(prefix="flowscope-eval-") as scratch_dir:
-        for vulnerable, safe in pairs:
-            cwe = vulnerable.label.cwe
-
-            vuln_dir = materialize.materialize(vulnerable, scratch_dir)
-            vuln_scan = flowscope_runner.scan(args.flowscope_bin, vuln_dir)
-            outcomes.append((cwe, classify.classify(vulnerable, vuln_scan, covered)))
-
-            safe_dir = materialize.materialize(safe, scratch_dir)
-            safe_scan = flowscope_runner.scan(args.flowscope_bin, safe_dir)
-            outcomes.append(
-                (cwe, classify.classify(safe, safe_scan, covered, safe_target_cwe=cwe))
-            )
+        for sample, cwe in normalized_samples:
+            sample_dir = materialize.materialize(sample, scratch_dir)
+            scan_result = flowscope_runner.scan(args.flowscope_bin, sample_dir)
+            if sample.kind == "vulnerable":
+                outcome = classify.classify(sample, scan_result, covered)
+            else:
+                outcome = classify.classify(sample, scan_result, covered, safe_target_cwe=cwe)
+            outcomes.append((cwe, outcome))
 
         finished_at = datetime.now(timezone.utc).isoformat()
 
-        all_samples = [s for pair in pairs for s in pair]
+        all_samples = [sample for sample, _cwe in normalized_samples]
         scaling_measurements = scaling_module.measure_scaling(
             args.flowscope_bin, all_samples, scratch_dir, args.scaling_tolerance, baseline_data
         )

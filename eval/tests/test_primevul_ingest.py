@@ -17,10 +17,12 @@ def test_vulnerable_record_becomes_a_vulnerable_sample(tmp_path):
         path,
         [{"func": "def run(cmd):\n    os.system(cmd)\n", "target": 1, "cwe": ["CWE-078"]}],
     )
-    samples = ingest(path, COVERED)
-    assert len(samples) == 1
-    assert samples[0].kind == "vulnerable"
-    assert samples[0].label.cwe == "CWE-078"
+    pairs = ingest(path, COVERED)
+    assert len(pairs) == 1
+    sample, cwe = pairs[0]
+    assert sample.kind == "vulnerable"
+    assert sample.label.cwe == "CWE-078"
+    assert cwe == "CWE-078"
 
 
 def test_safe_record_becomes_a_safe_sample(tmp_path):
@@ -29,9 +31,11 @@ def test_safe_record_becomes_a_safe_sample(tmp_path):
         path,
         [{"func": "def run(cmd):\n    pass\n", "target": 0, "cwe": ["CWE-078"]}],
     )
-    samples = ingest(path, COVERED)
-    assert len(samples) == 1
-    assert samples[0].kind == "safe"
+    pairs = ingest(path, COVERED)
+    assert len(pairs) == 1
+    sample, cwe = pairs[0]
+    assert sample.kind == "safe"
+    assert cwe == "CWE-078"
 
 
 def test_record_with_uncovered_cwe_is_skipped(tmp_path):
