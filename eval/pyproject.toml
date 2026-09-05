@@ -1,0 +1,5 @@
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+# No third-party dependencies: standard library only (decisions/0004-evaluation-harness-language.md).

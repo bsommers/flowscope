@@ -1,0 +1,72 @@
+{
+  "baseline_report": null,
+  "dataset": {
+    "format": "cvefixes",
+    "version": "synthetic-smoke-slice-1"
+  },
+  "finished_at": "2026-09-05T19:05:57.054826+00:00",
+  "flowscope_build": "flowscope 0.1.0",
+  "metrics": {
+    "by_cwe": {
+      "CWE-078": {
+        "f1": 1.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "safe_code_false_positive_rate": 0.0,
+        "sample_outcome_counts": {
+          "cwe_not_covered": 0,
+          "false_negative": 0,
+          "false_positive": 0,
+          "parse_coverage_gap": 0,
+          "true_negative": 1,
+          "true_positive": 1
+        }
+      },
+      "CWE-089": {
+        "f1": 0.0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "safe_code_false_positive_rate": 0.0,
+        "sample_outcome_counts": {
+          "cwe_not_covered": 0,
+          "false_negative": 1,
+          "false_positive": 0,
+          "parse_coverage_gap": 0,
+          "true_negative": 1,
+          "true_positive": 0
+        }
+      }
+    },
+    "overall": {
+      "f1": 0.6666666666666666,
+      "precision": 1.0,
+      "recall": 0.5,
+      "safe_code_false_positive_rate": 0.0,
+      "sample_outcome_counts": {
+        "cwe_not_covered": 0,
+        "false_negative": 1,
+        "false_positive": 0,
+        "parse_coverage_gap": 0,
+        "true_negative": 2,
+        "true_positive": 1
+      }
+    }
+  },
+  "sample_outcome_counts": {
+    "cwe_not_covered": 0,
+    "false_negative": 1,
+    "false_positive": 0,
+    "parse_coverage_gap": 0,
+    "true_negative": 2,
+    "true_positive": 1
+  },
+  "scaling": [
+    {
+      "peak_memory_bytes": 18882560,
+      "regression": null,
+      "size_bucket": "small",
+      "wall_clock_seconds": 0.0021220230000835727
+    }
+  ],
+  "started_at": "2026-09-05T19:05:57.048469+00:00"
+}

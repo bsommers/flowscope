@@ -1,0 +1,41 @@
+# flowscope Evaluation Harness
+
+Scores a built `flowscope` binary against a held-out, real-world CVE-derived dataset — the primary
+evaluation method constitution Principle IV and `BETTER_SCANNER.md` §6 require. See
+`specs/006-evaluation-harness/` for the full spec, plan, and design contracts.
+
+This is a separate Python component from flowscope's own Rust scanner core (`src/`) — see
+`decisions/0004-evaluation-harness-language.md` for why. It never modifies, and has no code path
+that writes to, flowscope's own detection rules (`rules/python/`) — see `research.md` #10 and
+`eval/tests/test_no_rule_write_path.py`.
+
+## Prerequisites
+
+- A Rust release build of flowscope: `cargo build --release` from the repository root.
+- Python 3, standard library only — no third-party dependencies to install.
+- A local, already-obtained copy of a held-out dataset. **This harness never downloads a dataset
+  itself.** CVEfixes is the preferred primary source (see `specs/006-evaluation-harness/
+  research.md` #2 for why); DiverseVul and PrimeVul are supported supplements. Obtain one, note
+  which version/release you have — that label is required on every run (`--dataset-version`).
+
+## Usage
+
+```bash
+python3 eval/harness.py run \
+  --flowscope-bin target/release/flowscope \
+  --dataset /path/to/cvefixes.db \
+  --dataset-format cvefixes \
+  --dataset-version "cvefixes-2026-slice-1" \
+  --out eval/results/my-report.json
+```
+
+Full CLI contract: `specs/006-evaluation-harness/contracts/harness-cli-interface.md`.
+
+## Running the harness's own tests
+
+```bash
+cd eval && python3 -m pytest
+```
+
+Every test uses a small, synthetic, hand-written fixture — never a real dataset download
+(`specs/006-evaluation-harness/research.md` #10), so the suite runs with no external dependency.
