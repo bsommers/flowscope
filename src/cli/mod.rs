@@ -64,47 +64,17 @@ pub fn run() -> ExitCode {
         ..Default::default()
     };
 
-    let cache_dir = engine::summary::default_cache_dir();
+    // Phase 3 (specs/005-cross-file-interprocedural-taint, research.md #5): pass 1 parses every
+    // requested file first — a file's own summary can't be resolved into by an *earlier* file in
+    // iteration order otherwise, since cross-file composition needs the whole scanned set visible
+    // before any function is analyzed. A file that fails to parse or read is isolated exactly as
+    // Phase 1 always has (FR-008) — it simply can't be resolved into by an import, which falls
+    // through to the naming environment's existing unresolved-import handling.
+    let mut source_files = Vec::new();
     for file in &files {
         match fs::read_to_string(file) {
             Ok(source) => match ir_parser::parse_file(file, &source) {
-                Ok(source_file) => {
-                    // Phase 2 (specs/004-intrafile-function-summaries): compute every same-file
-                    // function's summary once per file, then compose them at call sites instead
-                    // of Phase 1's conservative default — see engine::propagate's module doc.
-                    let function_index: engine::propagate::FunctionIndex = source_file
-                        .functions
-                        .iter()
-                        .map(|f| (f.name.clone(), f))
-                        .collect();
-                    let computation = engine::summary::compute_summaries_with_budget(
-                        &source_file.path,
-                        &source_file,
-                        &rule_set,
-                        &cache_dir,
-                        work_budget(),
-                    );
-                    if std::env::var("FLOWSCOPE_DEBUG_CACHE").is_ok() {
-                        eprintln!(
-                            "debug: {}: {} summaries reused from cache, {} computed fresh",
-                            source_file.path.display(),
-                            computation.reused_from_cache,
-                            computation.computed_fresh
-                        );
-                    }
-                    scan_run.coverage_gaps.extend(computation.coverage_gaps);
-                    for func in &source_file.functions {
-                        scan_run
-                            .findings
-                            .extend(engine::propagate::analyze_function_composed(
-                                &source_file.path,
-                                func,
-                                &rule_set,
-                                Some(&function_index),
-                                Some(&computation.summaries),
-                            ));
-                    }
-                }
+                Ok(source_file) => source_files.push(source_file),
                 Err(e) => {
                     eprintln!(
                         "warning: skipping unparseable file: {} ({})",
@@ -124,6 +94,50 @@ pub fn run() -> ExitCode {
                     reason: e.to_string(),
                 });
             }
+        }
+    }
+
+    // Pass 2: build the naming environment and the whole-scan call graph across every
+    // successfully-parsed file, run one summary-computation pass, then analyze every function in
+    // every file against the shared, multi-file `SummaryTable`.
+    let scan_root = compute_scan_root(&paths);
+    let naming_env = engine::naming::build(&source_files, &scan_root);
+    let cache_dir = engine::summary::default_cache_dir();
+    let computation = engine::summary::compute_summaries_with_budget(
+        &source_files,
+        &naming_env,
+        &rule_set,
+        &cache_dir,
+        work_budget(),
+    );
+    if std::env::var("FLOWSCOPE_DEBUG_CACHE").is_ok() {
+        eprintln!(
+            "debug: {} summaries reused from cache, {} computed fresh",
+            computation.reused_from_cache, computation.computed_fresh
+        );
+    }
+    scan_run.coverage_gaps.extend(computation.coverage_gaps);
+
+    let function_index: engine::propagate::FunctionIndex = source_files
+        .iter()
+        .flat_map(|sf| {
+            sf.functions
+                .iter()
+                .map(move |f| ((sf.path.clone(), f.name.clone()), f))
+        })
+        .collect();
+    for source_file in &source_files {
+        for func in &source_file.functions {
+            scan_run
+                .findings
+                .extend(engine::propagate::analyze_function_composed(
+                    &source_file.path,
+                    func,
+                    &rule_set,
+                    Some(&function_index),
+                    Some(&computation.summaries),
+                    Some(&naming_env),
+                ));
         }
     }
 
@@ -151,6 +165,43 @@ pub fn run() -> ExitCode {
         return ExitCode::from(1);
     }
     ExitCode::from(0)
+}
+
+/// The naming environment's base for resolving an absolute import (`contracts/
+/// naming-environment-resolution.md`'s Inputs section): the common ancestor directory of every
+/// requested path, or that single path's own directory (or itself, if it's already a directory)
+/// when only one was requested.
+fn compute_scan_root(paths: &[PathBuf]) -> PathBuf {
+    let dirs: Vec<PathBuf> = paths
+        .iter()
+        .map(|p| {
+            if p.is_dir() {
+                p.clone()
+            } else {
+                p.parent().map(Path::to_path_buf).unwrap_or_default()
+            }
+        })
+        .collect();
+    let Some(first) = dirs.first() else {
+        return PathBuf::default();
+    };
+    let mut common: Vec<std::ffi::OsString> = first
+        .components()
+        .map(|c| c.as_os_str().to_os_string())
+        .collect();
+    for dir in &dirs[1..] {
+        let comps: Vec<std::ffi::OsString> = dir
+            .components()
+            .map(|c| c.as_os_str().to_os_string())
+            .collect();
+        let shared = common
+            .iter()
+            .zip(&comps)
+            .take_while(|(a, b)| a == b)
+            .count();
+        common.truncate(shared);
+    }
+    common.into_iter().collect()
 }
 
 /// Expands each requested path into a flat list of `.py` files (directories scanned

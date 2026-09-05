@@ -14,7 +14,12 @@ use crate::ir::FunctionIr;
 
 use super::model::{CodeFlowStep, FunctionSummary};
 
-const CACHE_VERSION: u32 = 1;
+/// Bumped from `1` to `2` in Phase 3 (`specs/005-cross-file-interprocedural-taint`,
+/// `contracts/summary-cache-schema-addendum.md`) — `compute_key`'s inputs changed (the function's
+/// own file path is now hashed too), so a v1-shaped entry's key would never match a newly
+/// computed key anyway; bumping the version makes that explicit and lets the loader skip
+/// attempting to parse old-shape entries it can't use.
+const CACHE_VERSION: u32 = 2;
 const DEFAULT_CACHE_DIR: &str = ".flowscope";
 const CACHE_FILE_NAME: &str = "summary-cache.json";
 
@@ -38,13 +43,20 @@ fn cache_file_path(dir: &Path) -> PathBuf {
 /// a raw per-function source-text span, so a structural (`Debug`-formatted AST) hash is used as
 /// a sound proxy: any change big enough to affect analysis changes the parsed shape, and a
 /// comment-only change producing a stale-but-still-correct cache hit is a safe, not unsound,
-/// degradation — plus `cwe_id` and the already-computed cache keys of every same-file function
-/// this one calls (`callee_keys`), so invalidation propagates correctly through callees
-/// (constitution Principle V).
-pub fn compute_key(func: &FunctionIr, cwe_id: &str, callee_keys: &[(String, String)]) -> String {
+/// degradation — plus `cwe_id`, the function's own file path (Phase 3, research.md #4: without
+/// this, two different files' structurally identical functions would collide on the same key),
+/// and the already-computed cache keys of every function this one calls (`callee_keys`), so
+/// invalidation propagates correctly through callees (constitution Principle V).
+pub fn compute_key(
+    func: &FunctionIr,
+    file: &Path,
+    cwe_id: &str,
+    callee_keys: &[(String, String)],
+) -> String {
     let mut hasher = XxHash64::with_seed(0);
     hasher.write(format!("{func:?}").as_bytes());
     hasher.write(cwe_id.as_bytes());
+    hasher.write(file.to_string_lossy().as_bytes());
     let mut sorted = callee_keys.to_vec();
     sorted.sort();
     for (name, key) in sorted {
@@ -63,6 +75,12 @@ struct CacheFile {
 #[derive(Serialize, Deserialize, Clone)]
 struct StoredSummary {
     function_name: String,
+    /// Phase 3 (`specs/005-cross-file-interprocedural-taint`): the file that defines this
+    /// function, relative to the scan root (`contracts/summary-cache-schema-addendum.md`). Not
+    /// itself part of what makes the key unique (the hash already covers that via `compute_key`)
+    /// — carried so a human or tool inspecting the cache file directly doesn't have to reverse
+    /// the opaque hash to know what an entry is for.
+    file: String,
     cwe_id: String,
     param_reaches_sink: HashMap<String, Vec<Vec<StoredStep>>>,
     param_reaches_return: HashMap<String, Vec<StoredStep>>,
@@ -73,6 +91,10 @@ struct StoredStep {
     line: usize,
     message: String,
     function: String,
+    /// Phase 3 (`specs/005-cross-file-interprocedural-taint`): the file this step occurred in,
+    /// relative to the scan root — matches `CodeFlowStep.file`'s Phase 3 extension
+    /// (`contracts/summary-cache-schema-addendum.md`).
+    file: String,
 }
 
 impl From<&CodeFlowStep> for StoredStep {
@@ -81,6 +103,7 @@ impl From<&CodeFlowStep> for StoredStep {
             line: s.line,
             message: s.message.clone(),
             function: s.function.clone(),
+            file: s.file.display().to_string(),
         }
     }
 }
@@ -91,6 +114,7 @@ impl From<&StoredStep> for CodeFlowStep {
             line: s.line,
             message: s.message.clone(),
             function: s.function.clone(),
+            file: PathBuf::from(&s.file),
         }
     }
 }
@@ -115,6 +139,7 @@ pub fn load(cache_dir: &Path) -> HashMap<String, FunctionSummary> {
         .map(|(key, s)| {
             let summary = FunctionSummary {
                 function_name: s.function_name,
+                file: PathBuf::from(&s.file),
                 cwe_id: s.cwe_id,
                 param_sink_paths: s
                     .param_reaches_sink
@@ -145,7 +170,7 @@ pub fn load(cache_dir: &Path) -> HashMap<String, FunctionSummary> {
 /// computed or reused during this scan — entries irrelevant to the current scan's function set
 /// are dropped, per the schema's write behavior. Write failures are non-fatal — logged to
 /// stderr, exactly like Phase 1's existing non-fatal file warnings (ADR 0003).
-pub fn save(cache_dir: &Path, summaries: &HashMap<(String, String), FunctionSummary>) {
+pub fn save(cache_dir: &Path, summaries: &HashMap<(PathBuf, String, String), FunctionSummary>) {
     let stored: HashMap<String, StoredSummary> = summaries
         .values()
         .filter(|s| !s.cache_key.is_empty())
@@ -154,6 +179,7 @@ pub fn save(cache_dir: &Path, summaries: &HashMap<(String, String), FunctionSumm
                 s.cache_key.clone(),
                 StoredSummary {
                     function_name: s.function_name.clone(),
+                    file: s.file.display().to_string(),
                     cwe_id: s.cwe_id.clone(),
                     param_reaches_sink: s
                         .param_sink_paths
@@ -215,8 +241,8 @@ mod tests {
     #[test]
     fn identical_input_yields_identical_key() {
         let f = func("helper");
-        let k1 = compute_key(&f, "CWE-078", &[]);
-        let k2 = compute_key(&f, "CWE-078", &[]);
+        let k1 = compute_key(&f, Path::new("a.py"), "CWE-078", &[]);
+        let k2 = compute_key(&f, Path::new("a.py"), "CWE-078", &[]);
         assert_eq!(k1, k2);
     }
 
@@ -224,17 +250,113 @@ mod tests {
     fn different_cwe_yields_different_key() {
         let f = func("helper");
         assert_ne!(
-            compute_key(&f, "CWE-078", &[]),
-            compute_key(&f, "CWE-089", &[])
+            compute_key(&f, Path::new("a.py"), "CWE-078", &[]),
+            compute_key(&f, Path::new("a.py"), "CWE-089", &[])
         );
     }
 
     #[test]
     fn different_callee_key_changes_the_caller_key() {
         let f = func("caller");
-        let a = compute_key(&f, "CWE-078", &[("helper".to_string(), "aaa".to_string())]);
-        let b = compute_key(&f, "CWE-078", &[("helper".to_string(), "bbb".to_string())]);
+        let a = compute_key(
+            &f,
+            Path::new("a.py"),
+            "CWE-078",
+            &[("helper".to_string(), "aaa".to_string())],
+        );
+        let b = compute_key(
+            &f,
+            Path::new("a.py"),
+            "CWE-078",
+            &[("helper".to_string(), "bbb".to_string())],
+        );
         assert_ne!(a, b);
+    }
+
+    #[test]
+    fn different_file_path_changes_the_key_even_for_a_structurally_identical_function() {
+        // Phase 3 (specs/005-cross-file-interprocedural-taint, research.md #4): two different
+        // files defining a byte-for-byte identical function must not collide on the same cache
+        // key, since the cached entry's stored path templates embed each step's file.
+        let f = func("helper");
+        let a = compute_key(&f, Path::new("pkg_a/utils.py"), "CWE-078", &[]);
+        let b = compute_key(&f, Path::new("pkg_b/utils.py"), "CWE-078", &[]);
+        assert_ne!(a, b);
+    }
+
+    #[test]
+    fn stored_summaries_for_different_files_do_not_cross_contaminate_path_templates() {
+        // Phase 3 (specs/005-cross-file-interprocedural-taint, research.md #4): a full save/load
+        // round trip must keep two different files' structurally identical functions' stored
+        // path templates distinct — reusing one's cached template to answer for the other would
+        // silently mislabel steps even though the underlying facts are correct.
+        let dir = std::env::temp_dir().join("flowscope-cache-test-no-cross-contamination");
+        let _ = fs::remove_dir_all(&dir);
+
+        let step_a = CodeFlowStep {
+            line: 1,
+            message: "sink: a".to_string(),
+            function: "helper".to_string(),
+            file: PathBuf::from("pkg_a/utils.py"),
+        };
+        let step_b = CodeFlowStep {
+            line: 1,
+            message: "sink: b".to_string(),
+            function: "helper".to_string(),
+            file: PathBuf::from("pkg_b/utils.py"),
+        };
+
+        let key_a = compute_key(&func("helper"), Path::new("pkg_a/utils.py"), "CWE-078", &[]);
+        let key_b = compute_key(&func("helper"), Path::new("pkg_b/utils.py"), "CWE-078", &[]);
+        assert_ne!(key_a, key_b);
+
+        let mut summaries: HashMap<(PathBuf, String, String), FunctionSummary> = HashMap::new();
+        summaries.insert(
+            (
+                PathBuf::from("pkg_a/utils.py"),
+                "helper".to_string(),
+                "CWE-078".to_string(),
+            ),
+            FunctionSummary {
+                function_name: "helper".to_string(),
+                file: PathBuf::from("pkg_a/utils.py"),
+                cwe_id: "CWE-078".to_string(),
+                param_sink_paths: HashMap::from([("x".to_string(), vec![vec![step_a]])]),
+                cache_key: key_a.clone(),
+                ..Default::default()
+            },
+        );
+        summaries.insert(
+            (
+                PathBuf::from("pkg_b/utils.py"),
+                "helper".to_string(),
+                "CWE-078".to_string(),
+            ),
+            FunctionSummary {
+                function_name: "helper".to_string(),
+                file: PathBuf::from("pkg_b/utils.py"),
+                cwe_id: "CWE-078".to_string(),
+                param_sink_paths: HashMap::from([("x".to_string(), vec![vec![step_b]])]),
+                cache_key: key_b.clone(),
+                ..Default::default()
+            },
+        );
+
+        save(&dir, &summaries);
+        let loaded = load(&dir);
+
+        let loaded_a = loaded.get(&key_a).expect("key_a entry present");
+        let loaded_b = loaded.get(&key_b).expect("key_b entry present");
+        assert_eq!(
+            loaded_a.param_sink_paths["x"][0][0].file,
+            PathBuf::from("pkg_a/utils.py")
+        );
+        assert_eq!(
+            loaded_b.param_sink_paths["x"][0][0].file,
+            PathBuf::from("pkg_b/utils.py")
+        );
+
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]

@@ -33,7 +33,10 @@ fn fresh_scan_creates_a_cache_file_matching_the_documented_shape() {
 
     let doc: serde_json::Value =
         serde_json::from_str(&fs::read_to_string(&cache_file).unwrap()).expect("valid JSON");
-    assert_eq!(doc["cache_version"], 1);
+    // Phase 3 (specs/005-cross-file-interprocedural-taint, contracts/
+    // summary-cache-schema-addendum.md) bumps cache_version to 2 since compute_key's inputs
+    // changed (the function's own file path is now hashed too).
+    assert_eq!(doc["cache_version"], 2);
     let summaries = doc["summaries"].as_object().expect("summaries object");
     assert!(
         !summaries.is_empty(),
@@ -42,6 +45,7 @@ fn fresh_scan_creates_a_cache_file_matching_the_documented_shape() {
 
     let (_, entry) = summaries.iter().next().unwrap();
     assert!(entry["function_name"].is_string());
+    assert!(entry["file"].is_string());
     assert!(entry["cwe_id"].is_string());
     assert!(entry["param_reaches_sink"].is_object());
     assert!(entry["param_reaches_return"].is_object());

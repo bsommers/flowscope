@@ -25,6 +25,32 @@ use std::path::PathBuf;
 pub struct SourceFile {
     pub path: PathBuf,
     pub functions: Vec<FunctionIr>,
+    /// Phase 3 (`specs/005-cross-file-interprocedural-taint`): every top-level `import`/
+    /// `from ... import ...` statement, consumed by `engine::naming` to build the naming
+    /// environment. Never consulted directly by the taint engine (`data-model.md`).
+    pub imports: Vec<ImportIr>,
+}
+
+/// A parsed `import` or `from ... import ...` statement (Phase 3, research.md #2) — new IR data
+/// this phase introduces; previously entirely unparsed (fell into the unrecognized-top-level-
+/// statement gap). See `data-model.md`'s `ImportIr` for full field semantics.
+#[derive(Debug, Clone)]
+pub struct ImportIr {
+    /// The name usable in this file's own code after the import — the alias if `as` was used,
+    /// otherwise the imported name itself (`from x import y` -> `y`; `import x as y` -> `y`).
+    pub local_name: String,
+    /// The dotted module path components (`from pkg.utils import helper` -> `["pkg", "utils"]`).
+    pub module_path: Vec<String>,
+    /// `0` for an absolute import; `1`/`2`/... for a leading-dot relative import, resolved
+    /// relative to the importing file's own directory (research.md #3), not the scan root.
+    pub relative_level: usize,
+    /// For `from module import name [as alias]`: the real name defined in the target module —
+    /// what the naming environment actually looks up. `None` for a plain
+    /// `import module [as alias]`, which binds the whole module, not one name.
+    pub original_name: Option<String>,
+    /// `true` for `from module import *` — always resolves to "unresolved" (research.md #2).
+    pub is_wildcard: bool,
+    pub line: usize,
 }
 
 #[derive(Debug, Clone)]

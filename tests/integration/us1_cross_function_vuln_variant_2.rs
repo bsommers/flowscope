@@ -91,11 +91,12 @@ fn cwe_079_return_value_sink_does_not_compose_across_a_forwarding_caller() {
     );
 }
 
-/// Extracts the function name from a `"... (in function 'name')"` message, per
-/// `sarif::serialize::finding_to_result`'s embedding convention.
+/// Extracts the function name from a `"... (in function 'name', file 'path')"` message, per
+/// `sarif::serialize::finding_to_result`'s embedding convention (Phase 3,
+/// specs/005-cross-file-interprocedural-taint, appends `, file '...'` after the function name).
 fn function_name(message: &str) -> Option<&str> {
     let start = message.find("(in function '")? + "(in function '".len();
     let rest = &message[start..];
-    let end = rest.find("')")?;
+    let end = rest.find('\'')?;
     Some(&rest[..end])
 }

@@ -108,18 +108,30 @@ fn finding_to_result(finding: &crate::engine::Finding) -> SarifResult {
         .map(|step| ThreadFlowLocation {
             location: Location {
                 physical_location: PhysicalLocation {
-                    artifact_location: ArtifactLocation { uri: uri.clone() },
+                    // Phase 3 (specs/005-cross-file-interprocedural-taint,
+                    // contracts/cli-interface-addendum.md): each step's own `uri` — not
+                    // uniformly the finding's top-level file — since a cross-file path's steps
+                    // can span more than one file. Single-file findings (Phase 1/2) are
+                    // unaffected: every step there already carries the same file.
+                    artifact_location: ArtifactLocation {
+                        uri: step.file.display().to_string(),
+                    },
                     region: Region {
                         start_line: step.line,
                     },
                 },
             },
             message: Message {
-                // Phase 2 (specs/004-intrafile-function-summaries, FR-009): embeds which
-                // function each step occurred in, so a cross-function path's steps are
-                // distinguishable without a new SARIF field (data-model.md's `CodeFlowStep`
-                // extension).
-                text: format!("{} (in function '{}')", step.message, step.function),
+                // Phase 2 (specs/004-intrafile-function-summaries, FR-009) embeds which function
+                // each step occurred in; Phase 3 additionally embeds which file
+                // (contracts/cli-interface-addendum.md), applied uniformly to every step
+                // including single-file findings.
+                text: format!(
+                    "{} (in function '{}', file '{}')",
+                    step.message,
+                    step.function,
+                    step.file.display()
+                ),
             },
         })
         .collect();

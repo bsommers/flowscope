@@ -61,6 +61,10 @@ pub struct ScanRun {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct FunctionSummary {
     pub function_name: String,
+    /// The file that defines this function (Phase 3, `specs/005-cross-file-interprocedural-taint`,
+    /// data-model.md) — also carried implicitly by `SummaryTable`'s key, but kept on the struct
+    /// itself so cache serialization (`engine::cache`) doesn't need the key threaded separately.
+    pub file: PathBuf,
     pub cwe_id: String,
     /// Per parameter: one path per distinct sink it reaches when only that parameter is
     /// tainted (a function may reach more than one sink from the same parameter, e.g. `pkg

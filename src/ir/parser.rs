@@ -11,7 +11,7 @@
 
 use std::path::{Path, PathBuf};
 
-use super::{CallTarget, Expr, FStringPart, FunctionIr, SourceFile, Stmt};
+use super::{CallTarget, Expr, FStringPart, FunctionIr, ImportIr, SourceFile, Stmt};
 
 #[derive(Debug)]
 pub struct ParseError {
@@ -40,27 +40,163 @@ pub fn parse_file(path: &Path, source: &str) -> Result<SourceFile, ParseError> {
 
     let src = source.as_bytes();
     let mut functions = Vec::new();
+    let mut imports = Vec::new();
     let mut cursor = root.walk();
     for child in root.named_children(&mut cursor) {
-        let func_node = match child.kind() {
-            "function_definition" => Some(child),
+        match child.kind() {
+            "function_definition" => functions.push(parse_function(child, src)),
             "decorated_definition" => {
                 let mut c2 = child.walk();
-                child
+                if let Some(f) = child
                     .named_children(&mut c2)
                     .find(|n| n.kind() == "function_definition")
+                {
+                    functions.push(parse_function(f, src));
+                }
             }
-            _ => None,
-        };
-        if let Some(f) = func_node {
-            functions.push(parse_function(f, src));
+            "import_statement" => imports.extend(parse_import_statement(child, src)),
+            "import_from_statement" => imports.extend(parse_import_from_statement(child, src)),
+            _ => {}
         }
     }
 
     Ok(SourceFile {
         path: PathBuf::from(path),
         functions,
+        imports,
     })
+}
+
+/// Names bound by every dotted-name segment as separate components, e.g. `pkg.utils` ->
+/// `["pkg", "utils"]` (Phase 3, research.md #2) — walked structurally (identifier children)
+/// rather than split on the node's raw text, matching this module's existing `flatten_attribute`
+/// convention.
+fn dotted_name_parts(node: tree_sitter::Node, src: &[u8]) -> Vec<String> {
+    let mut c = node.walk();
+    node.named_children(&mut c)
+        .filter(|n| n.kind() == "identifier")
+        .map(|n| text(n, src).to_string())
+        .collect()
+}
+
+/// Parses a top-level `import module [as alias][, module2 [as alias2], ...]` statement into one
+/// `ImportIr` per imported name — each binds the *module itself* (`original_name: None`), per
+/// `contracts/naming-environment-resolution.md` rule 3.
+fn parse_import_statement(node: tree_sitter::Node, src: &[u8]) -> Vec<ImportIr> {
+    let import_line = line(node);
+    let mut out = Vec::new();
+    let mut c = node.walk();
+    for child in node.named_children(&mut c) {
+        match child.kind() {
+            "dotted_name" => {
+                let parts = dotted_name_parts(child, src);
+                if let Some(local) = parts.last().cloned() {
+                    out.push(ImportIr {
+                        local_name: local,
+                        module_path: parts,
+                        relative_level: 0,
+                        original_name: None,
+                        is_wildcard: false,
+                        line: import_line,
+                    });
+                }
+            }
+            "aliased_import" => {
+                if let (Some(name_node), Some(alias_node)) = (
+                    child.child_by_field_name("name"),
+                    child.child_by_field_name("alias"),
+                ) {
+                    out.push(ImportIr {
+                        local_name: text(alias_node, src).to_string(),
+                        module_path: dotted_name_parts(name_node, src),
+                        relative_level: 0,
+                        original_name: None,
+                        is_wildcard: false,
+                        line: import_line,
+                    });
+                }
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+/// Parses a top-level `from module import name [as alias][, ...]` statement, including leading-
+/// dot relative forms and `from module import *`, into one `ImportIr` per imported name
+/// (research.md #2; `contracts/naming-environment-resolution.md`).
+fn parse_import_from_statement(node: tree_sitter::Node, src: &[u8]) -> Vec<ImportIr> {
+    let import_line = line(node);
+    let Some(module_name_node) = node.child_by_field_name("module_name") else {
+        return Vec::new();
+    };
+    let (module_path, relative_level) = match module_name_node.kind() {
+        "relative_import" => {
+            let mut level = 0usize;
+            let mut parts = Vec::new();
+            let mut rc = module_name_node.walk();
+            for rchild in module_name_node.named_children(&mut rc) {
+                match rchild.kind() {
+                    "import_prefix" => {
+                        level = text(rchild, src).chars().filter(|c| *c == '.').count();
+                    }
+                    "dotted_name" => parts = dotted_name_parts(rchild, src),
+                    _ => {}
+                }
+            }
+            (parts, level)
+        }
+        // Absolute: `dotted_name` directly.
+        _ => (dotted_name_parts(module_name_node, src), 0),
+    };
+
+    let mut out = Vec::new();
+    let mut c = node.walk();
+    for child in node.named_children(&mut c) {
+        if child.id() == module_name_node.id() {
+            continue;
+        }
+        match child.kind() {
+            "wildcard_import" => out.push(ImportIr {
+                local_name: String::new(),
+                module_path: module_path.clone(),
+                relative_level,
+                original_name: None,
+                is_wildcard: true,
+                line: import_line,
+            }),
+            "dotted_name" => {
+                if let Some(name) = dotted_name_parts(child, src).into_iter().next() {
+                    out.push(ImportIr {
+                        local_name: name.clone(),
+                        module_path: module_path.clone(),
+                        relative_level,
+                        original_name: Some(name),
+                        is_wildcard: false,
+                        line: import_line,
+                    });
+                }
+            }
+            "aliased_import" => {
+                if let (Some(name_node), Some(alias_node)) = (
+                    child.child_by_field_name("name"),
+                    child.child_by_field_name("alias"),
+                ) && let Some(original) = dotted_name_parts(name_node, src).into_iter().next()
+                {
+                    out.push(ImportIr {
+                        local_name: text(alias_node, src).to_string(),
+                        module_path: module_path.clone(),
+                        relative_level,
+                        original_name: Some(original),
+                        is_wildcard: false,
+                        line: import_line,
+                    });
+                }
+            }
+            _ => {}
+        }
+    }
+    out
 }
 
 fn text<'a>(node: tree_sitter::Node, src: &'a [u8]) -> &'a str {
@@ -362,5 +498,96 @@ fn collect_identifiers(node: tree_sitter::Node, src: &[u8], out: &mut Vec<String
     let mut c = node.walk();
     for child in node.named_children(&mut c) {
         collect_identifiers(child, src, out);
+    }
+}
+
+#[cfg(test)]
+mod import_tests {
+    use super::*;
+
+    fn imports(src: &str) -> Vec<ImportIr> {
+        parse_file(Path::new("t.py"), src).expect("parses").imports
+    }
+
+    #[test]
+    fn absolute_from_import() {
+        let imps = imports("from x import y\n");
+        assert_eq!(imps.len(), 1);
+        assert_eq!(imps[0].local_name, "y");
+        assert_eq!(imps[0].module_path, vec!["x".to_string()]);
+        assert_eq!(imps[0].relative_level, 0);
+        assert_eq!(imps[0].original_name, Some("y".to_string()));
+        assert!(!imps[0].is_wildcard);
+    }
+
+    #[test]
+    fn dotted_module_from_import() {
+        let imps = imports("from pkg.utils import helper\n");
+        assert_eq!(imps.len(), 1);
+        assert_eq!(
+            imps[0].module_path,
+            vec!["pkg".to_string(), "utils".to_string()]
+        );
+        assert_eq!(imps[0].original_name, Some("helper".to_string()));
+    }
+
+    #[test]
+    fn aliased_from_import() {
+        let imps = imports("from x import y as z\n");
+        assert_eq!(imps.len(), 1);
+        assert_eq!(imps[0].local_name, "z");
+        assert_eq!(imps[0].original_name, Some("y".to_string()));
+    }
+
+    #[test]
+    fn module_level_import_with_alias() {
+        let imps = imports("import x as y\n");
+        assert_eq!(imps.len(), 1);
+        assert_eq!(imps[0].local_name, "y");
+        assert_eq!(imps[0].module_path, vec!["x".to_string()]);
+        assert_eq!(imps[0].original_name, None);
+        assert_eq!(imps[0].relative_level, 0);
+    }
+
+    #[test]
+    fn plain_module_level_import() {
+        let imps = imports("import utils\n");
+        assert_eq!(imps.len(), 1);
+        assert_eq!(imps[0].local_name, "utils");
+        assert_eq!(imps[0].module_path, vec!["utils".to_string()]);
+        assert_eq!(imps[0].original_name, None);
+    }
+
+    #[test]
+    fn relative_import_single_dot() {
+        let imps = imports("from . import x\n");
+        assert_eq!(imps.len(), 1);
+        assert_eq!(imps[0].relative_level, 1);
+        assert!(imps[0].module_path.is_empty());
+        assert_eq!(imps[0].original_name, Some("x".to_string()));
+    }
+
+    #[test]
+    fn relative_import_double_dot_with_module() {
+        let imps = imports("from ..pkg import x\n");
+        assert_eq!(imps.len(), 1);
+        assert_eq!(imps[0].relative_level, 2);
+        assert_eq!(imps[0].module_path, vec!["pkg".to_string()]);
+    }
+
+    #[test]
+    fn wildcard_import_is_marked_and_binds_no_name() {
+        let imps = imports("from x import *\n");
+        assert_eq!(imps.len(), 1);
+        assert!(imps[0].is_wildcard);
+        assert_eq!(imps[0].module_path, vec!["x".to_string()]);
+    }
+
+    #[test]
+    fn function_definitions_are_unaffected_by_import_parsing() {
+        let source =
+            parse_file(Path::new("t.py"), "import os\n\ndef f(x):\n    pass\n").expect("parses");
+        assert_eq!(source.functions.len(), 1);
+        assert_eq!(source.imports.len(), 1);
     }
 }

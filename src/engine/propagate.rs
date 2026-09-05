@@ -34,7 +34,7 @@
 //! gap) still falls through to the original, unchanged conservative default.
 
 use std::collections::{BTreeSet, HashMap};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use petgraph::graph::NodeIndex;
 
@@ -43,15 +43,20 @@ use crate::ir::{CallTarget, Expr, FStringPart, FunctionIr, Stmt};
 use crate::rules::{Kind, Pattern, RuleSet, loader::IN_SCOPE_CWES};
 
 use super::model::{CallSite, CodeFlowStep, FunctionSummary};
+use super::naming::{self, NamingEnvironment};
 
 pub use super::model::Finding;
 
-/// Every same-file function's `FunctionSummary`, keyed by (function name, CWE id) — Phase 2's
-/// composition input (research.md #3). `None` throughout Phase 1's original call paths.
-pub type SummaryTable = HashMap<(String, String), FunctionSummary>;
-/// Same-file function name -> its parsed `FunctionIr`, used to resolve a call target and read
-/// the callee's parameter names for composition (research.md #1-2).
-pub type FunctionIndex<'a> = HashMap<String, &'a FunctionIr>;
+/// Every scanned function's `FunctionSummary`, keyed by (defining file, function name, CWE id) —
+/// Phase 2's composition input (research.md #3), re-keyed in Phase 3
+/// (`specs/005-cross-file-interprocedural-taint`, research.md #4) to include the defining file so
+/// two different files' same-named functions never collide. `None` throughout Phase 1's original
+/// call paths.
+pub type SummaryTable = HashMap<(PathBuf, String, String), FunctionSummary>;
+/// (Defining file, function name) -> its parsed `FunctionIr`, used to resolve a call target and
+/// read the callee's parameter names for composition (research.md #1-2; re-keyed in Phase 3,
+/// research.md #4).
+pub type FunctionIndex<'a> = HashMap<(PathBuf, String), &'a FunctionIr>;
 
 /// One sink hit found while walking a function, with the set of that function's *own*
 /// parameters whose taint contributed to it — used by `engine::summary` to build a
@@ -84,32 +89,41 @@ struct TaintValue {
 type Tainted = HashMap<String, TaintValue>;
 
 /// Analyzes `func` as its own standalone entry point (every parameter a source) against every
-/// in-scope CWE. `function_index`/`summaries` both `None` reproduces Phase 1's original
-/// behavior byte-for-byte (FR-008); when supplied (Phase 2), same-file resolved calls are
-/// supplied, same-file resolved calls are composed via the callee's `FunctionSummary`
-/// (research.md #1-2) instead of the conservative default — producing precise cross-function
-/// findings (FR-001/002/003/009).
+/// in-scope CWE. `function_index`/`summaries`/`naming_env` all `None` reproduces Phase 1's
+/// original behavior byte-for-byte (FR-008); when supplied, a call resolves through the naming
+/// environment first (Phase 3, `specs/005-cross-file-interprocedural-taint`, research.md #1-3),
+/// then a same-file lookup by bare name (Phase 2), composed via the callee's `FunctionSummary`
+/// instead of the conservative default — producing precise cross-function/cross-file findings
+/// (FR-001/002/003/009).
 pub fn analyze_function_composed(
     file: &Path,
     func: &FunctionIr,
     rules: &RuleSet,
     function_index: Option<&FunctionIndex>,
     summaries: Option<&SummaryTable>,
+    naming_env: Option<&NamingEnvironment>,
 ) -> Vec<Finding> {
     let mut findings = Vec::new();
     for cwe_id in IN_SCOPE_CWES {
-        let (f, _hits, _return_hits) =
-            analyze_for_cwe(file, func, cwe_id, rules, function_index, summaries);
+        let (f, _hits, _return_hits) = analyze_for_cwe(
+            file,
+            func,
+            cwe_id,
+            rules,
+            function_index,
+            summaries,
+            naming_env,
+        );
         findings.extend(f);
     }
     findings
 }
 
 /// Phase 2 (`engine::summary`): walks `func` once per CWE to collect the raw per-parameter
-/// facts a `FunctionSummary` is built from, composing into already-known same-file callee
-/// summaries exactly like `analyze_function_composed` does — this *is* the same walk, just
-/// consumed differently (facts grouped by contributing parameter, not emitted as `Finding`s in
-/// their own right; see `engine::summary`).
+/// facts a `FunctionSummary` is built from, composing into already-known callee summaries
+/// exactly like `analyze_function_composed` does — this *is* the same walk, just consumed
+/// differently (facts grouped by contributing parameter, not emitted as `Finding`s in their own
+/// right; see `engine::summary`).
 pub(crate) fn collect_summary_facts(
     file: &Path,
     func: &FunctionIr,
@@ -117,6 +131,7 @@ pub(crate) fn collect_summary_facts(
     rules: &RuleSet,
     function_index: &FunctionIndex,
     summaries: &SummaryTable,
+    naming_env: &NamingEnvironment,
 ) -> (Vec<SinkHit>, Vec<ReturnHit>) {
     let (_findings, hits, return_hits) = analyze_for_cwe(
         file,
@@ -125,6 +140,7 @@ pub(crate) fn collect_summary_facts(
         rules,
         Some(function_index),
         Some(summaries),
+        Some(naming_env),
     );
     (hits, return_hits)
 }
@@ -136,6 +152,7 @@ fn analyze_for_cwe(
     rules: &RuleSet,
     function_index: Option<&FunctionIndex>,
     summaries: Option<&SummaryTable>,
+    naming_env: Option<&NamingEnvironment>,
 ) -> (Vec<Finding>, Vec<SinkHit>, Vec<ReturnHit>) {
     let mut dfg = Dfg::new();
     let mut tainted: Tainted = HashMap::new();
@@ -149,6 +166,7 @@ fn analyze_for_cwe(
                 None,
                 func.start_line,
                 func.name.clone(),
+                file.to_path_buf(),
                 format!("source: parameter '{param}'"),
             );
             tainted.insert(
@@ -175,6 +193,7 @@ fn analyze_for_cwe(
         return_hits: &mut return_hits,
         function_index,
         summaries,
+        naming_env,
     };
     walk_block(&func.body, &mut tainted, &mut ctx);
     (findings, hits, return_hits)
@@ -193,10 +212,13 @@ struct Ctx<'a> {
     /// from (unused by Phase 1's own standalone callers, harmless to populate regardless).
     hits: &'a mut Vec<SinkHit>,
     return_hits: &'a mut Vec<ReturnHit>,
-    /// Phase 2 composition inputs (research.md #1-2) — both `None` in Phase 1's original
-    /// standalone mode.
+    /// Phase 2 composition inputs (research.md #1-2) — all three `None` in Phase 1's original
+    /// standalone mode. Phase 3 (`specs/005-cross-file-interprocedural-taint`) adds
+    /// `naming_env`, consulted before the same-file lookup `function_index` alone provided
+    /// (`naming::resolve_call_target`'s "three tiers, not two").
     function_index: Option<&'a FunctionIndex<'a>>,
     summaries: Option<&'a SummaryTable>,
+    naming_env: Option<&'a NamingEnvironment>,
 }
 
 /// Walks one block, mutating `tainted` in place and appending any findings to `ctx.findings`.
@@ -217,6 +239,7 @@ fn walk_block(stmts: &[Stmt], tainted: &mut Tainted, ctx: &mut Ctx) -> bool {
                             Some(tv.node),
                             *line,
                             ctx.func_name.to_string(),
+                            ctx.file.to_path_buf(),
                             format!("propagator: assigned to '{target}'"),
                         );
                         tainted.insert(
@@ -280,6 +303,7 @@ fn walk_block(stmts: &[Stmt], tainted: &mut Tainted, ctx: &mut Ctx) -> bool {
                                 Some(tv.node),
                                 *line,
                                 ctx.func_name.to_string(),
+                                ctx.file.to_path_buf(),
                                 format!("propagator: bound to '{name}'"),
                             );
                             tainted.insert(
@@ -372,20 +396,31 @@ fn call_dotted_name(target: &CallTarget) -> Option<&str> {
     }
 }
 
-/// Phase 2 (research.md #1-2): a call resolves to a same-file function only via a bare `Name`
-/// target — `Dotted`/`MethodOnExpr` targets (e.g. `os.system`, `self.method()`) are never
-/// same-file top-level function calls in this IR, so they always fall through to the unchanged
-/// Phase 1 default, per FR-007.
-fn resolve_same_file_call<'a>(
-    target: &'a CallTarget,
+/// Resolves a call target to its callee's own defining file, name, and parsed `FunctionIr`.
+/// Phase 3 (`specs/005-cross-file-interprocedural-taint`, research.md #1-3): when `naming_env` is
+/// supplied, consults it first — an imported local name (`from x import y` then `y(...)`), or a
+/// module-alias attribute call (`import x` then `x.y(...)`) — before falling back to a same-file
+/// lookup by bare name (`naming::resolve_call_target`'s "three tiers, not two"). `naming_env:
+/// None` reproduces Phase 2's same-file-only resolution exactly (FR-008/FR-009) — `Dotted`/
+/// `MethodOnExpr` targets never resolve same-file-by-bare-name in that mode, matching Phase 2's
+/// original behavior.
+fn resolve_call<'a>(
+    target: &CallTarget,
+    file: &Path,
     function_index: &'a FunctionIndex<'a>,
-) -> Option<(&'a str, &'a FunctionIr)> {
-    if let CallTarget::Name(name) = target
-        && let Some(callee) = function_index.get(name)
-    {
-        return Some((name.as_str(), *callee));
-    }
-    None
+    naming_env: Option<&NamingEnvironment>,
+) -> Option<(PathBuf, String, &'a FunctionIr)> {
+    let (callee_file, name) = match naming_env {
+        Some(env) => naming::resolve_call_target(target, file, function_index, env)?,
+        None => {
+            let CallTarget::Name(name) = target else {
+                return None;
+            };
+            (file.to_path_buf(), name.clone())
+        }
+    };
+    let &callee = function_index.get(&(callee_file.clone(), name.clone()))?;
+    Some((callee_file, name, callee))
 }
 
 fn pattern_call_matches(pattern: &Pattern, name: &str) -> bool {
@@ -483,15 +518,18 @@ fn eval_taint(expr: &Expr, tainted: &Tainted, ctx: &mut Ctx) -> Option<TaintValu
             }
 
             if let (Some(fi), Some(sums)) = (ctx.function_index, ctx.summaries)
-                && let Some((name, callee)) = resolve_same_file_call(target, fi)
+                && let Some((callee_file, name, callee)) =
+                    resolve_call(target, ctx.file, fi, ctx.naming_env)
             {
                 let call_site = CallSite {
                     caller_function: ctx.func_name.to_string(),
-                    callee_function: name.to_string(),
+                    callee_function: name,
                     line: *line,
                 };
                 let cwe_id = ctx.cwe_id.to_string();
-                let Some(summary) = sums.get(&(call_site.callee_function.clone(), cwe_id)) else {
+                let Some(summary) =
+                    sums.get(&(callee_file, call_site.callee_function.clone(), cwe_id))
+                else {
                     // Same-file resolved but no summary (e.g. a coverage gap for that
                     // function) — fall through to the unchanged conservative default below.
                     return conservative_call_default(args, tainted, ctx);
@@ -517,6 +555,7 @@ fn eval_taint(expr: &Expr, tainted: &Tainted, ctx: &mut Ctx) -> Option<TaintValu
                         Some(prefix_node),
                         call_site.line,
                         call_site.caller_function.clone(),
+                        ctx.file.to_path_buf(),
                         format!(
                             "propagator: return of call to '{}'",
                             call_site.callee_function
@@ -584,15 +623,18 @@ fn check_sinks_in_expr(expr: &Expr, tainted: &Tainted, ctx: &mut Ctx) {
             // wherever the *caller* itself eventually does something with it.
             if !sink_is_return_value(ctx.rules, ctx.cwe_id)
                 && let (Some(fi), Some(sums)) = (ctx.function_index, ctx.summaries)
-                && let Some((name, callee)) = resolve_same_file_call(target, fi)
+                && let Some((callee_file, name, callee)) =
+                    resolve_call(target, ctx.file, fi, ctx.naming_env)
             {
                 let call_site = CallSite {
                     caller_function: ctx.func_name.to_string(),
-                    callee_function: name.to_string(),
+                    callee_function: name,
                     line: *call_line,
                 };
                 let cwe_id = ctx.cwe_id.to_string();
-                if let Some(summary) = sums.get(&(call_site.callee_function.clone(), cwe_id)) {
+                if let Some(summary) =
+                    sums.get(&(callee_file, call_site.callee_function.clone(), cwe_id))
+                {
                     for (arg_expr, param_name) in args.iter().zip(callee.parameters.iter()) {
                         let Some(tv) = eval_taint(arg_expr, tainted, ctx) else {
                             continue;
@@ -609,6 +651,7 @@ fn check_sinks_in_expr(expr: &Expr, tainted: &Tainted, ctx: &mut Ctx) {
                                     call_site.callee_function
                                 ),
                                 function: call_site.caller_function.clone(),
+                                file: ctx.file.to_path_buf(),
                             });
                             let message = template
                                 .last()
@@ -713,6 +756,7 @@ fn emit_finding(ctx: &mut Ctx, pred: TaintValue, line: usize, sink_description: 
         Some(pred.node),
         line,
         ctx.func_name.to_string(),
+        ctx.file.to_path_buf(),
         format!("sink: {sink_description}"),
     );
     let code_flow = ctx.dfg.path_to(sink_node);

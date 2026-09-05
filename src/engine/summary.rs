@@ -15,6 +15,7 @@ use crate::rules::{RuleSet, loader::IN_SCOPE_CWES};
 
 use super::cache;
 use super::model::{CoverageGapFinding, FunctionSummary};
+use super::naming::{self, NamingEnvironment};
 use super::propagate::{FunctionIndex, SummaryTable, collect_summary_facts};
 
 /// Defensive resource-budget safety valve (research.md #3, FR-006): summary computation over a
@@ -35,55 +36,70 @@ pub struct SummaryComputation {
     pub computed_fresh: usize,
 }
 
-/// Computes every same-file function's `FunctionSummary`, for every in-scope CWE, to a fixed
-/// point (research.md #3) — so a same-file call chain of any depth (the `/speckit-clarify`
-/// decision), including direct or mutual recursion (FR-005), is composed correctly. Consults
-/// and updates the persisted cache (`cache_dir`; FR-010; `contracts/summary-cache-schema.md`).
+/// Computes every scanned function's `FunctionSummary`, across every file in `files`, for every
+/// in-scope CWE, to a fixed point (research.md #3) — so a call chain of any depth, same-file or
+/// cross-file (Phase 3, `specs/005-cross-file-interprocedural-taint`, research.md #4-5), including
+/// direct or mutual recursion (FR-005), is composed correctly. Consults and updates the persisted
+/// cache (`cache_dir`; FR-010; `contracts/summary-cache-schema.md`).
 pub fn compute_summaries(
-    file: &Path,
-    source: &SourceFile,
+    files: &[SourceFile],
+    naming_env: &NamingEnvironment,
     rules: &RuleSet,
     cache_dir: &Path,
 ) -> SummaryComputation {
-    compute_summaries_with_budget(file, source, rules, cache_dir, DEFAULT_WORK_BUDGET)
+    compute_summaries_with_budget(files, naming_env, rules, cache_dir, DEFAULT_WORK_BUDGET)
 }
 
 /// Same as `compute_summaries`, but with an injectable work budget — used by tests to reliably
 /// exercise the coverage-gap path (`contracts/coverage-gap-output.md`) without needing an
 /// impractically large fixture to exceed the real, deliberately generous `WORK_BUDGET`.
 pub fn compute_summaries_with_budget(
-    file: &Path,
-    source: &SourceFile,
+    files: &[SourceFile],
+    naming_env: &NamingEnvironment,
     rules: &RuleSet,
     cache_dir: &Path,
     work_budget: usize,
 ) -> SummaryComputation {
-    let function_index: FunctionIndex = source
-        .functions
+    let function_index: FunctionIndex = files
         .iter()
-        .map(|f| (f.name.clone(), f))
+        .flat_map(|sf| {
+            sf.functions
+                .iter()
+                .map(move |f| ((sf.path.clone(), f.name.clone()), f))
+        })
         .collect();
-    let all_names: Vec<String> = source.functions.iter().map(|f| f.name.clone()).collect();
+    // Every (file, function) pair across the whole scanned set (research.md #4) — was one file's
+    // bare names in Phase 2.
+    let all_functions: Vec<(PathBuf, String)> = files
+        .iter()
+        .flat_map(|sf| {
+            sf.functions
+                .iter()
+                .map(move |f| (sf.path.clone(), f.name.clone()))
+        })
+        .collect();
     let persisted = cache::load(cache_dir);
 
     let mut summaries: SummaryTable = HashMap::new();
     let mut coverage_gaps = Vec::new();
     let mut work_used = 0usize;
-    // Tracks, per (function, CWE), whether the most recent assignment came from the cache —
+    // Tracks, per (file, function, CWE), whether the most recent assignment came from the cache —
     // a function can be revisited across multiple fixed-point rounds, so this is recorded per
     // key and summed once at the end (SC-004), not incremented per round.
-    let mut served_from_cache: HashMap<(String, String), bool> = HashMap::new();
-    // A monotonic (`false -> true`-only) fact lattice over a finite, same-file function set
-    // converges within `all_names.len() + 1` global rounds — a provable bound, not an invented
-    // one (research.md #3).
-    let bound = all_names.len() + 1;
+    let mut served_from_cache: HashMap<(PathBuf, String, String), bool> = HashMap::new();
+    // A monotonic (`false -> true`-only) fact lattice over a finite, whole-scan function set
+    // converges within `all_functions.len() + 1` global rounds — a provable bound, not an invented
+    // one (research.md #3 in `004-intrafile-function-summaries`; the same argument now runs over
+    // every scanned file's functions, not one file's, research.md #4-5 here).
+    let bound = all_functions.len() + 1;
 
     for cwe_id in IN_SCOPE_CWES {
-        for name in &all_names {
+        for (file, name) in &all_functions {
             summaries
-                .entry((name.clone(), cwe_id.to_string()))
+                .entry((file.clone(), name.clone(), cwe_id.to_string()))
                 .or_insert_with(|| FunctionSummary {
                     function_name: name.clone(),
+                    file: file.clone(),
                     cwe_id: cwe_id.to_string(),
                     ..Default::default()
                 });
@@ -93,37 +109,40 @@ pub fn compute_summaries_with_budget(
         loop {
             round += 1;
             let mut changed = false;
-            for name in &all_names {
+            for (file, name) in &all_functions {
                 work_used += 1;
                 if work_used > work_budget {
                     coverage_gaps.push(CoverageGapFinding {
                         function: name.clone(),
-                        file: file.to_path_buf(),
+                        file: file.clone(),
                         reason:
-                            "same-file summary computation work budget exceeded; cross-function \
-                             facts for this function may be incomplete"
+                            "summary computation work budget exceeded; cross-function facts for \
+                             this function may be incomplete"
                                 .to_string(),
-                        line: function_index.get(name).map(|f| f.start_line).unwrap_or(1),
+                        line: function_index
+                            .get(&(file.clone(), name.clone()))
+                            .map(|f| f.start_line)
+                            .unwrap_or(1),
                     });
                     continue;
                 }
-                let Some(&func) = function_index.get(name) else {
+                let Some(&func) = function_index.get(&(file.clone(), name.clone())) else {
                     continue;
                 };
 
                 let callee_keys: Vec<(String, String)> =
-                    extract_same_file_calls(func, &function_index)
+                    extract_resolvable_calls(func, file, &function_index, naming_env)
                         .into_iter()
-                        .map(|callee| {
+                        .map(|(callee_file, callee_name)| {
                             let key = summaries
-                                .get(&(callee.clone(), cwe_id.to_string()))
+                                .get(&(callee_file, callee_name.clone(), cwe_id.to_string()))
                                 .map(|s| s.cache_key.clone())
                                 .unwrap_or_default();
-                            (callee, key)
+                            (callee_name, key)
                         })
                         .collect();
-                let cache_key = cache::compute_key(func, cwe_id, &callee_keys);
-                let key_of = (name.clone(), cwe_id.to_string());
+                let cache_key = cache::compute_key(func, file, cwe_id, &callee_keys);
+                let key_of = (file.clone(), name.clone(), cwe_id.to_string());
 
                 let new_summary = if let Some(cached) = persisted.get(&cache_key) {
                     served_from_cache.insert(key_of.clone(), true);
@@ -137,9 +156,11 @@ pub fn compute_summaries_with_budget(
                         rules,
                         &function_index,
                         &summaries,
+                        naming_env,
                     );
                     let mut s = FunctionSummary {
                         function_name: name.clone(),
+                        file: file.clone(),
                         cwe_id: cwe_id.to_string(),
                         cache_key: cache_key.clone(),
                         ..Default::default()
@@ -184,99 +205,127 @@ pub fn compute_summaries_with_budget(
     }
 }
 
-/// Names of every same-file function `func` calls by a bare name resolvable in
-/// `function_index` — used both for the call graph (`sccs`) and for cache-key composition
-/// (research.md #6). A `Dotted`/`MethodOnExpr` target is never a same-file top-level function
-/// call in this IR (research.md #1-2), so it's never collected here.
-fn extract_same_file_calls(func: &FunctionIr, function_index: &FunctionIndex) -> Vec<String> {
+/// (Defining file, function name) pairs for every call `func` makes that resolves — same-file by
+/// bare name, or cross-file through the naming environment (Phase 3, research.md #4, #10 in
+/// `005-cross-file-interprocedural-taint`) — used both for the call graph (`sccs`) and for
+/// cache-key callee composition (research.md #6 in `004-intrafile-function-summaries`). A call
+/// that resolves to neither is never collected here (`naming::resolve_call_target`'s `None` case).
+fn extract_resolvable_calls(
+    func: &FunctionIr,
+    file: &Path,
+    function_index: &FunctionIndex,
+    env: &NamingEnvironment,
+) -> Vec<(PathBuf, String)> {
     let mut out = Vec::new();
-    collect_calls_in_stmts(&func.body, function_index, &mut out);
+    collect_calls_in_stmts(&func.body, file, function_index, env, &mut out);
     out.sort();
     out.dedup();
     out
 }
 
-fn collect_calls_in_stmts(stmts: &[Stmt], fi: &FunctionIndex, out: &mut Vec<String>) {
+fn collect_calls_in_stmts(
+    stmts: &[Stmt],
+    file: &Path,
+    fi: &FunctionIndex,
+    env: &NamingEnvironment,
+    out: &mut Vec<(PathBuf, String)>,
+) {
     for stmt in stmts {
         match stmt {
-            Stmt::Assign { value, .. } => collect_calls_in_expr(value, fi, out),
-            Stmt::ExprStmt { expr, .. } => collect_calls_in_expr(expr, fi, out),
-            Stmt::Return { value: Some(e), .. } => collect_calls_in_expr(e, fi, out),
+            Stmt::Assign { value, .. } => collect_calls_in_expr(value, file, fi, env, out),
+            Stmt::ExprStmt { expr, .. } => collect_calls_in_expr(expr, file, fi, env, out),
+            Stmt::Return { value: Some(e), .. } => collect_calls_in_expr(e, file, fi, env, out),
             Stmt::Return { value: None, .. } | Stmt::Raise { .. } | Stmt::Other { .. } => {}
             Stmt::With {
                 context_expr, body, ..
             } => {
-                collect_calls_in_expr(context_expr, fi, out);
-                collect_calls_in_stmts(body, fi, out);
+                collect_calls_in_expr(context_expr, file, fi, env, out);
+                collect_calls_in_stmts(body, file, fi, env, out);
             }
             Stmt::If {
                 then_branch,
                 else_branch,
                 ..
             } => {
-                collect_calls_in_stmts(then_branch, fi, out);
-                collect_calls_in_stmts(else_branch, fi, out);
+                collect_calls_in_stmts(then_branch, file, fi, env, out);
+                collect_calls_in_stmts(else_branch, file, fi, env, out);
             }
         }
     }
 }
 
-fn collect_calls_in_expr(expr: &Expr, fi: &FunctionIndex, out: &mut Vec<String>) {
+fn collect_calls_in_expr(
+    expr: &Expr,
+    file: &Path,
+    fi: &FunctionIndex,
+    env: &NamingEnvironment,
+    out: &mut Vec<(PathBuf, String)>,
+) {
     match expr {
         Expr::Call { target, args, .. } => {
-            if let CallTarget::Name(name) = target
-                && fi.contains_key(name)
-            {
-                out.push(name.clone());
+            if let Some(resolved) = naming::resolve_call_target(target, file, fi, env) {
+                out.push(resolved);
             }
             if let CallTarget::MethodOnExpr { object, .. } = target {
-                collect_calls_in_expr(object, fi, out);
+                collect_calls_in_expr(object, file, fi, env, out);
             }
             for a in args {
-                collect_calls_in_expr(a, fi, out);
+                collect_calls_in_expr(a, file, fi, env, out);
             }
         }
         Expr::BinOp { left, right, .. } => {
-            collect_calls_in_expr(left, fi, out);
-            collect_calls_in_expr(right, fi, out);
+            collect_calls_in_expr(left, file, fi, env, out);
+            collect_calls_in_expr(right, file, fi, env, out);
         }
         Expr::FString { parts, .. } => {
             for p in parts {
                 if let FStringPart::Interpolation(e) = p {
-                    collect_calls_in_expr(e, fi, out);
+                    collect_calls_in_expr(e, file, fi, env, out);
                 }
             }
         }
         Expr::Collection { elements, .. } => {
             for e in elements {
-                collect_calls_in_expr(e, fi, out);
+                collect_calls_in_expr(e, file, fi, env, out);
             }
         }
         Expr::Name { .. } | Expr::Literal { .. } | Expr::Other { .. } => {}
     }
 }
 
-/// The same-file call graph's strongly connected components (research.md #3, FR-005) — exposed
-/// for testing/reporting; `compute_summaries`'s own fixed point doesn't depend on trusting a
-/// particular traversal order, only on running enough global rounds to converge (see `bound`
-/// above), which is correct regardless of component ordering.
-pub fn sccs(source: &SourceFile) -> Vec<Vec<String>> {
-    let function_index: FunctionIndex = source
-        .functions
+/// The whole-scan call graph's strongly connected components (research.md #3 in
+/// `004-intrafile-function-summaries`, FR-005; extended to span every file plus cross-file edges
+/// resolved through the naming environment in Phase 3, research.md #4 in
+/// `005-cross-file-interprocedural-taint`) — exposed for testing/reporting;
+/// `compute_summaries`'s own fixed point doesn't depend on trusting a particular traversal order,
+/// only on running enough global rounds to converge (see `bound` above), which is correct
+/// regardless of component ordering. Nodes are (file, function name) pairs so two different
+/// files' same-named functions don't collide.
+pub fn sccs(files: &[SourceFile], env: &NamingEnvironment) -> Vec<Vec<(PathBuf, String)>> {
+    let function_index: FunctionIndex = files
         .iter()
-        .map(|f| (f.name.clone(), f))
+        .flat_map(|sf| {
+            sf.functions
+                .iter()
+                .map(move |f| ((sf.path.clone(), f.name.clone()), f))
+        })
         .collect();
-    let mut graph = DiGraph::<String, ()>::new();
+    let mut graph = DiGraph::<(PathBuf, String), ()>::new();
     let mut index_of = HashMap::new();
-    for func in &source.functions {
-        let idx = graph.add_node(func.name.clone());
-        index_of.insert(func.name.clone(), idx);
+    for sf in files {
+        for func in &sf.functions {
+            let key = (sf.path.clone(), func.name.clone());
+            let idx = graph.add_node(key.clone());
+            index_of.insert(key, idx);
+        }
     }
-    for func in &source.functions {
-        let caller_idx = index_of[&func.name];
-        for callee in extract_same_file_calls(func, &function_index) {
-            if let Some(&callee_idx) = index_of.get(&callee) {
-                graph.add_edge(caller_idx, callee_idx, ());
+    for sf in files {
+        for func in &sf.functions {
+            let caller_idx = index_of[&(sf.path.clone(), func.name.clone())];
+            for callee in extract_resolvable_calls(func, &sf.path, &function_index, env) {
+                if let Some(&callee_idx) = index_of.get(&callee) {
+                    graph.add_edge(caller_idx, callee_idx, ());
+                }
             }
         }
     }
@@ -303,7 +352,8 @@ mod tests {
     #[test]
     fn acyclic_chain_has_three_singleton_sccs() {
         let source = parse("def a(x):\n    b(x)\n\ndef b(x):\n    c(x)\n\ndef c(x):\n    pass\n");
-        let sccs = sccs(&source);
+        let env = NamingEnvironment::default();
+        let sccs = sccs(&[source], &env);
         assert_eq!(sccs.len(), 3);
         assert!(sccs.iter().all(|scc| scc.len() == 1));
     }
@@ -311,7 +361,8 @@ mod tests {
     #[test]
     fn self_recursive_function_is_its_own_singleton_scc() {
         let source = parse("def a(x):\n    a(x)\n");
-        let sccs = sccs(&source);
+        let env = NamingEnvironment::default();
+        let sccs = sccs(&[source], &env);
         assert_eq!(sccs.len(), 1);
         assert_eq!(sccs[0].len(), 1);
     }
@@ -319,7 +370,8 @@ mod tests {
     #[test]
     fn mutual_recursion_forms_one_scc_of_size_two() {
         let source = parse("def a(x):\n    b(x)\n\ndef b(x):\n    a(x)\n");
-        let sccs = sccs(&source);
+        let env = NamingEnvironment::default();
+        let sccs = sccs(&[source], &env);
         assert_eq!(sccs.len(), 1);
         assert_eq!(sccs[0].len(), 2);
     }
@@ -329,7 +381,8 @@ mod tests {
         let source = parse(
             "def a(x):\n    b(x)\n    c(x)\n\ndef b(x):\n    d(x)\n\ndef c(x):\n    d(x)\n\ndef d(x):\n    pass\n",
         );
-        let sccs = sccs(&source);
+        let env = NamingEnvironment::default();
+        let sccs = sccs(&[source], &env);
         assert_eq!(sccs.len(), 4);
         assert!(sccs.iter().all(|scc| scc.len() == 1));
     }
@@ -343,11 +396,30 @@ mod tests {
         let rule_set = rules::load_rules(Path::new("rules/python")).expect("rules load");
         let dir = std::env::temp_dir().join("flowscope-summary-test-recursion");
         let _ = std::fs::remove_dir_all(&dir);
-        let result = compute_summaries(Path::new("t.py"), &source, &rule_set, &dir);
+        let env = NamingEnvironment::default();
+        let result = compute_summaries(&[source], &env, &rule_set, &dir);
         assert!(
             result.coverage_gaps.is_empty(),
             "mutual recursion between two small functions must not hit the work budget"
         );
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn cross_file_call_is_included_in_the_call_graph() {
+        // Phase 3 (specs/005-cross-file-interprocedural-taint, research.md #4): a call graph
+        // edge must span a file boundary when the naming environment resolves it, so SCC
+        // ordering and cache invalidation account for cross-file dependents too.
+        let entry = parse_file(
+            Path::new("root/entry.py"),
+            "from utils import helper\n\ndef entry(x):\n    helper(x)\n",
+        )
+        .expect("parses");
+        let utils =
+            parse_file(Path::new("root/utils.py"), "def helper(x):\n    pass\n").expect("parses");
+        let env = naming::build(&[entry.clone(), utils.clone()], Path::new("root"));
+        let sccs = sccs(&[entry, utils], &env);
+        assert_eq!(sccs.len(), 2, "entry and helper are not mutually recursive");
+        assert!(sccs.iter().all(|scc| scc.len() == 1));
     }
 }

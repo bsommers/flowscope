@@ -42,3 +42,9 @@
 - Verified directly against the `bsommers/synth` corpus (not assumed) that no existing CWE
   directory contains more than one non-gold `.py` file — recorded in Assumptions as the reason
   SC-001/SC-002 will need new, purpose-built multi-file fixtures rather than reusing the corpus.
+- 2026-09-04 (post-plan/tasks `/speckit-analyze` pass): FR-008 originally named only the
+  zero-match case (external/stdlib) as falling through to Phase 2's unresolved-call default,
+  leaving the ambiguous/multiple-match case (FR-004) connected only via the softer Edge Cases
+  prose — the same narrow-FR-wording risk that produced a real bug in Phase 2's spec. Tightened
+  FR-008 to explicitly cover both cases. No checklist item changed state; requirement testability
+  was already checked `[x]` and remains so, now on firmer ground.

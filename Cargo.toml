@@ -152,3 +152,75 @@ path = "tests/integration/independent_call_sites.rs"
 [[test]]
 name = "cache_reuse"
 path = "tests/integration/cache_reuse.rs"
+
+[[test]]
+name = "us1_from_import"
+path = "tests/integration/us1_from_import.rs"
+
+[[test]]
+name = "us1_module_import"
+path = "tests/integration/us1_module_import.rs"
+
+[[test]]
+name = "us1_import_chain"
+path = "tests/integration/us1_import_chain.rs"
+
+[[test]]
+name = "us1_no_taint_cross_file"
+path = "tests/integration/us1_no_taint_cross_file.rs"
+
+[[test]]
+name = "us1_cross_file_return_forward"
+path = "tests/integration/us1_cross_file_return_forward.rs"
+
+[[test]]
+name = "us2_cross_file_sanitizes_before_sink"
+path = "tests/integration/us2_cross_file_sanitizes_before_sink.rs"
+
+[[test]]
+name = "us2_cross_file_sanitizes_before_return"
+path = "tests/integration/us2_cross_file_sanitizes_before_return.rs"
+
+[[test]]
+name = "us2_cross_file_partial_sanitization"
+path = "tests/integration/us2_cross_file_partial_sanitization.rs"
+
+[[test]]
+name = "us2_cross_file_chain_sanitization"
+path = "tests/integration/us2_cross_file_chain_sanitization.rs"
+
+[[test]]
+name = "us3_cross_file_path_attribution"
+path = "tests/integration/us3_cross_file_path_attribution.rs"
+
+[[test]]
+name = "us3_single_file_unaffected_by_cross_file"
+path = "tests/integration/us3_single_file_unaffected_by_cross_file.rs"
+
+[[test]]
+name = "external_import_not_a_coverage_gap"
+path = "tests/integration/external_import_not_a_coverage_gap.rs"
+
+[[test]]
+name = "import_cycle_termination"
+path = "tests/integration/import_cycle_termination.rs"
+
+[[test]]
+name = "isolated_file_in_multi_file_scan"
+path = "tests/integration/isolated_file_in_multi_file_scan.rs"
+
+[[test]]
+name = "ambiguous_import_not_guessed"
+path = "tests/integration/ambiguous_import_not_guessed.rs"
+
+[[test]]
+name = "cross_file_independent_call_sites"
+path = "tests/integration/cross_file_independent_call_sites.rs"
+
+[[test]]
+name = "cross_file_coverage_gap_shape"
+path = "tests/contract/cross_file_coverage_gap_shape.rs"
+
+[[test]]
+name = "cross_file_cache_reuse"
+path = "tests/integration/cross_file_cache_reuse.rs"

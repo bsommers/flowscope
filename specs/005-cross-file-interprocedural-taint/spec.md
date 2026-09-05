@@ -157,10 +157,12 @@ in, in true execution order.
   within its complexity bounds, it MUST report an explicit, distinguishable coverage-gap finding
   for the affected function, consistent with and extending Phase 2's existing coverage-gap
   mechanism (FR-006 there) to the cross-file scope.
-- **FR-008**: An import that cannot be resolved to a file within the current scan's inputs (an
-  external/standard-library/third-party import, or an import target excluded from this
-  invocation) MUST continue to be handled exactly as Phase 2 already handles an unresolved call
-  today, unchanged by this feature — never a coverage gap.
+- **FR-008**: An import that cannot be resolved to *exactly one* file within the current scan's
+  inputs — because no scanned file matches (an external/standard-library/third-party import, or
+  an import target excluded from this invocation), or because more than one scanned file
+  plausibly could (FR-004's no-guessing rule) — MUST continue to be handled exactly as Phase 2
+  already handles an unresolved call today, unchanged by this feature — never a coverage gap in
+  either case.
 - **FR-009**: Findings produced entirely within a single file (whether single-function or composed
   across same-file calls per Phase 2) MUST continue to match Phase 2's existing behavior
   (`004-intrafile-function-summaries`) unchanged by this feature.
