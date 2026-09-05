@@ -4,10 +4,14 @@ A next-generation static analysis (SAST) scanner, aiming for real cross-module t
 capability — motivated by a real benchmark run documented in
 [bsommers/synth](https://github.com/bsommers/synth).
 
-**Status: Phase 1 implemented.** Single-function (intraprocedural) taint detection for Python,
-covering 9 CWEs, emitting SARIF v2.1.0 — see [`specs/001-single-function-taint`](./specs/001-single-function-taint/spec.md)
-for the full spec/plan/tasks trail. Design brief for the whole roadmap:
-[`BETTER_SCANNER.md`](./BETTER_SCANNER.md).
+**Status: Phase 2 implemented.** Single-function (intraprocedural) taint detection for Python,
+covering 9 CWEs — see [`specs/001-single-function-taint`](./specs/001-single-function-taint/spec.md)
+— plus intra-file interprocedural taint detection via function summaries — see
+[`specs/004-intrafile-function-summaries`](./specs/004-intrafile-function-summaries/spec.md) —
+emitting SARIF v2.1.0. Design brief for the whole roadmap: [`BETTER_SCANNER.md`](./BETTER_SCANNER.md).
+Phase 3 (cross-file interprocedural taint) is spec'd in
+[`specs/005-cross-file-interprocedural-taint`](./specs/005-cross-file-interprocedural-taint/spec.md)
+and awaiting task breakdown.
 
 ## Building and running
 
@@ -26,7 +30,7 @@ for a full validation walkthrough (including running against the `bsommers/synth
 for the exact CLI/SARIF contract.
 
 ```bash
-cargo test          # 48 tests: unit (ir::cfg), integration, and contract
+cargo test          # 76 tests: unit (ir::cfg), integration, and contract
 cargo clippy --all-targets -- -D warnings
 cargo fmt --check
 ```
@@ -36,11 +40,14 @@ cargo fmt --check
 Spec Kit tooling for the next roadmap phases (`.claude/skills/speckit-*`, `.specify/`):
 
 ```text
-/speckit-specify   → spec a new feature (e.g. Phase 2's intra-file interprocedural analysis)
+/speckit-specify   → spec a new feature
 /speckit-plan      → research.md, data-model.md, contracts/, quickstart.md
 /speckit-tasks     → tasks.md
 /speckit-implement → the code
 ```
+
+Phase 3 ([`specs/005-cross-file-interprocedural-taint`](./specs/005-cross-file-interprocedural-taint/spec.md))
+already has its spec/plan/research/contracts; `/speckit-tasks` is the next command to run for it.
 
 ## Relationship to synth
 
