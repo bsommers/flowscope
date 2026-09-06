@@ -3,8 +3,10 @@
 //! so it never drifts from the rule set actually in effect for a given run.
 
 use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
 
 use crate::engine::ScanRun;
+use crate::engine::naming;
 use crate::rules::{Kind, RuleSet};
 
 use super::model::{
@@ -18,7 +20,7 @@ use super::model::{
 /// notifications and from a `result` without string-matching `message.text`.
 const COVERAGE_GAP_DESCRIPTOR_ID: &str = "flowscope/coverage-gap";
 
-pub fn to_sarif(run: &ScanRun, rules: &RuleSet) -> SarifDocument {
+pub fn to_sarif(run: &ScanRun, rules: &RuleSet, roots: &[PathBuf]) -> SarifDocument {
     let mut driver_rules: BTreeMap<&str, ReportingDescriptor> = BTreeMap::new();
     for rule in rules.rules.iter().filter(|r| r.kind == Kind::Sink) {
         driver_rules
@@ -32,7 +34,11 @@ pub fn to_sarif(run: &ScanRun, rules: &RuleSet) -> SarifDocument {
             });
     }
 
-    let results = run.findings.iter().map(finding_to_result).collect();
+    let results = run
+        .findings
+        .iter()
+        .map(|f| finding_to_result(f, roots))
+        .collect();
 
     let mut notifications: Vec<Notification> = run
         .errors
@@ -98,7 +104,7 @@ pub fn to_sarif(run: &ScanRun, rules: &RuleSet) -> SarifDocument {
     }
 }
 
-fn finding_to_result(finding: &crate::engine::Finding) -> SarifResult {
+fn finding_to_result(finding: &crate::engine::Finding, roots: &[PathBuf]) -> SarifResult {
     let uri = finding.file.display().to_string();
     let sink_line = finding.code_flow.last().map(|s| s.line).unwrap_or(1);
 
@@ -124,14 +130,31 @@ fn finding_to_result(finding: &crate::engine::Finding) -> SarifResult {
             message: Message {
                 // Phase 2 (specs/004-intrafile-function-summaries, FR-009) embeds which function
                 // each step occurred in; Phase 3 additionally embeds which file
-                // (contracts/cli-interface-addendum.md), applied uniformly to every step
-                // including single-file findings.
-                text: format!(
-                    "{} (in function '{}', file '{}')",
-                    step.message,
-                    step.function,
-                    step.file.display()
-                ),
+                // (contracts/cli-interface-addendum.md) — both reuse a field slot that was
+                // always present, so their *value* is unchanged for a same-file/single-file
+                // finding, preserving Phase 1/2's exact message text in that case. Phase 4
+                // (specs/007-cross-module-interprocedural-taint, data-model.md's `CodeFlowStep`
+                // extension) adds a genuinely new clause instead — the package a step belongs
+                // to — so it is only ever appended when more than one Package Root took part in
+                // this scan (`roots.len() > 1`); a single-root scan (every Phase 1-3 invocation,
+                // and Phase 4's own single-package case, FR-014/SC-006) keeps byte-identical
+                // message text to Phase 3's own output.
+                text: if roots.len() > 1 {
+                    format!(
+                        "{} (in function '{}', file '{}', package '{}')",
+                        step.message,
+                        step.function,
+                        step.file.display(),
+                        package_label(&step.file, roots),
+                    )
+                } else {
+                    format!(
+                        "{} (in function '{}', file '{}')",
+                        step.message,
+                        step.function,
+                        step.file.display()
+                    )
+                },
             },
         })
         .collect();
@@ -156,6 +179,18 @@ fn finding_to_result(finding: &crate::engine::Finding) -> SarifResult {
             }],
         }],
     }
+}
+
+/// The owning Package Root's own given path for `file` (Phase 4, research.md #6;
+/// `data-model.md`'s `CodeFlowStep.package`) — the only honest, always-available identifier,
+/// since flowscope never parses a distribution's own name from `pyproject.toml`/`setup.py`
+/// (research.md #1). Falls back to `file`'s own display form in the (practically unreachable,
+/// since every scanned file's path is always a descendant of one of the roots it was scanned
+/// from) case no root matches — never panics on a display-only code path.
+fn package_label(file: &Path, roots: &[PathBuf]) -> String {
+    naming::owning_root(file, roots)
+        .map(|root| root.display().to_string())
+        .unwrap_or_else(|| file.display().to_string())
 }
 
 pub fn to_json_string(doc: &SarifDocument) -> serde_json::Result<String> {

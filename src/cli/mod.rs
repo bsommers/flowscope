@@ -100,8 +100,8 @@ pub fn run() -> ExitCode {
     // Pass 2: build the naming environment and the whole-scan call graph across every
     // successfully-parsed file, run one summary-computation pass, then analyze every function in
     // every file against the shared, multi-file `SummaryTable`.
-    let scan_root = compute_scan_root(&paths);
-    let naming_env = engine::naming::build(&source_files, &scan_root);
+    let package_roots = compute_package_roots(&paths);
+    let naming_env = engine::naming::build(&source_files, &package_roots);
     let cache_dir = engine::summary::default_cache_dir();
     let computation = engine::summary::compute_summaries_with_budget(
         &source_files,
@@ -141,7 +141,7 @@ pub fn run() -> ExitCode {
         }
     }
 
-    let doc = sarif::to_sarif(&scan_run, &rule_set);
+    let doc = sarif::to_sarif(&scan_run, &rule_set, &package_roots);
     let json = match sarif::to_json_string(&doc) {
         Ok(j) => j,
         Err(e) => {
@@ -167,12 +167,15 @@ pub fn run() -> ExitCode {
     ExitCode::from(0)
 }
 
-/// The naming environment's base for resolving an absolute import (`contracts/
-/// naming-environment-resolution.md`'s Inputs section): the common ancestor directory of every
-/// requested path, or that single path's own directory (or itself, if it's already a directory)
-/// when only one was requested.
-fn compute_scan_root(paths: &[PathBuf]) -> PathBuf {
-    let dirs: Vec<PathBuf> = paths
+/// Each top-level requested path becomes its own Package Root for import resolution
+/// (Phase 4, `specs/007-cross-module-interprocedural-taint`, research.md #1;
+/// `contracts/multi-root-resolution-addendum.md`) — a directory path is used as-is; a single bare
+/// file's own parent directory is used (mirrors Phase 1-3's existing single-file fallback).
+/// Unlike Phase 3's `compute_scan_root`, multiple requested paths are **not** collapsed into one
+/// shared common-ancestor directory — each remains an independent root the naming environment
+/// tries in turn, never guessing between them (data-model.md's `Package Root`).
+fn compute_package_roots(paths: &[PathBuf]) -> Vec<PathBuf> {
+    paths
         .iter()
         .map(|p| {
             if p.is_dir() {
@@ -181,27 +184,7 @@ fn compute_scan_root(paths: &[PathBuf]) -> PathBuf {
                 p.parent().map(Path::to_path_buf).unwrap_or_default()
             }
         })
-        .collect();
-    let Some(first) = dirs.first() else {
-        return PathBuf::default();
-    };
-    let mut common: Vec<std::ffi::OsString> = first
-        .components()
-        .map(|c| c.as_os_str().to_os_string())
-        .collect();
-    for dir in &dirs[1..] {
-        let comps: Vec<std::ffi::OsString> = dir
-            .components()
-            .map(|c| c.as_os_str().to_os_string())
-            .collect();
-        let shared = common
-            .iter()
-            .zip(&comps)
-            .take_while(|(a, b)| a == b)
-            .count();
-        common.truncate(shared);
-    }
-    common.into_iter().collect()
+        .collect()
 }
 
 /// Expands each requested path into a flat list of `.py` files (directories scanned

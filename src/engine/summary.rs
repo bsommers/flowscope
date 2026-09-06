@@ -417,7 +417,7 @@ mod tests {
         .expect("parses");
         let utils =
             parse_file(Path::new("root/utils.py"), "def helper(x):\n    pass\n").expect("parses");
-        let env = naming::build(&[entry.clone(), utils.clone()], Path::new("root"));
+        let env = naming::build(&[entry.clone(), utils.clone()], &[PathBuf::from("root")]);
         let sccs = sccs(&[entry, utils], &env);
         assert_eq!(sccs.len(), 2, "entry and helper are not mutually recursive");
         assert!(sccs.iter().all(|scc| scc.len() == 1));

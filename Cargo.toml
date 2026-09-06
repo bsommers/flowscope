@@ -224,3 +224,59 @@ path = "tests/contract/cross_file_coverage_gap_shape.rs"
 [[test]]
 name = "cross_file_cache_reuse"
 path = "tests/integration/cross_file_cache_reuse.rs"
+
+[[test]]
+name = "us1_cross_module_absolute_import"
+path = "tests/integration/us1_cross_module_absolute_import.rs"
+
+[[test]]
+name = "us1_cross_module_init_reexport"
+path = "tests/integration/us1_cross_module_init_reexport.rs"
+
+[[test]]
+name = "us1_cross_module_namespace_relative"
+path = "tests/integration/us1_cross_module_namespace_relative.rs"
+
+[[test]]
+name = "us1_cross_module_no_taint"
+path = "tests/integration/us1_cross_module_no_taint.rs"
+
+[[test]]
+name = "us1_cross_module_chain"
+path = "tests/integration/us1_cross_module_chain.rs"
+
+[[test]]
+name = "us2_cross_module_sanitizes_before_sink"
+path = "tests/integration/us2_cross_module_sanitizes_before_sink.rs"
+
+[[test]]
+name = "us2_cross_module_sanitizes_before_return"
+path = "tests/integration/us2_cross_module_sanitizes_before_return.rs"
+
+[[test]]
+name = "us2_cross_module_partial_sanitization"
+path = "tests/integration/us2_cross_module_partial_sanitization.rs"
+
+[[test]]
+name = "us3_cross_module_path_attribution"
+path = "tests/integration/us3_cross_module_path_attribution.rs"
+
+[[test]]
+name = "us3_single_package_unaffected_by_cross_module"
+path = "tests/integration/us3_single_package_unaffected_by_cross_module.rs"
+
+[[test]]
+name = "cross_module_import_cycle_termination"
+path = "tests/integration/cross_module_import_cycle_termination.rs"
+
+[[test]]
+name = "cross_module_external_dependency_not_a_coverage_gap"
+path = "tests/integration/cross_module_external_dependency_not_a_coverage_gap.rs"
+
+[[test]]
+name = "cross_module_ambiguous_root_not_guessed"
+path = "tests/integration/cross_module_ambiguous_root_not_guessed.rs"
+
+[[test]]
+name = "cross_module_single_package_regression"
+path = "tests/integration/cross_module_single_package_regression.rs"

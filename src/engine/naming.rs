@@ -1,16 +1,25 @@
-//! The naming environment (Phase 3, `specs/005-cross-file-interprocedural-taint`): resolves an
-//! `ImportIr` in one scanned file to the specific scanned file (and, for a `from`-import,
-//! function) it refers to, or to "unresolved" — the mechanism that lets Phase 2's per-function
-//! `FunctionSummary` composition (`specs/004-intrafile-function-summaries`) cross a file boundary.
-//! See `contracts/naming-environment-resolution.md` for the exact resolution rules this module
-//! implements.
+//! The naming environment (Phase 3, `specs/005-cross-file-interprocedural-taint`; extended in
+//! Phase 4, `specs/007-cross-module-interprocedural-taint`): resolves an `ImportIr` in one
+//! scanned file to the specific scanned file (and, for a `from`-import, function) it refers to,
+//! or to "unresolved" — the mechanism that lets Phase 2's per-function `FunctionSummary`
+//! composition (`specs/004-intrafile-function-summaries`) cross a file boundary, and, since
+//! Phase 4, a package boundary. See `specs/005.../contracts/naming-environment-resolution.md`
+//! and its Phase 4 addendum, `specs/007.../contracts/multi-root-resolution-addendum.md`, for the
+//! exact resolution rules this module implements.
 
 use std::collections::HashMap;
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use crate::ir::{CallTarget, ImportIr, SourceFile};
 
 use super::propagate::FunctionIndex;
+
+/// A resolved `from`-import re-export chain (Phase 4, research.md #5) is followed at most this
+/// many hops before giving up and resolving `Unresolved` — the same kind of explicit, justified
+/// defensive bound Phase 2/3's SCC/fixed-point work budget already establishes (constitution
+/// Principle V), sized generously above any real or held-out re-export chain depth.
+const MAX_REEXPORT_DEPTH: usize = 16;
 
 /// What an import resolves to (`data-model.md`'s `Naming Environment`).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -23,14 +32,16 @@ pub enum Resolution {
         /// naming-environment-resolution.md` rule 3).
         target_name: Option<String>,
     },
-    /// The import's target isn't among the scanned files, matched more than one scanned file
-    /// with no way to disambiguate confidently, or (for a `from`-import) named a function that
-    /// doesn't exist in the file its module path did resolve to (FR-004, FR-008).
+    /// The import's target isn't among the scanned files, matched more than one scanned file (in
+    /// the same Package Root or across different ones — Phase 4) with no way to disambiguate
+    /// confidently, or (for a `from`-import) named a function that doesn't exist — directly or
+    /// via a followed re-export chain — in the file its module path did resolve to (FR-004,
+    /// FR-006, FR-008).
     Unresolved,
 }
 
 /// A per-scan mapping from (importing file, local name) to its `Resolution`, built once after
-/// every requested file has been parsed (research.md #5).
+/// every requested file has been parsed (research.md #5, Phase 3).
 #[derive(Debug, Default)]
 pub struct NamingEnvironment {
     resolutions: HashMap<(PathBuf, String), Resolution>,
@@ -46,88 +57,154 @@ impl NamingEnvironment {
     }
 }
 
-/// Builds the naming environment for one scan invocation (`contracts/
-/// naming-environment-resolution.md`'s Inputs section: every successfully-parsed file, plus the
-/// scan root). Must run after every requested file has been parsed — resolution needs to see the
-/// whole scanned set, not just the importing file, since an import can name any other file in the
-/// scan (research.md #5's two-pass structure; `data-model.md`'s Validation rules).
-pub fn build(files: &[SourceFile], scan_root: &Path) -> NamingEnvironment {
+/// Builds the naming environment for one scan invocation. Must run after every requested file has
+/// been parsed — resolution needs to see the whole scanned set, not just the importing file,
+/// since an import can name any other file in the scan (research.md #5's two-pass structure;
+/// `data-model.md`'s Validation rules).
+///
+/// `roots` is one Package Root per top-level path the user requested (Phase 4, research.md #1) —
+/// a single-path invocation has exactly one root, in which case every rule below degenerates to
+/// exactly Phase 3's own single-root behavior (FR-014, SC-006). Duplicate roots (e.g. two bare
+/// files requested from the same directory) are treated as one root, never as an ambiguous match
+/// against "itself twice".
+pub fn build(files: &[SourceFile], roots: &[PathBuf]) -> NamingEnvironment {
+    let mut unique_roots: Vec<PathBuf> = Vec::new();
+    for r in roots {
+        if !unique_roots.contains(r) {
+            unique_roots.push(r.clone());
+        }
+    }
+
     let mut resolutions = HashMap::new();
     for f in files {
         for imp in &f.imports {
-            let resolution = resolve_import(f, imp, scan_root, files);
+            let mut visited = HashSet::new();
+            let resolution = resolve_import(f, imp, &unique_roots, files, 0, &mut visited);
             resolutions.insert((f.path.clone(), imp.local_name.clone()), resolution);
         }
     }
     NamingEnvironment { resolutions }
 }
 
-/// Implements `contracts/naming-environment-resolution.md`'s resolution rules for one `ImportIr`.
+/// The longest of `roots` that is a path-prefix of `file` — the Package Root `file` belongs to
+/// (Phase 4, research.md #4). Computed on demand, never stored on the IR (`data-model.md`).
+pub fn owning_root<'a>(file: &Path, roots: &'a [PathBuf]) -> Option<&'a Path> {
+    roots
+        .iter()
+        .filter(|r| file.starts_with(r))
+        .max_by_key(|r| r.components().count())
+        .map(PathBuf::as_path)
+}
+
+/// Resolves `module_path`, an absolute dotted path, against every root in `roots` — Rule 1 of
+/// `multi-root-resolution-addendum.md`. Returns the single scanned file it matches, or `None` if
+/// zero or more than one root/file combination matches (Rule 4 — never guessed).
+fn resolve_module_path<'a>(
+    module_path: &[String],
+    roots: &[PathBuf],
+    files: &'a [SourceFile],
+) -> Option<&'a SourceFile> {
+    let mut matches: Vec<&SourceFile> = Vec::new();
+    for root in roots {
+        let joined: PathBuf = module_path
+            .iter()
+            .fold(root.clone(), |acc, part| acc.join(part));
+        let candidates = [joined.with_extension("py"), joined.join("__init__.py")];
+        matches.extend(files.iter().filter(|f| candidates.contains(&f.path)));
+    }
+    let [only] = matches.as_slice() else {
+        return None;
+    };
+    Some(only)
+}
+
+/// Computes the absolute dotted module path a relative import refers to (Phase 4, research.md
+/// #3; `multi-root-resolution-addendum.md` Rule 2): the importing file's own root-relative
+/// `__package__` (its path relative to its owning root, extension dropped, `/` replaced by `.`,
+/// last segment dropped — the same computation whether or not the file is itself `__init__.py`,
+/// verified against Phase 3's existing test fixtures), truncated by one additional segment per
+/// relative-import level beyond 1, with the import's own `module_path` appended.
+fn relative_to_absolute_module_path(
+    importing_file: &SourceFile,
+    imp: &ImportIr,
+    roots: &[PathBuf],
+) -> Option<Vec<String>> {
+    let root = owning_root(&importing_file.path, roots)?;
+    let rel = importing_file.path.strip_prefix(root).ok()?;
+    let mut segments: Vec<String> = rel
+        .with_extension("")
+        .components()
+        .map(|c| c.as_os_str().to_string_lossy().into_owned())
+        .collect();
+    // __package__ is the file's own dotted path with its last segment dropped — true both for an
+    // ordinary module (drop the module's own name) and for `__init__.py` (drop the literal
+    // "__init__" segment, leaving exactly the package's own dotted name).
+    segments.pop();
+
+    let drop = imp.relative_level.saturating_sub(1);
+    let keep = segments.len().saturating_sub(drop);
+    let mut absolute = segments[..keep].to_vec();
+    absolute.extend(imp.module_path.iter().cloned());
+    Some(absolute)
+}
+
+/// Implements `multi-root-resolution-addendum.md`'s resolution rules for one `ImportIr`,
+/// following a `from`-import's re-export chain (Rule 3) up to `MAX_REEXPORT_DEPTH` hops or a
+/// detected cycle, whichever comes first.
 fn resolve_import(
     importing_file: &SourceFile,
     imp: &ImportIr,
-    scan_root: &Path,
+    roots: &[PathBuf],
     files: &[SourceFile],
+    depth: usize,
+    visited: &mut HashSet<(PathBuf, String)>,
 ) -> Resolution {
-    // Rule 5: a wildcard import always resolves `Unresolved`, regardless of whether its module
-    // itself would otherwise resolve — its bound names aren't statically enumerable.
+    // Rule 5 (Phase 3, unchanged): a wildcard import always resolves `Unresolved`.
     if imp.is_wildcard {
         return Resolution::Unresolved;
     }
 
-    // Rule 1 (absolute, relative_level == 0): matched against the scan root. Rule 2 (relative,
-    // relative_level >= 1): matched against the *importing file's own directory*, walking up one
-    // additional parent per level beyond 1 — never the scan root.
-    let base_dir: PathBuf = if imp.relative_level == 0 {
-        scan_root.to_path_buf()
+    if depth > MAX_REEXPORT_DEPTH {
+        return Resolution::Unresolved;
+    }
+    let key = (importing_file.path.clone(), imp.local_name.clone());
+    if !visited.insert(key) {
+        return Resolution::Unresolved; // a re-export cycle (FR-008) — never a coverage gap.
+    }
+
+    // Rule 1 (absolute) / Rule 2 (relative, via its equivalent absolute path) — both resolved by
+    // the same multi-root search (Rule 4's ambiguity check applies identically either way).
+    let absolute_module_path: Vec<String> = if imp.relative_level == 0 {
+        imp.module_path.clone()
     } else {
-        let mut dir = importing_file
-            .path
-            .parent()
-            .map(Path::to_path_buf)
-            .unwrap_or_default();
-        for _ in 1..imp.relative_level {
-            dir = dir.parent().map(Path::to_path_buf).unwrap_or(dir);
+        match relative_to_absolute_module_path(importing_file, imp, roots) {
+            Some(path) => path,
+            None => return Resolution::Unresolved,
         }
-        dir
     };
 
-    let joined: PathBuf = imp
-        .module_path
-        .iter()
-        .fold(base_dir, |acc, part| acc.join(part));
-    // Both candidate forms are always tried (rule 1): a plain module file, or a package
-    // directory's `__init__.py`. When `module_path` is empty (a bare `from . import x`),
-    // `joined` is the importing file's own directory and only the `__init__.py` candidate can
-    // ever match a real file — the `.py`-suffixed candidate is a harmless no-op probe in that
-    // case.
-    let candidates = [joined.with_extension("py"), joined.join("__init__.py")];
-
-    let matches: Vec<&SourceFile> = files
-        .iter()
-        .filter(|f| candidates.contains(&f.path))
-        .collect();
-
-    // Ambiguity rule (FR-004): more than one scanned file satisfying the same import is never
-    // guessed, exactly like zero matches.
-    let [only] = matches.as_slice() else {
+    let Some(only) = resolve_module_path(&absolute_module_path, roots, files) else {
         return Resolution::Unresolved;
     };
     let target_file = only.path.clone();
 
     match &imp.original_name {
-        // Rule 3: a module-level import binds the module (file) itself, not one function.
+        // Rule (Phase 3, unchanged): a module-level import binds the module (file) itself.
         None => Resolution::Resolved {
             target_file,
             target_name: None,
         },
-        // Rule 4: a `from`-import must name an actual top-level function in the resolved file.
+        // Rule 3 (Phase 4 extension of Phase 3's rule 4): a `from`-import must name an actual
+        // top-level function in the resolved file, directly defined or reached by following that
+        // file's own re-export of the same name.
         Some(name) => {
             if only.functions.iter().any(|f| &f.name == name) {
                 Resolution::Resolved {
                     target_file,
                     target_name: Some(name.clone()),
                 }
+            } else if let Some(reexport) = only.imports.iter().find(|i| &i.local_name == name) {
+                resolve_import(only, reexport, roots, files, depth + 1, visited)
             } else {
                 Resolution::Unresolved
             }
@@ -194,11 +271,15 @@ mod tests {
         parse_file(Path::new(path), src).expect("parses")
     }
 
+    fn one_root(root: &str) -> Vec<PathBuf> {
+        vec![PathBuf::from(root)]
+    }
+
     #[test]
     fn absolute_from_import_resolves_to_scanned_file() {
         let entry = parse("root/entry.py", "from utils import helper\n");
         let utils = parse("root/utils.py", "def helper(x):\n    pass\n");
-        let env = build(&[entry.clone(), utils], Path::new("root"));
+        let env = build(&[entry.clone(), utils], &one_root("root"));
         assert_eq!(
             env.resolve(Path::new("root/entry.py"), "helper"),
             Some(&Resolution::Resolved {
@@ -212,7 +293,7 @@ mod tests {
     fn dotted_module_path_resolves_to_nested_scanned_file() {
         let entry = parse("root/entry.py", "from pkg.utils import helper\n");
         let utils = parse("root/pkg/utils.py", "def helper(x):\n    pass\n");
-        let env = build(&[entry.clone(), utils], Path::new("root"));
+        let env = build(&[entry.clone(), utils], &one_root("root"));
         assert_eq!(
             env.resolve(Path::new("root/entry.py"), "helper"),
             Some(&Resolution::Resolved {
@@ -226,7 +307,7 @@ mod tests {
     fn module_level_import_resolves_to_file_with_no_target_name() {
         let entry = parse("root/entry.py", "import utils\n");
         let utils = parse("root/utils.py", "def helper(x):\n    pass\n");
-        let env = build(&[entry.clone(), utils], Path::new("root"));
+        let env = build(&[entry.clone(), utils], &one_root("root"));
         assert_eq!(
             env.resolve(Path::new("root/entry.py"), "utils"),
             Some(&Resolution::Resolved {
@@ -240,7 +321,7 @@ mod tests {
     fn relative_import_resolves_against_importing_files_own_directory() {
         let entry = parse("root/pkg/entry.py", "from . import utils\n");
         let init = parse("root/pkg/__init__.py", "def utils(x):\n    pass\n");
-        let env = build(&[entry.clone(), init], Path::new("root"));
+        let env = build(&[entry.clone(), init], &one_root("root"));
         assert_eq!(
             env.resolve(Path::new("root/pkg/entry.py"), "utils"),
             Some(&Resolution::Resolved {
@@ -253,7 +334,7 @@ mod tests {
     #[test]
     fn import_matching_zero_scanned_files_is_unresolved() {
         let entry = parse("root/entry.py", "from shlex import quote\n");
-        let env = build(std::slice::from_ref(&entry), Path::new("root"));
+        let env = build(std::slice::from_ref(&entry), &one_root("root"));
         assert_eq!(
             env.resolve(Path::new("root/entry.py"), "quote"),
             Some(&Resolution::Unresolved)
@@ -265,7 +346,7 @@ mod tests {
         let entry = parse("root/entry.py", "from utils import helper\n");
         let as_module = parse("root/utils.py", "def helper(x):\n    pass\n");
         let as_package = parse("root/utils/__init__.py", "def helper(x):\n    pass\n");
-        let env = build(&[entry.clone(), as_module, as_package], Path::new("root"));
+        let env = build(&[entry.clone(), as_module, as_package], &one_root("root"));
         assert_eq!(
             env.resolve(Path::new("root/entry.py"), "helper"),
             Some(&Resolution::Unresolved)
@@ -276,7 +357,7 @@ mod tests {
     fn wildcard_import_is_always_unresolved() {
         let entry = parse("root/entry.py", "from utils import *\n");
         let utils = parse("root/utils.py", "def helper(x):\n    pass\n");
-        let env = build(&[entry.clone(), utils], Path::new("root"));
+        let env = build(&[entry.clone(), utils], &one_root("root"));
         assert_eq!(
             env.resolve(Path::new("root/entry.py"), ""),
             Some(&Resolution::Unresolved)
@@ -287,7 +368,7 @@ mod tests {
     fn from_import_naming_absent_function_is_unresolved() {
         let entry = parse("root/entry.py", "from utils import missing\n");
         let utils = parse("root/utils.py", "def helper(x):\n    pass\n");
-        let env = build(&[entry.clone(), utils], Path::new("root"));
+        let env = build(&[entry.clone(), utils], &one_root("root"));
         assert_eq!(
             env.resolve(Path::new("root/entry.py"), "missing"),
             Some(&Resolution::Unresolved)
@@ -298,7 +379,7 @@ mod tests {
     fn non_imported_name_resolves_to_none_not_unresolved() {
         let entry = parse("root/entry.py", "from utils import helper\n");
         let utils = parse("root/utils.py", "def helper(x):\n    pass\n");
-        let env = build(&[entry.clone(), utils], Path::new("root"));
+        let env = build(&[entry.clone(), utils], &one_root("root"));
         assert_eq!(
             env.resolve(Path::new("root/entry.py"), "not_an_import"),
             None
@@ -313,7 +394,7 @@ mod tests {
     fn resolve_call_target_follows_a_from_import_bare_name() {
         let entry = parse("root/entry.py", "from utils import helper\n");
         let utils = parse("root/utils.py", "def helper(x):\n    pass\n");
-        let env = build(&[entry.clone(), utils], Path::new("root"));
+        let env = build(&[entry.clone(), utils], &one_root("root"));
         let target = CallTarget::Name("helper".to_string());
         assert_eq!(
             resolve_call_target(&target, Path::new("root/entry.py"), &empty_index(), &env),
@@ -325,7 +406,7 @@ mod tests {
     fn resolve_call_target_follows_a_module_alias_attribute_call() {
         let entry = parse("root/entry.py", "import utils\n");
         let utils = parse("root/utils.py", "def helper(x):\n    pass\n");
-        let env = build(&[entry.clone(), utils], Path::new("root"));
+        let env = build(&[entry.clone(), utils], &one_root("root"));
         let target = CallTarget::Dotted("utils.helper".to_string());
         assert_eq!(
             resolve_call_target(&target, Path::new("root/entry.py"), &empty_index(), &env),
@@ -336,7 +417,7 @@ mod tests {
     #[test]
     fn resolve_call_target_falls_back_to_same_file_lookup() {
         let entry = parse("root/entry.py", "def helper(x):\n    pass\n");
-        let env = build(std::slice::from_ref(&entry), Path::new("root"));
+        let env = build(std::slice::from_ref(&entry), &one_root("root"));
         let func = &entry.functions[0];
         let mut fi: FunctionIndex = HashMap::new();
         fi.insert((PathBuf::from("root/entry.py"), "helper".to_string()), func);
@@ -350,7 +431,7 @@ mod tests {
     #[test]
     fn resolve_call_target_is_none_for_an_unresolved_stdlib_dotted_call() {
         let entry = parse("root/entry.py", "import os\n");
-        let env = build(std::slice::from_ref(&entry), Path::new("root"));
+        let env = build(std::slice::from_ref(&entry), &one_root("root"));
         let target = CallTarget::Dotted("os.system".to_string());
         assert_eq!(
             resolve_call_target(&target, Path::new("root/entry.py"), &empty_index(), &env),
@@ -364,13 +445,148 @@ mod tests {
         // alongside `<path>.py` for a package-style import naming a directory.
         let entry = parse("root/entry.py", "from pkg import helper\n");
         let init = parse("root/pkg/__init__.py", "def helper(x):\n    pass\n");
-        let env = build(&[entry.clone(), init], Path::new("root"));
+        let env = build(&[entry.clone(), init], &one_root("root"));
         assert_eq!(
             env.resolve(Path::new("root/entry.py"), "helper"),
             Some(&Resolution::Resolved {
                 target_file: PathBuf::from("root/pkg/__init__.py"),
                 target_name: Some("helper".to_string()),
             })
+        );
+    }
+
+    // --- Phase 4 (specs/007-cross-module-interprocedural-taint) ---
+
+    #[test]
+    fn absolute_import_resolves_across_a_different_package_root() {
+        // A Package Root is the *parent* of the importable package directory (a sys.path entry),
+        // not the package directory itself — `utils/src` is the root, `utils` is the package.
+        let entry = parse("app/src/entry.py", "from utils.helpers import run_ping\n");
+        let helpers = parse("utils/src/utils/helpers.py", "def run_ping(x):\n    pass\n");
+        let roots = vec![PathBuf::from("app/src"), PathBuf::from("utils/src")];
+        let env = build(&[entry.clone(), helpers], &roots);
+        assert_eq!(
+            env.resolve(Path::new("app/src/entry.py"), "run_ping"),
+            Some(&Resolution::Resolved {
+                target_file: PathBuf::from("utils/src/utils/helpers.py"),
+                target_name: Some("run_ping".to_string()),
+            })
+        );
+    }
+
+    #[test]
+    fn absolute_import_matching_two_different_roots_is_unresolved() {
+        let entry = parse("app/entry.py", "from utils import helper\n");
+        let a = parse("root_a/utils.py", "def helper(x):\n    pass\n");
+        let b = parse("root_b/utils.py", "def helper(x):\n    pass\n");
+        let roots = vec![
+            PathBuf::from("app"),
+            PathBuf::from("root_a"),
+            PathBuf::from("root_b"),
+        ];
+        let env = build(&[entry.clone(), a, b], &roots);
+        assert_eq!(
+            env.resolve(Path::new("app/entry.py"), "helper"),
+            Some(&Resolution::Unresolved)
+        );
+    }
+
+    #[test]
+    fn single_root_is_unaffected_by_multi_root_machinery() {
+        // FR-014/SC-006: with exactly one root, behavior must be identical to Phase 3's.
+        let entry = parse("root/entry.py", "from utils import helper\n");
+        let utils = parse("root/utils.py", "def helper(x):\n    pass\n");
+        let env = build(&[entry.clone(), utils], &one_root("root"));
+        assert_eq!(
+            env.resolve(Path::new("root/entry.py"), "helper"),
+            Some(&Resolution::Resolved {
+                target_file: PathBuf::from("root/utils.py"),
+                target_name: Some("helper".to_string()),
+            })
+        );
+    }
+
+    #[test]
+    fn duplicate_roots_are_not_treated_as_ambiguous() {
+        let entry = parse("root/entry.py", "from utils import helper\n");
+        let utils = parse("root/utils.py", "def helper(x):\n    pass\n");
+        let roots = vec![PathBuf::from("root"), PathBuf::from("root")];
+        let env = build(&[entry.clone(), utils], &roots);
+        assert_eq!(
+            env.resolve(Path::new("root/entry.py"), "helper"),
+            Some(&Resolution::Resolved {
+                target_file: PathBuf::from("root/utils.py"),
+                target_name: Some("helper".to_string()),
+            })
+        );
+    }
+
+    #[test]
+    fn relative_import_crosses_into_a_sibling_root_via_shared_namespace() {
+        let entry = parse(
+            "app/src/mycompany/app/handlers.py",
+            "from ..utils import run_ping\n",
+        );
+        let utils_init = parse(
+            "utils/src/mycompany/utils/__init__.py",
+            "def run_ping(x):\n    pass\n",
+        );
+        let roots = vec![PathBuf::from("app/src"), PathBuf::from("utils/src")];
+        let env = build(&[entry.clone(), utils_init], &roots);
+        assert_eq!(
+            env.resolve(Path::new("app/src/mycompany/app/handlers.py"), "run_ping"),
+            Some(&Resolution::Resolved {
+                target_file: PathBuf::from("utils/src/mycompany/utils/__init__.py"),
+                target_name: Some("run_ping".to_string()),
+            })
+        );
+    }
+
+    #[test]
+    fn init_reexport_is_followed_to_the_real_definition() {
+        // `libs` is the Package Root (parent of the `utils` package directory) — not `utils`
+        // itself, mirroring real sys.path semantics.
+        let entry = parse("app/entry.py", "from utils import run_ping\n");
+        let init = parse("libs/utils/__init__.py", "from .helpers import run_ping\n");
+        let helpers = parse("libs/utils/helpers.py", "def run_ping(x):\n    pass\n");
+        let roots = vec![PathBuf::from("app"), PathBuf::from("libs")];
+        let env = build(&[entry.clone(), init, helpers], &roots);
+        assert_eq!(
+            env.resolve(Path::new("app/entry.py"), "run_ping"),
+            Some(&Resolution::Resolved {
+                target_file: PathBuf::from("libs/utils/helpers.py"),
+                target_name: Some("run_ping".to_string()),
+            })
+        );
+    }
+
+    #[test]
+    fn two_level_reexport_chain_is_followed() {
+        let entry = parse("app/entry.py", "from a import run_ping\n");
+        let a_init = parse("libs/a/__init__.py", "from .b import run_ping\n");
+        let b_init = parse("libs/a/b/__init__.py", "from .helpers import run_ping\n");
+        let helpers = parse("libs/a/b/helpers.py", "def run_ping(x):\n    pass\n");
+        let roots = vec![PathBuf::from("app"), PathBuf::from("libs")];
+        let env = build(&[entry.clone(), a_init, b_init, helpers], &roots);
+        assert_eq!(
+            env.resolve(Path::new("app/entry.py"), "run_ping"),
+            Some(&Resolution::Resolved {
+                target_file: PathBuf::from("libs/a/b/helpers.py"),
+                target_name: Some("run_ping".to_string()),
+            })
+        );
+    }
+
+    #[test]
+    fn reexport_cycle_resolves_unresolved_without_looping() {
+        let entry = parse("app/entry.py", "from a import thing\n");
+        let a_init = parse("libs/a/__init__.py", "from .b import thing\n");
+        let b_mod = parse("libs/a/b.py", "from . import thing\n"); // cycles back to a/__init__.py
+        let roots = vec![PathBuf::from("app"), PathBuf::from("libs")];
+        let env = build(&[entry.clone(), a_init, b_mod], &roots);
+        assert_eq!(
+            env.resolve(Path::new("app/entry.py"), "thing"),
+            Some(&Resolution::Unresolved)
         );
     }
 }
