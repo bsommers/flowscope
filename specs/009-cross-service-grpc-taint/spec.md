@@ -2,78 +2,85 @@
 
 **Feature Branch**: `009-cross-service-grpc-taint`
 
-**Created**: 2026-09-06
+**Created**: 2026-09-06 | **Updated**: 2026-09-07
 
-**Status**: Backlog — Future Phase (not scheduled; not yet run through `/speckit-clarify` or
-`/speckit-plan`)
+**Status**: Ready for Implementation
 
-**Input**: The second of two Phase 5 increments (BETTER_SCANNER.md §5.7). Split off from an
-original combined gRPC+HTTP draft (`specs/008-cross-service-http-taint`'s own git history/spec
-Input section) specifically to de-risk: HTTP/OpenAPI (008, now shipped/in progress) needed only
-one narrow IR extension and zero new dependencies; this increment needs more.
+**Input**: The second of two Phase 5 increments (BETTER_SCANNER.md §5.7). Extends Phase 5's cross-service taint tracking across gRPC service boundaries linked by `.proto` IDL contracts, complementing `specs/008-cross-service-http-taint`'s HTTP/OpenAPI support.
 
-## Why this is deferred, not folded into 008
+## Context & Architecture
 
-Verified directly against `src/ir/mod.rs` during 008's own planning: flowscope's shared IR has
-never parsed Python classes or methods — only top-level functions, through Phase 4. gRPC servicer
-handlers are **always** implemented as methods on a class matching grpcio-tools' own generated
-`*Servicer` base-class convention (`class FooServicer(pb2_grpc.FooServicer): def Method(self,
-request, context): ...`) — there is no way to implement a gRPC handler in Python without a class.
-Closing that gap (a narrow, purpose-built `ServicerMethodIr` — not general class/OOP support,
-`specs/008-cross-service-http-taint/research.md`'s sibling decision for `DecoratorIr` is the
-model to follow) is real IR-level work comparable in scope to Phase 1's own original grammar
-coverage. This increment also needs a new external dependency, `tree-sitter-proto` (verified to
-exist and be maintained on crates.io, v0.4.0+, supporting proto2/proto3 grammar), to parse `.proto`
-files at all — `.proto` has a real IDL grammar a hand-rolled parser would mishandle, the same
-reasoning ADR 0002 already used to choose tree-sitter over regex-based parsing for Python.
+Phase 5 Part 1 (`specs/008-cross-service-http-taint`) established the cross-service analysis mechanism: multi-root scanning, `--contract` loading, boundary resolution, and multi-service path attribution in SARIF and Markdown reports.
 
-The **gRPC client side**, by contrast, needs no new IR — Phase 1's existing `Stmt::Assign` +
-`CallTarget::Dotted` shapes already carry what's needed to recognize a `stub = FooStub(channel)`
-then `stub.Method(...)` pattern (verified during 008's planning, retained here for when this
-increment is picked up).
+This increment (`009-cross-service-grpc-taint`) brings gRPC support:
+1. **`.proto` Contract Parsing**: IDL service and RPC declarations (`service <Service> { rpc <Method>(<Req>) returns (<Resp>); }`) parsed using `tree-sitter-proto` (proto3 dialect).
+2. **Servicer Method IR**: Recognizing Python classes inheriting from `*Servicer` (`class FooServicer(pb2_grpc.FooServiceServicer): def Method(self, request, context): ...`) and extracting servicer methods into IR.
+3. **gRPC Client Stub Call Resolution**: Recognizing outbound gRPC client calls (`stub.Method(req)` / `client.Method(req)`), matching them against contract RPC declarations, and resolving to the server's servicer method across scanned roots.
 
-## Settled scope (carried over from the original combined draft, still applicable)
+## Scope Decisions
 
-1. **Same-language first.** Every service is Python (ADR 0001); full polyglot support is separate,
-   later future work needing its own Principle II ADR.
-2. **Contracts are real, already-existing artifacts** — specifically `.proto` files, never a
-   flowscope-invented format.
-3. **Client-vs-server role is inferred from generated-code shape** (a client stub invocation vs. a
-   `*Servicer` subclass method), never from user-declared role metadata — a single service may act
-   as client for some methods and server for others (this increment's own analog of 008's decorator
-   recognition).
-4. **Dialect scope: proto3 only.** proto2 is out of scope, treated as an unavailable contract per
-   the same discipline 008 applies to Swagger 2.0.
+1. **Same-language first**: Scanned services are Python (ADR 0001). Taint flows cross network/process boundaries between Python services.
+2. **Real contracts**: Protocol Buffer `.proto` files are the source of truth, never a flowscope-invented format.
+3. **Dialect scope**: `proto3` only. Unsupported dialects or syntax errors in `.proto` files are treated as unavailable contracts without crashing (FR-007).
+4. **Client/Server role inference**: Server role is inferred from `*Servicer` class definitions and method signatures; client role is inferred from stub method calls.
+5. **Parameter mapping**: In `def Method(self, request, context):`, parameter index 1 (`request`) receives the payload argument from the client call.
 
-## Relationship to `specs/008-cross-service-http-taint`
+---
 
-This increment is designed to reuse 008's shipped mechanism directly, not duplicate it:
+## User Scenarios & Testing
 
-- The same `--contract` CLI flag (008's `contracts/cli-interface-addendum.md`) accepts a `.proto`
-  file alongside or instead of an OpenAPI file — file *content* determines its kind, not extension.
-- The same Cross-Service Call Site / Naming Environment resolution discipline (008's `contracts/
-  service-boundary-resolution.md` Rules 1-4) extends with two new candidate shapes (a gRPC stub
-  call, a `ServicerMethodIr` handler) rather than a parallel mechanism.
-- The same `CodeFlowStep.package`-reuse approach for per-step service identification (008's
-  research.md #6) — no new output field needed here either.
-- `src/contracts/` (008's new module) is structured so this increment adds `src/contracts/grpc.rs`
-  alongside `openapi.rs`, per 008's own Structure Decision.
+### User Story 1 - Flag taint that crosses a service boundary via gRPC linked by a `.proto` contract (Priority: P1)
 
-## Not yet done for this increment
+A security engineer scans two independently developed Python services — a gateway/client service and a backend RPC service — that share a `.proto` file. The client sends untrusted input via a gRPC stub call `stub.ProcessOrder(user_input)` to the backend servicer `ProcessOrder(self, request, context)` where `request` reaches a command execution sink `os.system(request.cmd)`. The scanner must report a finding spanning both services.
 
-- No `/speckit-clarify` pass run against this scope specifically (008's own two clarifications —
-  contract dialect scope, client/server role inference — already answered the equivalent questions
-  for gRPC during the original combined draft; both answers are carried over above, but a fresh
-  clarify pass should confirm nothing else surfaces once 008 has shipped and this is picked up for
-  real planning).
-- No `research.md`/`data-model.md`/`contracts/`/`quickstart.md`/`plan.md`/`tasks.md` — those are
-  generated when this increment is actually scheduled, informed by whatever 008 turns out to look
-  like once implemented (its exact module boundaries, exact CLI flag behavior) rather than
-  speculatively duplicated now.
+**Acceptance Scenarios**:
+1. **Given** two services sharing a `.proto` contract declaring an RPC method, where the client calls it via `stub.Method(tainted_input)` and the server's servicer method uses that argument in a sink, **When** scanned together with `--contract <path.proto>`, **Then** a finding is reported whose path spans from the client source to the server sink.
+2. **Given** a chain of services (e.g. HTTP client $\to$ HTTP handler $\to$ gRPC stub $\to$ gRPC servicer $\to$ sink), **When** scanned together with corresponding contracts, **Then** the finding path spans the full transitive multi-protocol chain.
+3. **Given** a gRPC call whose arguments are never tainted, **When** scanned, **Then** no finding is reported.
+4. **Given** a gRPC stub call where no matching contract or handler exists, **When** scanned, **Then** it is treated as unresolved (never fabricated, never a crash, never a coverage gap on its own).
 
-## Prerequisite
+---
 
-`specs/008-cross-service-http-taint` should be implemented and validated first — per the
-constitution's own Development Workflow gate ("no phase may start while the prior phase's held-out
-metrics are outstanding"), and because this increment is explicitly designed to extend 008's
-mechanism rather than build a parallel one.
+### User Story 2 - Don't flag flows sanitized on either side of the gRPC boundary (Priority: P2)
+
+A developer sanitizes untrusted input before invoking `stub.Method(sanitized_input)` on the client, or the server servicer method sanitizes `request` before passing it to a sink. The scanner must recognize that the taint was neutralized and report no finding.
+
+**Acceptance Scenarios**:
+1. **Given** a caller that sanitizes untrusted data before passing it to a gRPC stub call, **When** scanned, **Then** no finding is reported.
+2. **Given** a server servicer handler that sanitizes `request` before using it in a sink, **When** scanned, **Then** no finding is reported.
+3. **Given** a partial sanitizer on a multi-parameter servicer method, **When** only one parameter is sanitized, **Then** taint flowing through the unsanitized parameter is still reported.
+
+---
+
+### User Story 3 - Transparent path attribution and backward compatibility (Priority: P3)
+
+The finding's SARIF `codeFlows` and Markdown flow diagrams clearly identify which steps occur in which service package (using `CodeFlowStep.package`). Single-service scans, HTTP-only cross-service scans, and existing single-file/cross-file findings remain 100% unaffected.
+
+**Acceptance Scenarios**:
+1. **Given** a cross-service gRPC finding, **When** SARIF output or Markdown report is generated, **Then** every step in the `codeFlow` includes the appropriate `package` attribute identifying the service.
+2. **Given** existing Phase 1–4 tests and Phase 5 HTTP tests, **When** run, **Then** all pass with byte-identical SARIF structure and zero regressions.
+
+---
+
+## Functional Requirements
+
+- **FR-001**: Support `.proto` (proto3 syntax) contract files supplied via `--contract <path>`.
+- **FR-002**: Extract service names and RPC methods (`name`, `input_type`, `output_type`) from valid proto3 files.
+- **FR-003**: In `src/ir/parser.rs`, parse `class_definition` nodes matching `*Servicer` naming and extract contained method `function_definition`s into `FunctionIr`.
+- **FR-004**: In `src/engine/services.rs`, recognize gRPC client stub calls `stub.<Method>(...)` as candidate cross-service call sites.
+- **FR-005**: Resolve gRPC stub calls to target servicer methods using loaded `.proto` contracts when exactly one matching RPC and exactly one matching servicer method exist across scanned roots.
+- **FR-006**: Support cross-service multi-hop chains combining both HTTP (OpenAPI) and gRPC (`.proto`) boundaries.
+- **FR-007**: An unresolvable gRPC call, malformed `.proto` file, or unsupported proto2 dialect MUST NOT crash the scanner and MUST NOT produce a coverage gap on its own.
+- **FR-008**: Respect sanitizers applied either before the stub call or inside the servicer method.
+- **FR-009**: Output finding steps with distinct `package` / service labeling in SARIF `codeFlows` and Markdown/ASCII diagrams.
+- **FR-010**: Maintain determinism (Constitution Principle III) and zero regressions for existing scans.
+
+---
+
+## Success Criteria
+
+- **SC-001**: Full cross-service taint detection across gRPC boundaries verified by automated integration tests for single-hop and multi-hop scenarios.
+- **SC-002**: Precision verified: 0 false positives when sanitization occurs on client or server.
+- **SC-003**: Robustness: non-proto3 or invalid contract files gracefully ignored without crashes.
+- **SC-004**: Compatibility: All existing test suites (unit, integration, SARIF schema, eval harness) pass with zero regressions.
+- **SC-005**: Code quality: Clean `cargo fmt` and `cargo clippy --all-targets` pass.

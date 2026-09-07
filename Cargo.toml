@@ -10,6 +10,7 @@ serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.151"
 serde_yaml = "0.9.34"
 tree-sitter = "0.26.13"
+tree-sitter-proto = "0.6.0"
 tree-sitter-python = "0.25.0"
 twox-hash = { version = "2.1.4", default-features = false, features = ["xxhash64"] }
 
@@ -372,3 +373,43 @@ path = "tests/integration/us3_diagram_unknown_selector_errors.rs"
 [[test]]
 name = "report_sarif_output_unaffected"
 path = "tests/integration/report_sarif_output_unaffected.rs"
+
+[[test]]
+name = "us1_cross_service_grpc_basic"
+path = "tests/integration/us1_cross_service_grpc_basic.rs"
+
+[[test]]
+name = "us1_cross_service_grpc_chain"
+path = "tests/integration/us1_cross_service_grpc_chain.rs"
+
+[[test]]
+name = "us1_cross_service_grpc_no_taint"
+path = "tests/integration/us1_cross_service_grpc_no_taint.rs"
+
+[[test]]
+name = "us1_cross_service_grpc_unresolved_without_contract"
+path = "tests/integration/us1_cross_service_grpc_unresolved_without_contract.rs"
+
+[[test]]
+name = "us2_cross_service_grpc_caller_sanitizes"
+path = "tests/integration/us2_cross_service_grpc_caller_sanitizes.rs"
+
+[[test]]
+name = "us2_cross_service_grpc_handler_sanitizes"
+path = "tests/integration/us2_cross_service_grpc_handler_sanitizes.rs"
+
+[[test]]
+name = "us2_cross_service_grpc_partial_sanitization"
+path = "tests/integration/us2_cross_service_grpc_partial_sanitization.rs"
+
+[[test]]
+name = "us3_cross_service_grpc_path_attribution"
+path = "tests/integration/us3_cross_service_grpc_path_attribution.rs"
+
+[[test]]
+name = "cross_service_grpc_malformed_proto_not_a_coverage_gap"
+path = "tests/integration/cross_service_grpc_malformed_proto_not_a_coverage_gap.rs"
+
+[[test]]
+name = "cross_service_grpc_ambiguous_handler_not_guessed"
+path = "tests/integration/cross_service_grpc_ambiguous_handler_not_guessed.rs"

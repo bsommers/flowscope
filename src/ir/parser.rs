@@ -47,13 +47,19 @@ pub fn parse_file(path: &Path, source: &str) -> Result<SourceFile, ParseError> {
             "function_definition" => functions.push(parse_function(child, src)),
             "decorated_definition" => {
                 let mut c2 = child.walk();
-                if let Some(f) = child
-                    .named_children(&mut c2)
-                    .find(|n| n.kind() == "function_definition")
-                {
-                    let mut function_ir = parse_function(f, src);
-                    function_ir.decorators = parse_decorators(child, src);
-                    functions.push(function_ir);
+                for n in child.named_children(&mut c2) {
+                    if n.kind() == "function_definition" {
+                        let mut function_ir = parse_function(n, src);
+                        function_ir.decorators = parse_decorators(child, src);
+                        functions.push(function_ir);
+                    } else if n.kind() == "class_definition" && is_servicer_class(n, src) {
+                        functions.extend(parse_servicer_methods(n, src));
+                    }
+                }
+            }
+            "class_definition" => {
+                if is_servicer_class(child, src) {
+                    functions.extend(parse_servicer_methods(child, src));
                 }
             }
             "import_statement" => imports.extend(parse_import_statement(child, src)),
@@ -246,7 +252,60 @@ fn parse_function(node: tree_sitter::Node, src: &[u8]) -> FunctionIr {
         body,
         start_line: line(node),
         decorators: Vec::new(),
+        is_servicer_method: false,
     }
+}
+
+/// Returns `true` if a class name ends with `Servicer` or inherits from a base class matching `*Servicer`
+/// (e.g. `PaymentServicer`, `pb2_grpc.PaymentServiceServicer`).
+fn is_servicer_class(node: tree_sitter::Node, src: &[u8]) -> bool {
+    if let Some(name_node) = node.child_by_field_name("name") {
+        let name = text(name_node, src);
+        if name.ends_with("Servicer") {
+            return true;
+        }
+    }
+    if let Some(superclasses) = node.child_by_field_name("superclasses") {
+        let mut c = superclasses.walk();
+        for child in superclasses.named_children(&mut c) {
+            let sc_text = text(child, src);
+            if sc_text.ends_with("Servicer") {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+/// Parses methods defined inside a `*Servicer` class into `FunctionIr`s with `is_servicer_method: true`.
+fn parse_servicer_methods(node: tree_sitter::Node, src: &[u8]) -> Vec<FunctionIr> {
+    let mut methods = Vec::new();
+    if let Some(body) = node.child_by_field_name("body") {
+        let mut c = body.walk();
+        for child in body.named_children(&mut c) {
+            match child.kind() {
+                "function_definition" => {
+                    let mut f = parse_function(child, src);
+                    f.is_servicer_method = true;
+                    methods.push(f);
+                }
+                "decorated_definition" => {
+                    let mut c2 = child.walk();
+                    if let Some(fn_node) = child
+                        .named_children(&mut c2)
+                        .find(|n| n.kind() == "function_definition")
+                    {
+                        let mut f = parse_function(fn_node, src);
+                        f.decorators = parse_decorators(child, src);
+                        f.is_servicer_method = true;
+                        methods.push(f);
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    methods
 }
 
 /// Flattens a decorator's own callee expression to a dotted name (Phase 5, research.md #3) — the
@@ -733,5 +792,32 @@ mod decorator_tests {
         assert_eq!(decs[0].name, "login_required");
         assert_eq!(decs[1].name, "app.route");
         assert_eq!(decs[1].first_string_arg, Some("/x".to_string()));
+    }
+
+    #[test]
+    fn servicer_class_methods_are_extracted_with_flag() {
+        let code = r#"
+class PaymentServicer(pb2_grpc.PaymentServiceServicer):
+    def ProcessPayment(self, request, context):
+        x = request.data
+        return x
+"#;
+        let file = parse_file(Path::new("server.py"), code).expect("should parse");
+        assert_eq!(file.functions.len(), 1);
+        let f = &file.functions[0];
+        assert_eq!(f.name, "ProcessPayment");
+        assert_eq!(f.parameters, vec!["self", "request", "context"]);
+        assert!(f.is_servicer_method);
+    }
+
+    #[test]
+    fn non_servicer_class_methods_are_ignored() {
+        let code = r#"
+class RegularClass:
+    def some_method(self, x):
+        pass
+"#;
+        let file = parse_file(Path::new("regular.py"), code).expect("should parse");
+        assert_eq!(file.functions.len(), 0);
     }
 }

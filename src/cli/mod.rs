@@ -72,7 +72,7 @@ fn run_scan(
     // unresolved-call default.
     let mut api_contracts = Vec::new();
     for contract_path in &contract_paths {
-        match contracts::openapi::parse_file(contract_path) {
+        match contracts::parse_file(contract_path) {
             Ok(contract) => api_contracts.push(contract),
             Err(e) => {
                 eprintln!(

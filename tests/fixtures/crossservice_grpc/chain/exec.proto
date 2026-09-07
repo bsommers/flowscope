@@ -1,0 +1,6 @@
+syntax = "proto3";
+package exec;
+
+service ExecService {
+  rpc Execute (ExecReq) returns (ExecResp);
+}

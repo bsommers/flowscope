@@ -80,9 +80,13 @@ pub fn parse_str(source: &str) -> Result<ApiContract, ContractParseError> {
             }
         }
     }
-    Ok(ApiContract { endpoints })
+    Ok(ApiContract {
+        endpoints,
+        grpc_services: Vec::new(),
+    })
 }
 
+#[allow(dead_code)]
 pub fn parse_file(path: &Path) -> Result<ApiContract, ContractParseError> {
     let source = fs::read_to_string(path).map_err(|e| ContractParseError {
         message: format!("reading {}: {e}", path.display()),

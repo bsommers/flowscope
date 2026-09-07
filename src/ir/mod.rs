@@ -66,6 +66,9 @@ pub struct FunctionIr {
     /// decorator's own flattened callee name and first plain string-literal argument are
     /// captured — no keyword-argument parsing, no general decorator/metaprogramming semantics.
     pub decorators: Vec<DecoratorIr>,
+    /// Phase 5 Part 2 (`specs/009-cross-service-grpc-taint`): `true` if this function is a
+    /// method defined inside a class matching `*Servicer` naming convention.
+    pub is_servicer_method: bool,
 }
 
 /// A decorator directly above a function definition (Phase 5, research.md #3). See

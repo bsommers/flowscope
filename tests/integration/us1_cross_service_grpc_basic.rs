@@ -1,0 +1,72 @@
+//! Phase 5 Part 2 (specs/009-cross-service-grpc-taint), User Story 1: an outbound gRPC stub call in
+//! one service, linked via a shared .proto contract to a servicer method in another service,
+//! produces a finding whose path spans both services.
+#[path = "../common/mod.rs"]
+mod common;
+
+use std::path::Path;
+use std::process::Command;
+
+use serde_json::Value;
+
+use common::repo_root;
+
+fn run_scan_with_contract(paths: &[&Path], contract: &Path) -> Value {
+    let exe = env!("CARGO_BIN_EXE_flowscope");
+    let output = Command::new(exe)
+        .current_dir(repo_root())
+        .arg("scan")
+        .args(paths)
+        .arg("--contract")
+        .arg(contract)
+        .output()
+        .expect("failed to execute flowscope binary");
+    let stdout = String::from_utf8_lossy(&output.stdout).to_string();
+    let stderr = String::from_utf8_lossy(&output.stderr).to_string();
+    serde_json::from_str(&stdout).unwrap_or_else(|e| {
+        panic!("stdout was not valid JSON: {e}\nstdout: {stdout}\nstderr: {stderr}")
+    })
+}
+
+#[test]
+fn cross_service_grpc_call_produces_a_finding_spanning_both_services() {
+    let base = repo_root().join("tests/fixtures/crossservice_grpc/basic");
+    let client_root = base.join("client_service/src");
+    let server_root = base.join("server_service/src");
+    let contract = base.join("payment.proto");
+
+    let sarif = run_scan_with_contract(&[&client_root, &server_root], &contract);
+
+    let results = sarif["runs"][0]["results"].as_array().unwrap();
+    let finding = results
+        .iter()
+        .find(|r| {
+            r["ruleId"] == "CWE-078"
+                && r["message"]["text"]
+                    .as_str()
+                    .is_some_and(|m| m.contains("in function 'entry'"))
+        })
+        .unwrap_or_else(|| {
+            panic!("expected a CWE-078 finding attributed to 'entry', got: {results:?}")
+        });
+
+    let locations = finding["codeFlows"][0]["threadFlows"][0]["locations"]
+        .as_array()
+        .unwrap();
+    let files: std::collections::HashSet<&str> = locations
+        .iter()
+        .map(|l| {
+            l["location"]["physicalLocation"]["artifactLocation"]["uri"]
+                .as_str()
+                .unwrap()
+        })
+        .collect();
+    assert!(
+        files.iter().any(|f| f.ends_with("client.py")),
+        "expected a step in client.py, got files: {files:?}"
+    );
+    assert!(
+        files.iter().any(|f| f.ends_with("server.py")),
+        "expected a step in server.py, got files: {files:?}"
+    );
+}

@@ -43,6 +43,7 @@ pub struct SummaryComputation {
 /// cross-file (Phase 3, `specs/005-cross-file-interprocedural-taint`, research.md #4-5), including
 /// direct or mutual recursion (FR-005), is composed correctly. Consults and updates the persisted
 /// cache (`cache_dir`; FR-010; `contracts/summary-cache-schema.md`).
+#[allow(dead_code)]
 pub fn compute_summaries(
     files: &[SourceFile],
     naming_env: &NamingEnvironment,
@@ -323,6 +324,7 @@ fn collect_calls_in_expr(
 /// only on running enough global rounds to converge (see `bound` above), which is correct
 /// regardless of component ordering. Nodes are (file, function name) pairs so two different
 /// files' same-named functions don't collide.
+#[allow(dead_code)]
 pub fn sccs(files: &[SourceFile], env: &NamingEnvironment) -> Vec<Vec<(PathBuf, String)>> {
     let function_index: FunctionIndex = files
         .iter()

@@ -236,6 +236,7 @@ mod tests {
             body: vec![Stmt::Other { line: 1 }],
             start_line: 1,
             decorators: Vec::new(),
+            is_servicer_method: false,
         }
     }
 

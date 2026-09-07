@@ -462,7 +462,12 @@ fn resolve_call<'a>(
     let (callee_file, name) =
         services::resolve_cross_service_call(target, args, contracts?, function_index)?;
     let &callee = function_index.get(&(callee_file.clone(), name.clone()))?;
-    Some((callee_file, name, callee, 1))
+    let arg_offset = if services::is_outbound_http_call(target) {
+        1
+    } else {
+        0
+    };
+    Some((callee_file, name, callee, arg_offset))
 }
 
 fn pattern_call_matches(pattern: &Pattern, name: &str) -> bool {
@@ -582,8 +587,11 @@ fn eval_taint(expr: &Expr, tainted: &Tainted, ctx: &mut Ctx) -> Option<TaintValu
                 // Phase 5: `arg_offset` skips a cross-service call's own leading routing
                 // argument (the URL) before zipping the rest against the callee's parameters
                 // (`resolve_call`'s own doc comment) — `0` for every Phase 1-4 call, unaffected.
-                for (arg_expr, param_name) in
-                    args.iter().skip(arg_offset).zip(callee.parameters.iter())
+                let param_offset = if callee.is_servicer_method { 1 } else { 0 };
+                for (arg_expr, param_name) in args
+                    .iter()
+                    .skip(arg_offset)
+                    .zip(callee.parameters.iter().skip(param_offset))
                 {
                     if let Some(tv) = eval_taint(arg_expr, tainted, ctx)
                         && summary.reaches_return(param_name)
@@ -684,8 +692,11 @@ fn check_sinks_in_expr(expr: &Expr, tainted: &Tainted, ctx: &mut Ctx) {
                 {
                     // Phase 5: skip a cross-service call's leading routing argument before
                     // zipping (`resolve_call`'s own doc comment); `0` for every Phase 1-4 call.
-                    for (arg_expr, param_name) in
-                        args.iter().skip(arg_offset).zip(callee.parameters.iter())
+                    let param_offset = if callee.is_servicer_method { 1 } else { 0 };
+                    for (arg_expr, param_name) in args
+                        .iter()
+                        .skip(arg_offset)
+                        .zip(callee.parameters.iter().skip(param_offset))
                     {
                         let Some(tv) = eval_taint(arg_expr, tainted, ctx) else {
                             continue;
