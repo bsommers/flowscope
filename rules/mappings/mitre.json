@@ -1,0 +1,73 @@
+{
+  "version": "mitre-capec-3.9-attack-v14",
+  "taxonomies": [
+    {
+      "name": "CAPEC",
+      "version": "3.9",
+      "organization": "MITRE",
+      "guid": "a405527a-8f83-4a1e-8488-ea187c336592"
+    },
+    {
+      "name": "ATT&CK",
+      "version": "v14",
+      "organization": "MITRE",
+      "guid": "443c7b74-2790-4823-95fa-b677114dc89e"
+    }
+  ],
+  "mappings": [
+    {
+      "cwe_id": "CWE-020",
+      "capec_id": "CAPEC-153",
+      "capec_name": "Input Data Manipulation",
+      "attack_technique_ids": ["T1190"]
+    },
+    {
+      "cwe_id": "CWE-022",
+      "capec_id": "CAPEC-126",
+      "capec_name": "Path Traversal",
+      "attack_technique_ids": ["T1083", "T1005"]
+    },
+    {
+      "cwe_id": "CWE-078",
+      "capec_id": "CAPEC-88",
+      "capec_name": "OS Command Injection",
+      "attack_technique_ids": ["T1059", "T1059.004"]
+    },
+    {
+      "cwe_id": "CWE-079",
+      "capec_id": "CAPEC-63",
+      "capec_name": "Cross-Site Scripting (XSS)",
+      "attack_technique_ids": ["T1189", "T1059.007"]
+    },
+    {
+      "cwe_id": "CWE-089",
+      "capec_id": "CAPEC-66",
+      "capec_name": "SQL Injection",
+      "attack_technique_ids": ["T1190"]
+    },
+    {
+      "cwe_id": "CWE-094",
+      "capec_id": "CAPEC-242",
+      "capec_name": "Code Injection",
+      "attack_technique_ids": ["T1059"]
+    },
+    {
+      "cwe_id": "CWE-434",
+      "capec_id": "CAPEC-650",
+      "capec_name": "Upload of Unintended Files",
+      "attack_technique_ids": ["T1190", "T1059"]
+    },
+    {
+      "cwe_id": "CWE-502",
+      "capec_id": "CAPEC-586",
+      "capec_name": "Object Injection",
+      "attack_technique_ids": ["T1059"]
+    },
+    {
+      "cwe_id": "CWE-918",
+      "capec_id": "CAPEC-664",
+      "capec_name": "Server-Side Request Forgery",
+      "attack_technique_ids": ["T1190"]
+    }
+  ]
+}

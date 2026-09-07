@@ -413,3 +413,16 @@ path = "tests/integration/cross_service_grpc_malformed_proto_not_a_coverage_gap.
 [[test]]
 name = "cross_service_grpc_ambiguous_handler_not_guessed"
 path = "tests/integration/cross_service_grpc_ambiguous_handler_not_guessed.rs"
+
+[[test]]
+name = "sarif_taxa_schema"
+path = "tests/contract/sarif_taxa_schema.rs"
+
+[[test]]
+name = "us1_capec_attack_annotation"
+path = "tests/integration/us1_capec_attack_annotation.rs"
+
+[[test]]
+name = "us2_unmapped_cwe_omits_taxa"
+path = "tests/integration/us2_unmapped_cwe_omits_taxa.rs"
+

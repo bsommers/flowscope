@@ -26,7 +26,7 @@ pub fn cwe_name(cwe_id: &str) -> &'static str {
 }
 
 /// Renders a completed `ScanRun` into a human-readable Markdown report (contracts/markdown-report-shape.md).
-pub fn render_markdown(run: &ScanRun, _rules: &RuleSet, roots: &[PathBuf]) -> String {
+pub fn render_markdown(run: &ScanRun, rules: &RuleSet, roots: &[PathBuf]) -> String {
     let mut out = String::new();
 
     // Title
@@ -58,7 +58,7 @@ pub fn render_markdown(run: &ScanRun, _rules: &RuleSet, roots: &[PathBuf]) -> St
         out.push_str("No findings were reported.\n\n");
     } else {
         for finding in &run.findings {
-            render_finding_into(&mut out, finding, roots);
+            render_finding_into(&mut out, finding, rules, roots);
         }
     }
 
@@ -81,7 +81,7 @@ pub fn render_markdown(run: &ScanRun, _rules: &RuleSet, roots: &[PathBuf]) -> St
     out
 }
 
-fn render_finding_into(out: &mut String, finding: &Finding, roots: &[PathBuf]) {
+fn render_finding_into(out: &mut String, finding: &Finding, rules: &RuleSet, roots: &[PathBuf]) {
     let sink_line = finding.code_flow.last().map(|s| s.line).unwrap_or(1);
     let title = cwe_name(&finding.cwe_id);
     out.push_str(&format!(
@@ -95,6 +95,22 @@ fn render_finding_into(out: &mut String, finding: &Finding, roots: &[PathBuf]) {
 
     out.push_str(&escape_markdown(finding.message.trim()));
     out.push_str("\n\n");
+
+    for mapping in rules.attack_mappings_for(&finding.cwe_id) {
+        if !mapping.attack_technique_ids.is_empty() {
+            out.push_str(&format!(
+                "**MITRE ATT&CK / CAPEC:** {} ({}) → {}\n\n",
+                mapping.capec_id,
+                mapping.capec_name,
+                mapping.attack_technique_ids.join(", ")
+            ));
+        } else {
+            out.push_str(&format!(
+                "**MITRE ATT&CK / CAPEC:** {} ({})\n\n",
+                mapping.capec_id, mapping.capec_name
+            ));
+        }
+    }
 
     out.push_str("**Path:**\n\n");
 
@@ -249,5 +265,91 @@ mod tests {
         let report = render_markdown(&run, &rules, &[]);
 
         assert!(report.contains(r"unescaped \| \`cmd\` \<tag\>"));
+    }
+
+    #[test]
+    fn test_render_markdown_with_attack_mapping() {
+        use crate::rules::{AttackMappingFile, CweAttackMapping, TaxonomyDefinition};
+
+        let run = ScanRun {
+            tool_version: "0.1.0".to_string(),
+            findings: vec![Finding {
+                cwe_id: "CWE-078".to_string(),
+                message: "os.system executes untrusted shell command".to_string(),
+                file: PathBuf::from("entry.py"),
+                function: "entry".to_string(),
+                code_flow: vec![
+                    dummy_step("entry.py", 1, "entry", "src"),
+                    dummy_step("entry.py", 2, "entry", "snk"),
+                ],
+                level: "error",
+            }],
+            ..Default::default()
+        };
+
+        let rules = RuleSet {
+            rules: vec![],
+            attack_mappings: Some(AttackMappingFile {
+                version: "mitre-test-v1".to_string(),
+                taxonomies: vec![
+                    TaxonomyDefinition {
+                        name: "CAPEC".to_string(),
+                        version: "3.9".to_string(),
+                        organization: "MITRE".to_string(),
+                        guid: None,
+                    },
+                    TaxonomyDefinition {
+                        name: "ATT&CK".to_string(),
+                        version: "v14".to_string(),
+                        organization: "MITRE".to_string(),
+                        guid: None,
+                    },
+                ],
+                mappings: vec![CweAttackMapping {
+                    cwe_id: "CWE-078".to_string(),
+                    capec_id: "CAPEC-88".to_string(),
+                    capec_name: "OS Command Injection".to_string(),
+                    attack_technique_ids: vec!["T1059".to_string(), "T1059.004".to_string()],
+                }],
+            }),
+        };
+
+        let report = render_markdown(&run, &rules, &[]);
+        assert!(report.contains(
+            "**MITRE ATT&CK / CAPEC:** CAPEC-88 (OS Command Injection) → T1059, T1059.004"
+        ));
+    }
+
+    #[test]
+    fn test_render_markdown_unmapped_cwe_omits_annotation() {
+        use crate::rules::AttackMappingFile;
+
+        let run = ScanRun {
+            tool_version: "0.1.0".to_string(),
+            findings: vec![Finding {
+                cwe_id: "CWE-999".to_string(),
+                message: "unmapped issue".to_string(),
+                file: PathBuf::from("entry.py"),
+                function: "entry".to_string(),
+                code_flow: vec![
+                    dummy_step("entry.py", 1, "entry", "src"),
+                    dummy_step("entry.py", 2, "entry", "snk"),
+                ],
+                level: "error",
+            }],
+            ..Default::default()
+        };
+
+        let rules = RuleSet {
+            rules: vec![],
+            attack_mappings: Some(AttackMappingFile {
+                version: "mitre-test-v1".to_string(),
+                taxonomies: vec![],
+                mappings: vec![],
+            }),
+        };
+
+        let report = render_markdown(&run, &rules, &[]);
+        assert!(!report.contains("MITRE ATT&CK / CAPEC"));
     }
 }

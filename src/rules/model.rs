@@ -2,7 +2,7 @@
 //! taint engine's state machine is closed over exactly these four kinds, so an unrecognized
 //! `kind` in a rule file is a load-time error, not a silently-ignored rule — see `loader`).
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct DetectionRule {
@@ -51,9 +51,34 @@ pub enum Pattern {
     ReturnValue { return_value: bool },
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct AttackMappingFile {
+    pub version: String,
+    pub taxonomies: Vec<TaxonomyDefinition>,
+    pub mappings: Vec<CweAttackMapping>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct TaxonomyDefinition {
+    pub name: String,
+    pub version: String,
+    pub organization: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub guid: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct CweAttackMapping {
+    pub cwe_id: String,
+    pub capec_id: String,
+    pub capec_name: String,
+    pub attack_technique_ids: Vec<String>,
+}
+
+#[derive(Debug, Default, Clone)]
 pub struct RuleSet {
     pub rules: Vec<DetectionRule>,
+    pub attack_mappings: Option<AttackMappingFile>,
 }
 
 impl RuleSet {
@@ -69,5 +94,16 @@ impl RuleSet {
 
     pub fn sanitizers_for(&self, cwe_id: &str) -> impl Iterator<Item = &DetectionRule> {
         self.for_kind(cwe_id, Kind::Sanitizer)
+    }
+
+    pub fn attack_mappings_for(&self, cwe_id: &str) -> impl Iterator<Item = &CweAttackMapping> {
+        self.attack_mappings
+            .as_ref()
+            .into_iter()
+            .flat_map(move |m| {
+                m.mappings
+                    .iter()
+                    .filter(move |entry| entry.cwe_id == cwe_id)
+            })
     }
 }

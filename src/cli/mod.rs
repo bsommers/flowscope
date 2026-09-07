@@ -31,6 +31,19 @@ fn default_rules_dir() -> PathBuf {
     PathBuf::from("rules/python")
 }
 
+fn default_mappings_path() -> PathBuf {
+    if let Ok(path) = std::env::var("FLOWSCOPE_MAPPINGS_PATH") {
+        return PathBuf::from(path);
+    }
+    if let Ok(rules_dir) = std::env::var("FLOWSCOPE_RULES_DIR") {
+        let candidate = PathBuf::from(rules_dir).join("../mappings/mitre.json");
+        if candidate.exists() {
+            return candidate;
+        }
+    }
+    PathBuf::from("rules/mappings/mitre.json")
+}
+
 /// Phase 2's summary-computation work budget (research.md #3) is deliberately sized well above
 /// any real or held-out sample, so a contract test needs a way to reliably trigger the
 /// coverage-gap path without an impractically large fixture — `FLOWSCOPE_TEST_WORK_BUDGET`
@@ -83,13 +96,28 @@ fn run_scan(
         }
     }
 
-    let rule_set = match rules::load_rules(&default_rules_dir()) {
+    let mut rule_set = match rules::load_rules(&default_rules_dir()) {
         Ok(r) => r,
         Err(e) => {
             eprintln!("error: failed to load detection rules: {e}");
             return ExitCode::from(2);
         }
     };
+
+    let mappings_path = default_mappings_path();
+    if mappings_path.exists() {
+        match rules::load_attack_mappings(&mappings_path) {
+            Ok(mappings) => {
+                rule_set.attack_mappings = Some(mappings);
+            }
+            Err(e) => {
+                eprintln!(
+                    "warning: skipping unparseable attack mapping file: {} ({e})",
+                    mappings_path.display()
+                );
+            }
+        }
+    }
 
     let files = collect_python_files(&paths);
 

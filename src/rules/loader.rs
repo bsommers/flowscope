@@ -81,5 +81,88 @@ pub fn load_rules(dir: &Path) -> Result<RuleSet, RuleLoadError> {
         }
     }
 
-    Ok(RuleSet { rules })
+    Ok(RuleSet {
+        rules,
+        attack_mappings: None,
+    })
+}
+
+pub fn load_attack_mappings(path: &Path) -> Result<super::model::AttackMappingFile, RuleLoadError> {
+    let text = fs::read_to_string(path).map_err(|e| RuleLoadError {
+        message: format!("reading attack mapping file {}: {e}", path.display()),
+    })?;
+    serde_json::from_str(&text).map_err(|e| RuleLoadError {
+        message: format!("parsing attack mapping file {}: {e}", path.display()),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_load_attack_mappings_valid() {
+        let temp_path = std::env::temp_dir().join(format!(
+            "flowscope_test_attack_mapping_valid_{}.json",
+            std::process::id()
+        ));
+        let content = r#"{
+            "version": "mitre-test-v1",
+            "taxonomies": [
+                {
+                    "name": "CAPEC",
+                    "version": "3.9",
+                    "organization": "MITRE"
+                },
+                {
+                    "name": "ATT&CK",
+                    "version": "v14",
+                    "organization": "MITRE"
+                }
+            ],
+            "mappings": [
+                {
+                    "cwe_id": "CWE-078",
+                    "capec_id": "CAPEC-88",
+                    "capec_name": "OS Command Injection",
+                    "attack_technique_ids": ["T1059", "T1059.004"]
+                }
+            ]
+        }"#;
+        fs::write(&temp_path, content).unwrap();
+
+        let mapping_file = load_attack_mappings(&temp_path).unwrap();
+        let _ = fs::remove_file(&temp_path);
+
+        assert_eq!(mapping_file.version, "mitre-test-v1");
+        assert_eq!(mapping_file.taxonomies.len(), 2);
+        assert_eq!(mapping_file.mappings.len(), 1);
+        assert_eq!(mapping_file.mappings[0].cwe_id, "CWE-078");
+        assert_eq!(mapping_file.mappings[0].capec_id, "CAPEC-88");
+        assert_eq!(mapping_file.mappings[0].capec_name, "OS Command Injection");
+        assert_eq!(
+            mapping_file.mappings[0].attack_technique_ids,
+            vec!["T1059", "T1059.004"]
+        );
+    }
+
+    #[test]
+    fn test_load_attack_mappings_invalid_json() {
+        let temp_path = std::env::temp_dir().join(format!(
+            "flowscope_test_attack_mapping_invalid_{}.json",
+            std::process::id()
+        ));
+        fs::write(&temp_path, "not json").unwrap();
+
+        let err = load_attack_mappings(&temp_path).unwrap_err();
+        let _ = fs::remove_file(&temp_path);
+
+        assert!(err.message.contains("parsing attack mapping file"));
+    }
+
+    #[test]
+    fn test_load_attack_mappings_not_found() {
+        let err = load_attack_mappings(Path::new("non_existent_file.json")).unwrap_err();
+        assert!(err.message.contains("reading attack mapping file"));
+    }
 }
