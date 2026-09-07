@@ -26,7 +26,7 @@ pub enum Command {
         /// Write the SARIF document to this file instead of stdout.
         #[arg(long)]
         output: Option<PathBuf>,
-        /// Reserved for forward compatibility; Phase 1 only implements "sarif" (the default).
+        /// Output format: "sarif" (the default) or "markdown".
         #[arg(long, default_value = "sarif")]
         format: String,
         /// An OpenAPI contract file linking a cross-service call to its handler (Phase 5,
@@ -34,5 +34,17 @@ pub enum Command {
         /// cli-interface-addendum.md`.
         #[arg(long = "contract")]
         contracts: Vec<PathBuf>,
+    },
+    /// Generate a standalone flow diagram for one finding from a prior SARIF file.
+    Diagram {
+        /// Path to a previously-produced SARIF file.
+        #[arg(long)]
+        input: PathBuf,
+        /// Zero-based index of the finding to render.
+        #[arg(long)]
+        finding: usize,
+        /// Diagram format to emit ("ascii" or "mermaid").
+        #[arg(long, default_value = "mermaid")]
+        format: String,
     },
 }

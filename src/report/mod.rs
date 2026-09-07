@@ -1,0 +1,253 @@
+//! Markdown report and diagram rendering (contracts/markdown-report-shape.md).
+
+pub mod diagram;
+pub mod escape;
+
+use std::path::PathBuf;
+
+use crate::engine::model::{CoverageGapFinding, Finding, ScanError, ScanRun};
+use crate::rules::RuleSet;
+use escape::escape_markdown;
+
+/// Returns the standard CWE name for known CWE IDs, or a fallback.
+pub fn cwe_name(cwe_id: &str) -> &'static str {
+    match cwe_id {
+        "CWE-020" => "Improper Input Validation",
+        "CWE-022" => "Path Traversal",
+        "CWE-078" => "OS Command Injection",
+        "CWE-079" => "Cross-Site Scripting",
+        "CWE-089" => "SQL Injection",
+        "CWE-094" => "Code Injection",
+        "CWE-434" => "Unrestricted Upload of File with Dangerous Type",
+        "CWE-502" => "Deserialization of Untrusted Data",
+        "CWE-918" => "Server-Side Request Forgery",
+        _ => "Security Weakness",
+    }
+}
+
+/// Renders a completed `ScanRun` into a human-readable Markdown report (contracts/markdown-report-shape.md).
+pub fn render_markdown(run: &ScanRun, _rules: &RuleSet, roots: &[PathBuf]) -> String {
+    let mut out = String::new();
+
+    // Title
+    out.push_str("# flowscope Scan Report\n\n");
+
+    // Summary paragraph
+    let version = if run.tool_version.is_empty() {
+        env!("CARGO_PKG_VERSION")
+    } else {
+        &run.tool_version
+    };
+
+    if run.findings.is_empty() {
+        out.push_str(&format!(
+            "flowscope v{version} — No findings were reported.\n\n"
+        ));
+    } else if run.findings.len() == 1 {
+        out.push_str(&format!("flowscope v{version} — 1 finding.\n\n"));
+    } else {
+        out.push_str(&format!(
+            "flowscope v{version} — {} findings.\n\n",
+            run.findings.len()
+        ));
+    }
+
+    // Findings section (always present, FR-004)
+    out.push_str("## Findings\n\n");
+    if run.findings.is_empty() {
+        out.push_str("No findings were reported.\n\n");
+    } else {
+        for finding in &run.findings {
+            render_finding_into(&mut out, finding, roots);
+        }
+    }
+
+    // Coverage gaps section (omitted when empty)
+    if !run.coverage_gaps.is_empty() {
+        out.push_str("## Coverage Gaps\n\n");
+        for gap in &run.coverage_gaps {
+            render_coverage_gap_into(&mut out, gap);
+        }
+    }
+
+    // Errors section (omitted when empty)
+    if !run.errors.is_empty() {
+        out.push_str("## Errors\n\n");
+        for err in &run.errors {
+            render_error_into(&mut out, err);
+        }
+    }
+
+    out
+}
+
+fn render_finding_into(out: &mut String, finding: &Finding, roots: &[PathBuf]) {
+    let sink_line = finding.code_flow.last().map(|s| s.line).unwrap_or(1);
+    let title = cwe_name(&finding.cwe_id);
+    out.push_str(&format!(
+        "### {}: {} — `{}` ({}:{})\n\n",
+        finding.cwe_id,
+        title,
+        finding.function,
+        finding.file.display(),
+        sink_line
+    ));
+
+    out.push_str(&escape_markdown(finding.message.trim()));
+    out.push_str("\n\n");
+
+    out.push_str("**Path:**\n\n");
+
+    let ascii = diagram::render_ascii(&finding.code_flow, roots);
+    out.push_str("```text\n");
+    out.push_str(&ascii);
+    out.push_str("```\n\n");
+
+    let mermaid = diagram::render_mermaid(&finding.code_flow, roots);
+    out.push_str(&mermaid);
+    out.push('\n');
+}
+
+fn render_coverage_gap_into(out: &mut String, gap: &CoverageGapFinding) {
+    out.push_str(&format!(
+        "### Coverage Gap: `{}` ({}:{})\n\n",
+        gap.function,
+        gap.file.display(),
+        gap.line
+    ));
+    let msg = format!(
+        "Same-file summary computation for '{}' did not complete: {}. Cross-function findings \
+         involving this function may be incomplete.",
+        gap.function, gap.reason
+    );
+    out.push_str(&escape_markdown(&msg));
+    out.push_str("\n\n");
+}
+
+fn render_error_into(out: &mut String, err: &ScanError) {
+    out.push_str(&format!("### Error: {}\n\n", err.file.display()));
+    out.push_str(&escape_markdown(&err.reason));
+    out.push_str("\n\n");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ir::dfg::CodeFlowStep;
+
+    fn dummy_step(file: &str, line: usize, function: &str, message: &str) -> CodeFlowStep {
+        CodeFlowStep {
+            file: PathBuf::from(file),
+            line,
+            function: function.to_string(),
+            message: message.to_string(),
+        }
+    }
+
+    #[test]
+    fn test_render_markdown_zero_findings() {
+        let run = ScanRun {
+            tool_version: "0.1.0".to_string(),
+            ..Default::default()
+        };
+        let rules = RuleSet::default();
+        let report = render_markdown(&run, &rules, &[]);
+
+        assert!(report.contains("# flowscope Scan Report"));
+        assert!(report.contains("flowscope v0.1.0 — No findings were reported."));
+        assert!(report.contains("## Findings\n\nNo findings were reported."));
+        assert!(!report.contains("## Coverage Gaps"));
+        assert!(!report.contains("## Errors"));
+    }
+
+    #[test]
+    fn test_render_markdown_with_findings() {
+        let run = ScanRun {
+            tool_version: "0.1.0".to_string(),
+            findings: vec![Finding {
+                cwe_id: "CWE-078".to_string(),
+                message: "os.system executes untrusted shell command".to_string(),
+                file: PathBuf::from("entry.py"),
+                function: "entry".to_string(),
+                code_flow: vec![
+                    dummy_step("entry.py", 5, "entry", "source: param host"),
+                    dummy_step("entry.py", 10, "entry", "sink: os.system"),
+                ],
+                level: "error",
+            }],
+            ..Default::default()
+        };
+        let rules = RuleSet::default();
+        let report = render_markdown(&run, &rules, &[]);
+
+        assert!(report.contains("1 finding."));
+        assert!(report.contains("### CWE-078: OS Command Injection — `entry` (entry.py:10)"));
+        assert!(report.contains("os.system executes untrusted shell command"));
+        assert!(report.contains("**Path:**"));
+        assert!(report.contains("```text\n"));
+        assert!(report.contains("```mermaid\nflowchart TD\n"));
+    }
+
+    #[test]
+    fn test_render_markdown_coverage_gap_distinct() {
+        let run = ScanRun {
+            tool_version: "0.1.0".to_string(),
+            findings: vec![],
+            coverage_gaps: vec![CoverageGapFinding {
+                function: "complex_func".to_string(),
+                file: PathBuf::from("complex.py"),
+                reason: "work budget exceeded".to_string(),
+                line: 42,
+            }],
+            ..Default::default()
+        };
+        let rules = RuleSet::default();
+        let report = render_markdown(&run, &rules, &[]);
+
+        assert!(report.contains("## Findings"));
+        assert!(report.contains("## Coverage Gaps"));
+        assert!(report.contains("### Coverage Gap: `complex_func` (complex.py:42)"));
+        assert!(report.contains("work budget exceeded"));
+    }
+
+    #[test]
+    fn test_render_markdown_error_distinct() {
+        let run = ScanRun {
+            tool_version: "0.1.0".to_string(),
+            errors: vec![ScanError {
+                file: PathBuf::from("syntax_err.py"),
+                reason: "failed to parse syntax".to_string(),
+            }],
+            ..Default::default()
+        };
+        let rules = RuleSet::default();
+        let report = render_markdown(&run, &rules, &[]);
+
+        assert!(report.contains("## Errors"));
+        assert!(report.contains("### Error: syntax_err.py"));
+        assert!(report.contains("failed to parse syntax"));
+    }
+
+    #[test]
+    fn test_render_markdown_message_escaping() {
+        let run = ScanRun {
+            tool_version: "0.1.0".to_string(),
+            findings: vec![Finding {
+                cwe_id: "CWE-078".to_string(),
+                message: "unescaped | `cmd` <tag>".to_string(),
+                file: PathBuf::from("entry.py"),
+                function: "entry".to_string(),
+                code_flow: vec![
+                    dummy_step("entry.py", 1, "entry", "src"),
+                    dummy_step("entry.py", 2, "entry", "snk"),
+                ],
+                level: "error",
+            }],
+            ..Default::default()
+        };
+        let rules = RuleSet::default();
+        let report = render_markdown(&run, &rules, &[]);
+
+        assert!(report.contains(r"unescaped \| \`cmd\` \<tag\>"));
+    }
+}

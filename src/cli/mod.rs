@@ -13,6 +13,7 @@ use clap::Parser;
 use crate::contracts;
 use crate::engine::{self, ScanError, ScanRun};
 use crate::ir::parser as ir_parser;
+use crate::report;
 use crate::rules;
 use crate::sarif;
 
@@ -44,13 +45,27 @@ fn work_budget() -> usize {
 
 pub fn run() -> ExitCode {
     let cli = Cli::parse();
-    let Command::Scan {
-        paths,
-        output,
-        format: _,
-        contracts: contract_paths,
-    } = cli.command;
+    match cli.command {
+        Command::Scan {
+            paths,
+            output,
+            format,
+            contracts,
+        } => run_scan(paths, output, format, contracts),
+        Command::Diagram {
+            input,
+            finding,
+            format,
+        } => run_diagram(&input, finding, &format),
+    }
+}
 
+fn run_scan(
+    paths: Vec<PathBuf>,
+    output: Option<PathBuf>,
+    format: String,
+    contract_paths: Vec<PathBuf>,
+) -> ExitCode {
     // Phase 5 (specs/008-cross-service-http-taint, research.md #2, Rule 5): a contract that
     // fails to parse or is out of dialect scope is dropped, never a crash and never a partial
     // parse — the calls it would have described simply fall through to the existing
@@ -162,29 +177,85 @@ pub fn run() -> ExitCode {
         }
     }
 
-    let doc = sarif::to_sarif(&scan_run, &rule_set, &package_roots);
-    let json = match sarif::to_json_string(&doc) {
-        Ok(j) => j,
-        Err(e) => {
-            eprintln!("error: failed to serialize SARIF output: {e}");
-            return ExitCode::from(2);
+    let output_str = if format == "markdown" {
+        report::render_markdown(&scan_run, &rule_set, &package_roots)
+    } else if format == "sarif" {
+        let doc = sarif::to_sarif(&scan_run, &rule_set, &package_roots);
+        match sarif::to_json_string(&doc) {
+            Ok(j) => j,
+            Err(e) => {
+                eprintln!("error: failed to serialize SARIF output: {e}");
+                return ExitCode::from(2);
+            }
         }
+    } else {
+        eprintln!("error: unsupported output format: {format} (expected 'sarif' or 'markdown')");
+        return ExitCode::from(2);
     };
 
     match output {
         Some(path) => {
-            if let Err(e) = fs::write(&path, json) {
+            if let Err(e) = fs::write(&path, &output_str) {
                 eprintln!("error: failed to write {}: {e}", path.display());
                 return ExitCode::from(2);
             }
         }
-        None => println!("{json}"),
+        None => {
+            if format == "markdown" {
+                print!("{output_str}");
+            } else {
+                println!("{output_str}");
+            }
+        }
     }
 
     if !files.is_empty() && scan_run.errors.len() == files.len() {
         // Every requested file failed to parse or resolve.
         return ExitCode::from(1);
     }
+    ExitCode::from(0)
+}
+
+fn run_diagram(input: &Path, finding: usize, format: &str) -> ExitCode {
+    let content = match fs::read_to_string(input) {
+        Ok(c) => c,
+        Err(e) => {
+            eprintln!("error: failed to read SARIF file {}: {e}", input.display());
+            return ExitCode::from(1);
+        }
+    };
+
+    let sarif: serde_json::Value = match serde_json::from_str(&content) {
+        Ok(v) => v,
+        Err(e) => {
+            eprintln!(
+                "error: failed to parse SARIF JSON from {}: {e}",
+                input.display()
+            );
+            return ExitCode::from(1);
+        }
+    };
+
+    let nodes = match report::diagram::nodes_from_sarif(&sarif, finding) {
+        Ok(n) => n,
+        Err(e) => {
+            eprintln!("error: {e}");
+            return ExitCode::from(1);
+        }
+    };
+
+    let diagram_str = match format {
+        "ascii" => report::diagram::render_ascii_nodes(&nodes),
+        "mermaid" => report::diagram::render_mermaid_nodes(&nodes),
+        _ => {
+            eprintln!(
+                "error: unsupported diagram format: {format} (expected 'ascii' or 'mermaid')"
+            );
+            return ExitCode::from(2);
+        }
+    };
+
+    print!("{diagram_str}");
     ExitCode::from(0)
 }
 

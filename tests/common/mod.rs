@@ -74,3 +74,30 @@ pub fn rule_ids(sarif: &Value) -> Vec<String> {
 pub fn contains_rule(sarif: &Value, cwe_id: &str) -> bool {
     rule_ids(sarif).iter().any(|r| r == cwe_id)
 }
+
+pub struct RawOutcome {
+    pub stdout: String,
+    pub stderr: String,
+    pub exit_code: i32,
+}
+
+pub fn run_raw(args: &[&str]) -> RawOutcome {
+    run_raw_with_env(args, &[])
+}
+
+pub fn run_raw_with_env(args: &[&str], env: &[(&str, &str)]) -> RawOutcome {
+    let exe = env!("CARGO_BIN_EXE_flowscope");
+    let mut cmd = Command::new(exe);
+    cmd.current_dir(repo_root()).args(args);
+    for (k, v) in env {
+        cmd.env(k, v);
+    }
+    let output = cmd.output().expect("failed to execute flowscope binary");
+    let stdout = String::from_utf8_lossy(&output.stdout).to_string();
+    let stderr = String::from_utf8_lossy(&output.stderr).to_string();
+    RawOutcome {
+        stdout,
+        stderr,
+        exit_code: output.status.code().unwrap_or(-1),
+    }
+}

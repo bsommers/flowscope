@@ -332,3 +332,43 @@ path = "tests/integration/cross_service_ambiguous_handler_not_guessed.rs"
 [[test]]
 name = "cross_service_single_service_regression"
 path = "tests/integration/cross_service_single_service_regression.rs"
+
+[[test]]
+name = "us1_report_markdown_with_findings"
+path = "tests/integration/us1_report_markdown_with_findings.rs"
+
+[[test]]
+name = "us1_report_markdown_zero_findings"
+path = "tests/integration/us1_report_markdown_zero_findings.rs"
+
+[[test]]
+name = "us1_report_markdown_coverage_gap_distinct"
+path = "tests/integration/us1_report_markdown_coverage_gap_distinct.rs"
+
+[[test]]
+name = "us1_report_markdown_output_flag"
+path = "tests/integration/us1_report_markdown_output_flag.rs"
+
+[[test]]
+name = "us2_report_diagrams_present"
+path = "tests/integration/us2_report_diagrams_present.rs"
+
+[[test]]
+name = "us2_report_diagram_package_label"
+path = "tests/integration/us2_report_diagram_package_label.rs"
+
+[[test]]
+name = "us2_report_diagram_minimal_case"
+path = "tests/integration/us2_report_diagram_minimal_case.rs"
+
+[[test]]
+name = "us3_diagram_standalone_matches_report"
+path = "tests/integration/us3_diagram_standalone_matches_report.rs"
+
+[[test]]
+name = "us3_diagram_unknown_selector_errors"
+path = "tests/integration/us3_diagram_unknown_selector_errors.rs"
+
+[[test]]
+name = "report_sarif_output_unaffected"
+path = "tests/integration/report_sarif_output_unaffected.rs"

@@ -36,7 +36,7 @@ crossservice}/` already produce.
 
 ## Phase 1: Setup
 
-- [ ] T001 Create `src/report/` module directory with an empty `mod.rs`, `diagram.rs`, `escape.rs`; register `pub mod report;` in `src/main.rs` alongside the existing `cli`/`contracts`/`engine`/`ir`/`rules`/`sarif` modules
+- [X] T001 Create `src/report/` module directory with an empty `mod.rs`, `diagram.rs`, `escape.rs`; register `pub mod report;` in `src/main.rs` alongside the existing `cli`/`contracts`/`engine`/`ir`/`rules`/`sarif` modules
 
 **Checkpoint**: module scaffold exists; no rendering logic yet.
 
@@ -50,17 +50,17 @@ need; no user story can be validated before this phase completes.
 
 **⚠️ CRITICAL**: No user story work can begin until this phase is complete.
 
-- [ ] T002 [P] `src/report/escape.rs`: `escape_markdown(s: &str) -> String` (backtick, pipe, angle-bracket escaping) and `escape_mermaid_label(s: &str) -> String` (quote escaping) (research.md #8)
-- [ ] T003 [P] `src/report/escape.rs`: unit tests for both escape functions against pipe/backtick/angle-bracket/quote inputs, and a plain-text input that needs no escaping (unchanged) — depends on T002
-- [ ] T004 `src/report/diagram.rs`: `render_ascii(steps: &[CodeFlowStep]) -> String` — vertical bordered-box chain, one box per step, `|`/`v` connectors, box width sized to its own longest content line (research.md #4; `contracts/diagram-format.md`'s ASCII form) — depends on T002 (uses shared node-content formatting)
-- [ ] T005 [P] `src/report/diagram.rs`: unit tests for `render_ascii` — the minimum two-step case, a three-plus-step chain, and a step whose package/service label is present vs. absent (`roots.len() > 1` gate) — depends on T004
-- [ ] T006 `src/report/diagram.rs`: `render_mermaid(steps: &[CodeFlowStep]) -> String` — a fenced ` ```mermaid ` `flowchart TD` block, positional node IDs (`n0`, `n1`, ...), quoted labels, `-->` edges in path order (research.md #5; `contracts/diagram-format.md`'s Mermaid form) — depends on T002
-- [ ] T007 [P] `src/report/diagram.rs`: unit tests for `render_mermaid` — same step-count cases as T005, asserting exact expected Mermaid text for a known fixture (not just "no panic," per `contracts/diagram-format.md`'s own requirement) — depends on T006
-- [ ] T008 [P] `src/report/diagram.rs`: unit test proving `render_ascii` and `render_mermaid` agree on step count, order, and content for the same `Vec<CodeFlowStep>` input (SC-002's core guarantee, verified directly) — depends on T004, T006
-- [ ] T009 `src/report/mod.rs`: `render_markdown(run: &ScanRun, rules: &RuleSet, roots: &[PathBuf]) -> String` — top-level structure (`contracts/markdown-report-shape.md`): a `## Findings` section (one entry per `Finding`, embedding both diagram forms via T004/T006, or an explicit "no findings" sentence when empty), a `## Coverage Gaps` section (omitted when empty), a `## Errors` section (omitted when empty) — depends on T004, T006, T002
-- [ ] T010 [P] `src/report/mod.rs`: unit tests for `render_markdown` — findings present, zero findings, a coverage gap rendered distinctly from a finding, an error rendered distinctly, and a finding's message text properly escaped — depends on T009
-- [ ] T011 `src/cli/args.rs`: extend `format`'s accepted values to include `"markdown"` alongside `"sarif"` (no new flag — the existing, already-anticipated extension point, research.md #7)
-- [ ] T012 `src/cli/mod.rs`: after the existing scan pipeline completes, branch on `format` — call `report::render_markdown` instead of `sarif::to_sarif`+`to_json_string` when `format == "markdown"`; `--output` behavior unchanged for either format (FR-011) — depends on T009, T011
+- [X] T002 [P] `src/report/escape.rs`: `escape_markdown(s: &str) -> String` (backtick, pipe, angle-bracket escaping) and `escape_mermaid_label(s: &str) -> String` (quote escaping) (research.md #8)
+- [X] T003 [P] `src/report/escape.rs`: unit tests for both escape functions against pipe/backtick/angle-bracket/quote inputs, and a plain-text input that needs no escaping (unchanged) — depends on T002
+- [X] T004 `src/report/diagram.rs`: `render_ascii(steps: &[CodeFlowStep]) -> String` — vertical bordered-box chain, one box per step, `|`/`v` connectors, box width sized to its own longest content line (research.md #4; `contracts/diagram-format.md`'s ASCII form) — depends on T002 (uses shared node-content formatting)
+- [X] T005 [P] `src/report/diagram.rs`: unit tests for `render_ascii` — the minimum two-step case, a three-plus-step chain, and a step whose package/service label is present vs. absent (`roots.len() > 1` gate) — depends on T004
+- [X] T006 `src/report/diagram.rs`: `render_mermaid(steps: &[CodeFlowStep]) -> String` — a fenced ` ```mermaid ` `flowchart TD` block, positional node IDs (`n0`, `n1`, ...), quoted labels, `-->` edges in path order (research.md #5; `contracts/diagram-format.md`'s Mermaid form) — depends on T002
+- [X] T007 [P] `src/report/diagram.rs`: unit tests for `render_mermaid` — same step-count cases as T005, asserting exact expected Mermaid text for a known fixture (not just "no panic," per `contracts/diagram-format.md`'s own requirement) — depends on T006
+- [X] T008 [P] `src/report/diagram.rs`: unit test proving `render_ascii` and `render_mermaid` agree on step count, order, and content for the same `Vec<CodeFlowStep>` input (SC-002's core guarantee, verified directly) — depends on T004, T006
+- [X] T009 `src/report/mod.rs`: `render_markdown(run: &ScanRun, rules: &RuleSet, roots: &[PathBuf]) -> String` — top-level structure (`contracts/markdown-report-shape.md`): a `## Findings` section (one entry per `Finding`, embedding both diagram forms via T004/T006, or an explicit "no findings" sentence when empty), a `## Coverage Gaps` section (omitted when empty), a `## Errors` section (omitted when empty) — depends on T004, T006, T002
+- [X] T010 [P] `src/report/mod.rs`: unit tests for `render_markdown` — findings present, zero findings, a coverage gap rendered distinctly from a finding, an error rendered distinctly, and a finding's message text properly escaped — depends on T009
+- [X] T011 `src/cli/args.rs`: extend `format`'s accepted values to include `"markdown"` alongside `"sarif"` (no new flag — the existing, already-anticipated extension point, research.md #7)
+- [X] T012 `src/cli/mod.rs`: after the existing scan pipeline completes, branch on `format` — call `report::render_markdown` instead of `sarif::to_sarif`+`to_json_string` when `format == "markdown"`; `--output` behavior unchanged for either format (FR-011) — depends on T009, T011
 
 **Checkpoint**: `flowscope scan <path>... --format markdown` is wired end to end; both diagram forms are complete, tested, and proven to agree with each other.
 
@@ -74,10 +74,10 @@ need; no user story can be validated before this phase completes.
 
 ### Tests for User Story 1
 
-- [ ] T013 [P] [US1] Integration test: `--format markdown` on a fixture with findings (reusing `tests/fixtures/crossfile/from_import/`) produces a Markdown document with the expected CWE heading and location (Acceptance Scenario 1) in `tests/integration/us1_report_markdown_with_findings.rs`
-- [ ] T014 [P] [US1] Integration test: `--format markdown` on a fixture with zero findings produces a valid document explicitly stating no findings (Acceptance Scenario 2) in `tests/integration/us1_report_markdown_zero_findings.rs`
-- [ ] T015 [P] [US1] Integration test: `--format markdown` on a fixture producing both a finding and a coverage-gap notification (reusing the existing `FLOWSCOPE_TEST_WORK_BUDGET` escape hatch) shows them in distinctly labeled sections (Acceptance Scenario 3) in `tests/integration/us1_report_markdown_coverage_gap_distinct.rs`
-- [ ] T016 [P] [US1] Integration test: `--format markdown --output <path>` writes to the file, nothing to stdout (Acceptance Scenario 4) in `tests/integration/us1_report_markdown_output_flag.rs`
+- [X] T013 [P] [US1] Integration test: `--format markdown` on a fixture with findings (reusing `tests/fixtures/crossfile/from_import/`) produces a Markdown document with the expected CWE heading and location (Acceptance Scenario 1) in `tests/integration/us1_report_markdown_with_findings.rs`
+- [X] T014 [P] [US1] Integration test: `--format markdown` on a fixture with zero findings produces a valid document explicitly stating no findings (Acceptance Scenario 2) in `tests/integration/us1_report_markdown_zero_findings.rs`
+- [X] T015 [P] [US1] Integration test: `--format markdown` on a fixture producing both a finding and a coverage-gap notification (reusing the existing `FLOWSCOPE_TEST_WORK_BUDGET` escape hatch) shows them in distinctly labeled sections (Acceptance Scenario 3) in `tests/integration/us1_report_markdown_coverage_gap_distinct.rs`
+- [X] T016 [P] [US1] Integration test: `--format markdown --output <path>` writes to the file, nothing to stdout (Acceptance Scenario 4) in `tests/integration/us1_report_markdown_output_flag.rs`
 
 **Checkpoint**: User Story 1 is independently functional and tested — the Markdown report is complete and correct.
 
@@ -91,9 +91,9 @@ need; no user story can be validated before this phase completes.
 
 ### Tests for User Story 2
 
-- [ ] T017 [P] [US2] Integration test: a multi-step finding's report includes both an ASCII diagram and a Mermaid `flowchart` block, both readable/parseable (Acceptance Scenarios 1-2) in `tests/integration/us2_report_diagrams_present.rs`
-- [ ] T018 [P] [US2] Integration test: a Phase 4 cross-package finding's diagrams show the package label per step (Acceptance Scenario 3, reusing `tests/fixtures/crossmodule/chain/`) in `tests/integration/us2_report_diagram_package_label.rs`
-- [ ] T019 [P] [US2] Integration test: a Phase 1 single-function (minimum two-step) finding still renders both diagram forms correctly (Acceptance Scenario 4) in `tests/integration/us2_report_diagram_minimal_case.rs`
+- [X] T017 [P] [US2] Integration test: a multi-step finding's report includes both an ASCII diagram and a Mermaid `flowchart` block, both readable/parseable (Acceptance Scenarios 1-2) in `tests/integration/us2_report_diagrams_present.rs`
+- [X] T018 [P] [US2] Integration test: a Phase 4 cross-package finding's diagrams show the package label per step (Acceptance Scenario 3, reusing `tests/fixtures/crossmodule/chain/`) in `tests/integration/us2_report_diagram_package_label.rs`
+- [X] T019 [P] [US2] Integration test: a Phase 1 single-function (minimum two-step) finding still renders both diagram forms correctly (Acceptance Scenario 4) in `tests/integration/us2_report_diagram_minimal_case.rs`
 
 **Checkpoint**: User Stories 1 and 2 both independently functional — the full report with diagrams works end-to-end.
 
@@ -107,14 +107,14 @@ need; no user story can be validated before this phase completes.
 
 ### Implementation for User Story 3
 
-- [ ] T020 [US3] `src/cli/args.rs`: add `Command::Diagram { input: PathBuf, finding: usize, format: String }` subcommand (research.md #6; exact selector shape — index-based, per `data-model.md`'s `Standalone Diagram Request`)
-- [ ] T021 [US3] `src/report/diagram.rs`: a SARIF-parsing path — reads one result's `codeFlows[].threadFlows[].locations[]` from a parsed SARIF file (`serde_json`, already a dependency) and maps it into the same shared node-content shape `render_ascii`/`render_mermaid` consume, so both renderers produce identical output whether fed a live `Finding` or parsed SARIF (research.md #6) — depends on T004, T006
-- [ ] T022 [US3] `src/cli/mod.rs`: `run_diagram()` entry point for the `diagram` subcommand — reads the input SARIF file, selects the requested result, renders via T021, prints to stdout; an out-of-range selector produces a clear error and non-zero exit (FR-010) — depends on T020, T021
+- [X] T020 [US3] `src/cli/args.rs`: add `Command::Diagram { input: PathBuf, finding: usize, format: String }` subcommand (research.md #6; exact selector shape — index-based, per `data-model.md`'s `Standalone Diagram Request`)
+- [X] T021 [US3] `src/report/diagram.rs`: a SARIF-parsing path — reads one result's `codeFlows[].threadFlows[].locations[]` from a parsed SARIF file (`serde_json`, already a dependency) and maps it into the same shared node-content shape `render_ascii`/`render_mermaid` consume, so both renderers produce identical output whether fed a live `Finding` or parsed SARIF (research.md #6) — depends on T004, T006
+- [X] T022 [US3] `src/cli/mod.rs`: `run_diagram()` entry point for the `diagram` subcommand — reads the input SARIF file, selects the requested result, renders via T021, prints to stdout; an out-of-range selector produces a clear error and non-zero exit (FR-010) — depends on T020, T021
 
 ### Tests for User Story 3
 
-- [ ] T023 [P] [US3] Integration test: `flowscope diagram --input <sarif> --finding 0 --format mermaid` (and `--format ascii`) matches byte-for-byte the same finding's diagram as embedded in the full Markdown report for the same scan (Acceptance Scenario 1, SC-005) in `tests/integration/us3_diagram_standalone_matches_report.rs` — depends on T022
-- [ ] T024 [P] [US3] Integration test: an out-of-range `--finding` selector produces a clear error, non-zero exit, never a fabricated diagram (Acceptance Scenario 2) in `tests/integration/us3_diagram_unknown_selector_errors.rs` — depends on T022
+- [X] T023 [P] [US3] Integration test: `flowscope diagram --input <sarif> --finding 0 --format mermaid` (and `--format ascii`) matches byte-for-byte the same finding's diagram as embedded in the full Markdown report for the same scan (Acceptance Scenario 1, SC-005) in `tests/integration/us3_diagram_standalone_matches_report.rs` — depends on T022
+- [X] T024 [P] [US3] Integration test: an out-of-range `--finding` selector produces a clear error, non-zero exit, never a fabricated diagram (Acceptance Scenario 2) in `tests/integration/us3_diagram_unknown_selector_errors.rs` — depends on T022
 
 **Checkpoint**: all three user stories independently functional — full report, diagrams, and standalone diagram generation all confirmed.
 
@@ -124,10 +124,10 @@ need; no user story can be validated before this phase completes.
 
 **Purpose**: Regression guarantees that apply across every user story.
 
-- [ ] T025 [P] Integration test confirming `--format sarif` and the unset default remain byte-identical to Phase 1-5's own existing output (FR-013) in `tests/integration/report_sarif_output_unaffected.rs`
-- [ ] T026 Run the full existing `cargo test` suite (Phase 1-5's tests, unmodified) and confirm no existing test's expected output changed
-- [ ] T027 Run `quickstart.md` end-to-end and confirm each documented expected outcome
-- [ ] T028 `cargo fmt` and `cargo clippy` clean pass across every file this feature touched
+- [X] T025 [P] Integration test confirming `--format sarif` and the unset default remain byte-identical to Phase 1-5's own existing output (FR-013) in `tests/integration/report_sarif_output_unaffected.rs`
+- [X] T026 Run the full existing `cargo test` suite (Phase 1-5's tests, unmodified) and confirm no existing test's expected output changed
+- [X] T027 Run `quickstart.md` end-to-end and confirm each documented expected outcome
+- [X] T028 `cargo fmt` and `cargo clippy` clean pass across every file this feature touched
 
 ---
 
