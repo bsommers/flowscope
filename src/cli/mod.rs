@@ -10,6 +10,7 @@ use std::process::ExitCode;
 
 use clap::Parser;
 
+use crate::contracts;
 use crate::engine::{self, ScanError, ScanRun};
 use crate::ir::parser as ir_parser;
 use crate::rules;
@@ -47,7 +48,25 @@ pub fn run() -> ExitCode {
         paths,
         output,
         format: _,
+        contracts: contract_paths,
     } = cli.command;
+
+    // Phase 5 (specs/008-cross-service-http-taint, research.md #2, Rule 5): a contract that
+    // fails to parse or is out of dialect scope is dropped, never a crash and never a partial
+    // parse — the calls it would have described simply fall through to the existing
+    // unresolved-call default.
+    let mut api_contracts = Vec::new();
+    for contract_path in &contract_paths {
+        match contracts::openapi::parse_file(contract_path) {
+            Ok(contract) => api_contracts.push(contract),
+            Err(e) => {
+                eprintln!(
+                    "warning: skipping unavailable contract: {} ({e})",
+                    contract_path.display()
+                );
+            }
+        }
+    }
 
     let rule_set = match rules::load_rules(&default_rules_dir()) {
         Ok(r) => r,
@@ -109,6 +128,7 @@ pub fn run() -> ExitCode {
         &rule_set,
         &cache_dir,
         work_budget(),
+        Some(&api_contracts),
     );
     if std::env::var("FLOWSCOPE_DEBUG_CACHE").is_ok() {
         eprintln!(
@@ -137,6 +157,7 @@ pub fn run() -> ExitCode {
                     Some(&function_index),
                     Some(&computation.summaries),
                     Some(&naming_env),
+                    Some(&api_contracts),
                 ));
         }
     }

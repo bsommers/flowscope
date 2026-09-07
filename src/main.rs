@@ -1,4 +1,5 @@
 mod cli;
+mod contracts;
 mod engine;
 mod ir;
 mod rules;

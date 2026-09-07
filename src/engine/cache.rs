@@ -235,6 +235,7 @@ mod tests {
             parameters: vec!["x".to_string()],
             body: vec![Stmt::Other { line: 1 }],
             start_line: 1,
+            decorators: Vec::new(),
         }
     }
 

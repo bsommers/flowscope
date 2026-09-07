@@ -29,5 +29,10 @@ pub enum Command {
         /// Reserved for forward compatibility; Phase 1 only implements "sarif" (the default).
         #[arg(long, default_value = "sarif")]
         format: String,
+        /// An OpenAPI contract file linking a cross-service call to its handler (Phase 5,
+        /// `specs/008-cross-service-http-taint`) — repeatable. See `contracts/
+        /// cli-interface-addendum.md`.
+        #[arg(long = "contract")]
+        contracts: Vec<PathBuf>,
     },
 }

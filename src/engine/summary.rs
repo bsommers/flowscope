@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 use petgraph::algo::tarjan_scc;
 use petgraph::graph::DiGraph;
 
+use crate::contracts::ApiContract;
 use crate::ir::{CallTarget, Expr, FStringPart, FunctionIr, SourceFile, Stmt};
 use crate::rules::{RuleSet, loader::IN_SCOPE_CWES};
 
@@ -17,6 +18,7 @@ use super::cache;
 use super::model::{CoverageGapFinding, FunctionSummary};
 use super::naming::{self, NamingEnvironment};
 use super::propagate::{FunctionIndex, SummaryTable, collect_summary_facts};
+use super::services;
 
 /// Defensive resource-budget safety valve (research.md #3, FR-006): summary computation over a
 /// same-file call graph is provably terminating — a monotonic, two-point-per-fact lattice over a
@@ -47,7 +49,7 @@ pub fn compute_summaries(
     rules: &RuleSet,
     cache_dir: &Path,
 ) -> SummaryComputation {
-    compute_summaries_with_budget(files, naming_env, rules, cache_dir, DEFAULT_WORK_BUDGET)
+    compute_summaries_with_budget(files, naming_env, rules, cache_dir, DEFAULT_WORK_BUDGET, None)
 }
 
 /// Same as `compute_summaries`, but with an injectable work budget — used by tests to reliably
@@ -59,6 +61,7 @@ pub fn compute_summaries_with_budget(
     rules: &RuleSet,
     cache_dir: &Path,
     work_budget: usize,
+    contracts: Option<&[ApiContract]>,
 ) -> SummaryComputation {
     let function_index: FunctionIndex = files
         .iter()
@@ -131,7 +134,7 @@ pub fn compute_summaries_with_budget(
                 };
 
                 let callee_keys: Vec<(String, String)> =
-                    extract_resolvable_calls(func, file, &function_index, naming_env)
+                    extract_resolvable_calls(func, file, &function_index, naming_env, contracts)
                         .into_iter()
                         .map(|(callee_file, callee_name)| {
                             let key = summaries
@@ -157,6 +160,7 @@ pub fn compute_summaries_with_budget(
                         &function_index,
                         &summaries,
                         naming_env,
+                        contracts,
                     );
                     let mut s = FunctionSummary {
                         function_name: name.clone(),
@@ -215,9 +219,10 @@ fn extract_resolvable_calls(
     file: &Path,
     function_index: &FunctionIndex,
     env: &NamingEnvironment,
+    contracts: Option<&[ApiContract]>,
 ) -> Vec<(PathBuf, String)> {
     let mut out = Vec::new();
-    collect_calls_in_stmts(&func.body, file, function_index, env, &mut out);
+    collect_calls_in_stmts(&func.body, file, function_index, env, contracts, &mut out);
     out.sort();
     out.dedup();
     out
@@ -228,27 +233,34 @@ fn collect_calls_in_stmts(
     file: &Path,
     fi: &FunctionIndex,
     env: &NamingEnvironment,
+    contracts: Option<&[ApiContract]>,
     out: &mut Vec<(PathBuf, String)>,
 ) {
     for stmt in stmts {
         match stmt {
-            Stmt::Assign { value, .. } => collect_calls_in_expr(value, file, fi, env, out),
-            Stmt::ExprStmt { expr, .. } => collect_calls_in_expr(expr, file, fi, env, out),
-            Stmt::Return { value: Some(e), .. } => collect_calls_in_expr(e, file, fi, env, out),
+            Stmt::Assign { value, .. } => {
+                collect_calls_in_expr(value, file, fi, env, contracts, out)
+            }
+            Stmt::ExprStmt { expr, .. } => {
+                collect_calls_in_expr(expr, file, fi, env, contracts, out)
+            }
+            Stmt::Return { value: Some(e), .. } => {
+                collect_calls_in_expr(e, file, fi, env, contracts, out)
+            }
             Stmt::Return { value: None, .. } | Stmt::Raise { .. } | Stmt::Other { .. } => {}
             Stmt::With {
                 context_expr, body, ..
             } => {
-                collect_calls_in_expr(context_expr, file, fi, env, out);
-                collect_calls_in_stmts(body, file, fi, env, out);
+                collect_calls_in_expr(context_expr, file, fi, env, contracts, out);
+                collect_calls_in_stmts(body, file, fi, env, contracts, out);
             }
             Stmt::If {
                 then_branch,
                 else_branch,
                 ..
             } => {
-                collect_calls_in_stmts(then_branch, file, fi, env, out);
-                collect_calls_in_stmts(else_branch, file, fi, env, out);
+                collect_calls_in_stmts(then_branch, file, fi, env, contracts, out);
+                collect_calls_in_stmts(else_branch, file, fi, env, contracts, out);
             }
         }
     }
@@ -259,34 +271,38 @@ fn collect_calls_in_expr(
     file: &Path,
     fi: &FunctionIndex,
     env: &NamingEnvironment,
+    contracts: Option<&[ApiContract]>,
     out: &mut Vec<(PathBuf, String)>,
 ) {
     match expr {
         Expr::Call { target, args, .. } => {
-            if let Some(resolved) = naming::resolve_call_target(target, file, fi, env) {
+            let resolved = naming::resolve_call_target(target, file, fi, env).or_else(|| {
+                services::resolve_cross_service_call(target, args, contracts?, fi)
+            });
+            if let Some(resolved) = resolved {
                 out.push(resolved);
             }
             if let CallTarget::MethodOnExpr { object, .. } = target {
-                collect_calls_in_expr(object, file, fi, env, out);
+                collect_calls_in_expr(object, file, fi, env, contracts, out);
             }
             for a in args {
-                collect_calls_in_expr(a, file, fi, env, out);
+                collect_calls_in_expr(a, file, fi, env, contracts, out);
             }
         }
         Expr::BinOp { left, right, .. } => {
-            collect_calls_in_expr(left, file, fi, env, out);
-            collect_calls_in_expr(right, file, fi, env, out);
+            collect_calls_in_expr(left, file, fi, env, contracts, out);
+            collect_calls_in_expr(right, file, fi, env, contracts, out);
         }
         Expr::FString { parts, .. } => {
             for p in parts {
                 if let FStringPart::Interpolation(e) = p {
-                    collect_calls_in_expr(e, file, fi, env, out);
+                    collect_calls_in_expr(e, file, fi, env, contracts, out);
                 }
             }
         }
         Expr::Collection { elements, .. } => {
             for e in elements {
-                collect_calls_in_expr(e, file, fi, env, out);
+                collect_calls_in_expr(e, file, fi, env, contracts, out);
             }
         }
         Expr::Name { .. } | Expr::Literal { .. } | Expr::Other { .. } => {}
@@ -322,7 +338,7 @@ pub fn sccs(files: &[SourceFile], env: &NamingEnvironment) -> Vec<Vec<(PathBuf, 
     for sf in files {
         for func in &sf.functions {
             let caller_idx = index_of[&(sf.path.clone(), func.name.clone())];
-            for callee in extract_resolvable_calls(func, &sf.path, &function_index, env) {
+            for callee in extract_resolvable_calls(func, &sf.path, &function_index, env, None) {
                 if let Some(&callee_idx) = index_of.get(&callee) {
                     graph.add_edge(caller_idx, callee_idx, ());
                 }

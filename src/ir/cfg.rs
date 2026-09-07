@@ -135,7 +135,7 @@ mod tests {
     }
 
     fn lit(line: usize) -> Expr {
-        Expr::Literal { line }
+        Expr::Literal { line, text: None }
     }
 
     #[test]

@@ -38,12 +38,14 @@ use std::path::{Path, PathBuf};
 
 use petgraph::graph::NodeIndex;
 
+use crate::contracts::ApiContract;
 use crate::ir::dfg::Dfg;
 use crate::ir::{CallTarget, Expr, FStringPart, FunctionIr, Stmt};
 use crate::rules::{Kind, Pattern, RuleSet, loader::IN_SCOPE_CWES};
 
 use super::model::{CallSite, CodeFlowStep, FunctionSummary};
 use super::naming::{self, NamingEnvironment};
+use super::services;
 
 pub use super::model::Finding;
 
@@ -102,6 +104,7 @@ pub fn analyze_function_composed(
     function_index: Option<&FunctionIndex>,
     summaries: Option<&SummaryTable>,
     naming_env: Option<&NamingEnvironment>,
+    contracts: Option<&[ApiContract]>,
 ) -> Vec<Finding> {
     let mut findings = Vec::new();
     for cwe_id in IN_SCOPE_CWES {
@@ -113,6 +116,7 @@ pub fn analyze_function_composed(
             function_index,
             summaries,
             naming_env,
+            contracts,
         );
         findings.extend(f);
     }
@@ -132,6 +136,7 @@ pub(crate) fn collect_summary_facts(
     function_index: &FunctionIndex,
     summaries: &SummaryTable,
     naming_env: &NamingEnvironment,
+    contracts: Option<&[ApiContract]>,
 ) -> (Vec<SinkHit>, Vec<ReturnHit>) {
     let (_findings, hits, return_hits) = analyze_for_cwe(
         file,
@@ -141,6 +146,7 @@ pub(crate) fn collect_summary_facts(
         Some(function_index),
         Some(summaries),
         Some(naming_env),
+        contracts,
     );
     (hits, return_hits)
 }
@@ -153,6 +159,7 @@ fn analyze_for_cwe(
     function_index: Option<&FunctionIndex>,
     summaries: Option<&SummaryTable>,
     naming_env: Option<&NamingEnvironment>,
+    contracts: Option<&[ApiContract]>,
 ) -> (Vec<Finding>, Vec<SinkHit>, Vec<ReturnHit>) {
     let mut dfg = Dfg::new();
     let mut tainted: Tainted = HashMap::new();
@@ -194,6 +201,7 @@ fn analyze_for_cwe(
         function_index,
         summaries,
         naming_env,
+        contracts,
     };
     walk_block(&func.body, &mut tainted, &mut ctx);
     (findings, hits, return_hits)
@@ -219,6 +227,10 @@ struct Ctx<'a> {
     function_index: Option<&'a FunctionIndex<'a>>,
     summaries: Option<&'a SummaryTable>,
     naming_env: Option<&'a NamingEnvironment>,
+    /// Phase 5 (`specs/008-cross-service-http-taint`, research.md #5): parsed API Contracts
+    /// (`--contract`), consulted alongside `naming_env` when a call doesn't resolve via Phase
+    /// 3/4's package-boundary resolution — `None` throughout Phase 1-4's own call paths.
+    contracts: Option<&'a [ApiContract]>,
 }
 
 /// Walks one block, mutating `tainted` in place and appending any findings to `ctx.findings`.
@@ -403,22 +415,28 @@ fn call_dotted_name(target: &CallTarget) -> Option<&str> {
 /// lookup by bare name (`naming::resolve_call_target`'s "three tiers, not two"). `naming_env:
 /// None` reproduces Phase 2's same-file-only resolution exactly (FR-008/FR-009) — `Dotted`/
 /// `MethodOnExpr` targets never resolve same-file-by-bare-name in that mode, matching Phase 2's
-/// original behavior.
+/// original behavior. Phase 5 (`specs/008-cross-service-http-taint`, research.md #5): when the
+/// naming environment doesn't resolve the call and `contracts` is supplied, tries
+/// `engine::services`' contract-based resolution as a further tier — never guessed when it also
+/// fails to resolve.
 fn resolve_call<'a>(
     target: &CallTarget,
+    args: &[Expr],
     file: &Path,
     function_index: &'a FunctionIndex<'a>,
     naming_env: Option<&NamingEnvironment>,
+    contracts: Option<&[ApiContract]>,
 ) -> Option<(PathBuf, String, &'a FunctionIr)> {
-    let (callee_file, name) = match naming_env {
-        Some(env) => naming::resolve_call_target(target, file, function_index, env)?,
-        None => {
-            let CallTarget::Name(name) = target else {
-                return None;
-            };
-            (file.to_path_buf(), name.clone())
-        }
+    let via_naming = match naming_env {
+        Some(env) => naming::resolve_call_target(target, file, function_index, env),
+        None => match target {
+            CallTarget::Name(name) => Some((file.to_path_buf(), name.clone())),
+            _ => None,
+        },
     };
+    let (callee_file, name) = via_naming.or_else(|| {
+        services::resolve_cross_service_call(target, args, contracts?, function_index)
+    })?;
     let &callee = function_index.get(&(callee_file.clone(), name.clone()))?;
     Some((callee_file, name, callee))
 }
@@ -519,7 +537,7 @@ fn eval_taint(expr: &Expr, tainted: &Tainted, ctx: &mut Ctx) -> Option<TaintValu
 
             if let (Some(fi), Some(sums)) = (ctx.function_index, ctx.summaries)
                 && let Some((callee_file, name, callee)) =
-                    resolve_call(target, ctx.file, fi, ctx.naming_env)
+                    resolve_call(target, args, ctx.file, fi, ctx.naming_env, ctx.contracts)
             {
                 let call_site = CallSite {
                     caller_function: ctx.func_name.to_string(),
@@ -624,7 +642,7 @@ fn check_sinks_in_expr(expr: &Expr, tainted: &Tainted, ctx: &mut Ctx) {
             if !sink_is_return_value(ctx.rules, ctx.cwe_id)
                 && let (Some(fi), Some(sums)) = (ctx.function_index, ctx.summaries)
                 && let Some((callee_file, name, callee)) =
-                    resolve_call(target, ctx.file, fi, ctx.naming_env)
+                    resolve_call(target, args, ctx.file, fi, ctx.naming_env, ctx.contracts)
             {
                 let call_site = CallSite {
                     caller_function: ctx.func_name.to_string(),

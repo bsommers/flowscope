@@ -11,7 +11,7 @@
 
 use std::path::{Path, PathBuf};
 
-use super::{CallTarget, Expr, FStringPart, FunctionIr, ImportIr, SourceFile, Stmt};
+use super::{CallTarget, DecoratorIr, Expr, FStringPart, FunctionIr, ImportIr, SourceFile, Stmt};
 
 #[derive(Debug)]
 pub struct ParseError {
@@ -51,7 +51,9 @@ pub fn parse_file(path: &Path, source: &str) -> Result<SourceFile, ParseError> {
                     .named_children(&mut c2)
                     .find(|n| n.kind() == "function_definition")
                 {
-                    functions.push(parse_function(f, src));
+                    let mut function_ir = parse_function(f, src);
+                    function_ir.decorators = parse_decorators(child, src);
+                    functions.push(function_ir);
                 }
             }
             "import_statement" => imports.extend(parse_import_statement(child, src)),
@@ -243,7 +245,75 @@ fn parse_function(node: tree_sitter::Node, src: &[u8]) -> FunctionIr {
         parameters,
         body,
         start_line: line(node),
+        decorators: Vec::new(),
     }
+}
+
+/// Flattens a decorator's own callee expression to a dotted name (Phase 5, research.md #3) — the
+/// decorator analog of `parse_call_target`'s `attribute`/`identifier` handling, returning a plain
+/// name rather than a `CallTarget` since a decorator is never itself a taint-tracked call.
+fn decorator_name(node: tree_sitter::Node, src: &[u8]) -> String {
+    match node.kind() {
+        "identifier" => text(node, src).to_string(),
+        "attribute" => flatten_attribute(node, src).unwrap_or_default(),
+        _ => text(node, src).to_string(),
+    }
+}
+
+/// The first positional argument's own literal text, when it's a plain (non-interpolated)
+/// string — `None` for a keyword argument, an f-string, or any other expression shape (Phase 5,
+/// research.md #3: only a plain string literal is a meaningful route path).
+fn first_string_literal_arg(arglist: tree_sitter::Node, src: &[u8]) -> Option<String> {
+    let mut c = arglist.walk();
+    let first = arglist.named_children(&mut c).next()?;
+    if first.kind() != "string" {
+        return None;
+    }
+    let mut sc = first.walk();
+    let mut parts = Vec::new();
+    for child in first.named_children(&mut sc) {
+        match child.kind() {
+            "string_content" => parts.push(text(child, src).to_string()),
+            "interpolation" => return None, // an f-string isn't a plain literal
+            _ => {}
+        }
+    }
+    Some(parts.concat())
+}
+
+/// Parses a `decorated_definition`'s own `decorator` children into `DecoratorIr` (Phase 5,
+/// research.md #3) — narrow by design: only a decorator's flattened callee name and first plain
+/// string-literal argument are captured, nothing else (no keyword arguments, no decorator
+/// chaining semantics beyond "this function has these decorators").
+fn parse_decorators(node: tree_sitter::Node, src: &[u8]) -> Vec<DecoratorIr> {
+    let mut out = Vec::new();
+    let mut c = node.walk();
+    for child in node.named_children(&mut c) {
+        if child.kind() != "decorator" {
+            continue;
+        }
+        let Some(expr) = child.named_child(0) else {
+            continue;
+        };
+        let (name, first_string_arg) = match expr.kind() {
+            "call" => {
+                let callee = expr
+                    .child_by_field_name("function")
+                    .map(|f| decorator_name(f, src))
+                    .unwrap_or_default();
+                let arg = expr
+                    .child_by_field_name("arguments")
+                    .and_then(|a| first_string_literal_arg(a, src));
+                (callee, arg)
+            }
+            _ => (decorator_name(expr, src), None),
+        };
+        out.push(DecoratorIr {
+            name,
+            first_string_arg,
+        });
+    }
+    out
 }
 
 fn parse_block(block: tree_sitter::Node, src: &[u8]) -> Vec<Stmt> {
@@ -417,7 +487,10 @@ fn parse_expr(node: tree_sitter::Node, src: &[u8]) -> Expr {
                 .collect();
             Expr::Collection { elements, line: ln }
         }
-        "true" | "false" | "none" | "integer" | "float" => Expr::Literal { line: ln },
+        "true" | "false" | "none" | "integer" | "float" => Expr::Literal {
+            line: ln,
+            text: None,
+        },
         _ => Expr::Other { line: ln },
     }
 }
@@ -482,7 +555,17 @@ fn parse_string(node: tree_sitter::Node, src: &[u8], ln: usize) -> Expr {
     if has_interpolation {
         Expr::FString { parts, line: ln }
     } else {
-        Expr::Literal { line: ln }
+        let text = parts
+            .iter()
+            .map(|p| match p {
+                FStringPart::Literal(s) => s.as_str(),
+                FStringPart::Interpolation(_) => "",
+            })
+            .collect::<String>();
+        Expr::Literal {
+            line: ln,
+            text: Some(text),
+        }
     }
 }
 
@@ -589,5 +672,68 @@ mod import_tests {
             parse_file(Path::new("t.py"), "import os\n\ndef f(x):\n    pass\n").expect("parses");
         assert_eq!(source.functions.len(), 1);
         assert_eq!(source.imports.len(), 1);
+    }
+}
+
+#[cfg(test)]
+mod decorator_tests {
+    use super::*;
+
+    fn decorators_of(src: &str) -> Vec<DecoratorIr> {
+        parse_file(Path::new("t.py"), src)
+            .expect("parses")
+            .functions
+            .into_iter()
+            .next()
+            .expect("one function")
+            .decorators
+    }
+
+    #[test]
+    fn decorator_with_string_argument_captures_name_and_path() {
+        let decs = decorators_of("@app.route(\"/users/<id>\")\ndef f(x):\n    pass\n");
+        assert_eq!(decs.len(), 1);
+        assert_eq!(decs[0].name, "app.route");
+        assert_eq!(decs[0].first_string_arg, Some("/users/<id>".to_string()));
+    }
+
+    #[test]
+    fn decorator_with_no_arguments_has_no_first_string_arg() {
+        let decs = decorators_of("@login_required\ndef f(x):\n    pass\n");
+        assert_eq!(decs.len(), 1);
+        assert_eq!(decs[0].name, "login_required");
+        assert_eq!(decs[0].first_string_arg, None);
+    }
+
+    #[test]
+    fn decorator_with_non_string_first_argument_has_none() {
+        let decs = decorators_of("@app.route(some_var)\ndef f(x):\n    pass\n");
+        assert_eq!(decs.len(), 1);
+        assert_eq!(decs[0].name, "app.route");
+        assert_eq!(decs[0].first_string_arg, None);
+    }
+
+    #[test]
+    fn decorator_with_fstring_first_argument_has_none() {
+        let decs = decorators_of("@app.route(f\"/users/{id}\")\ndef f(x):\n    pass\n");
+        assert_eq!(decs.len(), 1);
+        assert_eq!(decs[0].first_string_arg, None);
+    }
+
+    #[test]
+    fn function_with_no_decorators_has_an_empty_vec() {
+        let decs = decorators_of("def f(x):\n    pass\n");
+        assert_eq!(decs.len(), 0);
+    }
+
+    #[test]
+    fn multiple_decorators_are_all_captured() {
+        let decs = decorators_of(
+            "@login_required\n@app.route(\"/x\")\ndef f(x):\n    pass\n",
+        );
+        assert_eq!(decs.len(), 2);
+        assert_eq!(decs[0].name, "login_required");
+        assert_eq!(decs[1].name, "app.route");
+        assert_eq!(decs[1].first_string_arg, Some("/x".to_string()));
     }
 }

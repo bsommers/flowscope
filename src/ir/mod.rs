@@ -59,6 +59,26 @@ pub struct FunctionIr {
     pub parameters: Vec<String>,
     pub body: Vec<Stmt>,
     pub start_line: usize,
+    /// Phase 5 (`specs/008-cross-service-http-taint`): every decorator directly above this
+    /// function's own definition, consumed by `engine::services` to recognize an HTTP route
+    /// handler (a decorator whose first string argument is a route path). Never consulted by the
+    /// intraprocedural taint engine itself (`data-model.md`). Narrow by design: only a
+    /// decorator's own flattened callee name and first plain string-literal argument are
+    /// captured — no keyword-argument parsing, no general decorator/metaprogramming semantics.
+    pub decorators: Vec<DecoratorIr>,
+}
+
+/// A decorator directly above a function definition (Phase 5, research.md #3). See
+/// `data-model.md`'s `DecoratorIr` for full field semantics.
+#[derive(Debug, Clone)]
+pub struct DecoratorIr {
+    /// The decorator's callee name, flattened the same way `CallTarget::Dotted` already
+    /// flattens a call (e.g. `app.route`, `router.post`).
+    pub name: String,
+    /// The decorator's first plain string-literal argument, when present (e.g. `"/users/<id>"`)
+    /// — `None` if the decorator has no arguments or its first argument isn't a plain string
+    /// literal.
+    pub first_string_arg: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -136,6 +156,13 @@ pub enum Expr {
     /// A plain string/number/bool/None literal with no sub-expressions — never tainted.
     Literal {
         line: usize,
+        /// The literal's own text, captured only for a plain (non-interpolated) string literal
+        /// (Phase 5, `specs/008-cross-service-http-taint`, research.md #4) — `None` for every
+        /// other literal kind (`true`/`false`/`none`/`integer`/`float`). Never consulted by the
+        /// taint engine itself (a literal is never tainted regardless of its value); only
+        /// `engine::services` reads it, to textually match a call's URL argument against an API
+        /// Contract's declared endpoint path.
+        text: Option<String>,
     },
     /// A `list`/`tuple` literal. Deliberately its own variant, not folded into `Literal`:
     /// per BETTER_SCANNER.md #5.2, a fixed argument list (`["ping", host]`) must NOT be
