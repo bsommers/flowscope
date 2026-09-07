@@ -49,7 +49,14 @@ pub fn compute_summaries(
     rules: &RuleSet,
     cache_dir: &Path,
 ) -> SummaryComputation {
-    compute_summaries_with_budget(files, naming_env, rules, cache_dir, DEFAULT_WORK_BUDGET, None)
+    compute_summaries_with_budget(
+        files,
+        naming_env,
+        rules,
+        cache_dir,
+        DEFAULT_WORK_BUDGET,
+        None,
+    )
 }
 
 /// Same as `compute_summaries`, but with an injectable work budget — used by tests to reliably
@@ -276,9 +283,8 @@ fn collect_calls_in_expr(
 ) {
     match expr {
         Expr::Call { target, args, .. } => {
-            let resolved = naming::resolve_call_target(target, file, fi, env).or_else(|| {
-                services::resolve_cross_service_call(target, args, contracts?, fi)
-            });
+            let resolved = naming::resolve_call_target(target, file, fi, env)
+                .or_else(|| services::resolve_cross_service_call(target, args, contracts?, fi));
             if let Some(resolved) = resolved {
                 out.push(resolved);
             }

@@ -137,6 +137,40 @@ resolution discipline (confident-or-unresolved) is identical.
 contract at all — rejected, this is exactly the "guessing" FR-003 forbids; the contract is what
 makes a link *confident* rather than inferred from naming convention alone.
 
+## 5a. Correction found during implementation: composition needs to skip the routing argument
+
+Item 5's own resolution design was correct, but the *composition* step it feeds into — the
+existing, unmodified Phase 1-4 logic that zips a call's own arguments against the resolved
+callee's parameters, positionally, to decide which caller argument's taint reaches which sink —
+silently assumed every resolved call's argument list corresponds positionally to its callee's
+parameter list. That assumption is true for every Phase 1-4 call (a same-process function call
+really does pass its arguments to that function's real parameters) but false for a resolved
+cross-service call: `requests.post(url, data)`'s own argument shape has no relationship to a route
+handler's real signature (`def handler(request): ...`) — they're two unrelated Python call sites
+connected only by the contract, not by a shared function signature. Found only once real fixtures
+were built and the composed finding failed to fire for the reason expected.
+
+**Decision**: `resolve_call` (`src/engine/propagate.rs`) now returns a fourth value, `arg_offset`
+— `0` for every Phase 1-4 resolution path (unchanged), `1` when the resolution came through
+`engine::services` specifically. Both composition call sites skip that many leading arguments
+before zipping the rest against `callee.parameters`. Since a recognized outbound-HTTP call's first
+argument is always the routing URL (`engine::services::resolve_cross_service_call`'s own Rule 1
+requires it to already be the match target — never a data payload), the *second* argument onward
+is what actually carries whatever payload the caller sends, the same positional-composition
+assumption Phase 1-4 already rely on, just shifted by exactly the one argument that has no
+counterpart on the callee's side.
+
+**Rationale**: the minimal, targeted fix — reuses the exact same zip-based composition mechanism
+Phase 1-4 already have (still `0` for them, byte-for-byte unaffected), rather than inventing a
+parallel composition algorithm just for cross-service calls.
+
+**Alternatives considered**: treating every non-URL argument as flowing into *every* callee
+parameter (a many-to-many union rather than a positional pairing) — rejected as a real precision
+loss versus the targeted `arg_offset` fix for no correctness benefit in the fixture shapes this
+feature's own acceptance scenarios describe (a single caller payload argument reaching a single
+handler parameter); revisit only if a real multi-payload-argument HTTP call shape is found to need
+it.
+
 ## 6. Per-step service identification in output
 
 **Decision**: extend Phase 4's `CodeFlowStep.package`-label mechanism (`sarif/serialize.rs`,
@@ -170,3 +204,29 @@ separate, unscoped follow-up.
 
 **Rationale**: consistent, honest continuation of Phase 3/4's own disclosed gaps rather than
 silently assuming coverage that doesn't exist.
+
+## 9. Correction found during Polish (T021): a test-harness deadlock, not a product bug
+
+**Symptom**: `cross_service_call_cycle_termination` (T021, FR-005) initially failed with "flowscope
+did not terminate within 10s" against the call-cycle fixture (`tests/fixtures/crossservice/
+call_cycle/`, two services whose handlers call back into each other).
+
+**Root cause**: the test itself, not the scanner. It spawned the child with `Stdio::piped()` for
+stdout, then polled `try_wait()` in a loop without ever draining stdout until after the process
+exited. The cycle fixture's SARIF output is ~76KB — over Linux's ~64KB pipe buffer — so the child
+blocked on `write()` once the buffer filled, and the parent never drained it because it was only
+waiting, not reading. Running the same invocation directly (`flowscope scan ... --contract ...`)
+completed immediately with correct output, confirming the engine's fixed-point composition (a
+monotonic, bounded-round lattice over the whole scanned function set — same argument as the
+same-file/cross-file mutual-recursion case in `004-intrafile-function-summaries` research.md #3)
+already terminates correctly on a cross-service cycle; only the test's own process-polling was
+unbounded-blocking.
+
+**Fix**: rewrote the test to use `Command::output()` (which drains stdout/stderr concurrently
+while waiting) on a background thread, joined via a channel with `recv_timeout`, so the 10s
+timeout still applies without risking the same pipe-buffer deadlock.
+
+**Why this belongs here**: a second, independent confirmation (after item 5a) that this feature's
+own correctness bugs surface as fixture/harness mistakes, not scanner defects, when caught before
+being trusted — worth recording so a future "flowscope hangs on X" report is checked against this
+exact deadlock shape before assuming a new engine bug.

@@ -69,10 +69,10 @@ depends on. No user story can be validated before this phase completes.
 
 ### Tests for User Story 1
 
-- [ ] T012 [P] [US1] Fixture pair (`order_service/src/entry.py` calling `requests.post(...)`, `shipping_service/src/handler.py` with a matching `@app.route(...)`-decorated handler) plus an OpenAPI contract file, and integration test for absolute HTTP cross-service detection (Acceptance Scenario 1) in `tests/fixtures/crossservice/http_basic/` and `tests/integration/us1_cross_service_http_basic.rs`
-- [ ] T013 [P] [US1] Fixture triple (`order` → `shipping` → `carrier`, two OpenAPI contracts) and integration test confirming a finding spans all three (Acceptance Scenario 2) in `tests/fixtures/crossservice/chain/` and `tests/integration/us1_cross_service_chain.rs`
-- [ ] T014 [P] [US1] Fixture pair where the linked endpoint is never reached by untrusted data, and integration test confirming no finding is reported (Acceptance Scenario 3) in `tests/fixtures/crossservice/no_taint/` and `tests/integration/us1_cross_service_no_taint.rs`
-- [ ] T015 [P] [US1] Integration test reusing T012's fixture but omitting `--contract`, confirming the call falls through to the conservative unresolved default rather than being fabricated (Acceptance Scenario 4) in `tests/integration/us1_cross_service_unresolved_without_contract.rs`
+- [X] T012 [P] [US1] Fixture pair (`order_service/src/entry.py` calling `requests.post(...)`, `shipping_service/src/handler.py` with a matching `@app.route(...)`-decorated handler) plus an OpenAPI contract file, and integration test for absolute HTTP cross-service detection (Acceptance Scenario 1) in `tests/fixtures/crossservice/http_basic/` and `tests/integration/us1_cross_service_http_basic.rs`
+- [X] T013 [P] [US1] Fixture triple (`order` → `shipping` → `carrier`, two OpenAPI contracts) and integration test confirming a finding spans all three (Acceptance Scenario 2) in `tests/fixtures/crossservice/chain/` and `tests/integration/us1_cross_service_chain.rs`
+- [X] T014 [P] [US1] Fixture pair where the linked endpoint is never reached by untrusted data, and integration test confirming no finding is reported (Acceptance Scenario 3) in `tests/fixtures/crossservice/no_taint/` and `tests/integration/us1_cross_service_no_taint.rs`
+- [X] T015 [P] [US1] Integration test reusing T012's fixture but omitting `--contract`, confirming the call falls through to the conservative unresolved default rather than being fabricated (Acceptance Scenario 4) in `tests/integration/us1_cross_service_unresolved_without_contract.rs`
 
 **Checkpoint**: User Story 1 is independently functional and tested — cross-service HTTP detection works end-to-end, including chains and the no-contract fallback.
 
@@ -86,9 +86,9 @@ depends on. No user story can be validated before this phase completes.
 
 ### Tests for User Story 2
 
-- [ ] T016 [P] [US2] Fixture pair where the caller sanitizes before the outbound call, and integration test confirming suppression (Acceptance Scenario 1) in `tests/fixtures/crossservice/sanitized_by_caller/` and `tests/integration/us2_cross_service_caller_sanitizes.rs`
-- [ ] T017 [P] [US2] Fixture pair where the callee's handler sanitizes before its own dangerous operation, and integration test confirming suppression (Acceptance Scenario 2) in `tests/fixtures/crossservice/sanitized_by_handler/` and `tests/integration/us2_cross_service_handler_sanitizes.rs`
-- [ ] T018 [P] [US2] Fixture pair where the handler sanitizes one of two received parameters but not the other, and integration test confirming a finding is still reported (Acceptance Scenario 3) in `tests/fixtures/crossservice/partial_sanitization/` and `tests/integration/us2_cross_service_partial_sanitization.rs`
+- [X] T016 [P] [US2] Fixture pair where the caller sanitizes before the outbound call, and integration test confirming suppression (Acceptance Scenario 1) in `tests/fixtures/crossservice/sanitized_by_caller/` and `tests/integration/us2_cross_service_caller_sanitizes.rs`
+- [X] T017 [P] [US2] Fixture pair where the callee's handler sanitizes before its own dangerous operation, and integration test confirming suppression (Acceptance Scenario 2) in `tests/fixtures/crossservice/sanitized_by_handler/` and `tests/integration/us2_cross_service_handler_sanitizes.rs`
+- [X] T018 [P] [US2] Fixture pair where the handler sanitizes one of two received parameters but not the other, and integration test confirming a finding is still reported (Acceptance Scenario 3) in `tests/fixtures/crossservice/partial_sanitization/` and `tests/integration/us2_cross_service_partial_sanitization.rs`
 
 **Checkpoint**: User Stories 1 and 2 both independently functional.
 
@@ -102,8 +102,8 @@ depends on. No user story can be validated before this phase completes.
 
 ### Tests for User Story 3
 
-- [ ] T019 [P] [US3] Integration test confirming every step of a cross-service finding (reusing T012's fixture) names its service/package, file, and function in `tests/integration/us3_cross_service_path_attribution.rs`
-- [ ] T020 [P] [US3] Integration test confirming a same-service (non-crossing) finding's steps within a multi-service scan all report one consistent service value, mirroring Phase 4's own equivalent check in `tests/integration/us3_single_service_unaffected_by_cross_service.rs`
+- [X] T019 [P] [US3] Integration test confirming every step of a cross-service finding (reusing T012's fixture) names its service/package, file, and function in `tests/integration/us3_cross_service_path_attribution.rs`
+- [X] T020 [P] [US3] Integration test confirming a same-service (non-crossing) finding's steps within a multi-service scan all report one consistent service value, mirroring Phase 4's own equivalent check in `tests/integration/us3_single_service_unaffected_by_cross_service.rs`
 
 **Checkpoint**: all three user stories independently functional — detection, precision, and explainability all confirmed for cross-service HTTP flows.
 
@@ -113,13 +113,13 @@ depends on. No user story can be validated before this phase completes.
 
 **Purpose**: Robustness and regression guarantees that apply across every user story, not specific to any one of them.
 
-- [ ] T021 [P] Fixture pair where Service A's handler calls out to Service B, whose handler calls back into Service A, and integration test confirming the scan completes without hanging or crashing (FR-005) in `tests/fixtures/crossservice/call_cycle/` and `tests/integration/cross_service_call_cycle_termination.rs`
-- [ ] T022 [P] Fixture with a Swagger 2.0 (or malformed) contract file, and integration test confirming it's treated as unavailable — no crash, no coverage-gap notification, calls fall through to the unresolved default (Clarifications, FR-007) in `tests/fixtures/crossservice/malformed_contract/` and `tests/integration/cross_service_malformed_contract_not_a_coverage_gap.rs`
-- [ ] T023 [P] Fixture where two scanned services both have a handler decorated with the same contract-declared path, and integration test confirming the call resolves `Unresolved` rather than guessed (FR-003) in `tests/fixtures/crossservice/ambiguous_handler/` and `tests/integration/cross_service_ambiguous_handler_not_guessed.rs`
-- [ ] T024 [P] Integration test confirming a single-service scan (reusing `tests/fixtures/crossmodule/chain/`, no `--contract`) produces output identical to Phase 4's own recorded behavior (FR-010, SC-006) in `tests/integration/cross_service_single_service_regression.rs`
-- [ ] T025 Run the full existing `cargo test` suite (Phase 1-4's tests, unmodified) and confirm no existing test's expected output changed (FR-008)
-- [ ] T026 Run `quickstart.md` end-to-end against every fixture created above and confirm each documented expected outcome
-- [ ] T027 `cargo fmt` and `cargo clippy` clean pass across every file this feature touched
+- [X] T021 [P] Fixture pair where Service A's handler calls out to Service B, whose handler calls back into Service A, and integration test confirming the scan completes without hanging or crashing (FR-005) in `tests/fixtures/crossservice/call_cycle/` and `tests/integration/cross_service_call_cycle_termination.rs`
+- [X] T022 [P] Fixture with a Swagger 2.0 (or malformed) contract file, and integration test confirming it's treated as unavailable — no crash, no coverage-gap notification, calls fall through to the unresolved default (Clarifications, FR-007) in `tests/fixtures/crossservice/malformed_contract/` and `tests/integration/cross_service_malformed_contract_not_a_coverage_gap.rs`
+- [X] T023 [P] Fixture where two scanned services both have a handler decorated with the same contract-declared path, and integration test confirming the call resolves `Unresolved` rather than guessed (FR-003) in `tests/fixtures/crossservice/ambiguous_handler/` and `tests/integration/cross_service_ambiguous_handler_not_guessed.rs`
+- [X] T024 [P] Integration test confirming a single-service scan (reusing `tests/fixtures/crossmodule/chain/`, no `--contract`) produces output identical to Phase 4's own recorded behavior (FR-010, SC-006) in `tests/integration/cross_service_single_service_regression.rs`
+- [X] T025 Run the full existing `cargo test` suite (Phase 1-4's tests, unmodified) and confirm no existing test's expected output changed (FR-008)
+- [X] T026 Run `quickstart.md` end-to-end against every fixture created above and confirm each documented expected outcome
+- [X] T027 `cargo fmt` and `cargo clippy` clean pass across every file this feature touched
 
 ---
 

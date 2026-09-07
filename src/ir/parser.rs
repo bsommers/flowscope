@@ -728,9 +728,7 @@ mod decorator_tests {
 
     #[test]
     fn multiple_decorators_are_all_captured() {
-        let decs = decorators_of(
-            "@login_required\n@app.route(\"/x\")\ndef f(x):\n    pass\n",
-        );
+        let decs = decorators_of("@login_required\n@app.route(\"/x\")\ndef f(x):\n    pass\n");
         assert_eq!(decs.len(), 2);
         assert_eq!(decs[0].name, "login_required");
         assert_eq!(decs[1].name, "app.route");

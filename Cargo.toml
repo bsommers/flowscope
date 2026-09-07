@@ -280,3 +280,55 @@ path = "tests/integration/cross_module_ambiguous_root_not_guessed.rs"
 [[test]]
 name = "cross_module_single_package_regression"
 path = "tests/integration/cross_module_single_package_regression.rs"
+
+[[test]]
+name = "us1_cross_service_http_basic"
+path = "tests/integration/us1_cross_service_http_basic.rs"
+
+[[test]]
+name = "us1_cross_service_chain"
+path = "tests/integration/us1_cross_service_chain.rs"
+
+[[test]]
+name = "us1_cross_service_no_taint"
+path = "tests/integration/us1_cross_service_no_taint.rs"
+
+[[test]]
+name = "us1_cross_service_unresolved_without_contract"
+path = "tests/integration/us1_cross_service_unresolved_without_contract.rs"
+
+[[test]]
+name = "us2_cross_service_caller_sanitizes"
+path = "tests/integration/us2_cross_service_caller_sanitizes.rs"
+
+[[test]]
+name = "us2_cross_service_handler_sanitizes"
+path = "tests/integration/us2_cross_service_handler_sanitizes.rs"
+
+[[test]]
+name = "us2_cross_service_partial_sanitization"
+path = "tests/integration/us2_cross_service_partial_sanitization.rs"
+
+[[test]]
+name = "us3_cross_service_path_attribution"
+path = "tests/integration/us3_cross_service_path_attribution.rs"
+
+[[test]]
+name = "us3_single_service_unaffected_by_cross_service"
+path = "tests/integration/us3_single_service_unaffected_by_cross_service.rs"
+
+[[test]]
+name = "cross_service_call_cycle_termination"
+path = "tests/integration/cross_service_call_cycle_termination.rs"
+
+[[test]]
+name = "cross_service_malformed_contract_not_a_coverage_gap"
+path = "tests/integration/cross_service_malformed_contract_not_a_coverage_gap.rs"
+
+[[test]]
+name = "cross_service_ambiguous_handler_not_guessed"
+path = "tests/integration/cross_service_ambiguous_handler_not_guessed.rs"
+
+[[test]]
+name = "cross_service_single_service_regression"
+path = "tests/integration/cross_service_single_service_regression.rs"

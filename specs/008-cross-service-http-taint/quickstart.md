@@ -43,19 +43,20 @@ def entry(host):
 import os
 from myapp import app
 
-@app.route("/labels", methods=["POST"])
-def create_label(request):
+@app.route("/labels")
+def handler(request):
     os.system(f"label-tool --dest {request}")
 ```
 
 ```bash
 ./target/release/flowscope scan \
-  order_service/src shipping_service/src \
+  tests/fixtures/crossservice/http_basic/order_service/src \
+  tests/fixtures/crossservice/http_basic/shipping_service/src \
   --contract tests/fixtures/crossservice/http_basic/shipping.openapi.yaml
 ```
 
 **Expected outcome**: a `CWE-078` finding attributed to `entry`, whose `codeFlows` path starts at
-`entry`'s parameter `host`, crosses the `requests.post(...)` call, and ends at `create_label`'s
+`entry`'s parameter `host`, crosses the `requests.post(...)` call, and ends at `handler`'s
 `os.system` call — each step naming its service (Package Root), file, and function (spec
 Acceptance Scenario 1; `contracts/service-boundary-resolution.md` Rules 1-3).
 
@@ -65,7 +66,9 @@ Acceptance Scenario 1; `contracts/service-boundary-resolution.md` Rules 1-3).
 
 ```bash
 ./target/release/flowscope scan \
-  order/src shipping/src carrier/src \
+  tests/fixtures/crossservice/chain/order/src \
+  tests/fixtures/crossservice/chain/shipping/src \
+  tests/fixtures/crossservice/chain/carrier/src \
   --contract tests/fixtures/crossservice/chain/shipping.openapi.yaml \
   --contract tests/fixtures/crossservice/chain/carrier.openapi.yaml
 ```
@@ -74,21 +77,44 @@ Acceptance Scenario 1; `contracts/service-boundary-resolution.md` Rules 1-3).
 
 ## Validate: User Story 2 — cross-service sanitization suppresses the finding (P2)
 
-`tests/fixtures/crossservice/sanitized/`: the handler applies `shlex.quote` before its own
-`os.system` call.
+Two fixtures, one per sanitization side (mirroring Phase 2-4's own caller-side/callee-side
+sanitizer composition tests):
+
+`tests/fixtures/crossservice/sanitized_by_caller/`: the caller applies `shlex.quote` before the
+outbound `requests.post(...)` call.
 
 ```bash
 ./target/release/flowscope scan \
-  order_service/src shipping_service/src \
-  --contract tests/fixtures/crossservice/sanitized/shipping.openapi.yaml
+  tests/fixtures/crossservice/sanitized_by_caller/order_service/src \
+  tests/fixtures/crossservice/sanitized_by_caller/shipping_service/src \
+  --contract tests/fixtures/crossservice/sanitized_by_caller/shipping.openapi.yaml
 ```
 
-**Expected outcome**: no `CWE-078` finding at all.
+**Expected outcome**: no `CWE-078` finding attributed to `entry` — the outbound-call composition is
+suppressed. `handler`'s own file, scanned on its own merits, still independently reports its own
+standalone `os.system(request)` finding (unrelated to this feature: any handler with an
+unsanitized parameter reaching a sink flags on its own regardless of how — or whether — anything
+calls it, same as Phase 1's single-function detection).
+
+`tests/fixtures/crossservice/sanitized_by_handler/`: the handler applies `shlex.quote` before its
+own `os.system` call.
+
+```bash
+./target/release/flowscope scan \
+  tests/fixtures/crossservice/sanitized_by_handler/order_service/src \
+  tests/fixtures/crossservice/sanitized_by_handler/shipping_service/src \
+  --contract tests/fixtures/crossservice/sanitized_by_handler/shipping.openapi.yaml
+```
+
+**Expected outcome**: no `CWE-078` finding at all — the handler's own sink is sanitized, so neither
+the cross-service composition nor the handler's own standalone scan reports anything.
 
 ## Validate: User Story 3 — every step names its service (P3)
 
 ```bash
-./target/release/flowscope scan order_service/src shipping_service/src \
+./target/release/flowscope scan \
+  tests/fixtures/crossservice/http_basic/order_service/src \
+  tests/fixtures/crossservice/http_basic/shipping_service/src \
   --contract tests/fixtures/crossservice/http_basic/shipping.openapi.yaml \
   | jq '.runs[0].results[0].codeFlows[0].threadFlows[0].locations[] | .message.text'
 ```
@@ -99,14 +125,18 @@ Acceptance Scenario 1; `contracts/service-boundary-resolution.md` Rules 1-3).
 ## Validate: an unresolved cross-service call is never a coverage gap (FR-007)
 
 ```bash
-./target/release/flowscope scan order_service/src shipping_service/src
+./target/release/flowscope scan \
+  tests/fixtures/crossservice/http_basic/order_service/src \
+  tests/fixtures/crossservice/http_basic/shipping_service/src
 # (no --contract flag at all)
 ```
 
-**Expected outcome**: no crash, no coverage-gap notification, no fabricated finding — the
-`requests.post(...)` call falls straight through to the existing unresolved-call default, exactly
-as if this feature didn't exist for this invocation (`contracts/cli-interface-addendum.md`'s
-Unaffected section).
+**Expected outcome**: no crash, no coverage-gap notification, and no finding attributed to
+`entry` — the `requests.post(...)` call falls straight through to the existing unresolved-call
+default, exactly as if this feature didn't exist for this invocation
+(`contracts/cli-interface-addendum.md`'s Unaffected section). `handler`'s own file still
+independently reports its own standalone `os.system(request)` finding, same as every other
+scenario above — unrelated to contract availability.
 
 ## Validate: single-service scan is unaffected (FR-010, SC-006)
 

@@ -128,6 +128,10 @@ pub fn analyze_function_composed(
 /// exactly like `analyze_function_composed` does — this *is* the same walk, just consumed
 /// differently (facts grouped by contributing parameter, not emitted as `Finding`s in their own
 /// right; see `engine::summary`).
+// Phase 5 added `contracts` as an 8th explicit parameter alongside the pre-existing Phase 2/3
+// threading (`function_index`, `summaries`, `naming_env`) - bundling into a struct here would
+// duplicate `Ctx`, which `analyze_for_cwe` already builds from these same arguments.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn collect_summary_facts(
     file: &Path,
     func: &FunctionIr,
@@ -151,6 +155,7 @@ pub(crate) fn collect_summary_facts(
     (hits, return_hits)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn analyze_for_cwe(
     file: &Path,
     func: &FunctionIr,
@@ -408,17 +413,31 @@ fn call_dotted_name(target: &CallTarget) -> Option<&str> {
     }
 }
 
-/// Resolves a call target to its callee's own defining file, name, and parsed `FunctionIr`.
+/// Resolves a call target to its callee's own defining file, name, parsed `FunctionIr`, and how
+/// many of the caller's own leading arguments to skip before zipping the rest against the
+/// callee's parameters for composition (`arg_offset` — `0` for every Phase 1-4 resolution path;
+/// see below for Phase 5's `1`).
+///
 /// Phase 3 (`specs/005-cross-file-interprocedural-taint`, research.md #1-3): when `naming_env` is
 /// supplied, consults it first — an imported local name (`from x import y` then `y(...)`), or a
 /// module-alias attribute call (`import x` then `x.y(...)`) — before falling back to a same-file
 /// lookup by bare name (`naming::resolve_call_target`'s "three tiers, not two"). `naming_env:
 /// None` reproduces Phase 2's same-file-only resolution exactly (FR-008/FR-009) — `Dotted`/
 /// `MethodOnExpr` targets never resolve same-file-by-bare-name in that mode, matching Phase 2's
-/// original behavior. Phase 5 (`specs/008-cross-service-http-taint`, research.md #5): when the
-/// naming environment doesn't resolve the call and `contracts` is supplied, tries
-/// `engine::services`' contract-based resolution as a further tier — never guessed when it also
-/// fails to resolve.
+/// original behavior.
+///
+/// Phase 5 (`specs/008-cross-service-http-taint`, research.md #5, corrected during
+/// implementation): when the naming environment doesn't resolve the call and `contracts` is
+/// supplied, tries `engine::services`' contract-based resolution as a further tier — never
+/// guessed when it also fails to resolve. A resolved cross-service call's own argument *shape*
+/// bears no relation to its handler's parameter shape (an outbound `requests.post(url, data)`
+/// call's arguments don't correspond positionally to a route handler's own `def handler(request)`
+/// signature the way a same-process call's arguments always do) — the call's first argument is
+/// always the routing URL/path (never a data payload; that's exactly what `engine::services`
+/// matched against the contract to resolve this call at all), so `arg_offset` is `1` in this
+/// case: the caller's *second* argument onward is what actually zips against the callee's
+/// parameters, positionally, the same way Phase 1-4's own same-process calls already do once
+/// that one leading routing argument is set aside.
 fn resolve_call<'a>(
     target: &CallTarget,
     args: &[Expr],
@@ -426,19 +445,24 @@ fn resolve_call<'a>(
     function_index: &'a FunctionIndex<'a>,
     naming_env: Option<&NamingEnvironment>,
     contracts: Option<&[ApiContract]>,
-) -> Option<(PathBuf, String, &'a FunctionIr)> {
-    let via_naming = match naming_env {
-        Some(env) => naming::resolve_call_target(target, file, function_index, env),
-        None => match target {
-            CallTarget::Name(name) => Some((file.to_path_buf(), name.clone())),
-            _ => None,
-        },
-    };
-    let (callee_file, name) = via_naming.or_else(|| {
-        services::resolve_cross_service_call(target, args, contracts?, function_index)
-    })?;
+) -> Option<(PathBuf, String, &'a FunctionIr, usize)> {
+    if let Some(env) = naming_env
+        && let Some((callee_file, name)) =
+            naming::resolve_call_target(target, file, function_index, env)
+    {
+        let &callee = function_index.get(&(callee_file.clone(), name.clone()))?;
+        return Some((callee_file, name, callee, 0));
+    }
+    if naming_env.is_none()
+        && let CallTarget::Name(name) = target
+        && let Some(&callee) = function_index.get(&(file.to_path_buf(), name.clone()))
+    {
+        return Some((file.to_path_buf(), name.clone(), callee, 0));
+    }
+    let (callee_file, name) =
+        services::resolve_cross_service_call(target, args, contracts?, function_index)?;
     let &callee = function_index.get(&(callee_file.clone(), name.clone()))?;
-    Some((callee_file, name, callee))
+    Some((callee_file, name, callee, 1))
 }
 
 fn pattern_call_matches(pattern: &Pattern, name: &str) -> bool {
@@ -536,7 +560,7 @@ fn eval_taint(expr: &Expr, tainted: &Tainted, ctx: &mut Ctx) -> Option<TaintValu
             }
 
             if let (Some(fi), Some(sums)) = (ctx.function_index, ctx.summaries)
-                && let Some((callee_file, name, callee)) =
+                && let Some((callee_file, name, callee, arg_offset)) =
                     resolve_call(target, args, ctx.file, fi, ctx.naming_env, ctx.contracts)
             {
                 let call_site = CallSite {
@@ -555,7 +579,12 @@ fn eval_taint(expr: &Expr, tainted: &Tainted, ctx: &mut Ctx) -> Option<TaintValu
                 let mut combined_params: BTreeSet<String> = BTreeSet::new();
                 let mut prefix: Option<NodeIndex> = None;
                 let mut template: Option<Vec<CodeFlowStep>> = None;
-                for (arg_expr, param_name) in args.iter().zip(callee.parameters.iter()) {
+                // Phase 5: `arg_offset` skips a cross-service call's own leading routing
+                // argument (the URL) before zipping the rest against the callee's parameters
+                // (`resolve_call`'s own doc comment) — `0` for every Phase 1-4 call, unaffected.
+                for (arg_expr, param_name) in
+                    args.iter().skip(arg_offset).zip(callee.parameters.iter())
+                {
                     if let Some(tv) = eval_taint(arg_expr, tainted, ctx)
                         && summary.reaches_return(param_name)
                     {
@@ -641,7 +670,7 @@ fn check_sinks_in_expr(expr: &Expr, tainted: &Tainted, ctx: &mut Ctx) {
             // wherever the *caller* itself eventually does something with it.
             if !sink_is_return_value(ctx.rules, ctx.cwe_id)
                 && let (Some(fi), Some(sums)) = (ctx.function_index, ctx.summaries)
-                && let Some((callee_file, name, callee)) =
+                && let Some((callee_file, name, callee, arg_offset)) =
                     resolve_call(target, args, ctx.file, fi, ctx.naming_env, ctx.contracts)
             {
                 let call_site = CallSite {
@@ -653,7 +682,11 @@ fn check_sinks_in_expr(expr: &Expr, tainted: &Tainted, ctx: &mut Ctx) {
                 if let Some(summary) =
                     sums.get(&(callee_file, call_site.callee_function.clone(), cwe_id))
                 {
-                    for (arg_expr, param_name) in args.iter().zip(callee.parameters.iter()) {
+                    // Phase 5: skip a cross-service call's leading routing argument before
+                    // zipping (`resolve_call`'s own doc comment); `0` for every Phase 1-4 call.
+                    for (arg_expr, param_name) in
+                        args.iter().skip(arg_offset).zip(callee.parameters.iter())
+                    {
                         let Some(tv) = eval_taint(arg_expr, tainted, ctx) else {
                             continue;
                         };

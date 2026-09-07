@@ -36,9 +36,7 @@ fn is_outbound_http_call(target: &CallTarget) -> bool {
 /// guessed at).
 fn first_arg_text(args: &[Expr]) -> Option<&str> {
     match args.first()? {
-        Expr::Literal {
-            text: Some(s), ..
-        } => Some(s.as_str()),
+        Expr::Literal { text: Some(s), .. } => Some(s.as_str()),
         _ => None,
     }
 }

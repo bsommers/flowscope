@@ -39,7 +39,9 @@ struct Operation {
     operation_id: Option<String>,
 }
 
-const METHODS: &[(&str, fn(&PathItem) -> &Option<Operation>)] = &[
+type MethodAccessor = fn(&PathItem) -> &Option<Operation>;
+
+const METHODS: &[(&str, MethodAccessor)] = &[
     ("get", |p| &p.get),
     ("post", |p| &p.post),
     ("put", |p| &p.put),
@@ -114,7 +116,8 @@ mod tests {
 
     #[test]
     fn valid_openapi_v3_yaml_parses() {
-        let doc = "openapi: \"3.0.0\"\npaths:\n  /labels:\n    post:\n      operationId: createLabel\n";
+        let doc =
+            "openapi: \"3.0.0\"\npaths:\n  /labels:\n    post:\n      operationId: createLabel\n";
         let contract = parse_str(doc).expect("parses");
         assert_eq!(contract.endpoints.len(), 1);
         assert_eq!(contract.endpoints[0].path, "/labels");
