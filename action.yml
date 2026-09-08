@@ -1,0 +1,34 @@
+name: "Flowscope Security Scan"
+description: "High-performance interprocedural taint and security invariant analysis with SARIF v2.1.0 output"
+author: "Flowscope Contributors"
+inputs:
+  paths:
+    description: "Path(s) to scan"
+    required: false
+    default: "."
+  output:
+    description: "SARIF output report path"
+    required: false
+    default: "flowscope-results.sarif"
+  fail_on_findings:
+    description: "Fail the action if any vulnerabilities are detected"
+    required: false
+    default: "false"
+  models_dir:
+    description: "Path to custom framework model packs directory"
+    required: false
+    default: ""
+runs:
+  using: "composite"
+  steps:
+    - name: Run Flowscope
+      shell: bash
+      run: |
+        EXTRA_ARGS=""
+        if [ "${{ inputs.fail_on_findings }}" = "true" ]; then
+          EXTRA_ARGS="${EXTRA_ARGS} --fail-on-findings"
+        fi
+        if [ -n "${{ inputs.models_dir }}" ]; then
+          EXTRA_ARGS="${EXTRA_ARGS} --models-dir ${{ inputs.models_dir }}"
+        fi
+        flowscope scan ${{ inputs.paths }} --output ${{ inputs.output }} --format sarif ${EXTRA_ARGS}

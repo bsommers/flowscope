@@ -1,0 +1,135 @@
+//! Phase 9 (specs/015-developer-tooling-and-git-integration), User Story 3:
+//! Automated remediation engine (`flowscope fix [paths]... [--apply] [--sarif <file>]`).
+
+#[path = "../common/mod.rs"]
+mod common;
+
+use common::run_raw;
+use std::fs;
+
+#[test]
+fn test_flowscope_fix_dry_run_and_apply() {
+    let temp_dir = std::env::temp_dir().join(format!(
+        "flowscope_test_fix_remediate_{}",
+        std::process::id()
+    ));
+    let _ = fs::create_dir_all(&temp_dir);
+
+    let vuln_file = temp_dir.join("cmd_vuln.py");
+    let vuln_code = r#"import os
+
+def execute_user_query(query):
+    os.system(query)
+"#;
+    fs::write(&vuln_file, vuln_code).expect("write vuln file");
+
+    // 1. Dry run fix
+    let dry_run_outcome = run_raw(&["fix", vuln_file.to_str().unwrap()]);
+    assert_eq!(
+        dry_run_outcome.exit_code, 0,
+        "dry-run fix should exit 0, got: {}",
+        dry_run_outcome.exit_code
+    );
+    assert!(
+        dry_run_outcome.stdout.contains("CWE-078"),
+        "stdout should mention CWE-078: {}",
+        dry_run_outcome.stdout
+    );
+    assert!(
+        dry_run_outcome.stdout.contains("shlex.quote"),
+        "stdout should propose shlex.quote: {}",
+        dry_run_outcome.stdout
+    );
+    assert!(
+        dry_run_outcome.stdout.contains("Dry run complete"),
+        "stdout should indicate dry run: {}",
+        dry_run_outcome.stdout
+    );
+
+    // File content should still be unmodified
+    let content_before = fs::read_to_string(&vuln_file).unwrap();
+    assert_eq!(content_before, vuln_code);
+
+    // 2. Apply fix
+    let apply_outcome = run_raw(&["fix", "--apply", vuln_file.to_str().unwrap()]);
+    assert_eq!(
+        apply_outcome.exit_code, 0,
+        "apply fix should exit 0: {}",
+        apply_outcome.stdout
+    );
+    assert!(
+        apply_outcome.stdout.contains("Successfully applied patch"),
+        "stdout should confirm patch applied: {}",
+        apply_outcome.stdout
+    );
+
+    // File content should now contain shlex import and shlex.quote
+    let content_after = fs::read_to_string(&vuln_file).unwrap();
+    assert!(
+        content_after.contains("import shlex"),
+        "patched file should import shlex: {}",
+        content_after
+    );
+    assert!(
+        content_after.contains("shlex.quote("),
+        "patched file should use shlex.quote: {}",
+        content_after
+    );
+
+    // 3. Subsequent scan with --fail-on-findings should now pass with exit code 0
+    let scan_after_outcome = run_raw(&["scan", "--fail-on-findings", vuln_file.to_str().unwrap()]);
+    assert_eq!(
+        scan_after_outcome.exit_code, 0,
+        "scan after applying fix should find no vulnerabilities and exit 0: {}",
+        scan_after_outcome.stdout
+    );
+
+    let _ = fs::remove_dir_all(&temp_dir);
+}
+
+#[test]
+fn test_flowscope_fix_from_sarif() {
+    let temp_dir =
+        std::env::temp_dir().join(format!("flowscope_test_fix_sarif_{}", std::process::id()));
+    let _ = fs::create_dir_all(&temp_dir);
+
+    let vuln_file = temp_dir.join("xss_vuln.py");
+    let vuln_code = r#"def view_profile(username):
+    return f"<h1>Hello {username}</h1>"
+"#;
+    fs::write(&vuln_file, vuln_code).expect("write vuln file");
+
+    let sarif_output = temp_dir.join("scan_results.sarif");
+
+    // Scan to SARIF
+    let scan_outcome = run_raw(&[
+        "scan",
+        vuln_file.to_str().unwrap(),
+        "--output",
+        sarif_output.to_str().unwrap(),
+    ]);
+    assert_eq!(scan_outcome.exit_code, 0);
+    assert!(sarif_output.exists());
+
+    // Fix using SARIF file with --apply
+    let fix_outcome = run_raw(&["fix", "--sarif", sarif_output.to_str().unwrap(), "--apply"]);
+    assert_eq!(
+        fix_outcome.exit_code, 0,
+        "fix from SARIF should exit 0: {}",
+        fix_outcome.stdout
+    );
+
+    let content_after = fs::read_to_string(&vuln_file).unwrap();
+    assert!(
+        content_after.contains("import html"),
+        "patched file should import html: {}",
+        content_after
+    );
+    assert!(
+        content_after.contains("html.escape"),
+        "patched file should use html.escape: {}",
+        content_after
+    );
+
+    let _ = fs::remove_dir_all(&temp_dir);
+}

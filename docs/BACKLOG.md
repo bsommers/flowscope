@@ -1,27 +1,55 @@
 # Flowscope Future Backlog & Feature Pipeline
 
 **Created**: 2026-09-08  
-**Status**: Active Backlog  
+**Status**: Active Backlog & Strategic Pipeline  
 
 ---
 
-## 1. Developer Tooling & Git Integration (Option 3)
-*Target: Post-Phase 8*
+## 1. Active Phase: Developer Tooling & Git / CI Integration (Phase 9)
+*Status: In Progress*
 
-### Items:
-- [ ] **Native Pre-Commit Hook**: Create `.pre-commit-hooks.yaml` in repo root to enable one-line integration in developer repositories:
-  ```yaml
-  - repo: https://github.com/bsommers/flowscope
-    rev: v0.2.0
-    hooks:
-      - id: flowscope
-  ```
-- [ ] **CLI Scaffolding Command (`flowscope init`)**: Scaffold `.flowscope/` directory, default configuration `.flowscope.yaml`, and custom model packs `.flowscope/models/`.
-- [ ] **GitHub Action Workflow**: Official GitHub Action (`flowscope/action@v1`) that scans PR diffs, uploads SARIF directly to GitHub Code Scanning Alerts tab, and blocks merges on high-severity findings.
-- [ ] **Interactive Remediation CLI (`flowscope fix`)**: Interactively suggest and apply sanitization/guard patches based on SARIF finding code flows.
+- [ ] **Native Pre-Commit Hook (`.pre-commit-hooks.yaml`)**:
+  Enables zero-friction `pre-commit` integration in developer repos with fast sub-second incremental scanning on staged `.py` files.
+- [ ] **Project Scaffolding CLI (`flowscope init`)**:
+  Scaffolds `.flowscope/`, `.flowscope/config.yaml`, and custom framework model templates in `.flowscope/models/`.
+- [ ] **GitHub Action Workflow & SARIF CI Pipeline (`.github/workflows/flowscope.yml`)**:
+  Automated PR and push scanning with SARIF upload to GitHub Code Scanning Alerts and status checks.
+- [ ] **Interactive Remediation & Auto-Patch CLI (`flowscope fix`)**:
+  Inspects findings and interactively applies sanitization wrappers (`html.escape`, `shlex.quote`) or required security guards (`@permission_required`, `@login_required`, `Depends()`).
 
 ---
 
-## 2. Additional Language Frontends
-- [ ] JavaScript / TypeScript frontend via `tree-sitter-typescript` (Express, Next.js, Fastify).
-- [ ] Go frontend via `tree-sitter-go` (net/http, Gin, Fiber).
+## 2. Production Framework Model Packs Expansion
+*Target: Phase 10*
+
+- [ ] **SQLAlchemy 2.0 ORM & Core Model Pack**:
+  - Sinks: `session.execute(text(...))`, `conn.execute()`, raw `select().where()`.
+  - Sanitizers: bound parameters, `bindparam()`, parameterized queries.
+- [ ] **Flask Ecosystem Model Pack**:
+  - Sources: `request.args`, `request.form`, `request.values`, `request.get_json()`, `request.cookies`.
+  - Sinks: `render_template_string` (SSTI / CWE-094), `redirect(request.args.get('next'))` (Open Redirect / CWE-601).
+- [ ] **Unsafe Deserialization & Cryptographic Invariants**:
+  - Sinks: `yaml.load(Loader=Loader)`, `pickle.loads()`, `shelve.open()`.
+  - Invariants: Weak hash usage (`hashlib.md5`, `hashlib.sha1`) for sensitive operations without salt.
+
+---
+
+## 3. Multi-Language Frontends
+*Target: Phase 11*
+
+- [ ] **JavaScript / TypeScript Frontend**:
+  - Parser using `tree-sitter-typescript` / `tree-sitter-javascript`.
+  - Framework models for Express.js, Next.js API routes, Fastify.
+  - Cross-file and microservice taint tracking for Node.js backends.
+- [ ] **Go Frontend**:
+  - Parser using `tree-sitter-go`.
+  - Framework models for `net/http`, Gin, Fiber, Echo.
+
+---
+
+## 4. Release & Comprehensive Documentation (`v0.3.0`)
+*Target: Post-Phase 9*
+
+- [ ] Top-level documentation update in `README.md` for `flowscope model`, `flowscope init`, `flowscope fix`, task queues, and benchmark tooling.
+- [ ] Release tagging, CHANGELOG generation, and publishing artifacts.
+

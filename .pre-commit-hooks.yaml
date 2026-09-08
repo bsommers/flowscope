@@ -1,0 +1,7 @@
+- id: flowscope
+  name: Flowscope Security Scanner
+  description: Fast, deterministic interprocedural taint and security invariant analysis
+  entry: flowscope scan --fail-on-findings
+  language: rust
+  files: \.py$
+  pass_filenames: true

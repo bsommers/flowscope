@@ -45,7 +45,10 @@ fn test_model_list_json_output() {
     let parsed: Value = serde_json::from_str(&outcome.stdout)
         .expect("model list --format json should return valid JSON array");
     let arr = parsed.as_array().expect("JSON root should be an array");
-    assert!(!arr.is_empty(), "model list should contain at least 1 model");
+    assert!(
+        !arr.is_empty(),
+        "model list should contain at least 1 model"
+    );
 
     let builtin = arr
         .iter()

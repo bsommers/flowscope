@@ -59,12 +59,16 @@ task_queues:
         outcome.exit_code
     );
     assert!(
-        outcome.stdout.contains("valid model 'enterprise-framework'"),
+        outcome
+            .stdout
+            .contains("valid model 'enterprise-framework'"),
         "stdout should report valid model: {}",
         outcome.stdout
     );
     assert!(
-        outcome.stdout.contains("All 1 model file(s) passed validation"),
+        outcome
+            .stdout
+            .contains("All 1 model file(s) passed validation"),
         "stdout should confirm pass: {}",
         outcome.stdout
     );
@@ -102,7 +106,9 @@ rules:
         outcome.exit_code
     );
     assert!(
-        outcome.stderr.contains("invalid CWE identifier 'BAD_CWE_123'"),
+        outcome
+            .stderr
+            .contains("invalid CWE identifier 'BAD_CWE_123'"),
         "stderr should highlight invalid CWE: {}",
         outcome.stderr
     );
@@ -140,7 +146,9 @@ invariants:
         outcome.exit_code
     );
     assert!(
-        outcome.stderr.contains("invariant rule must specify at least one required guard"),
+        outcome
+            .stderr
+            .contains("invariant rule must specify at least one required guard"),
         "stderr should report missing guards: {}",
         outcome.stderr
     );
@@ -198,7 +206,9 @@ rules:
         outcome.exit_code
     );
     assert!(
-        outcome.stdout.contains("All 2 model file(s) passed validation"),
+        outcome
+            .stdout
+            .contains("All 2 model file(s) passed validation"),
         "stdout should confirm 2 passed models: {}",
         outcome.stdout
     );

@@ -3,6 +3,8 @@
 //! to SARIF, write to stdout or `--output`.
 
 pub mod args;
+pub mod fix;
+pub mod init;
 pub mod model;
 
 use std::fs;
@@ -80,7 +82,30 @@ pub fn run() -> ExitCode {
             contracts,
             models_dir,
             models,
-        } => run_scan(paths, output, format, contracts, models_dir, models),
+            fail_on_findings,
+        } => run_scan(
+            paths,
+            output,
+            format,
+            contracts,
+            models_dir,
+            models,
+            fail_on_findings,
+        ),
+        Command::Init { path, force } => init::run_init(path, force),
+        Command::Fix {
+            paths,
+            sarif,
+            apply,
+            finding,
+        } => fix::run_fix(
+            paths,
+            sarif,
+            apply,
+            finding,
+            &default_rules_dir(),
+            &default_invariants_dir(),
+        ),
         Command::Model { command } => match command {
             ModelCommand::Validate { paths } => model::run_model_validate(paths),
             ModelCommand::List {
@@ -111,6 +136,7 @@ fn run_scan(
     contract_paths: Vec<PathBuf>,
     models_dir: Option<PathBuf>,
     model_files: Vec<PathBuf>,
+    fail_on_findings: bool,
 ) -> ExitCode {
     // Phase 5 (specs/008-cross-service-http-taint, research.md #2, Rule 5): a contract that
     // fails to parse or is out of dialect scope is dropped, never a crash and never a partial
@@ -303,6 +329,10 @@ fn run_scan(
         }
     }
 
+    if fail_on_findings && !scan_run.findings.is_empty() {
+        return ExitCode::from(1);
+    }
+
     if !files.is_empty() && scan_run.errors.len() == files.len() {
         // Every requested file failed to parse or resolve.
         return ExitCode::from(1);
@@ -360,7 +390,7 @@ fn run_diagram(input: &Path, finding: usize, format: &str) -> ExitCode {
 /// Unlike Phase 3's `compute_scan_root`, multiple requested paths are **not** collapsed into one
 /// shared common-ancestor directory — each remains an independent root the naming environment
 /// tries in turn, never guessing between them (data-model.md's `Package Root`).
-fn compute_package_roots(paths: &[PathBuf]) -> Vec<PathBuf> {
+pub(crate) fn compute_package_roots(paths: &[PathBuf]) -> Vec<PathBuf> {
     paths
         .iter()
         .map(|p| {
@@ -376,7 +406,7 @@ fn compute_package_roots(paths: &[PathBuf]) -> Vec<PathBuf> {
 /// Expands each requested path into a flat list of `.py` files (directories scanned
 /// recursively), per `contracts/cli-interface.md`. A path that doesn't exist becomes a scan
 /// error at read time above, rather than being silently dropped here.
-fn collect_python_files(paths: &[PathBuf]) -> Vec<PathBuf> {
+pub(crate) fn collect_python_files(paths: &[PathBuf]) -> Vec<PathBuf> {
     let mut out = Vec::new();
     for path in paths {
         collect_python_files_into(path, &mut out);

@@ -10,10 +10,8 @@ use std::fs;
 
 #[test]
 fn test_scan_with_explicit_model_flag() {
-    let temp_dir = std::env::temp_dir().join(format!(
-        "flowscope_test_model_flag_{}",
-        std::process::id()
-    ));
+    let temp_dir =
+        std::env::temp_dir().join(format!("flowscope_test_model_flag_{}", std::process::id()));
     let _ = fs::create_dir_all(&temp_dir);
 
     // 1. External model file in separate folder

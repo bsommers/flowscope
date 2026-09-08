@@ -67,27 +67,23 @@ def handle_request_safe(user_input):
     );
 
     let results = outcome.sarif["runs"][0]["results"].as_array().unwrap();
-    let vuln_finding = results
-        .iter()
-        .find(|r| {
-            r["ruleId"] == "CWE-089"
-                && r["message"]["text"]
-                    .as_str()
-                    .is_some_and(|m| m.contains("handle_request"))
-        });
+    let vuln_finding = results.iter().find(|r| {
+        r["ruleId"] == "CWE-089"
+            && r["message"]["text"]
+                .as_str()
+                .is_some_and(|m| m.contains("handle_request"))
+    });
     assert!(
         vuln_finding.is_some(),
         "expected finding for vulnerable function calling custom sink"
     );
 
-    let safe_finding = results
-        .iter()
-        .find(|r| {
-            r["ruleId"] == "CWE-089"
-                && r["message"]["text"]
-                    .as_str()
-                    .is_some_and(|m| m.contains("handle_request_safe"))
-        });
+    let safe_finding = results.iter().find(|r| {
+        r["ruleId"] == "CWE-089"
+            && r["message"]["text"]
+                .as_str()
+                .is_some_and(|m| m.contains("handle_request_safe"))
+    });
     assert!(
         safe_finding.is_none(),
         "sanitized function must NOT trigger finding"

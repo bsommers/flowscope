@@ -40,6 +40,33 @@ pub enum Command {
         /// Path to a specific framework model pack YAML file (repeatable) (Phase 8).
         #[arg(long = "model")]
         models: Vec<PathBuf>,
+        /// Fail with non-zero exit code if vulnerabilities are detected (useful for CI / pre-commit).
+        #[arg(long = "fail-on-findings", alias = "strict", default_value_t = false)]
+        fail_on_findings: bool,
+    },
+    /// Initialize Flowscope configuration and sample model templates in a repository (Phase 9).
+    Init {
+        /// Target directory to initialize (defaults to current directory).
+        #[arg(default_value = ".")]
+        path: PathBuf,
+        /// Overwrite existing configuration and model templates.
+        #[arg(long, default_value_t = false)]
+        force: bool,
+    },
+    /// Propose or apply remediation patches for detected security findings (Phase 9).
+    Fix {
+        /// Python files or directories to fix.
+        #[arg(required = false)]
+        paths: Vec<PathBuf>,
+        /// Path to a previously-produced SARIF file to fix findings from.
+        #[arg(long)]
+        sarif: Option<PathBuf>,
+        /// Apply proposed remediation patches directly to source files on disk.
+        #[arg(long, default_value_t = false)]
+        apply: bool,
+        /// Optional zero-based index of a specific finding to fix.
+        #[arg(long)]
+        finding: Option<usize>,
     },
     /// Inspect or validate declarative framework model packs (Phase 8).
     Model {

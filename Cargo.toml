@@ -472,3 +472,32 @@ path = "tests/integration/us3_rq_and_background_tasks_taint.rs"
 name = "us4_sanitized_task_queue_no_finding"
 path = "tests/integration/us4_sanitized_task_queue_no_finding.rs"
 
+[[test]]
+name = "us1_model_validation_cli"
+path = "tests/integration/us1_model_validation_cli.rs"
+
+[[test]]
+name = "us2_dynamic_local_model_scan"
+path = "tests/integration/us2_dynamic_local_model_scan.rs"
+
+[[test]]
+name = "us3_model_list_cli"
+path = "tests/integration/us3_model_list_cli.rs"
+
+[[test]]
+name = "us4_custom_models_flag_scan"
+path = "tests/integration/us4_custom_models_flag_scan.rs"
+
+[[test]]
+name = "us1_precommit_and_fail_on_findings"
+path = "tests/integration/us1_precommit_and_fail_on_findings.rs"
+
+[[test]]
+name = "us2_flowscope_init"
+path = "tests/integration/us2_flowscope_init.rs"
+
+[[test]]
+name = "us3_flowscope_fix"
+path = "tests/integration/us3_flowscope_fix.rs"
+
+
