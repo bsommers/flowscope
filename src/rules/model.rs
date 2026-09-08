@@ -66,6 +66,10 @@ pub enum Pattern {
     /// Matches "the function's return value is tainted" as the sink itself — CWE-079's shape
     /// in this corpus (no template/response call to key off; see the module-level note above).
     ReturnValue { return_value: bool },
+    /// Matches a decorator on a function or endpoint (e.g. `csrf_exempt`).
+    Decorator { decorator: String },
+    /// Matches hardcoded credential assignments or parameters (CWE-798).
+    SecretAssignment { secret_assignment: bool },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]

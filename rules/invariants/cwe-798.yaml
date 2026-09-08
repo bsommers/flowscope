@@ -1,0 +1,7 @@
+# Invariant rule: Hardcoded credentials or secrets in source code (specs/012)
+
+- cwe_id: "CWE-798"
+  description: "Hardcoded secret or credential literal in source code"
+  target_action:
+    secret_assignment: true
+  required_guards: []

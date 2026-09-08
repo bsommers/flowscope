@@ -444,3 +444,15 @@ path = "tests/integration/us2_missing_authorization_guard.rs"
 name = "us3_protected_route_no_finding"
 path = "tests/integration/us3_protected_route_no_finding.rs"
 
+[[test]]
+name = "us1_csrf_exemption_detection"
+path = "tests/integration/us1_csrf_exemption_detection.rs"
+
+[[test]]
+name = "us2_hardcoded_secrets_detection"
+path = "tests/integration/us2_hardcoded_secrets_detection.rs"
+
+[[test]]
+name = "us3_csrf_guarded_no_finding"
+path = "tests/integration/us3_csrf_guarded_no_finding.rs"
+

@@ -44,6 +44,7 @@ pub fn parse_file(path: &Path, source: &str) -> Result<SourceFile, ParseError> {
     let src = source.as_bytes();
     let mut functions = Vec::new();
     let mut imports = Vec::new();
+    let mut top_level_stmts = Vec::new();
     let mut cursor = root.walk();
     for child in root.named_children(&mut cursor) {
         match child.kind() {
@@ -78,7 +79,8 @@ pub fn parse_file(path: &Path, source: &str) -> Result<SourceFile, ParseError> {
             }
             "import_statement" => imports.extend(parse_import_statement(child, src)),
             "import_from_statement" => imports.extend(parse_import_from_statement(child, src)),
-            _ => {}
+            "comment" => {}
+            _ => top_level_stmts.push(parse_stmt(child, src)),
         }
     }
 
@@ -86,6 +88,7 @@ pub fn parse_file(path: &Path, source: &str) -> Result<SourceFile, ParseError> {
         path: PathBuf::from(path),
         functions,
         imports,
+        top_level_stmts,
     })
 }
 

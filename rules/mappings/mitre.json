@@ -80,6 +80,18 @@
       "capec_id": "CAPEC-115",
       "capec_name": "Authentication Bypass",
       "attack_technique_ids": ["T1078"]
+    },
+    {
+      "cwe_id": "CWE-352",
+      "capec_id": "CAPEC-62",
+      "capec_name": "Cross Site Request Forgery",
+      "attack_technique_ids": ["T1204", "T1189"]
+    },
+    {
+      "cwe_id": "CWE-798",
+      "capec_id": "CAPEC-191",
+      "capec_name": "Read Sensitive Strings Through An Insecure Mechanism",
+      "attack_technique_ids": ["T1552", "T1078"]
     }
   ]
 }

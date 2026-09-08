@@ -29,6 +29,8 @@ pub struct SourceFile {
     /// `from ... import ...` statement, consumed by `engine::naming` to build the naming
     /// environment. Never consulted directly by the taint engine (`data-model.md`).
     pub imports: Vec<ImportIr>,
+    /// Phase 7 (`specs/012-state-and-csrf-invariants`): top-level module statements outside functions.
+    pub top_level_stmts: Vec<Stmt>,
 }
 
 /// A parsed `import` or `from ... import ...` statement (Phase 3, research.md #2) — new IR data

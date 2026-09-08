@@ -1,0 +1,13 @@
+# Invariant rule: CSRF protection disabled on state-mutating endpoint without authorization guard (specs/012)
+
+- cwe_id: "CWE-352"
+  description: "State-mutating endpoint disables CSRF protection without authorization guard"
+  target_action:
+    decorator: "csrf_exempt"
+  required_guards:
+    - decorator: "login_required"
+    - decorator: "permission_required"
+    - decorator: "staff_member_required"
+    - dependency: "Depends"
+    - call: "request.user.has_perm"
+    - call: "user.has_perm"

@@ -1,8 +1,9 @@
-//! Invariant Guard Checking Engine (specs/011-framework-models-and-guard-invariants).
+//! Invariant Guard Checking Engine (specs/011 & specs/012).
 //!
-//! Evaluates whether sensitive state-mutating actions (e.g. `delete`, `db_delete_user`)
-//! executed in public web route handlers (FastAPI, Django, Flask) are protected by
-//! authorization guards (decorators, dependency injection, or explicit permission checks).
+//! Evaluates structural security invariants:
+//! 1. Authorization guard invariants (CWE-862, CWE-287) on public web endpoints.
+//! 2. CSRF protection exemptions (CWE-352) on mutating web endpoints.
+//! 3. Hardcoded credentials and secrets (CWE-798) in source code and configuration.
 
 use std::path::Path;
 
@@ -16,20 +17,51 @@ pub fn check_invariants_for_file(file: &SourceFile, rules: &RuleSet) -> Vec<Find
     }
 
     let mut findings = Vec::new();
-    for f in &file.functions {
-        if f.route_info.is_none() {
-            continue;
+
+    // 1. Check top-level statements for module-level secrets (CWE-798)
+    for inv_rule in &rules.invariant_rules {
+        if matches!(inv_rule.target_action, Pattern::SecretAssignment { .. }) {
+            find_secrets_in_stmts(
+                &file.top_level_stmts,
+                &file.path,
+                "<module>",
+                inv_rule,
+                &mut findings,
+            );
         }
+    }
+
+    // 2. Check functions for route invariants and function-level secrets
+    for f in &file.functions {
         for inv_rule in &rules.invariant_rules {
-            if let Some(finding) = check_function_invariant(&file.path, f, inv_rule) {
-                findings.push(finding);
+            match &inv_rule.target_action {
+                Pattern::Call { .. } => {
+                    if f.route_info.is_some()
+                        && let Some(finding) =
+                            check_function_call_invariant(&file.path, f, inv_rule)
+                    {
+                        findings.push(finding);
+                    }
+                }
+                Pattern::Decorator { decorator } => {
+                    if f.route_info.is_some()
+                        && let Some(finding) =
+                            check_function_decorator_invariant(&file.path, f, decorator, inv_rule)
+                    {
+                        findings.push(finding);
+                    }
+                }
+                Pattern::SecretAssignment { .. } => {
+                    find_secrets_in_stmts(&f.body, &file.path, &f.name, inv_rule, &mut findings);
+                }
+                _ => {}
             }
         }
     }
     findings
 }
 
-fn check_function_invariant(
+fn check_function_call_invariant(
     file_path: &Path,
     f: &FunctionIr,
     inv_rule: &InvariantRule,
@@ -64,6 +96,53 @@ fn check_function_invariant(
                     "Sensitive operation '{}' executed without authorization guard",
                     op_name
                 ),
+                function: f.name.clone(),
+                file: file_path.to_path_buf(),
+            },
+        ],
+        level: "error",
+    })
+}
+
+fn check_function_decorator_invariant(
+    file_path: &Path,
+    f: &FunctionIr,
+    decorator_target: &str,
+    inv_rule: &InvariantRule,
+) -> Option<Finding> {
+    let has_target_decorator = f.decorators.iter().any(|d| {
+        d.name == *decorator_target
+            || d.name.ends_with(&format!(".{decorator_target}"))
+            || d.name.ends_with(decorator_target)
+    });
+
+    if !has_target_decorator {
+        return None;
+    }
+
+    if is_guard_satisfied(f, inv_rule) {
+        return None;
+    }
+
+    Some(Finding {
+        cwe_id: inv_rule.cwe_id.clone(),
+        message: format!(
+            "{}: endpoint has '@{}' without an authorization guard",
+            inv_rule.description, decorator_target
+        ),
+        file: file_path.to_path_buf(),
+        function: f.name.clone(),
+        code_flow: vec![
+            CodeFlowStep {
+                line: f.start_line,
+                message: format!("Entry to route '{}' with '@{}'", f.name, decorator_target),
+                function: f.name.clone(),
+                file: file_path.to_path_buf(),
+            },
+            CodeFlowStep {
+                line: f.start_line,
+                message: "Route is exempt from CSRF protection without authorization guard"
+                    .to_string(),
                 function: f.name.clone(),
                 file: file_path.to_path_buf(),
             },
@@ -115,6 +194,98 @@ fn is_guard_satisfied(f: &FunctionIr, inv_rule: &InvariantRule) -> bool {
         }
     }
     false
+}
+
+fn is_secret_identifier(name: &str) -> bool {
+    let upper = name.to_uppercase();
+    upper.contains("SECRET")
+        || upper.contains("PASSWORD")
+        || upper.contains("PASSWD")
+        || upper.contains("API_KEY")
+        || upper.contains("APIKEY")
+        || upper.contains("AUTH_TOKEN")
+        || upper.contains("ACCESS_TOKEN")
+        || upper.contains("PRIVATE_KEY")
+        || upper.contains("AWS_SECRET")
+}
+
+fn is_trivial_secret(s: &str) -> bool {
+    let trimmed = s.trim();
+    if trimmed.is_empty() || trimmed.len() < 6 {
+        return true;
+    }
+    let lower = trimmed.to_lowercase();
+    lower == "changeme"
+        || lower == "password"
+        || lower == "dummy"
+        || lower == "placeholder"
+        || lower == "test"
+        || lower == "example"
+        || lower.starts_with("env")
+        || lower.starts_with("todo")
+}
+
+fn find_secrets_in_stmts(
+    stmts: &[Stmt],
+    file_path: &Path,
+    func_name: &str,
+    inv_rule: &InvariantRule,
+    out: &mut Vec<Finding>,
+) {
+    for stmt in stmts {
+        match stmt {
+            Stmt::Assign {
+                target,
+                value,
+                line,
+            } => {
+                if is_secret_identifier(target)
+                    && let Expr::Literal {
+                        text: Some(secret_text),
+                        ..
+                    } = value
+                    && !is_trivial_secret(secret_text)
+                {
+                    out.push(Finding {
+                        cwe_id: inv_rule.cwe_id.clone(),
+                        message: format!(
+                            "{}: variable '{}' is assigned a hardcoded credential literal",
+                            inv_rule.description, target
+                        ),
+                        file: file_path.to_path_buf(),
+                        function: func_name.to_string(),
+                        code_flow: vec![
+                            CodeFlowStep {
+                                line: *line,
+                                message: format!("Assignment to credential variable '{}'", target),
+                                function: func_name.to_string(),
+                                file: file_path.to_path_buf(),
+                            },
+                            CodeFlowStep {
+                                line: *line,
+                                message: "Hardcoded credential literal in source code".to_string(),
+                                function: func_name.to_string(),
+                                file: file_path.to_path_buf(),
+                            },
+                        ],
+                        level: "error",
+                    });
+                }
+            }
+            Stmt::If {
+                then_branch,
+                else_branch,
+                ..
+            } => {
+                find_secrets_in_stmts(then_branch, file_path, func_name, inv_rule, out);
+                find_secrets_in_stmts(else_branch, file_path, func_name, inv_rule, out);
+            }
+            Stmt::With { body, .. } => {
+                find_secrets_in_stmts(body, file_path, func_name, inv_rule, out);
+            }
+            _ => {}
+        }
+    }
 }
 
 fn matches_call_pattern(target: &CallTarget, pattern_call: &str) -> Option<String> {
@@ -353,6 +524,40 @@ mod tests {
         }
     }
 
+    fn sample_cwe352_rule() -> InvariantRule {
+        InvariantRule {
+            cwe_id: "CWE-352".to_string(),
+            description:
+                "State-mutating endpoint disables CSRF protection without authorization guard"
+                    .to_string(),
+            target_action: Pattern::Decorator {
+                decorator: "csrf_exempt".to_string(),
+            },
+            required_guards: vec![
+                GuardPattern::Decorator {
+                    decorator: "login_required".to_string(),
+                },
+                GuardPattern::Decorator {
+                    decorator: "permission_required".to_string(),
+                },
+                GuardPattern::Dependency {
+                    dependency: "Depends".to_string(),
+                },
+            ],
+        }
+    }
+
+    fn sample_cwe798_rule() -> InvariantRule {
+        InvariantRule {
+            cwe_id: "CWE-798".to_string(),
+            description: "Hardcoded secret or credential literal in source code".to_string(),
+            target_action: Pattern::SecretAssignment {
+                secret_assignment: true,
+            },
+            required_guards: vec![],
+        }
+    }
+
     #[test]
     fn unprotected_django_view_triggers_finding() {
         let code = r#"
@@ -441,6 +646,77 @@ def helper_delete(obj_id):
         let rules = RuleSet {
             rules: vec![],
             invariant_rules: vec![sample_cwe862_rule()],
+            attack_mappings: None,
+        };
+        let findings = check_invariants_for_file(&file, &rules);
+        assert_eq!(findings.len(), 0);
+    }
+
+    #[test]
+    fn csrf_exempt_without_auth_triggers_cwe352() {
+        let code = r#"
+@csrf_exempt
+def handle_payment(request):
+    return "done"
+"#;
+        let file = parse_file(Path::new("views.py"), code).expect("parses");
+        let rules = RuleSet {
+            rules: vec![],
+            invariant_rules: vec![sample_cwe352_rule()],
+            attack_mappings: None,
+        };
+        let findings = check_invariants_for_file(&file, &rules);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].cwe_id, "CWE-352");
+    }
+
+    #[test]
+    fn csrf_exempt_with_permission_required_suppresses_cwe352() {
+        let code = r#"
+@csrf_exempt
+@permission_required("payments.process")
+def handle_payment(request):
+    return "done"
+"#;
+        let file = parse_file(Path::new("views.py"), code).expect("parses");
+        let rules = RuleSet {
+            rules: vec![],
+            invariant_rules: vec![sample_cwe352_rule()],
+            attack_mappings: None,
+        };
+        let findings = check_invariants_for_file(&file, &rules);
+        assert_eq!(findings.len(), 0);
+    }
+
+    #[test]
+    fn hardcoded_secret_assignment_triggers_cwe798() {
+        let code = r#"
+SECRET_KEY = "django-insecure-prod-key-998811"
+API_KEY = "sk-live-abcdef123456789"
+"#;
+        let file = parse_file(Path::new("settings.py"), code).expect("parses");
+        let rules = RuleSet {
+            rules: vec![],
+            invariant_rules: vec![sample_cwe798_rule()],
+            attack_mappings: None,
+        };
+        let findings = check_invariants_for_file(&file, &rules);
+        assert_eq!(findings.len(), 2);
+        assert_eq!(findings[0].cwe_id, "CWE-798");
+        assert_eq!(findings[1].cwe_id, "CWE-798");
+    }
+
+    #[test]
+    fn trivial_or_placeholder_secret_is_not_flagged() {
+        let code = r#"
+PASSWORD = ""
+SECRET_KEY = "dummy"
+API_KEY = "changeme"
+"#;
+        let file = parse_file(Path::new("settings.py"), code).expect("parses");
+        let rules = RuleSet {
+            rules: vec![],
+            invariant_rules: vec![sample_cwe798_rule()],
             attack_mappings: None,
         };
         let findings = check_invariants_for_file(&file, &rules);
