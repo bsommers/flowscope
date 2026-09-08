@@ -46,6 +46,7 @@ use crate::rules::{Kind, Pattern, RuleSet, loader::IN_SCOPE_CWES};
 use super::model::{CallSite, CodeFlowStep, FunctionSummary};
 use super::naming::{self, NamingEnvironment};
 use super::services;
+use super::tasks;
 
 pub use super::model::Finding;
 
@@ -445,29 +446,36 @@ fn resolve_call<'a>(
     function_index: &'a FunctionIndex<'a>,
     naming_env: Option<&NamingEnvironment>,
     contracts: Option<&[ApiContract]>,
-) -> Option<(PathBuf, String, &'a FunctionIr, usize)> {
-    if let Some(env) = naming_env
-        && let Some((callee_file, name)) =
+) -> Option<(PathBuf, String, &'a FunctionIr, Vec<Expr>)> {
+    if let Some(env) = naming_env {
+        if let Some((callee_file, name)) =
             naming::resolve_call_target(target, file, function_index, env)
-    {
-        let &callee = function_index.get(&(callee_file.clone(), name.clone()))?;
-        return Some((callee_file, name, callee, 0));
+        {
+            let &callee = function_index.get(&(callee_file.clone(), name.clone()))?;
+            return Some((callee_file, name, callee, args.to_vec()));
+        }
+        if let Some((callee_file, name, effective_args)) =
+            tasks::resolve_task_dispatch(target, args, file, function_index, env)
+        {
+            let &callee = function_index.get(&(callee_file.clone(), name.clone()))?;
+            return Some((callee_file, name, callee, effective_args));
+        }
     }
     if naming_env.is_none()
         && let CallTarget::Name(name) = target
         && let Some(&callee) = function_index.get(&(file.to_path_buf(), name.clone()))
     {
-        return Some((file.to_path_buf(), name.clone(), callee, 0));
+        return Some((file.to_path_buf(), name.clone(), callee, args.to_vec()));
     }
     let (callee_file, name) =
         services::resolve_cross_service_call(target, args, contracts?, function_index)?;
     let &callee = function_index.get(&(callee_file.clone(), name.clone()))?;
-    let arg_offset = if services::is_outbound_http_call(target) {
-        1
+    let effective_args = if services::is_outbound_http_call(target) {
+        args.iter().skip(1).cloned().collect()
     } else {
-        0
+        args.to_vec()
     };
-    Some((callee_file, name, callee, arg_offset))
+    Some((callee_file, name, callee, effective_args))
 }
 
 fn pattern_call_matches(pattern: &Pattern, name: &str) -> bool {
@@ -572,7 +580,7 @@ fn eval_taint(expr: &Expr, tainted: &Tainted, ctx: &mut Ctx) -> Option<TaintValu
             }
 
             if let (Some(fi), Some(sums)) = (ctx.function_index, ctx.summaries)
-                && let Some((callee_file, name, callee, arg_offset)) =
+                && let Some((callee_file, name, callee, effective_args)) =
                     resolve_call(target, args, ctx.file, fi, ctx.naming_env, ctx.contracts)
             {
                 let call_site = CallSite {
@@ -591,13 +599,9 @@ fn eval_taint(expr: &Expr, tainted: &Tainted, ctx: &mut Ctx) -> Option<TaintValu
                 let mut combined_params: BTreeSet<String> = BTreeSet::new();
                 let mut prefix: Option<NodeIndex> = None;
                 let mut template: Option<Vec<CodeFlowStep>> = None;
-                // Phase 5: `arg_offset` skips a cross-service call's own leading routing
-                // argument (the URL) before zipping the rest against the callee's parameters
-                // (`resolve_call`'s own doc comment) — `0` for every Phase 1-4 call, unaffected.
                 let param_offset = if callee.is_servicer_method { 1 } else { 0 };
-                for (arg_expr, param_name) in args
+                for (arg_expr, param_name) in effective_args
                     .iter()
-                    .skip(arg_offset)
                     .zip(callee.parameters.iter().skip(param_offset))
                 {
                     if let Some(tv) = eval_taint(arg_expr, tainted, ctx)
@@ -685,7 +689,7 @@ fn check_sinks_in_expr(expr: &Expr, tainted: &Tainted, ctx: &mut Ctx) {
             // wherever the *caller* itself eventually does something with it.
             if !sink_is_return_value(ctx.rules, ctx.cwe_id)
                 && let (Some(fi), Some(sums)) = (ctx.function_index, ctx.summaries)
-                && let Some((callee_file, name, callee, arg_offset)) =
+                && let Some((callee_file, name, callee, effective_args)) =
                     resolve_call(target, args, ctx.file, fi, ctx.naming_env, ctx.contracts)
             {
                 let call_site = CallSite {
@@ -697,12 +701,9 @@ fn check_sinks_in_expr(expr: &Expr, tainted: &Tainted, ctx: &mut Ctx) {
                 if let Some(summary) =
                     sums.get(&(callee_file, call_site.callee_function.clone(), cwe_id))
                 {
-                    // Phase 5: skip a cross-service call's leading routing argument before
-                    // zipping (`resolve_call`'s own doc comment); `0` for every Phase 1-4 call.
                     let param_offset = if callee.is_servicer_method { 1 } else { 0 };
-                    for (arg_expr, param_name) in args
+                    for (arg_expr, param_name) in effective_args
                         .iter()
-                        .skip(arg_offset)
                         .zip(callee.parameters.iter().skip(param_offset))
                     {
                         let Some(tv) = eval_taint(arg_expr, tainted, ctx) else {

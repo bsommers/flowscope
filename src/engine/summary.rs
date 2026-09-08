@@ -19,6 +19,7 @@ use super::model::{CoverageGapFinding, FunctionSummary};
 use super::naming::{self, NamingEnvironment};
 use super::propagate::{FunctionIndex, SummaryTable, collect_summary_facts};
 use super::services;
+use super::tasks;
 
 /// Defensive resource-budget safety valve (research.md #3, FR-006): summary computation over a
 /// same-file call graph is provably terminating — a monotonic, two-point-per-fact lattice over a
@@ -285,6 +286,7 @@ fn collect_calls_in_expr(
     match expr {
         Expr::Call { target, args, .. } => {
             let resolved = naming::resolve_call_target(target, file, fi, env)
+                .or_else(|| tasks::resolve_task_callee(target, args, file, fi, env))
                 .or_else(|| services::resolve_cross_service_call(target, args, contracts?, fi));
             if let Some(resolved) = resolved {
                 out.push(resolved);

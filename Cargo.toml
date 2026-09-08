@@ -456,3 +456,19 @@ path = "tests/integration/us2_hardcoded_secrets_detection.rs"
 name = "us3_csrf_guarded_no_finding"
 path = "tests/integration/us3_csrf_guarded_no_finding.rs"
 
+[[test]]
+name = "us1_celery_task_queue_taint"
+path = "tests/integration/us1_celery_task_queue_taint.rs"
+
+[[test]]
+name = "us2_celery_apply_async_taint"
+path = "tests/integration/us2_celery_apply_async_taint.rs"
+
+[[test]]
+name = "us3_rq_and_background_tasks_taint"
+path = "tests/integration/us3_rq_and_background_tasks_taint.rs"
+
+[[test]]
+name = "us4_sanitized_task_queue_no_finding"
+path = "tests/integration/us4_sanitized_task_queue_no_finding.rs"
+

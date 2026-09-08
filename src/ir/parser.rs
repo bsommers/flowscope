@@ -739,7 +739,11 @@ fn parse_expr(node: tree_sitter::Node, src: &[u8]) -> Expr {
                 let mut c = arglist.walk();
                 for a in arglist.named_children(&mut c) {
                     if a.kind() == "keyword_argument" {
-                        args.push(Expr::Other { line: line(a) });
+                        if let Some(val) = a.child_by_field_name("value") {
+                            args.push(parse_expr(val, src));
+                        } else {
+                            args.push(Expr::Other { line: line(a) });
+                        }
                     } else {
                         args.push(parse_expr(a, src));
                     }
@@ -1118,5 +1122,28 @@ def handler():
         assert_eq!(r.framework, FrameworkType::Flask);
         assert_eq!(r.path, "/api/v1/resource");
         assert_eq!(r.methods, vec!["POST", "PUT"]);
+    }
+
+    #[test]
+    fn test_keyword_argument_value_parsed() {
+        let code = r#"
+def test_func():
+    task.apply_async(args=[user_id], kwargs={"id": 123})
+"#;
+        let file = parse_file(Path::new("test.py"), code).expect("should parse");
+        assert_eq!(file.functions.len(), 1);
+        let f = &file.functions[0];
+        assert_eq!(f.body.len(), 1);
+        if let Stmt::ExprStmt {
+            expr: Expr::Call { target, args, .. },
+            ..
+        } = &f.body[0]
+        {
+            assert_eq!(target, &CallTarget::Dotted("task.apply_async".to_string()));
+            assert_eq!(args.len(), 2);
+            assert!(matches!(&args[0], Expr::Collection { elements, .. } if elements.len() == 1));
+        } else {
+            panic!("Expected Call expression statement");
+        }
     }
 }

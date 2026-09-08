@@ -152,7 +152,7 @@ pub enum Stmt {
     },
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Expr {
     Name {
         name: String,
@@ -205,13 +205,13 @@ pub enum Expr {
     },
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FStringPart {
     Literal(String),
     Interpolation(Expr),
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CallTarget {
     /// A bare call, e.g. `eval(x)`, `open(x)`.
     Name(String),
