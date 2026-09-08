@@ -56,7 +56,9 @@ corpus and evaluation harness, not a fork of it. Keeping the tool being benchmar
 the benchmark itself is deliberate — see `BETTER_SCANNER.md` Section 2 for why.
 
 See [`docs/BENCHMARK_REPORT.md`](./docs/BENCHMARK_REPORT.md) for full benchmark results comparing
-flowscope against Semgrep and Bandit on the `synth` Python corpus.
+flowscope against Semgrep and Bandit on the `synth` Python corpus, and
+[`docs/ARCHITECTURAL_ANALYSIS.md`](./docs/ARCHITECTURAL_ANALYSIS.md) for a technical deep dive into
+the interprocedural analysis and performance results.
 
 
 ## Backlog and adjacent work
