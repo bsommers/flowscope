@@ -5,17 +5,18 @@
 
 ---
 
-## 1. Active Phase: Developer Tooling & Git / CI Integration (Phase 9)
-*Status: In Progress*
+## 1. Completed: Developer Tooling & Git / CI Integration (Phase 9)
+*Status: Completed & Tested*
 
-- [ ] **Native Pre-Commit Hook (`.pre-commit-hooks.yaml`)**:
+- [x] **Native Pre-Commit Hook (`.pre-commit-hooks.yaml`)**:
   Enables zero-friction `pre-commit` integration in developer repos with fast sub-second incremental scanning on staged `.py` files.
-- [ ] **Project Scaffolding CLI (`flowscope init`)**:
-  Scaffolds `.flowscope/`, `.flowscope/config.yaml`, and custom framework model templates in `.flowscope/models/`.
-- [ ] **GitHub Action Workflow & SARIF CI Pipeline (`.github/workflows/flowscope.yml`)**:
+- [x] **Project Scaffolding CLI (`flowscope init`)**:
+  Scaffolds `.flowscope/`, `.flowscope.yaml`, and custom framework model templates in `.flowscope/models/`.
+- [x] **GitHub Action Workflow & SARIF CI Pipeline (`action.yml`, `.github/workflows/flowscope-scan.yml`)**:
   Automated PR and push scanning with SARIF upload to GitHub Code Scanning Alerts and status checks.
-- [ ] **Interactive Remediation & Auto-Patch CLI (`flowscope fix`)**:
-  Inspects findings and interactively applies sanitization wrappers (`html.escape`, `shlex.quote`) or required security guards (`@permission_required`, `@login_required`, `Depends()`).
+- [x] **Interactive Remediation & Auto-Patch CLI (`flowscope fix`)**:
+  Inspects findings and applies sanitization wrappers (`html.escape`, `shlex.quote`) or required security guards (`@permission_required`, `@login_required`, `Depends()`).
+
 
 ---
 
