@@ -55,6 +55,10 @@ This repo is a **consumer** of [bsommers/synth](https://github.com/bsommers/synt
 corpus and evaluation harness, not a fork of it. Keeping the tool being benchmarked separate from
 the benchmark itself is deliberate — see `BETTER_SCANNER.md` Section 2 for why.
 
+See [`docs/BENCHMARK_REPORT.md`](./docs/BENCHMARK_REPORT.md) for full benchmark results comparing
+flowscope against Semgrep and Bandit on the `synth` Python corpus.
+
+
 ## Backlog and adjacent work
 
 - [`specs/002-capec-attack-annotation`](./specs/002-capec-attack-annotation/spec.md) — a tracked
