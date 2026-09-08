@@ -559,7 +559,7 @@ mod tests {
     }
 
     #[test]
-    fn unprotected_django_view_triggers_finding() {
+    fn unprotected_django_view_triggers_cwe862() {
         let code = r#"
 def delete_user_view(request, user_id):
     User.objects.filter(id=user_id).delete()
@@ -570,6 +570,7 @@ def delete_user_view(request, user_id):
             rules: vec![],
             invariant_rules: vec![sample_cwe862_rule()],
             attack_mappings: None,
+            ..Default::default()
         };
         let findings = check_invariants_for_file(&file, &rules);
         assert_eq!(findings.len(), 1);
@@ -591,6 +592,7 @@ def delete_user_view(request, user_id):
             rules: vec![],
             invariant_rules: vec![sample_cwe862_rule()],
             attack_mappings: None,
+            ..Default::default()
         };
         let findings = check_invariants_for_file(&file, &rules);
         assert_eq!(findings.len(), 0);
@@ -610,6 +612,7 @@ def delete_user_view(request, user_id):
             rules: vec![],
             invariant_rules: vec![sample_cwe862_rule()],
             attack_mappings: None,
+            ..Default::default()
         };
         let findings = check_invariants_for_file(&file, &rules);
         assert_eq!(findings.len(), 0);
@@ -631,6 +634,7 @@ def delete_user(user_id: int):
             rules: vec![],
             invariant_rules: vec![rule],
             attack_mappings: None,
+            ..Default::default()
         };
         let findings = check_invariants_for_file(&file, &rules);
         assert_eq!(findings.len(), 0);
@@ -647,6 +651,7 @@ def helper_delete(obj_id):
             rules: vec![],
             invariant_rules: vec![sample_cwe862_rule()],
             attack_mappings: None,
+            ..Default::default()
         };
         let findings = check_invariants_for_file(&file, &rules);
         assert_eq!(findings.len(), 0);
@@ -664,6 +669,7 @@ def handle_payment(request):
             rules: vec![],
             invariant_rules: vec![sample_cwe352_rule()],
             attack_mappings: None,
+            ..Default::default()
         };
         let findings = check_invariants_for_file(&file, &rules);
         assert_eq!(findings.len(), 1);
@@ -683,6 +689,7 @@ def handle_payment(request):
             rules: vec![],
             invariant_rules: vec![sample_cwe352_rule()],
             attack_mappings: None,
+            ..Default::default()
         };
         let findings = check_invariants_for_file(&file, &rules);
         assert_eq!(findings.len(), 0);
@@ -699,6 +706,7 @@ API_KEY = "sk-live-abcdef123456789"
             rules: vec![],
             invariant_rules: vec![sample_cwe798_rule()],
             attack_mappings: None,
+            ..Default::default()
         };
         let findings = check_invariants_for_file(&file, &rules);
         assert_eq!(findings.len(), 2);
@@ -718,6 +726,7 @@ API_KEY = "changeme"
             rules: vec![],
             invariant_rules: vec![sample_cwe798_rule()],
             attack_mappings: None,
+            ..Default::default()
         };
         let findings = check_invariants_for_file(&file, &rules);
         assert_eq!(findings.len(), 0);

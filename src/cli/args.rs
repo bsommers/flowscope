@@ -34,6 +34,17 @@ pub enum Command {
         /// cli-interface-addendum.md`.
         #[arg(long = "contract")]
         contracts: Vec<PathBuf>,
+        /// Directory containing custom framework model packs (*.yaml) (Phase 8).
+        #[arg(long = "models-dir")]
+        models_dir: Option<PathBuf>,
+        /// Path to a specific framework model pack YAML file (repeatable) (Phase 8).
+        #[arg(long = "model")]
+        models: Vec<PathBuf>,
+    },
+    /// Inspect or validate declarative framework model packs (Phase 8).
+    Model {
+        #[command(subcommand)]
+        command: ModelCommand,
     },
     /// Generate a standalone flow diagram for one finding from a prior SARIF file.
     Diagram {
@@ -45,6 +56,28 @@ pub enum Command {
         finding: usize,
         /// Diagram format to emit ("ascii" or "mermaid").
         #[arg(long, default_value = "mermaid")]
+        format: String,
+    },
+}
+
+#[derive(Subcommand, Debug)]
+pub enum ModelCommand {
+    /// Validate one or more framework model YAML files against the schema.
+    Validate {
+        /// Model files or directories to validate recursively.
+        #[arg(required = true)]
+        paths: Vec<PathBuf>,
+    },
+    /// List all active built-in and discovered framework models.
+    List {
+        /// Additional directory containing framework model packs.
+        #[arg(long = "models-dir")]
+        models_dir: Option<PathBuf>,
+        /// Path to a specific framework model YAML file (repeatable).
+        #[arg(long = "model")]
+        models: Vec<PathBuf>,
+        /// Output format: "table" (the default) or "json".
+        #[arg(long, default_value = "table")]
         format: String,
     },
 }

@@ -67,10 +67,12 @@ To expand Flowscope into enterprise-grade production environments while retainin
   - Treat task arguments as cross-boundary taint channels from web producer to asynchronous worker consumer.
 
 ### Phase 8: Declarative Framework Contract Schema v1
-- **Spec**: `specs/013-declarative-framework-schema`
+- **Spec**: `specs/014-declarative-framework-schema`
 - **Capability**:
-  - Allow developers and security teams to author framework and library models in YAML (`.flowscope/models/*.yaml`) without recompiling the Rust engine.
-  - Built-in schema validation CLI: `flowscope model validate <path>`.
+  - Allow developers and security teams to author framework and library models in YAML (`.flowscope/models/*.yaml`, `--models-dir`, `--model`) without recompiling the Rust engine.
+  - Built-in schema validation CLI: `flowscope model validate <path>...`.
+  - Built-in model inspection CLI: `flowscope model list [--format table|json]`.
+
 
 ---
 

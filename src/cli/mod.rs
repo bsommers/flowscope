@@ -3,6 +3,7 @@
 //! to SARIF, write to stdout or `--output`.
 
 pub mod args;
+pub mod model;
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -17,7 +18,7 @@ use crate::report;
 use crate::rules;
 use crate::sarif;
 
-use args::{Cli, Command};
+use args::{Cli, Command, ModelCommand};
 
 /// Phase 1 loads its rule set relative to the current working directory by default, overridable
 /// via `FLOWSCOPE_RULES_DIR` (used by tests that need a different `--output`-URI-relevant CWD,
@@ -77,7 +78,24 @@ pub fn run() -> ExitCode {
             output,
             format,
             contracts,
-        } => run_scan(paths, output, format, contracts),
+            models_dir,
+            models,
+        } => run_scan(paths, output, format, contracts, models_dir, models),
+        Command::Model { command } => match command {
+            ModelCommand::Validate { paths } => model::run_model_validate(paths),
+            ModelCommand::List {
+                models_dir,
+                models,
+                format,
+            } => model::run_model_list(
+                models_dir.into_iter().collect(),
+                models,
+                &format,
+                &default_rules_dir(),
+                &default_invariants_dir(),
+                &default_mappings_path(),
+            ),
+        },
         Command::Diagram {
             input,
             finding,
@@ -91,6 +109,8 @@ fn run_scan(
     output: Option<PathBuf>,
     format: String,
     contract_paths: Vec<PathBuf>,
+    models_dir: Option<PathBuf>,
+    model_files: Vec<PathBuf>,
 ) -> ExitCode {
     // Phase 5 (specs/008-cross-service-http-taint, research.md #2, Rule 5): a contract that
     // fails to parse or is out of dialect scope is dropped, never a crash and never a partial
@@ -147,6 +167,19 @@ fn run_scan(
         }
     }
 
+    let package_roots = compute_package_roots(&paths);
+
+    // Phase 8 (specs/014-declarative-framework-schema): Discover and load dynamic framework model packs
+    let custom_dirs: Vec<PathBuf> = models_dir.into_iter().collect();
+    match rules::loader::discover_and_load_models(&package_roots, &custom_dirs, &model_files) {
+        Ok(models) => {
+            rules::loader::merge_models_into_ruleset(&mut rule_set, models);
+        }
+        Err(e) => {
+            eprintln!("warning: skipping unparseable framework model pack: {e}");
+        }
+    }
+
     let files = collect_python_files(&paths);
 
     let mut scan_run = ScanRun {
@@ -190,7 +223,6 @@ fn run_scan(
     // Pass 2: build the naming environment and the whole-scan call graph across every
     // successfully-parsed file, run one summary-computation pass, then analyze every function in
     // every file against the shared, multi-file `SummaryTable`.
-    let package_roots = compute_package_roots(&paths);
     let naming_env = engine::naming::build(&source_files, &package_roots);
     let cache_dir = engine::summary::default_cache_dir();
     let computation = engine::summary::compute_summaries_with_budget(

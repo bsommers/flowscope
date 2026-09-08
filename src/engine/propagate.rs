@@ -439,6 +439,7 @@ fn call_dotted_name(target: &CallTarget) -> Option<&str> {
 /// case: the caller's *second* argument onward is what actually zips against the callee's
 /// parameters, positionally, the same way Phase 1-4's own same-process calls already do once
 /// that one leading routing argument is set aside.
+#[allow(clippy::too_many_arguments)]
 fn resolve_call<'a>(
     target: &CallTarget,
     args: &[Expr],
@@ -446,6 +447,8 @@ fn resolve_call<'a>(
     function_index: &'a FunctionIndex<'a>,
     naming_env: Option<&NamingEnvironment>,
     contracts: Option<&[ApiContract]>,
+    custom_dispatch: Option<&[String]>,
+    custom_queue: Option<&[String]>,
 ) -> Option<(PathBuf, String, &'a FunctionIr, Vec<Expr>)> {
     if let Some(env) = naming_env {
         if let Some((callee_file, name)) =
@@ -454,9 +457,15 @@ fn resolve_call<'a>(
             let &callee = function_index.get(&(callee_file.clone(), name.clone()))?;
             return Some((callee_file, name, callee, args.to_vec()));
         }
-        if let Some((callee_file, name, effective_args)) =
-            tasks::resolve_task_dispatch(target, args, file, function_index, env)
-        {
+        if let Some((callee_file, name, effective_args)) = tasks::resolve_task_dispatch_custom(
+            target,
+            args,
+            file,
+            function_index,
+            env,
+            custom_dispatch,
+            custom_queue,
+        ) {
             let &callee = function_index.get(&(callee_file.clone(), name.clone()))?;
             return Some((callee_file, name, callee, effective_args));
         }
@@ -580,8 +589,16 @@ fn eval_taint(expr: &Expr, tainted: &Tainted, ctx: &mut Ctx) -> Option<TaintValu
             }
 
             if let (Some(fi), Some(sums)) = (ctx.function_index, ctx.summaries)
-                && let Some((callee_file, name, callee, effective_args)) =
-                    resolve_call(target, args, ctx.file, fi, ctx.naming_env, ctx.contracts)
+                && let Some((callee_file, name, callee, effective_args)) = resolve_call(
+                    target,
+                    args,
+                    ctx.file,
+                    fi,
+                    ctx.naming_env,
+                    ctx.contracts,
+                    Some(&ctx.rules.custom_dispatch_methods),
+                    Some(&ctx.rules.custom_queue_methods),
+                )
             {
                 let call_site = CallSite {
                     caller_function: ctx.func_name.to_string(),
@@ -689,8 +706,16 @@ fn check_sinks_in_expr(expr: &Expr, tainted: &Tainted, ctx: &mut Ctx) {
             // wherever the *caller* itself eventually does something with it.
             if !sink_is_return_value(ctx.rules, ctx.cwe_id)
                 && let (Some(fi), Some(sums)) = (ctx.function_index, ctx.summaries)
-                && let Some((callee_file, name, callee, effective_args)) =
-                    resolve_call(target, args, ctx.file, fi, ctx.naming_env, ctx.contracts)
+                && let Some((callee_file, name, callee, effective_args)) = resolve_call(
+                    target,
+                    args,
+                    ctx.file,
+                    fi,
+                    ctx.naming_env,
+                    ctx.contracts,
+                    Some(&ctx.rules.custom_dispatch_methods),
+                    Some(&ctx.rules.custom_queue_methods),
+                )
             {
                 let call_site = CallSite {
                     caller_function: ctx.func_name.to_string(),

@@ -4,7 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DetectionRule {
     pub cwe_id: String,
     pub kind: Kind,
@@ -12,7 +12,7 @@ pub struct DetectionRule {
     pub description: String,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
     Source,
@@ -22,7 +22,7 @@ pub enum Kind {
     Invariant,
 }
 
-#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(untagged)]
 pub enum GuardPattern {
     Decorator { decorator: String },
@@ -30,7 +30,7 @@ pub enum GuardPattern {
     CallCheck { call: String },
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct InvariantRule {
     pub cwe_id: String,
     pub description: String,
@@ -48,7 +48,7 @@ pub struct InvariantRule {
 /// *return value* itself, since the corpus has no HTML-rendering call to key off). Both are
 /// still declarative, structural patterns, not hardcoded per-CWE engine logic — see
 /// `engine::propagate` for how each is matched.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(untagged)]
 pub enum Pattern {
     /// Matches a call whose flattened dotted name equals `call` (e.g. `"os.system"`,
@@ -70,6 +70,38 @@ pub enum Pattern {
     Decorator { decorator: String },
     /// Matches hardcoded credential assignments or parameters (CWE-798).
     SecretAssignment { secret_assignment: bool },
+}
+
+/// Declarative Framework Model Pack (Phase 8, `specs/014-declarative-framework-schema`).
+/// Allows external definitions of sources, sinks, sanitizers, invariants, and task queues
+/// without modifying engine Rust core.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct FrameworkModel {
+    pub name: String,
+    pub version: String,
+    pub framework: String,
+    #[serde(default)]
+    pub description: Option<String>,
+    #[serde(default)]
+    pub rules: Vec<DetectionRule>,
+    #[serde(default)]
+    pub invariants: Vec<InvariantRule>,
+    #[serde(default)]
+    pub task_queues: Option<TaskQueueModel>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct TaskQueueModel {
+    #[serde(default)]
+    pub dispatch_methods: Vec<String>,
+    #[serde(default)]
+    pub queue_methods: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LoadedModel {
+    pub source_path: std::path::PathBuf,
+    pub model: FrameworkModel,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -101,6 +133,9 @@ pub struct RuleSet {
     pub rules: Vec<DetectionRule>,
     pub invariant_rules: Vec<InvariantRule>,
     pub attack_mappings: Option<AttackMappingFile>,
+    pub loaded_models: Vec<LoadedModel>,
+    pub custom_dispatch_methods: Vec<String>,
+    pub custom_queue_methods: Vec<String>,
 }
 
 impl RuleSet {

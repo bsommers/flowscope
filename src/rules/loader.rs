@@ -85,6 +85,7 @@ pub fn load_rules(dir: &Path) -> Result<RuleSet, RuleLoadError> {
         rules,
         invariant_rules: Vec::new(),
         attack_mappings: None,
+        ..Default::default()
     })
 }
 
@@ -123,6 +124,121 @@ pub fn load_attack_mappings(path: &Path) -> Result<super::model::AttackMappingFi
     serde_json::from_str(&text).map_err(|e| RuleLoadError {
         message: format!("parsing attack mapping file {}: {e}", path.display()),
     })
+}
+
+/// Loads and validates a single framework model YAML file (Phase 8, `specs/014-declarative-framework-schema`).
+pub fn load_framework_model_file(path: &Path) -> Result<super::model::LoadedModel, RuleLoadError> {
+    let parsed = super::schema::validate_model_file(path).map_err(|e| RuleLoadError {
+        message: format!("validating model {}: {e}", path.display()),
+    })?;
+
+    let fallback_name = path
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("unnamed_model");
+
+    let model = parsed.into_framework_model(fallback_name);
+    Ok(super::model::LoadedModel {
+        source_path: path.to_path_buf(),
+        model,
+    })
+}
+
+/// Discovers model YAML files in `.flowscope/models`, custom directories, and explicit files.
+pub fn discover_model_files(
+    package_roots: &[std::path::PathBuf],
+    custom_dirs: &[std::path::PathBuf],
+    custom_files: &[std::path::PathBuf],
+) -> Vec<std::path::PathBuf> {
+    use std::collections::BTreeSet;
+    let mut discovered = BTreeSet::new();
+
+    // 1. Check .flowscope/models in current working directory
+    if let Ok(cwd) = std::env::current_dir() {
+        let local_models = cwd.join(".flowscope").join("models");
+        collect_yaml_files_into(&local_models, &mut discovered);
+    }
+
+    // 2. Check .flowscope/models in all package roots
+    for root in package_roots {
+        let local_models = root.join(".flowscope").join("models");
+        collect_yaml_files_into(&local_models, &mut discovered);
+    }
+
+    // 3. Check custom directories
+    for dir in custom_dirs {
+        collect_yaml_files_into(dir, &mut discovered);
+    }
+
+    // 4. Add explicit custom files
+    for file in custom_files {
+        if file.exists() {
+            discovered.insert(file.clone());
+        }
+    }
+
+    discovered.into_iter().collect()
+}
+
+fn collect_yaml_files_into(dir: &Path, out: &mut std::collections::BTreeSet<std::path::PathBuf>) {
+    if !dir.is_dir() {
+        return;
+    }
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            collect_yaml_files_into(&path, out);
+        } else if path.extension().is_some_and(|e| e == "yaml" || e == "yml") {
+            out.insert(path);
+        }
+    }
+}
+
+/// Discovers, validates, and loads all active framework model packs.
+pub fn discover_and_load_models(
+    package_roots: &[std::path::PathBuf],
+    custom_dirs: &[std::path::PathBuf],
+    custom_files: &[std::path::PathBuf],
+) -> Result<Vec<super::model::LoadedModel>, RuleLoadError> {
+    let files = discover_model_files(package_roots, custom_dirs, custom_files);
+    let mut loaded = Vec::new();
+    for file in files {
+        let model = load_framework_model_file(&file)?;
+        loaded.push(model);
+    }
+    Ok(loaded)
+}
+
+/// Merges dynamic models into an active engine `RuleSet`.
+pub fn merge_models_into_ruleset(ruleset: &mut RuleSet, models: Vec<super::model::LoadedModel>) {
+    for loaded in models {
+        for rule in &loaded.model.rules {
+            if !ruleset.rules.contains(rule) {
+                ruleset.rules.push(rule.clone());
+            }
+        }
+        for invariant in &loaded.model.invariants {
+            if !ruleset.invariant_rules.contains(invariant) {
+                ruleset.invariant_rules.push(invariant.clone());
+            }
+        }
+        if let Some(tq) = &loaded.model.task_queues {
+            for dm in &tq.dispatch_methods {
+                if !ruleset.custom_dispatch_methods.contains(dm) {
+                    ruleset.custom_dispatch_methods.push(dm.clone());
+                }
+            }
+            for qm in &tq.queue_methods {
+                if !ruleset.custom_queue_methods.contains(qm) {
+                    ruleset.custom_queue_methods.push(qm.clone());
+                }
+            }
+        }
+        ruleset.loaded_models.push(loaded);
+    }
 }
 
 #[cfg(test)]

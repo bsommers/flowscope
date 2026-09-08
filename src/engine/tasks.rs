@@ -11,22 +11,37 @@ use crate::ir::{CallTarget, Expr};
 const CELERY_DISPATCH_METHODS: &[&str] = &["delay", "apply_async", "apply_async_with_retry", "s"];
 const QUEUE_ENQUEUE_METHODS: &[&str] = &["enqueue", "enqueue_call", "add_task"];
 
-pub fn is_celery_dispatch_method(method: &str) -> bool {
+pub fn is_celery_dispatch_method(method: &str, custom: Option<&[String]>) -> bool {
     CELERY_DISPATCH_METHODS.contains(&method)
+        || custom.is_some_and(|c| c.iter().any(|m| m == method))
 }
 
-pub fn is_queue_enqueue_method(method: &str) -> bool {
-    QUEUE_ENQUEUE_METHODS.contains(&method)
+pub fn is_queue_enqueue_method(method: &str, custom: Option<&[String]>) -> bool {
+    QUEUE_ENQUEUE_METHODS.contains(&method) || custom.is_some_and(|c| c.iter().any(|m| m == method))
 }
 
 /// Resolves a task dispatch call (e.g. `task.delay(arg)`, `q.enqueue(task, arg)`) to the
 /// target worker function's `(file_path, function_name)` and unpacked arguments.
+#[allow(dead_code)]
 pub fn resolve_task_dispatch(
     target: &CallTarget,
     args: &[Expr],
     file: &Path,
     function_index: &FunctionIndex,
     env: &NamingEnvironment,
+) -> Option<(PathBuf, String, Vec<Expr>)> {
+    resolve_task_dispatch_custom(target, args, file, function_index, env, None, None)
+}
+
+/// Resolves a task dispatch call with optional custom framework dispatch and queue method names.
+pub fn resolve_task_dispatch_custom(
+    target: &CallTarget,
+    args: &[Expr],
+    file: &Path,
+    function_index: &FunctionIndex,
+    env: &NamingEnvironment,
+    custom_dispatch: Option<&[String]>,
+    custom_queue: Option<&[String]>,
 ) -> Option<(PathBuf, String, Vec<Expr>)> {
     match target {
         CallTarget::Dotted(dotted) => {
@@ -42,6 +57,20 @@ pub fn resolve_task_dispatch(
                     }
                 }
             }
+            if let Some(custom) = custom_dispatch {
+                for method in custom {
+                    let suffix = format!(".{method}");
+                    if dotted.ends_with(&suffix) {
+                        let base = &dotted[..dotted.len() - suffix.len()];
+                        if let Some((callee_file, callee_name)) =
+                            resolve_target_name(base, file, function_index, env)
+                        {
+                            let effective_args = unpack_celery_args(method, args);
+                            return Some((callee_file, callee_name, effective_args));
+                        }
+                    }
+                }
+            }
 
             for &method in QUEUE_ENQUEUE_METHODS {
                 let suffix = format!(".{method}");
@@ -49,9 +78,17 @@ pub fn resolve_task_dispatch(
                     return resolve_callable_first_queue(args, file, function_index, env);
                 }
             }
+            if let Some(custom) = custom_queue {
+                for method in custom {
+                    let suffix = format!(".{method}");
+                    if dotted.ends_with(&suffix) {
+                        return resolve_callable_first_queue(args, file, function_index, env);
+                    }
+                }
+            }
         }
         CallTarget::MethodOnExpr { object, attr } => {
-            if is_celery_dispatch_method(attr)
+            if is_celery_dispatch_method(attr, custom_dispatch)
                 && let Expr::Name { name: base, .. } = &**object
                 && let Some((callee_file, callee_name)) =
                     resolve_target_name(base, file, function_index, env)
@@ -59,7 +96,7 @@ pub fn resolve_task_dispatch(
                 let effective_args = unpack_celery_args(attr, args);
                 return Some((callee_file, callee_name, effective_args));
             }
-            if is_queue_enqueue_method(attr) {
+            if is_queue_enqueue_method(attr, custom_queue) {
                 return resolve_callable_first_queue(args, file, function_index, env);
             }
         }
@@ -69,6 +106,7 @@ pub fn resolve_task_dispatch(
 }
 
 /// Resolves just the callee `(file_path, function_name)` for call-graph construction in `engine::summary`.
+#[allow(dead_code)]
 pub fn resolve_task_callee(
     target: &CallTarget,
     args: &[Expr],
@@ -76,7 +114,29 @@ pub fn resolve_task_callee(
     function_index: &FunctionIndex,
     env: &NamingEnvironment,
 ) -> Option<(PathBuf, String)> {
-    resolve_task_dispatch(target, args, file, function_index, env).map(|(f, n, _)| (f, n))
+    resolve_task_callee_custom(target, args, file, function_index, env, None, None)
+}
+
+/// Resolves just the callee `(file_path, function_name)` with custom methods.
+pub fn resolve_task_callee_custom(
+    target: &CallTarget,
+    args: &[Expr],
+    file: &Path,
+    function_index: &FunctionIndex,
+    env: &NamingEnvironment,
+    custom_dispatch: Option<&[String]>,
+    custom_queue: Option<&[String]>,
+) -> Option<(PathBuf, String)> {
+    resolve_task_dispatch_custom(
+        target,
+        args,
+        file,
+        function_index,
+        env,
+        custom_dispatch,
+        custom_queue,
+    )
+    .map(|(f, n, _)| (f, n))
 }
 
 fn resolve_target_name(

@@ -142,17 +142,24 @@ pub fn compute_summaries_with_budget(
                     continue;
                 };
 
-                let callee_keys: Vec<(String, String)> =
-                    extract_resolvable_calls(func, file, &function_index, naming_env, contracts)
-                        .into_iter()
-                        .map(|(callee_file, callee_name)| {
-                            let key = summaries
-                                .get(&(callee_file, callee_name.clone(), cwe_id.to_string()))
-                                .map(|s| s.cache_key.clone())
-                                .unwrap_or_default();
-                            (callee_name, key)
-                        })
-                        .collect();
+                let callee_keys: Vec<(String, String)> = extract_resolvable_calls(
+                    func,
+                    file,
+                    &function_index,
+                    naming_env,
+                    contracts,
+                    Some(&rules.custom_dispatch_methods),
+                    Some(&rules.custom_queue_methods),
+                )
+                .into_iter()
+                .map(|(callee_file, callee_name)| {
+                    let key = summaries
+                        .get(&(callee_file, callee_name.clone(), cwe_id.to_string()))
+                        .map(|s| s.cache_key.clone())
+                        .unwrap_or_default();
+                    (callee_name, key)
+                })
+                .collect();
                 let cache_key = cache::compute_key(func, file, cwe_id, &callee_keys);
                 let key_of = (file.clone(), name.clone(), cwe_id.to_string());
 
@@ -229,89 +236,227 @@ fn extract_resolvable_calls(
     function_index: &FunctionIndex,
     env: &NamingEnvironment,
     contracts: Option<&[ApiContract]>,
+    custom_dispatch: Option<&[String]>,
+    custom_queue: Option<&[String]>,
 ) -> Vec<(PathBuf, String)> {
     let mut out = Vec::new();
-    collect_calls_in_stmts(&func.body, file, function_index, env, contracts, &mut out);
+    collect_calls_in_stmts(
+        &func.body,
+        file,
+        function_index,
+        env,
+        contracts,
+        custom_dispatch,
+        custom_queue,
+        &mut out,
+    );
     out.sort();
     out.dedup();
     out
 }
 
+#[allow(clippy::too_many_arguments)]
 fn collect_calls_in_stmts(
     stmts: &[Stmt],
     file: &Path,
     fi: &FunctionIndex,
     env: &NamingEnvironment,
     contracts: Option<&[ApiContract]>,
+    custom_dispatch: Option<&[String]>,
+    custom_queue: Option<&[String]>,
     out: &mut Vec<(PathBuf, String)>,
 ) {
     for stmt in stmts {
         match stmt {
-            Stmt::Assign { value, .. } => {
-                collect_calls_in_expr(value, file, fi, env, contracts, out)
-            }
-            Stmt::ExprStmt { expr, .. } => {
-                collect_calls_in_expr(expr, file, fi, env, contracts, out)
-            }
-            Stmt::Return { value: Some(e), .. } => {
-                collect_calls_in_expr(e, file, fi, env, contracts, out)
-            }
+            Stmt::Assign { value, .. } => collect_calls_in_expr(
+                value,
+                file,
+                fi,
+                env,
+                contracts,
+                custom_dispatch,
+                custom_queue,
+                out,
+            ),
+            Stmt::ExprStmt { expr, .. } => collect_calls_in_expr(
+                expr,
+                file,
+                fi,
+                env,
+                contracts,
+                custom_dispatch,
+                custom_queue,
+                out,
+            ),
+            Stmt::Return { value: Some(e), .. } => collect_calls_in_expr(
+                e,
+                file,
+                fi,
+                env,
+                contracts,
+                custom_dispatch,
+                custom_queue,
+                out,
+            ),
             Stmt::Return { value: None, .. } | Stmt::Raise { .. } | Stmt::Other { .. } => {}
             Stmt::With {
                 context_expr, body, ..
             } => {
-                collect_calls_in_expr(context_expr, file, fi, env, contracts, out);
-                collect_calls_in_stmts(body, file, fi, env, contracts, out);
+                collect_calls_in_expr(
+                    context_expr,
+                    file,
+                    fi,
+                    env,
+                    contracts,
+                    custom_dispatch,
+                    custom_queue,
+                    out,
+                );
+                collect_calls_in_stmts(
+                    body,
+                    file,
+                    fi,
+                    env,
+                    contracts,
+                    custom_dispatch,
+                    custom_queue,
+                    out,
+                );
             }
             Stmt::If {
                 then_branch,
                 else_branch,
                 ..
             } => {
-                collect_calls_in_stmts(then_branch, file, fi, env, contracts, out);
-                collect_calls_in_stmts(else_branch, file, fi, env, contracts, out);
+                collect_calls_in_stmts(
+                    then_branch,
+                    file,
+                    fi,
+                    env,
+                    contracts,
+                    custom_dispatch,
+                    custom_queue,
+                    out,
+                );
+                collect_calls_in_stmts(
+                    else_branch,
+                    file,
+                    fi,
+                    env,
+                    contracts,
+                    custom_dispatch,
+                    custom_queue,
+                    out,
+                );
             }
         }
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn collect_calls_in_expr(
     expr: &Expr,
     file: &Path,
     fi: &FunctionIndex,
     env: &NamingEnvironment,
     contracts: Option<&[ApiContract]>,
+    custom_dispatch: Option<&[String]>,
+    custom_queue: Option<&[String]>,
     out: &mut Vec<(PathBuf, String)>,
 ) {
     match expr {
         Expr::Call { target, args, .. } => {
             let resolved = naming::resolve_call_target(target, file, fi, env)
-                .or_else(|| tasks::resolve_task_callee(target, args, file, fi, env))
+                .or_else(|| {
+                    tasks::resolve_task_callee_custom(
+                        target,
+                        args,
+                        file,
+                        fi,
+                        env,
+                        custom_dispatch,
+                        custom_queue,
+                    )
+                })
                 .or_else(|| services::resolve_cross_service_call(target, args, contracts?, fi));
             if let Some(resolved) = resolved {
                 out.push(resolved);
             }
             if let CallTarget::MethodOnExpr { object, .. } = target {
-                collect_calls_in_expr(object, file, fi, env, contracts, out);
+                collect_calls_in_expr(
+                    object,
+                    file,
+                    fi,
+                    env,
+                    contracts,
+                    custom_dispatch,
+                    custom_queue,
+                    out,
+                );
             }
             for a in args {
-                collect_calls_in_expr(a, file, fi, env, contracts, out);
+                collect_calls_in_expr(
+                    a,
+                    file,
+                    fi,
+                    env,
+                    contracts,
+                    custom_dispatch,
+                    custom_queue,
+                    out,
+                );
             }
         }
         Expr::BinOp { left, right, .. } => {
-            collect_calls_in_expr(left, file, fi, env, contracts, out);
-            collect_calls_in_expr(right, file, fi, env, contracts, out);
+            collect_calls_in_expr(
+                left,
+                file,
+                fi,
+                env,
+                contracts,
+                custom_dispatch,
+                custom_queue,
+                out,
+            );
+            collect_calls_in_expr(
+                right,
+                file,
+                fi,
+                env,
+                contracts,
+                custom_dispatch,
+                custom_queue,
+                out,
+            );
         }
         Expr::FString { parts, .. } => {
             for p in parts {
                 if let FStringPart::Interpolation(e) = p {
-                    collect_calls_in_expr(e, file, fi, env, contracts, out);
+                    collect_calls_in_expr(
+                        e,
+                        file,
+                        fi,
+                        env,
+                        contracts,
+                        custom_dispatch,
+                        custom_queue,
+                        out,
+                    );
                 }
             }
         }
         Expr::Collection { elements, .. } => {
             for e in elements {
-                collect_calls_in_expr(e, file, fi, env, contracts, out);
+                collect_calls_in_expr(
+                    e,
+                    file,
+                    fi,
+                    env,
+                    contracts,
+                    custom_dispatch,
+                    custom_queue,
+                    out,
+                );
             }
         }
         Expr::Name { .. } | Expr::Literal { .. } | Expr::Other { .. } => {}
@@ -348,7 +493,9 @@ pub fn sccs(files: &[SourceFile], env: &NamingEnvironment) -> Vec<Vec<(PathBuf, 
     for sf in files {
         for func in &sf.functions {
             let caller_idx = index_of[&(sf.path.clone(), func.name.clone())];
-            for callee in extract_resolvable_calls(func, &sf.path, &function_index, env, None) {
+            for callee in
+                extract_resolvable_calls(func, &sf.path, &function_index, env, None, None, None)
+            {
                 if let Some(&callee_idx) = index_of.get(&callee) {
                     graph.add_edge(caller_idx, callee_idx, ());
                 }

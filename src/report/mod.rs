@@ -313,6 +313,7 @@ mod tests {
                     attack_technique_ids: vec!["T1059".to_string(), "T1059.004".to_string()],
                 }],
             }),
+            ..Default::default()
         };
 
         let report = render_markdown(&run, &rules, &[]);
@@ -349,6 +350,7 @@ mod tests {
                 taxonomies: vec![],
                 mappings: vec![],
             }),
+            ..Default::default()
         };
 
         let report = render_markdown(&run, &rules, &[]);
