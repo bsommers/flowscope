@@ -492,7 +492,7 @@ fn is_string_building_shape(expr: &Expr) -> bool {
 fn source_is_any_parameter(rules: &RuleSet, cwe_id: &str) -> bool {
     rules
         .for_kind(cwe_id, Kind::Source)
-        .any(|r| matches!(&r.pattern, Pattern::Parameter { parameter } if parameter == "any"))
+        .any(|r| matches!(&r.pattern, Pattern::Parameter { .. }))
 }
 
 fn sink_is_return_value(rules: &RuleSet, cwe_id: &str) -> bool {
@@ -525,7 +525,14 @@ fn sink_is_list_repetition(rules: &RuleSet, cwe_id: &str) -> bool {
 /// caused whenever the callee sanitized its input (FR-003).
 fn eval_taint(expr: &Expr, tainted: &Tainted, ctx: &mut Ctx) -> Option<TaintValue> {
     match expr {
-        Expr::Name { name, .. } => tainted.get(name).cloned(),
+        Expr::Name { name, .. } => {
+            if let Some(tv) = tainted.get(name) {
+                Some(tv.clone())
+            } else {
+                let base = name.split('.').next().unwrap_or(name);
+                tainted.get(base).cloned()
+            }
+        }
         Expr::BinOp { left, right, .. } => {
             let l = eval_taint(left, tainted, ctx);
             let r = eval_taint(right, tainted, ctx);

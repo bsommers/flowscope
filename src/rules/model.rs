@@ -19,6 +19,23 @@ pub enum Kind {
     Propagator,
     Sanitizer,
     Sink,
+    Invariant,
+}
+
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+#[serde(untagged)]
+pub enum GuardPattern {
+    Decorator { decorator: String },
+    Dependency { dependency: String },
+    CallCheck { call: String },
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct InvariantRule {
+    pub cwe_id: String,
+    pub description: String,
+    pub target_action: Pattern,
+    pub required_guards: Vec<GuardPattern>,
 }
 
 /// A rule's structural match against the IR (never raw source text — Principle I).
@@ -78,6 +95,7 @@ pub struct CweAttackMapping {
 #[derive(Debug, Default, Clone)]
 pub struct RuleSet {
     pub rules: Vec<DetectionRule>,
+    pub invariant_rules: Vec<InvariantRule>,
     pub attack_mappings: Option<AttackMappingFile>,
 }
 

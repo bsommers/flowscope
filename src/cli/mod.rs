@@ -44,6 +44,19 @@ fn default_mappings_path() -> PathBuf {
     PathBuf::from("rules/mappings/mitre.json")
 }
 
+fn default_invariants_dir() -> PathBuf {
+    if let Ok(dir) = std::env::var("FLOWSCOPE_INVARIANTS_DIR") {
+        return PathBuf::from(dir);
+    }
+    if let Ok(rules_dir) = std::env::var("FLOWSCOPE_RULES_DIR") {
+        let candidate = PathBuf::from(rules_dir).join("../invariants");
+        if candidate.exists() {
+            return candidate;
+        }
+    }
+    PathBuf::from("rules/invariants")
+}
+
 /// Phase 2's summary-computation work budget (research.md #3) is deliberately sized well above
 /// any real or held-out sample, so a contract test needs a way to reliably trigger the
 /// coverage-gap path without an impractically large fixture — `FLOWSCOPE_TEST_WORK_BUDGET`
@@ -114,6 +127,21 @@ fn run_scan(
                 eprintln!(
                     "warning: skipping unparseable attack mapping file: {} ({e})",
                     mappings_path.display()
+                );
+            }
+        }
+    }
+
+    let invariants_dir = default_invariants_dir();
+    if invariants_dir.exists() {
+        match rules::load_invariant_rules(&invariants_dir) {
+            Ok(invs) => {
+                rule_set.invariant_rules = invs;
+            }
+            Err(e) => {
+                eprintln!(
+                    "warning: skipping unparseable invariant rules dir: {} ({e})",
+                    invariants_dir.display()
                 );
             }
         }
@@ -190,6 +218,12 @@ fn run_scan(
         })
         .collect();
     for source_file in &source_files {
+        scan_run
+            .findings
+            .extend(engine::invariants::check_invariants_for_file(
+                source_file,
+                &rule_set,
+            ));
         for func in &source_file.functions {
             scan_run
                 .findings

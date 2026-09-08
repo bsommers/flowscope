@@ -53,6 +53,21 @@ pub struct ImportIr {
     pub line: usize,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FrameworkType {
+    FastApi,
+    Django,
+    Flask,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RouteInfo {
+    pub framework: FrameworkType,
+    pub path: String,
+    pub methods: Vec<String>,
+    pub dependencies: Vec<String>,
+}
+
 #[derive(Debug, Clone)]
 pub struct FunctionIr {
     pub name: String,
@@ -61,19 +76,18 @@ pub struct FunctionIr {
     pub start_line: usize,
     /// Phase 5 (`specs/008-cross-service-http-taint`): every decorator directly above this
     /// function's own definition, consumed by `engine::services` to recognize an HTTP route
-    /// handler (a decorator whose first string argument is a route path). Never consulted by the
-    /// intraprocedural taint engine itself (`data-model.md`). Narrow by design: only a
-    /// decorator's own flattened callee name and first plain string-literal argument are
-    /// captured — no keyword-argument parsing, no general decorator/metaprogramming semantics.
+    /// handler.
     pub decorators: Vec<DecoratorIr>,
     /// Phase 5 Part 2 (`specs/009-cross-service-grpc-taint`): `true` if this function is a
     /// method defined inside a class matching `*Servicer` naming convention.
     pub is_servicer_method: bool,
+    /// Phase 6 (`specs/011-framework-models-and-guard-invariants`): web framework route info when recognized.
+    pub route_info: Option<RouteInfo>,
 }
 
 /// A decorator directly above a function definition (Phase 5, research.md #3). See
 /// `data-model.md`'s `DecoratorIr` for full field semantics.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DecoratorIr {
     /// The decorator's callee name, flattened the same way `CallTarget::Dotted` already
     /// flattens a call (e.g. `app.route`, `router.post`).
@@ -82,6 +96,10 @@ pub struct DecoratorIr {
     /// — `None` if the decorator has no arguments or its first argument isn't a plain string
     /// literal.
     pub first_string_arg: Option<String>,
+    /// All positional argument representations.
+    pub arguments: Vec<String>,
+    /// All keyword argument representations `(name, value)`.
+    pub keyword_args: Vec<(String, String)>,
 }
 
 #[derive(Debug, Clone)]

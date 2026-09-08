@@ -11,7 +11,10 @@
 
 use std::path::{Path, PathBuf};
 
-use super::{CallTarget, DecoratorIr, Expr, FStringPart, FunctionIr, ImportIr, SourceFile, Stmt};
+use super::{
+    CallTarget, DecoratorIr, Expr, FStringPart, FrameworkType, FunctionIr, ImportIr, RouteInfo,
+    SourceFile, Stmt,
+};
 
 #[derive(Debug)]
 pub struct ParseError {
@@ -44,13 +47,24 @@ pub fn parse_file(path: &Path, source: &str) -> Result<SourceFile, ParseError> {
     let mut cursor = root.walk();
     for child in root.named_children(&mut cursor) {
         match child.kind() {
-            "function_definition" => functions.push(parse_function(child, src)),
+            "function_definition" => {
+                let mut f = parse_function(child, src);
+                let param_defaults = extract_param_defaults(child, src);
+                f.route_info = infer_route_info(&f.decorators, &f.parameters, &param_defaults);
+                functions.push(f);
+            }
             "decorated_definition" => {
                 let mut c2 = child.walk();
                 for n in child.named_children(&mut c2) {
                     if n.kind() == "function_definition" {
                         let mut function_ir = parse_function(n, src);
                         function_ir.decorators = parse_decorators(child, src);
+                        let param_defaults = extract_param_defaults(n, src);
+                        function_ir.route_info = infer_route_info(
+                            &function_ir.decorators,
+                            &function_ir.parameters,
+                            &param_defaults,
+                        );
                         functions.push(function_ir);
                     } else if n.kind() == "class_definition" && is_servicer_class(n, src) {
                         functions.extend(parse_servicer_methods(n, src));
@@ -253,6 +267,7 @@ fn parse_function(node: tree_sitter::Node, src: &[u8]) -> FunctionIr {
         start_line: line(node),
         decorators: Vec::new(),
         is_servicer_method: false,
+        route_info: None,
     }
 }
 
@@ -286,6 +301,8 @@ fn parse_servicer_methods(node: tree_sitter::Node, src: &[u8]) -> Vec<FunctionIr
             match child.kind() {
                 "function_definition" => {
                     let mut f = parse_function(child, src);
+                    let param_defaults = extract_param_defaults(child, src);
+                    f.route_info = infer_route_info(&f.decorators, &f.parameters, &param_defaults);
                     f.is_servicer_method = true;
                     methods.push(f);
                 }
@@ -297,6 +314,9 @@ fn parse_servicer_methods(node: tree_sitter::Node, src: &[u8]) -> Vec<FunctionIr
                     {
                         let mut f = parse_function(fn_node, src);
                         f.decorators = parse_decorators(child, src);
+                        let param_defaults = extract_param_defaults(fn_node, src);
+                        f.route_info =
+                            infer_route_info(&f.decorators, &f.parameters, &param_defaults);
                         f.is_servicer_method = true;
                         methods.push(f);
                     }
@@ -306,6 +326,182 @@ fn parse_servicer_methods(node: tree_sitter::Node, src: &[u8]) -> Vec<FunctionIr
         }
     }
     methods
+}
+
+fn extract_param_defaults(node: tree_sitter::Node, src: &[u8]) -> Vec<(String, String)> {
+    let mut param_defaults = Vec::new();
+    if let Some(params) = node.child_by_field_name("parameters") {
+        let mut c = params.walk();
+        for p in params.named_children(&mut c) {
+            match p.kind() {
+                "default_parameter" | "typed_parameter" | "typed_default_parameter" => {
+                    let mut param_name = String::new();
+                    if let Some(n) = p.child_by_field_name("name") {
+                        param_name = text(n, src).to_string();
+                    } else if let Some(n) = p.named_child(0)
+                        && n.kind() == "identifier"
+                    {
+                        param_name = text(n, src).to_string();
+                    }
+                    let def_val = p
+                        .child_by_field_name("value")
+                        .map(|v| text(v, src).to_string())
+                        .unwrap_or_default();
+                    if !param_name.is_empty() && !def_val.is_empty() {
+                        param_defaults.push((param_name, def_val));
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    param_defaults
+}
+
+fn extract_identifiers_from_text(s: &str, out: &mut Vec<String>) {
+    let mut current = String::new();
+    for c in s.chars() {
+        if c.is_alphanumeric() || c == '_' {
+            current.push(c);
+        } else if !current.is_empty() {
+            if !out.contains(&current) {
+                out.push(current.clone());
+            }
+            current.clear();
+        }
+    }
+    if !current.is_empty() && !out.contains(&current) {
+        out.push(current);
+    }
+}
+
+fn infer_route_info(
+    decorators: &[DecoratorIr],
+    parameters: &[String],
+    param_defaults: &[(String, String)],
+) -> Option<RouteInfo> {
+    // 1. Check for FastAPI decorators
+    for d in decorators {
+        let name_lower = d.name.to_lowercase();
+        let is_fastapi = name_lower.ends_with(".get")
+            || name_lower.ends_with(".post")
+            || name_lower.ends_with(".put")
+            || name_lower.ends_with(".delete")
+            || name_lower.ends_with(".patch")
+            || name_lower.ends_with(".api_route");
+
+        if is_fastapi {
+            let path = d.first_string_arg.clone().unwrap_or_default();
+            let mut methods = Vec::new();
+            if name_lower.ends_with(".get") {
+                methods.push("GET".to_string());
+            } else if name_lower.ends_with(".post") {
+                methods.push("POST".to_string());
+            } else if name_lower.ends_with(".put") {
+                methods.push("PUT".to_string());
+            } else if name_lower.ends_with(".delete") {
+                methods.push("DELETE".to_string());
+            } else if name_lower.ends_with(".patch") {
+                methods.push("PATCH".to_string());
+            }
+
+            let mut dependencies = Vec::new();
+            for (k, v) in &d.keyword_args {
+                if k == "dependencies" || v.contains("Depends") || v.contains("Security") {
+                    extract_identifiers_from_text(v, &mut dependencies);
+                }
+            }
+            for (_, default_val) in param_defaults {
+                if default_val.contains("Depends") || default_val.contains("Security") {
+                    extract_identifiers_from_text(default_val, &mut dependencies);
+                }
+            }
+
+            return Some(RouteInfo {
+                framework: FrameworkType::FastApi,
+                path,
+                methods,
+                dependencies,
+            });
+        }
+    }
+
+    // 2. Check for Flask route decorators
+    for d in decorators {
+        let name_lower = d.name.to_lowercase();
+        if name_lower.ends_with(".route") {
+            let path = d.first_string_arg.clone().unwrap_or_default();
+            let mut methods = Vec::new();
+            for (k, v) in &d.keyword_args {
+                if k == "methods" {
+                    for m in &["GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS"] {
+                        if v.to_uppercase().contains(m) {
+                            methods.push(m.to_string());
+                        }
+                    }
+                }
+            }
+            if methods.is_empty() {
+                methods.push("GET".to_string());
+            }
+            return Some(RouteInfo {
+                framework: FrameworkType::Flask,
+                path,
+                methods,
+                dependencies: Vec::new(),
+            });
+        }
+    }
+
+    // 3. Check for Django view: decorators or request param
+    let is_django_decorator = decorators.iter().any(|d| {
+        let n = d.name.as_str();
+        n == "api_view"
+            || n == "csrf_exempt"
+            || n == "require_POST"
+            || n == "require_GET"
+            || n == "require_http_methods"
+            || n == "login_required"
+            || n == "permission_required"
+            || n == "staff_member_required"
+            || n.ends_with(".api_view")
+    });
+
+    let has_request_param = parameters
+        .first()
+        .map(|p| p.as_str() == "request" || p.as_str() == "req")
+        .unwrap_or(false);
+
+    if is_django_decorator || has_request_param {
+        let mut methods = Vec::new();
+        for d in decorators {
+            if d.name == "require_POST" {
+                methods.push("POST".to_string());
+            } else if d.name == "require_GET" {
+                methods.push("GET".to_string());
+            } else if d.name == "api_view" {
+                for m in &["GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS"] {
+                    for arg in &d.arguments {
+                        if arg.to_uppercase().contains(m) {
+                            methods.push(m.to_string());
+                        }
+                    }
+                }
+            }
+        }
+        let path = decorators
+            .iter()
+            .find_map(|d| d.first_string_arg.clone())
+            .unwrap_or_default();
+        return Some(RouteInfo {
+            framework: FrameworkType::Django,
+            path,
+            methods,
+            dependencies: Vec::new(),
+        });
+    }
+
+    None
 }
 
 /// Flattens a decorator's own callee expression to a dotted name (Phase 5, research.md #3) — the
@@ -319,18 +515,14 @@ fn decorator_name(node: tree_sitter::Node, src: &[u8]) -> String {
     }
 }
 
-/// The first positional argument's own literal text, when it's a plain (non-interpolated)
-/// string — `None` for a keyword argument, an f-string, or any other expression shape (Phase 5,
-/// research.md #3: only a plain string literal is a meaningful route path).
-fn first_string_literal_arg(arglist: tree_sitter::Node, src: &[u8]) -> Option<String> {
-    let mut c = arglist.walk();
-    let first = arglist.named_children(&mut c).next()?;
-    if first.kind() != "string" {
+/// Extracts plain string content if the node is a non-interpolated string literal.
+fn string_content_of(node: tree_sitter::Node, src: &[u8]) -> Option<String> {
+    if node.kind() != "string" {
         return None;
     }
-    let mut sc = first.walk();
+    let mut sc = node.walk();
     let mut parts = Vec::new();
-    for child in first.named_children(&mut sc) {
+    for child in node.named_children(&mut sc) {
         match child.kind() {
             "string_content" => parts.push(text(child, src).to_string()),
             "interpolation" => return None, // an f-string isn't a plain literal
@@ -340,10 +532,45 @@ fn first_string_literal_arg(arglist: tree_sitter::Node, src: &[u8]) -> Option<St
     Some(parts.concat())
 }
 
-/// Parses a `decorated_definition`'s own `decorator` children into `DecoratorIr` (Phase 5,
-/// research.md #3) — narrow by design: only a decorator's flattened callee name and first plain
-/// string-literal argument are captured, nothing else (no keyword arguments, no decorator
-/// chaining semantics beyond "this function has these decorators").
+/// The first positional argument's own literal text, when it's a plain (non-interpolated)
+/// string — `None` for a keyword argument, an f-string, or any other expression shape.
+fn first_string_literal_arg(arglist: tree_sitter::Node, src: &[u8]) -> Option<String> {
+    let mut c = arglist.walk();
+    let first = arglist.named_children(&mut c).next()?;
+    string_content_of(first, src)
+}
+
+fn parse_decorator_args(
+    arglist: tree_sitter::Node,
+    src: &[u8],
+) -> (Option<String>, Vec<String>, Vec<(String, String)>) {
+    let first_str = first_string_literal_arg(arglist, src);
+    let mut positional_args = Vec::new();
+    let mut keyword_args = Vec::new();
+
+    let mut c = arglist.walk();
+    for child in arglist.named_children(&mut c) {
+        if child.kind() == "keyword_argument" {
+            let key = child
+                .child_by_field_name("name")
+                .map(|n| text(n, src).to_string())
+                .unwrap_or_default();
+            let val = child
+                .child_by_field_name("value")
+                .map(|v| text(v, src).to_string())
+                .unwrap_or_default();
+            keyword_args.push((key, val));
+        } else {
+            let arg_str =
+                string_content_of(child, src).unwrap_or_else(|| text(child, src).to_string());
+            positional_args.push(arg_str);
+        }
+    }
+
+    (first_str, positional_args, keyword_args)
+}
+
+/// Parses a `decorated_definition`'s own `decorator` children into `DecoratorIr`.
 fn parse_decorators(node: tree_sitter::Node, src: &[u8]) -> Vec<DecoratorIr> {
     let mut out = Vec::new();
     let mut c = node.walk();
@@ -354,22 +581,25 @@ fn parse_decorators(node: tree_sitter::Node, src: &[u8]) -> Vec<DecoratorIr> {
         let Some(expr) = child.named_child(0) else {
             continue;
         };
-        let (name, first_string_arg) = match expr.kind() {
+        let (name, first_string_arg, arguments, keyword_args) = match expr.kind() {
             "call" => {
                 let callee = expr
                     .child_by_field_name("function")
                     .map(|f| decorator_name(f, src))
                     .unwrap_or_default();
-                let arg = expr
+                let (first_str, pos, kw) = expr
                     .child_by_field_name("arguments")
-                    .and_then(|a| first_string_literal_arg(a, src));
-                (callee, arg)
+                    .map(|a| parse_decorator_args(a, src))
+                    .unwrap_or((None, Vec::new(), Vec::new()));
+                (callee, first_str, pos, kw)
             }
-            _ => (decorator_name(expr, src), None),
+            _ => (decorator_name(expr, src), None, Vec::new(), Vec::new()),
         };
         out.push(DecoratorIr {
             name,
             first_string_arg,
+            arguments,
+            keyword_args,
         });
     }
     out
@@ -545,6 +775,23 @@ fn parse_expr(node: tree_sitter::Node, src: &[u8]) -> Expr {
                 .map(|e| parse_expr(e, src))
                 .collect();
             Expr::Collection { elements, line: ln }
+        }
+        "attribute" => {
+            if let Some(dotted) = flatten_attribute(node, src) {
+                Expr::Name {
+                    name: dotted,
+                    line: ln,
+                }
+            } else {
+                Expr::Other { line: ln }
+            }
+        }
+        "subscript" => {
+            if let Some(val) = node.child_by_field_name("value") {
+                parse_expr(val, src)
+            } else {
+                Expr::Other { line: ln }
+            }
         }
         "true" | "false" | "none" | "integer" | "float" => Expr::Literal {
             line: ln,
@@ -819,5 +1066,54 @@ class RegularClass:
 "#;
         let file = parse_file(Path::new("regular.py"), code).expect("should parse");
         assert_eq!(file.functions.len(), 0);
+    }
+
+    #[test]
+    fn test_fastapi_route_and_dependencies_extracted() {
+        let code = r#"
+@router.delete("/items/{item_id}", dependencies=[Depends(require_admin)])
+def delete_item(item_id: int, current_user: User = Depends(get_current_user)):
+    pass
+"#;
+        let file = parse_file(Path::new("api.py"), code).expect("should parse");
+        assert_eq!(file.functions.len(), 1);
+        let f = &file.functions[0];
+        let r = f.route_info.as_ref().expect("has route info");
+        assert_eq!(r.framework, FrameworkType::FastApi);
+        assert_eq!(r.path, "/items/{item_id}");
+        assert_eq!(r.methods, vec!["DELETE"]);
+        assert!(r.dependencies.contains(&"Depends".to_string()));
+        assert!(r.dependencies.contains(&"require_admin".to_string()));
+        assert!(r.dependencies.contains(&"get_current_user".to_string()));
+    }
+
+    #[test]
+    fn test_django_view_extracted() {
+        let code = r#"
+@login_required
+def user_view(request, user_id):
+    pass
+"#;
+        let file = parse_file(Path::new("views.py"), code).expect("should parse");
+        assert_eq!(file.functions.len(), 1);
+        let f = &file.functions[0];
+        let r = f.route_info.as_ref().expect("has route info");
+        assert_eq!(r.framework, FrameworkType::Django);
+    }
+
+    #[test]
+    fn test_flask_route_extracted() {
+        let code = r#"
+@app.route("/api/v1/resource", methods=["POST", "PUT"])
+def handler():
+    pass
+"#;
+        let file = parse_file(Path::new("app.py"), code).expect("should parse");
+        assert_eq!(file.functions.len(), 1);
+        let f = &file.functions[0];
+        let r = f.route_info.as_ref().expect("has route info");
+        assert_eq!(r.framework, FrameworkType::Flask);
+        assert_eq!(r.path, "/api/v1/resource");
+        assert_eq!(r.methods, vec!["POST", "PUT"]);
     }
 }

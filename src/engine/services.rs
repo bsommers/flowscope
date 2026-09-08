@@ -129,6 +129,7 @@ mod tests {
             start_line: 1,
             decorators,
             is_servicer_method: false,
+            route_info: None,
         }
     }
 
@@ -144,6 +145,7 @@ mod tests {
             start_line: 1,
             decorators: Vec::new(),
             is_servicer_method: true,
+            route_info: None,
         }
     }
 
@@ -186,6 +188,8 @@ mod tests {
         let h_ir = http_handler(vec![DecoratorIr {
             name: "app.route".to_string(),
             first_string_arg: Some("/api/labels".to_string()),
+            arguments: vec!["/api/labels".to_string()],
+            keyword_args: Vec::new(),
         }]);
         fi.insert((h_file.clone(), "handler".to_string()), &h_ir);
 

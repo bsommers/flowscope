@@ -68,6 +68,18 @@
       "capec_id": "CAPEC-664",
       "capec_name": "Server-Side Request Forgery",
       "attack_technique_ids": ["T1190"]
+    },
+    {
+      "cwe_id": "CWE-862",
+      "capec_id": "CAPEC-180",
+      "capec_name": "Exploitation of Authentication/Authorization Weakness",
+      "attack_technique_ids": ["T1078"]
+    },
+    {
+      "cwe_id": "CWE-287",
+      "capec_id": "CAPEC-115",
+      "capec_name": "Authentication Bypass",
+      "attack_technique_ids": ["T1078"]
     }
   ]
 }

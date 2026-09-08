@@ -428,3 +428,19 @@ path = "tests/integration/us1_capec_attack_annotation.rs"
 name = "us2_unmapped_cwe_omits_taxa"
 path = "tests/integration/us2_unmapped_cwe_omits_taxa.rs"
 
+[[test]]
+name = "us1_fastapi_taint_detection"
+path = "tests/integration/us1_fastapi_taint_detection.rs"
+
+[[test]]
+name = "us1_django_orm_taint_detection"
+path = "tests/integration/us1_django_orm_taint_detection.rs"
+
+[[test]]
+name = "us2_missing_authorization_guard"
+path = "tests/integration/us2_missing_authorization_guard.rs"
+
+[[test]]
+name = "us3_protected_route_no_finding"
+path = "tests/integration/us3_protected_route_no_finding.rs"
+

@@ -1,0 +1,37 @@
+# FastAPI framework sources, sinks, and sanitizers (specs/011-framework-models-and-guard-invariants)
+
+- cwe_id: CWE-078
+  kind: source
+  pattern:
+    call: fastapi.Body
+  description: FastAPI Body parameter value
+
+- cwe_id: CWE-078
+  kind: source
+  pattern:
+    call: fastapi.Query
+  description: FastAPI Query parameter value
+
+- cwe_id: CWE-078
+  kind: source
+  pattern:
+    call: fastapi.Path
+  description: FastAPI Path parameter value
+
+- cwe_id: CWE-089
+  kind: source
+  pattern:
+    call: fastapi.Body
+  description: FastAPI Body parameter value
+
+- cwe_id: CWE-089
+  kind: source
+  pattern:
+    call: fastapi.Query
+  description: FastAPI Query parameter value
+
+- cwe_id: CWE-079
+  kind: sanitizer
+  pattern:
+    call: html.escape
+  description: HTML entity escaping

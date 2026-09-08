@@ -279,6 +279,7 @@ mod tests {
 
         let rules = RuleSet {
             rules: vec![],
+            invariant_rules: vec![],
             attack_mappings: Some(AttackMappingFile {
                 version: "mitre-v1".to_string(),
                 taxonomies: vec![
@@ -349,6 +350,7 @@ mod tests {
 
         let rules = RuleSet {
             rules: vec![],
+            invariant_rules: vec![],
             attack_mappings: Some(AttackMappingFile {
                 version: "mitre-v1".to_string(),
                 taxonomies: vec![],

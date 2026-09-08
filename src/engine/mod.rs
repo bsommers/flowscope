@@ -1,4 +1,5 @@
 pub mod cache;
+pub mod invariants;
 pub mod model;
 pub mod naming;
 pub mod propagate;

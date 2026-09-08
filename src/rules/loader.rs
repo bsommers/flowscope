@@ -83,8 +83,37 @@ pub fn load_rules(dir: &Path) -> Result<RuleSet, RuleLoadError> {
 
     Ok(RuleSet {
         rules,
+        invariant_rules: Vec::new(),
         attack_mappings: None,
     })
+}
+
+pub fn load_invariant_rules(dir: &Path) -> Result<Vec<super::model::InvariantRule>, RuleLoadError> {
+    if !dir.exists() {
+        return Ok(Vec::new());
+    }
+    let entries = fs::read_dir(dir).map_err(|e| RuleLoadError {
+        message: format!("reading {}: {e}", dir.display()),
+    })?;
+
+    let mut paths: Vec<_> = entries
+        .filter_map(|e| e.ok().map(|e| e.path()))
+        .filter(|p| p.extension().is_some_and(|e| e == "yaml" || e == "yml"))
+        .collect();
+    paths.sort();
+
+    let mut invariant_rules = Vec::new();
+    for path in &paths {
+        let text = fs::read_to_string(path).map_err(|e| RuleLoadError {
+            message: format!("reading {}: {e}", path.display()),
+        })?;
+        let file_rules: Vec<super::model::InvariantRule> =
+            serde_yaml::from_str(&text).map_err(|e| RuleLoadError {
+                message: format!("parsing {}: {e}", path.display()),
+            })?;
+        invariant_rules.extend(file_rules);
+    }
+    Ok(invariant_rules)
 }
 
 pub fn load_attack_mappings(path: &Path) -> Result<super::model::AttackMappingFile, RuleLoadError> {
@@ -164,5 +193,31 @@ mod tests {
     fn test_load_attack_mappings_not_found() {
         let err = load_attack_mappings(Path::new("non_existent_file.json")).unwrap_err();
         assert!(err.message.contains("reading attack mapping file"));
+    }
+
+    #[test]
+    fn test_load_invariant_rules_valid() {
+        let temp_dir =
+            std::env::temp_dir().join(format!("flowscope_test_invariants_{}", std::process::id()));
+        let _ = fs::create_dir_all(&temp_dir);
+        let rule_path = temp_dir.join("cwe-862.yaml");
+        let content = r#"
+- cwe_id: "CWE-862"
+  description: "Sensitive operation without authorization"
+  target_action:
+    call: "Model.delete"
+  required_guards:
+    - decorator: "login_required"
+    - dependency: "Depends"
+    - call: "request.user.has_perm"
+"#;
+        fs::write(&rule_path, content).unwrap();
+
+        let invariants = load_invariant_rules(&temp_dir).unwrap();
+        let _ = fs::remove_dir_all(&temp_dir);
+
+        assert_eq!(invariants.len(), 1);
+        assert_eq!(invariants[0].cwe_id, "CWE-862");
+        assert_eq!(invariants[0].required_guards.len(), 3);
     }
 }
