@@ -1,0 +1,18 @@
+{"func": "import os\ndef ping_host(host):\n    os.system('ping -c 1 ' + host)\n", "target": 1, "cwe": ["CWE-078"]}
+{"func": "import subprocess\nimport shlex\ndef ping_host(host):\n    safe_host = shlex.quote(host)\n    os.system('ping -c 1 ' + safe_host)\n", "target": 0, "cwe": ["CWE-078"]}
+{"func": "def query_user(cursor, username):\n    sql = f\"SELECT * FROM users WHERE name = '{username}'\"\n    cursor.execute(sql)\n", "target": 1, "cwe": ["CWE-089"]}
+{"func": "def query_user(cursor, username):\n    sql = \"SELECT * FROM users WHERE name = %s\"\n    cursor.execute(sql, (username,))\n", "target": 0, "cwe": ["CWE-089"]}
+{"func": "def read_user_file(filename):\n    path = '/var/data/' + filename\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 1, "cwe": ["CWE-022"]}
+{"func": "import os\ndef read_user_file(filename):\n    safe_name = os.path.basename(filename)\n    path = '/var/data/' + safe_name\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 0, "cwe": ["CWE-022"]}
+{"func": "import urllib.request\ndef fetch_site(url):\n    return urllib.request.urlopen(url).read()\n", "target": 1, "cwe": ["CWE-918"]}
+{"func": "def fetch_site(url):\n    return \"https://api.internal.com/data\"\n", "target": 0, "cwe": ["CWE-918"]}
+{"func": "import pickle\ndef load_data(raw_bytes):\n    return pickle.loads(raw_bytes)\n", "target": 1, "cwe": ["CWE-502"]}
+{"func": "import json\ndef load_data(raw_bytes):\n    return json.loads(raw_bytes)\n", "target": 0, "cwe": ["CWE-502"]}
+{"func": "def dynamic_calc(expr):\n    return eval(expr)\n", "target": 1, "cwe": ["CWE-094"]}
+{"func": "import ast\ndef dynamic_calc(expr):\n    return ast.literal_eval(expr)\n", "target": 0, "cwe": ["CWE-094"]}
+{"func": "def render_page(user_content):\n    return f\"<html><body>Hello {user_content}</body></html>\"\n", "target": 1, "cwe": ["CWE-079"]}
+{"func": "import html\ndef render_page(user_content):\n    safe = html.escape(user_content)\n    return f\"<html><body>Hello {safe}</body></html>\"\n", "target": 0, "cwe": ["CWE-079"]}
+{"func": "def upload_file(filename, data):\n    with open('/uploads/' + filename, 'wb') as f:\n        f.write(data)\n", "target": 1, "cwe": ["CWE-434"]}
+{"func": "import os\ndef upload_file(filename, data):\n    if not filename.endswith('.png'):\n        raise ValueError('Invalid')\n    with open('/uploads/' + os.path.basename(filename), 'wb') as f:\n        f.write(data)\n", "target": 0, "cwe": ["CWE-434"]}
+{"func": "def allocate_buffer(size):\n    return [0] * size\n", "target": 1, "cwe": ["CWE-020"]}
+{"func": "def allocate_buffer(size):\n    if size > 1024:\n        raise ValueError('too large')\n    return [0] * size\n", "target": 0, "cwe": ["CWE-020"]}

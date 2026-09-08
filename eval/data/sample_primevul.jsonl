@@ -1,0 +1,6 @@
+{"func": "import os\ndef ping_remote(host):\n    os.system(f'ping -c 1 {host}')\n", "target": 1, "cwe": ["CWE-078"]}
+{"func": "import shlex, os\ndef ping_remote(host):\n    os.system('ping -c 1 ' + shlex.quote(host))\n", "target": 0, "cwe": ["CWE-078"]}
+{"func": "def get_account(cursor, acct_id):\n    cursor.execute(\"SELECT * FROM accounts WHERE id = '\" + acct_id + \"'\")\n", "target": 1, "cwe": ["CWE-089"]}
+{"func": "def get_account(cursor, acct_id):\n    cursor.execute(\"SELECT * FROM accounts WHERE id = %s\", (acct_id,))\n", "target": 0, "cwe": ["CWE-089"]}
+{"func": "def fetch_avatar(user_url):\n    import urllib.request\n    return urllib.request.urlopen(user_url).read()\n", "target": 1, "cwe": ["CWE-918"]}
+{"func": "def fetch_avatar(user_url):\n    return b'avatar_bytes'\n", "target": 0, "cwe": ["CWE-918"]}

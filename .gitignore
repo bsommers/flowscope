@@ -37,3 +37,7 @@ tests/fixtures/synth/
 # performance optimization only, never a correctness requirement (ADR 0003) -- safe to delete,
 # not committed.
 .flowscope/
+
+# Evaluation ad-hoc run results
+eval/results/benchmark-*.json
+

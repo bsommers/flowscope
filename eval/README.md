@@ -18,14 +18,26 @@ that writes to, flowscope's own detection rules (`rules/python/`) — see `resea
   research.md` #2 for why); DiverseVul and PrimeVul are supported supplements. Obtain one, note
   which version/release you have — that label is required on every run (`--dataset-version`).
 
-## Usage
+## Quick Start: One-Command Benchmark Runner
+
+To run a reproducible benchmark evaluation on demand:
+
+```bash
+# Run against the built-in curated DiverseVul sample dataset
+./scripts/run_benchmark.sh
+
+# Or run against a custom dataset / PrimeVul sample
+./scripts/run_benchmark.sh eval/data/sample_primevul.jsonl primevul primevul-sample-v1
+```
+
+## Direct CLI Usage
 
 ```bash
 python3 eval/harness.py run \
   --flowscope-bin target/release/flowscope \
-  --dataset /path/to/cvefixes.db \
-  --dataset-format cvefixes \
-  --dataset-version "cvefixes-2026-slice-1" \
+  --dataset eval/data/sample_diversevul.jsonl \
+  --dataset-format diversevul \
+  --dataset-version "diversevul-sample-v1" \
   --out eval/results/my-report.json
 ```
 
