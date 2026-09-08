@@ -82,3 +82,28 @@ In teams relying on pattern-matching linters, refactoring code (e.g., decomposin
 
 ### C. Native Zero-Taxonomy Remapping
 Legacy SAST engines emit proprietary rule strings that require fragile regex or mapping scripts to translate into enterprise vulnerability databases. Flowscope embeds native SARIF v2.1.0 `supportedTaxonomies` and `taxa` referencing official MITRE CWE, CAPEC, and ATT&CK techniques (`T1190`, `T1059`, `T1083`, `T1005`, `AML.T0010`) directly into its output.
+
+---
+
+## 6. Beyond Novel: A Paradigm Shift in Application Security
+
+The benchmark results cross the threshold from an interesting academic prototype to a **practical paradigm shift** in application security tooling across four dimensions:
+
+### 1. Collapsing the 20-Year "Iron Triangle" of SAST
+For two decades, application security tools forced engineering teams into an impossible compromise:
+- **Fast Linters** (Bandit, Flawfinder, Semgrep OSS): Run in sub-second speeds, but operate intraprocedurally and are blind to multi-file, real-world vulnerabilities.
+- **Enterprise Analyzers** (CodeQL, Fortify, Checkmarx): Perform whole-program semantic analysis, but take 5–45+ minutes to build and scan, restricting them to asynchronous nightly or PR pipelines.
+
+Flowscope collapses this trade-off by achieving **$\ge$75% cross-file recall in 21 milliseconds**, proving that deep taint tracking can run interactively at keystroke speed in developer IDEs and pre-commit hooks.
+
+### 2. Eliminating the "Refactoring Vulnerability Cliff"
+When developers clean up monolithic code by extracting modular helper functions and domain service layers, pattern-matching linters silently drop from ~70% recall to 0%. Cleaner code silently resulted in worse security. Flowscope ensures that security policy enforcement is **invariant under structural refactoring**.
+
+### 3. Deterministic Precision vs. the LLM "Band-Aid"
+Recent industry efforts have attempted to paper over AST linter blindness by passing code to Large Language Models. However, LLMs introduce non-determinism, multi-second latencies, high token costs, and dataflow hallucinations. Flowscope delivers **100% deterministic, byte-identical, mathematically verifiable source-to-sink dataflow paths** with zero GPU or network dependencies.
+
+### 4. Technical Nuance & Scope Clarity
+Flowscope achieves its extreme performance and precision by maintaining a disciplined architectural boundary:
+- **Taint-Specific Engine**: It focuses strictly on dataflow-driven weaknesses (SQLi, Command Injection, SSRF, Path Traversal, Deserialization, XSS).
+- **Non-Taint Weaknesses**: Flaws without source-to-sink dataflows (e.g. missing permission checks or rate limits) remain the domain of specialized policy checkers rather than general taint tracking.
+
