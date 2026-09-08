@@ -1,0 +1,170 @@
+{
+  "baseline_report": null,
+  "dataset": {
+    "format": "diversevul",
+    "version": "diversevul-sample-v1"
+  },
+  "finished_at": "2026-09-08T23:40:17.184777+00:00",
+  "flowscope_build": "flowscope 0.2.0",
+  "metrics": {
+    "by_cwe": {
+      "CWE-020": {
+        "f1": 1.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "safe_code_false_positive_rate": 0.0,
+        "sample_outcome_counts": {
+          "cwe_not_covered": 0,
+          "false_negative": 0,
+          "false_positive": 0,
+          "parse_coverage_gap": 0,
+          "true_negative": 1,
+          "true_positive": 1
+        }
+      },
+      "CWE-022": {
+        "f1": 0.6666666666666666,
+        "precision": 0.5,
+        "recall": 1.0,
+        "safe_code_false_positive_rate": 1.0,
+        "sample_outcome_counts": {
+          "cwe_not_covered": 0,
+          "false_negative": 0,
+          "false_positive": 1,
+          "parse_coverage_gap": 0,
+          "true_negative": 0,
+          "true_positive": 1
+        }
+      },
+      "CWE-078": {
+        "f1": 1.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "safe_code_false_positive_rate": 0.0,
+        "sample_outcome_counts": {
+          "cwe_not_covered": 0,
+          "false_negative": 0,
+          "false_positive": 0,
+          "parse_coverage_gap": 0,
+          "true_negative": 1,
+          "true_positive": 1
+        }
+      },
+      "CWE-079": {
+        "f1": 1.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "safe_code_false_positive_rate": 0.0,
+        "sample_outcome_counts": {
+          "cwe_not_covered": 0,
+          "false_negative": 0,
+          "false_positive": 0,
+          "parse_coverage_gap": 0,
+          "true_negative": 1,
+          "true_positive": 1
+        }
+      },
+      "CWE-089": {
+        "f1": 1.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "safe_code_false_positive_rate": 0.0,
+        "sample_outcome_counts": {
+          "cwe_not_covered": 0,
+          "false_negative": 0,
+          "false_positive": 0,
+          "parse_coverage_gap": 0,
+          "true_negative": 1,
+          "true_positive": 1
+        }
+      },
+      "CWE-094": {
+        "f1": 1.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "safe_code_false_positive_rate": 0.0,
+        "sample_outcome_counts": {
+          "cwe_not_covered": 0,
+          "false_negative": 0,
+          "false_positive": 0,
+          "parse_coverage_gap": 0,
+          "true_negative": 1,
+          "true_positive": 1
+        }
+      },
+      "CWE-434": {
+        "f1": 1.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "safe_code_false_positive_rate": 0.0,
+        "sample_outcome_counts": {
+          "cwe_not_covered": 0,
+          "false_negative": 0,
+          "false_positive": 0,
+          "parse_coverage_gap": 0,
+          "true_negative": 1,
+          "true_positive": 1
+        }
+      },
+      "CWE-502": {
+        "f1": 1.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "safe_code_false_positive_rate": 0.0,
+        "sample_outcome_counts": {
+          "cwe_not_covered": 0,
+          "false_negative": 0,
+          "false_positive": 0,
+          "parse_coverage_gap": 0,
+          "true_negative": 1,
+          "true_positive": 1
+        }
+      },
+      "CWE-918": {
+        "f1": 1.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "safe_code_false_positive_rate": 0.0,
+        "sample_outcome_counts": {
+          "cwe_not_covered": 0,
+          "false_negative": 0,
+          "false_positive": 0,
+          "parse_coverage_gap": 0,
+          "true_negative": 1,
+          "true_positive": 1
+        }
+      }
+    },
+    "overall": {
+      "f1": 0.9473684210526316,
+      "precision": 0.9,
+      "recall": 1.0,
+      "safe_code_false_positive_rate": 0.1111111111111111,
+      "sample_outcome_counts": {
+        "cwe_not_covered": 0,
+        "false_negative": 0,
+        "false_positive": 1,
+        "parse_coverage_gap": 0,
+        "true_negative": 8,
+        "true_positive": 9
+      }
+    }
+  },
+  "sample_outcome_counts": {
+    "cwe_not_covered": 0,
+    "false_negative": 0,
+    "false_positive": 1,
+    "parse_coverage_gap": 0,
+    "true_negative": 8,
+    "true_positive": 9
+  },
+  "scaling": [
+    {
+      "peak_memory_bytes": 18653184,
+      "regression": null,
+      "size_bucket": "small",
+      "wall_clock_seconds": 0.003935959015507251
+    }
+  ],
+  "started_at": "2026-09-08T23:40:17.153096+00:00"
+}

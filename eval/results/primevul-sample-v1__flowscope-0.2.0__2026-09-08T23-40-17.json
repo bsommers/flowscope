@@ -1,0 +1,86 @@
+{
+  "baseline_report": null,
+  "dataset": {
+    "format": "primevul",
+    "version": "primevul-sample-v1"
+  },
+  "finished_at": "2026-09-08T23:40:17.263864+00:00",
+  "flowscope_build": "flowscope 0.2.0",
+  "metrics": {
+    "by_cwe": {
+      "CWE-078": {
+        "f1": 1.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "safe_code_false_positive_rate": 0.0,
+        "sample_outcome_counts": {
+          "cwe_not_covered": 0,
+          "false_negative": 0,
+          "false_positive": 0,
+          "parse_coverage_gap": 0,
+          "true_negative": 1,
+          "true_positive": 1
+        }
+      },
+      "CWE-089": {
+        "f1": 1.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "safe_code_false_positive_rate": 0.0,
+        "sample_outcome_counts": {
+          "cwe_not_covered": 0,
+          "false_negative": 0,
+          "false_positive": 0,
+          "parse_coverage_gap": 0,
+          "true_negative": 1,
+          "true_positive": 1
+        }
+      },
+      "CWE-918": {
+        "f1": 1.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "safe_code_false_positive_rate": 0.0,
+        "sample_outcome_counts": {
+          "cwe_not_covered": 0,
+          "false_negative": 0,
+          "false_positive": 0,
+          "parse_coverage_gap": 0,
+          "true_negative": 1,
+          "true_positive": 1
+        }
+      }
+    },
+    "overall": {
+      "f1": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "safe_code_false_positive_rate": 0.0,
+      "sample_outcome_counts": {
+        "cwe_not_covered": 0,
+        "false_negative": 0,
+        "false_positive": 0,
+        "parse_coverage_gap": 0,
+        "true_negative": 3,
+        "true_positive": 3
+      }
+    }
+  },
+  "sample_outcome_counts": {
+    "cwe_not_covered": 0,
+    "false_negative": 0,
+    "false_positive": 0,
+    "parse_coverage_gap": 0,
+    "true_negative": 3,
+    "true_positive": 3
+  },
+  "scaling": [
+    {
+      "peak_memory_bytes": 18403328,
+      "regression": null,
+      "size_bucket": "small",
+      "wall_clock_seconds": 0.002241812995634973
+    }
+  ],
+  "started_at": "2026-09-08T23:40:17.249444+00:00"
+}
