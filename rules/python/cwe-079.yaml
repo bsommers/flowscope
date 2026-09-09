@@ -43,3 +43,18 @@
   description: >
     The function returns HTML-templated content built from untrusted input without escaping,
     which allows Cross-Site Scripting (CWE-079) if that value is rendered to a browser.
+
+- cwe_id: CWE-079
+  kind: sink
+  pattern:
+    call: response.write
+  description: >
+    Writing unsanitized content to an HTTP response body allows Cross-Site Scripting (CWE-079).
+
+- cwe_id: CWE-079
+  kind: sink
+  pattern:
+    call: write
+  description: >
+    Writing unsanitized content to a response output stream allows Cross-Site Scripting (CWE-079).
+

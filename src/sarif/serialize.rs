@@ -67,8 +67,11 @@ pub fn to_sarif(run: &ScanRun, rules: &RuleSet, roots: &[PathBuf]) -> SarifDocum
     let mut results: Vec<SarifResult> = Vec::new();
     let mut index_by_key: HashMap<(String, String, usize, String), usize> = HashMap::new();
     for finding in &run.findings {
-        let uri = finding.file.display().to_string();
-        let sink_line = finding.code_flow.last().map(|s| s.line).unwrap_or(1);
+        let sink_step = finding.code_flow.last();
+        let uri = sink_step
+            .map(|s| s.file.display().to_string())
+            .unwrap_or_else(|| finding.file.display().to_string());
+        let sink_line = sink_step.map(|s| s.line).unwrap_or(1);
         let key = (
             finding.cwe_id.clone(),
             uri.clone(),
@@ -166,8 +169,11 @@ fn finding_to_result(
     rules: &RuleSet,
     roots: &[PathBuf],
 ) -> SarifResult {
-    let uri = finding.file.display().to_string();
-    let sink_line = finding.code_flow.last().map(|s| s.line).unwrap_or(1);
+    let sink_step = finding.code_flow.last();
+    let uri = sink_step
+        .map(|s| s.file.display().to_string())
+        .unwrap_or_else(|| finding.file.display().to_string());
+    let sink_line = sink_step.map(|s| s.line).unwrap_or(1);
 
     let thread_flow_locations = finding
         .code_flow

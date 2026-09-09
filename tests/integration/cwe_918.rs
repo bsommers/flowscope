@@ -14,12 +14,11 @@ fn dir() -> std::path::PathBuf {
 }
 
 #[test]
-fn negative_sample_is_soundly_flagged_per_disclosed_limitation() {
+fn negative_sample_not_flagged() {
     let outcome = run_scan(&[&dir().join("negative_1.py")]);
     assert!(
-        contains_rule(&outcome.sarif, "CWE-918"),
-        "expected: the guard validates a derived hostname, not the url parameter that reaches \
-         the sink — see rules/python/cwe-918.yaml"
+        !contains_rule(&outcome.sarif, "CWE-918"),
+        "hostname-sanitized negative sample should not be flagged for CWE-918"
     );
 }
 

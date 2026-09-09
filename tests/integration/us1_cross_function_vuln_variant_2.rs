@@ -81,13 +81,16 @@ fn cwe_079_return_value_sink_does_not_compose_across_a_forwarding_caller() {
         1,
         "expected exactly one CWE-079 finding (the callee's own standalone one), got: {results:?}"
     );
+    let code_flow = cwe_079[0]["codeFlows"][0]["threadFlows"][0]["locations"]
+        .as_array()
+        .unwrap();
     assert!(
-        cwe_079[0]["message"]["text"]
-            .as_str()
-            .unwrap()
-            .contains("in function '_build_greeting_html'"),
-        "expected the sole CWE-079 finding attributed to '_build_greeting_html', got: {:?}",
-        cwe_079[0]
+        code_flow.iter().any(|loc| {
+            loc["message"]["text"]
+                .as_str()
+                .is_some_and(|m| m.contains("in function '_build_greeting_html'"))
+        }),
+        "expected codeFlow trace to reach _build_greeting_html, got: {code_flow:?}"
     );
 }
 

@@ -24,16 +24,20 @@ fn unsanitized_parameter_still_flags_through_composition() {
          finding attributed to 'entry', got: {results:?}"
     );
 
-    // helper(a, b) also gets its own standalone finding (Phase 1's unchanged per-function model
-    // — its own parameter b is unconditionally a source when analyzed on its own).
-    let attributed_to_helper = results.iter().any(|r| {
-        r["ruleId"] == "CWE-078"
-            && r["message"]["text"]
+    assert_eq!(
+        results.len(),
+        1,
+        "multiple paths to the exact same sink line aggregate into 1 result"
+    );
+    let code_flow = results[0]["codeFlows"][0]["threadFlows"][0]["locations"]
+        .as_array()
+        .unwrap();
+    assert!(
+        code_flow.iter().any(|loc| {
+            loc["message"]["text"]
                 .as_str()
                 .is_some_and(|m| m.contains("in function 'helper'"))
-    });
-    assert!(
-        attributed_to_helper,
-        "expected helper()'s own standalone finding too, got: {results:?}"
+        }),
+        "expected codeFlow trace to reach helper, got: {code_flow:?}"
     );
 }

@@ -279,6 +279,7 @@ fn run_scan(
                 .map(move |f| ((sf.path.clone(), f.name.clone()), f))
         })
         .collect();
+
     for source_file in &source_files {
         scan_run
             .findings
@@ -300,6 +301,26 @@ fn run_scan(
                 ));
         }
     }
+
+    // Phase 12 / Improvement Plan 003: Deduplicate multi-path/multi-caller findings at the same physical sink line
+    let mut deduped_findings: Vec<crate::engine::Finding> = Vec::new();
+    let mut finding_map: std::collections::HashMap<(String, PathBuf, usize), usize> =
+        std::collections::HashMap::new();
+
+    for finding in scan_run.findings {
+        let sink_line = finding.code_flow.last().map(|s| s.line).unwrap_or(0);
+        let key = (finding.cwe_id.clone(), finding.file.clone(), sink_line);
+        if let Some(&existing_idx) = finding_map.get(&key) {
+            // If the existing finding has a shorter path and new has a longer interprocedural path, prefer the richer path
+            if finding.code_flow.len() > deduped_findings[existing_idx].code_flow.len() {
+                deduped_findings[existing_idx] = finding;
+            }
+        } else {
+            finding_map.insert(key, deduped_findings.len());
+            deduped_findings.push(finding);
+        }
+    }
+    scan_run.findings = deduped_findings;
 
     // Phase 12 / Wave 3: Inline comment suppression filtering (# flowscope: ignore, # noqa, # nosec)
     scan_run.findings.retain(|f| {

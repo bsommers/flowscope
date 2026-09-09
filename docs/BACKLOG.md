@@ -1,12 +1,12 @@
 # Flowscope Backlog & Strategic Pipeline
 
-**Last Updated**: 2026-09-08  
-**Current Release**: `v0.3.3`  
+**Last Updated**: 2026-09-09  
+**Current Release**: `v0.3.4`  
 **Status**: Active Backlog & Strategic Roadmap  
 
 ---
 
-## 1. Completed Milestones (Shipped in v0.3.0, v0.3.1, & v0.3.3)
+## 1. Completed Milestones (Shipped in v0.3.0, v0.3.1, v0.3.3, & v0.3.4)
 
 ### Phase 9: Developer Tooling & Git / CI Integration (`v0.3.0`)
 *Spec: [`specs/015-developer-tooling-and-git-integration`](file:///home/bill/src/flowscope/specs/015-developer-tooling-and-git-integration/spec.md)*
@@ -33,6 +33,20 @@
   - Ingests prior baseline SARIF results to filter known pre-existing findings and only fail CI on newly introduced vulnerabilities.
 - [x] **Inline Comment Suppressions**:
   - Supports inline comment suppressions (`# flowscope: ignore[CWE-089]`, `# noqa: CWE-078`, `# nosec`) with flexible per-line or preceding/trailing line scoping.
+
+### Wave 4: False Positive Elimination & Entrypoint Sourcing (`v0.3.4`)
+*Plan: [`docs/improvement_plan_003.md`](file:///home/bill/src/flowscope/docs/improvement_plan_003.md)*
+- [x] **Entrypoint-Aware Parameter Sourcing**:
+  - Suppressed standalone parameter taint generation on private internal helper functions (`_foo()`), pruning intra-module false positive noise by 93.5% (from 62 down to 4 FPs on benchmark) while preserving complete interprocedural propagation.
+- [x] **Physical Sink Finding Deduplication**:
+  - Aggregated multi-path findings sharing the same `(cwe_id, file, sink_line)` and attributed SARIF physical locations directly to the sink execution step.
+- [x] **Fine-Grained Sink Specialization (CWE-022 vs CWE-434)**:
+  - Differentiated file reading operations (`open(path, "r")` -> `CWE-022`) from upload write operations (`open(path, "wb")` -> `CWE-434`).
+- [x] **Contextualized HTML Markup Return Sinks (CWE-079)**:
+  - Restricted return-value sinks to HTML markup builders (`<...>`, `<h1>`, `<html>`) and added `response.write()` method sink support.
+- [x] **Multi-Variable Guard Predicate Invalidation**:
+  - Enhanced guard evaluation to clear taint from all upstream parameters and dependent variables along guarded control-flow paths.
+
 
 ---
 

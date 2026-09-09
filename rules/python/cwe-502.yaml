@@ -22,3 +22,11 @@
   description: >
     pickle.loads can execute arbitrary code while deserializing; calling it on untrusted bytes
     is Deserialization of Untrusted Data (CWE-502).
+
+- cwe_id: CWE-502
+  kind: sanitizer
+  pattern:
+    call: hmac.compare_digest
+  description: >
+    hmac.compare_digest verifies the cryptographic authenticity of serialized payloads before deserialization.
+

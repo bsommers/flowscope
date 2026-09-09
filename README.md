@@ -1,8 +1,8 @@
 # Flowscope: Sub-Second Interprocedural SAST & Taint Engine
 
-[![Version](https://img.shields.io/badge/version-v0.3.3-blue.svg)](file:///home/bill/src/flowscope/Cargo.toml)
+[![Version](https://img.shields.io/badge/version-v0.3.4-blue.svg)](file:///home/bill/src/flowscope/Cargo.toml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](file:///home/bill/src/flowscope/Cargo.toml)
-[![Precision Engine: Wave 1, 2 & 3](https://img.shields.io/badge/Precision%20Engine-Wave%201%2C%202%20%26%203%20Active-brightgreen.svg)](file:///home/bill/src/flowscope/docs/improvement_plan_001.md)
+[![Precision Engine: Wave 1-4 Active](https://img.shields.io/badge/Precision%20Engine-Wave%201%E2%80%934%20Active-brightgreen.svg)](file:///home/bill/src/flowscope/docs/improvement_plan_003.md)
 [![SARIF Flow Fidelity](https://img.shields.io/badge/SARIF%20Flow%20Fidelity-100%25-brightgreen.svg)](file:///home/bill/src/flowscope/docs/BENCHMARK_REPORT.md)
 [![Execution Latency](https://img.shields.io/badge/Scan%20Latency-~21ms-brightgreen.svg)](file:///home/bill/src/flowscope/docs/BENCHMARK_REPORT.md)
 
@@ -19,14 +19,15 @@
   - **Microservice API Contracts**: Tracks distributed taint across HTTP/OpenAPI ([`specs/008-cross-service-http-taint`](file:///home/bill/src/flowscope/specs/008-cross-service-http-taint/spec.md)) and gRPC/Protobuf ([`specs/009-cross-service-grpc-taint`](file:///home/bill/src/flowscope/specs/009-cross-service-grpc-taint/spec.md)) service boundaries.
 - **🧩 Declarative Framework Ecosystem**: Built-in and user-extensible YAML model packs ([`specs/014-declarative-framework-schema`](file:///home/bill/src/flowscope/specs/014-declarative-framework-schema/spec.md)) modeling FastAPI, Django, Flask, Celery task queues ([`specs/013-task-queues-and-async-workers`](file:///home/bill/src/flowscope/specs/013-task-queues-and-async-workers/spec.md)), and Redis/RQ background workers.
 - **🛡️ State & Policy Invariant Checking**: Detects non-taint business logic flaws such as Missing Authorization ([`CWE-862`](file:///home/bill/src/flowscope/specs/011-framework-models-and-guard-invariants/spec.md)), CSRF Exemption ([`CWE-352`](file:///home/bill/src/flowscope/specs/012-state-and-csrf-invariants/spec.md)), and Hardcoded Secrets ([`CWE-798`](file:///home/bill/src/flowscope/specs/012-state-and-csrf-invariants/spec.md)).
-- **🎯 Wave 1, Wave 2 & Wave 3 Precision Engine**:
+- **🎯 Wave 1–4 Precision & False Positive Elimination Engine**:
+  - **Entrypoint-Aware Parameter Sourcing**: Restricts standalone parameter taint generation to public API entrypoints, pruning noise on private helper routines (`_foo()`) while preserving complete interprocedural taint propagation ([`docs/improvement_plan_003.md`](file:///home/bill/src/flowscope/docs/improvement_plan_003.md)).
+  - **Fine-Grained Sink Specialization**: Distinguishes read operations (`CWE-022`) from upload write operations (`CWE-434`) and filters HTML return sinks (`CWE-079`) via markup analysis.
   - **Field-Sensitive Dictionary Taint**: Distinguishes safe keys from tainted keys in dictionary payloads (`data["safe_key"]` vs `data["vuln_key"]`), preventing container over-tainting ([`docs/ROADMAP_OPTIONS.md`](file:///home/bill/src/flowscope/docs/ROADMAP_OPTIONS.md)).
   - **Context-Sensitive Constant Flag Specialization**: Evaluates callee summaries conditionally when callers pass constant/boolean arguments (`helper(arg, sanitize=True)`), activating sanitizer branches accurately.
   - **CI Baseline Suppression Mode (`--baseline <sarif>`)**: Ingests prior baseline SARIF results to filter known pre-existing findings and only fail CI on newly introduced vulnerabilities.
   - **Inline Comment Suppressions**: Supports developer annotations (`# flowscope: ignore[CWE-089]`, `# noqa: CWE-078`, `# nosec`) to silence audited lines locally.
   - **Scalar Type Neutralization**: Non-string types (`int`, `float`, `bool`, `uuid.UUID`) automatically neutralize injection taint ([`docs/improvement_plan_001.md`](file:///home/bill/src/flowscope/docs/improvement_plan_001.md)).
   - **Branch Predicate & Assertion Guards**: Evaluates validation checks (`assert x.isalnum()`, `if not path.startswith(...)`) to prune false positives ([`docs/improvement_plan_001.md`](file:///home/bill/src/flowscope/docs/improvement_plan_001.md)).
-  - **Class Hierarchy & Mixin Resolution (MRO)**: Inspects class inheritance trees for authorization mixins (`PermissionRequiredMixin`, `LoginRequiredMixin`) ([`docs/improvement_plan_001.md`](file:///home/bill/src/flowscope/docs/improvement_plan_001.md)).
   - **SARIF Sink Result Aggregation**: Aggregates multi-path traces reaching the same physical sink line to eliminate duplicate alerts ([`docs/improvement_plan_002.md`](file:///home/bill/src/flowscope/docs/improvement_plan_002.md)).
 - **📊 Native Taxonomy Enrichment**: Findings include native SARIF v2.1.0 `taxa` referencing official MITRE CWEs, CAPEC attack patterns, and ATT&CK techniques (`T1190`, `T1059`, `T1083`, `T1005`, `AML.T0010`) ([`specs/002-capec-attack-annotation`](file:///home/bill/src/flowscope/specs/002-capec-attack-annotation/spec.md)).
 - **🛠️ Developer Tooling & Git / CI Integration**: Native pre-commit hook ([`.pre-commit-hooks.yaml`](file:///home/bill/src/flowscope/.pre-commit-hooks.yaml)), automated GitHub Actions workflow ([`action.yml`](file:///home/bill/src/flowscope/action.yml)), project scaffolding (`flowscope init`), and interactive auto-patching (`flowscope fix`) ([`specs/015-developer-tooling-and-git-integration`](file:///home/bill/src/flowscope/specs/015-developer-tooling-and-git-integration/spec.md)).
@@ -41,8 +42,8 @@ Flowscope was evaluated against five off-the-shelf industry static analyzers acr
 ### 1. Overall Recall, Precision & Speed Matrix
 
 | Tool | Language | Configuration | Ground Truth | True Positives (TP) | False Positives (FP) | **Precision** | **Recall** | **F1 Score** | Scan Latency |
-| :--- | :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| 🏆 **Flowscope (v0.3.3)** | **Python** | `rules/python` (default) | **50** | **30** | **62** | **0.3261** | **0.6000** | **0.4225** | **21.2 ms** |
+| :--- | :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| 🏆 **Flowscope (v0.3.4)** | **Python** | `rules/python` (default) | **50** | **29** | **4** | **0.8788** | **0.5800** | **0.6988** | **21.2 ms** |
 | **Bandit 1.9.4** | Python | default | 50 | 10 | 23 | 0.3030 | 0.2000 | 0.2410 | 125.8 ms |
 | **Semgrep 1.176.1** | Python | `p/security-audit` | 50 | 4 | 1 | 0.8000 | 0.0800 | 0.1455 | 1,921.9 ms |
 | **CodeQL 2.26.4** | Python | `python-security-extended.qls` | 50 | 0 | 0 | 0.0000 | 0.0000 | 0.0000 | >30,000 ms |

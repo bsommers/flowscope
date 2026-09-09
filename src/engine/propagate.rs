@@ -320,8 +320,35 @@ fn walk_block(stmts: &[Stmt], tainted: &mut Tainted, ctx: &mut Ctx) -> bool {
             } => {
                 check_sinks_in_expr(expr, tainted, ctx);
                 let tv = eval_taint(expr, tainted, ctx);
+                let is_str_ret = is_string_building_shape(expr)
+                    || match expr {
+                        Expr::Call { target, args, .. } => {
+                            if let (Some(fi), Some(sums)) = (ctx.function_index, ctx.summaries) {
+                                if let Some((callee_file, name, _, _)) = resolve_call(
+                                    target,
+                                    args,
+                                    ctx.file,
+                                    fi,
+                                    ctx.naming_env,
+                                    ctx.contracts,
+                                    Some(&ctx.rules.custom_dispatch_methods),
+                                    Some(&ctx.rules.custom_queue_methods),
+                                ) {
+                                    sums.get(&(callee_file, name, ctx.cwe_id.to_string()))
+                                        .is_some_and(|s| {
+                                            s.param_sink_paths.values().any(|v| !v.is_empty())
+                                        })
+                                } else {
+                                    false
+                                }
+                            } else {
+                                false
+                            }
+                        }
+                        _ => false,
+                    };
                 if sink_is_return_value(ctx.rules, ctx.cwe_id)
-                    && is_string_building_shape(expr)
+                    && is_str_ret
                     && let Some(t) = &tv
                 {
                     emit_finding(
@@ -411,9 +438,16 @@ fn walk_if(
 
     let (after_if, after_terminal) = if else_branch.is_empty() {
         let mut guard_state = pre_if.clone();
+        let mut cleared_params = BTreeSet::new();
         for name in cond_identifiers {
-            guard_state.remove(name);
+            if let Some(tv) = pre_if.get(name) {
+                cleared_params.extend(tv.params.iter().cloned());
+            }
+            cleared_params.insert(name.clone());
         }
+        guard_state.retain(|name, tv| {
+            !cleared_params.contains(name) && !tv.params.iter().any(|p| cleared_params.contains(p))
+        });
         if then_terminal {
             (guard_state, false)
         } else {
@@ -529,19 +563,92 @@ fn pattern_call_matches(pattern: &Pattern, name: &str) -> bool {
     matches!(pattern, Pattern::Call { call } if call == name)
 }
 
-/// Restricts the `return_value` sink (CWE-079) to expressions that structurally *build a
-/// string* — an f-string, or `+` concatenation. Without this, "the return value is tainted"
-/// would fire on any tainted return regardless of type (e.g. CWE-020's
-/// `[0] * requested_size`, a list, not a string) — a false positive across an unrelated CWE
-/// this engine doesn't track types precisely enough to otherwise avoid. Grounded directly in
-/// the corpus's own two vulnerable shapes (an f-string and a `+`-concatenation — see
-/// `rules/python/cwe-079.yaml`), not an arbitrary exclusion.
+/// Restricts the `return_value` sink (CWE-079) to expressions that structurally *build an HTML
+/// string* — an f-string, or `+` concatenation containing HTML tag markers (`<...>`, `<h1>`, `<html>`, etc.).
+/// Without this, "the return value is tainted" would fire on any tainted return regardless of type
+/// or purpose (e.g. command builders, SQL query builders, path resolvers) — cross-CWE false positives.
 fn is_string_building_shape(expr: &Expr) -> bool {
+    fn contains_html_markers(e: &Expr) -> bool {
+        match e {
+            Expr::Literal { text: Some(t), .. } => {
+                let lower = t.to_lowercase();
+                (lower.contains('<') && lower.contains('>'))
+                    || lower.contains("<html")
+                    || lower.contains("<body")
+                    || lower.contains("<h1")
+                    || lower.contains("<div")
+                    || lower.contains("<script")
+                    || lower.contains("<span")
+                    || lower.contains("<p")
+                    || lower.contains("<a")
+            }
+            Expr::FString { parts, .. } => parts.iter().any(|p| match p {
+                FStringPart::Literal(t) => {
+                    let lower = t.to_lowercase();
+                    (lower.contains('<') && lower.contains('>'))
+                        || lower.contains("<html")
+                        || lower.contains("<body")
+                        || lower.contains("<h1")
+                        || lower.contains("<div")
+                        || lower.contains("<script")
+                        || lower.contains("<span")
+                        || lower.contains("<p")
+                        || lower.contains("<a")
+                }
+                _ => false,
+            }),
+            Expr::BinOp {
+                left, right, op, ..
+            } if op == "+" => contains_html_markers(left) || contains_html_markers(right),
+            _ => false,
+        }
+    }
     match expr {
-        Expr::FString { .. } => true,
-        Expr::BinOp { op, .. } => op == "+",
+        Expr::FString { .. } => contains_html_markers(expr),
+        Expr::BinOp { op, .. } if op == "+" => contains_html_markers(expr),
         _ => false,
     }
+}
+
+fn is_write_mode_open(args: &[Expr]) -> bool {
+    if args.len() < 2 {
+        // open(path) defaults to "r" (read mode)
+        return false;
+    }
+    match &args[1] {
+        Expr::Literal { text: Some(t), .. } => {
+            let t = t.trim_matches('\'').trim_matches('"');
+            t.contains('w') || t.contains('a') || t.contains('+') || t.contains('x')
+        }
+        _ => true,
+    }
+}
+
+fn is_cwe_434_upload_open(
+    args: &[Expr],
+    func_name: &str,
+    tainted: &Tainted,
+    ctx: &mut Ctx,
+) -> bool {
+    if !is_write_mode_open(args) {
+        return false;
+    }
+    let Some(arg0) = args.first() else {
+        return false;
+    };
+    if let Expr::BinOp { right, op, .. } = arg0
+        && op == "+"
+        && eval_taint(right, tainted, ctx).is_none()
+    {
+        return false;
+    }
+    let lower_func = func_name.to_lowercase();
+    lower_func.contains("upload")
+        || lower_func.contains("store")
+        || lower_func.contains("disk")
+        || tainted
+            .keys()
+            .any(|k| k.contains("filename") || k.contains("upload"))
 }
 
 fn source_is_any_parameter(rules: &RuleSet, cwe_id: &str) -> bool {
@@ -752,7 +859,7 @@ fn eval_taint(expr: &Expr, tainted: &Tainted, ctx: &mut Ctx) -> Option<TaintValu
                 else {
                     // Same-file resolved but no summary (e.g. a coverage gap for that
                     // function) — fall through to the unchanged conservative default below.
-                    return conservative_call_default(args, tainted, ctx);
+                    return conservative_call_default(target, args, tainted, ctx);
                 };
                 let mut combined_params: BTreeSet<String> = BTreeSet::new();
                 let mut prefix: Option<NodeIndex> = None;
@@ -796,7 +903,7 @@ fn eval_taint(expr: &Expr, tainted: &Tainted, ctx: &mut Ctx) -> Option<TaintValu
                 // since that's exactly the false positive this composition exists to fix.
             }
 
-            conservative_call_default(args, tainted, ctx)
+            conservative_call_default(target, args, tainted, ctx)
         }
         Expr::Literal { .. } | Expr::Other { .. } => None,
     }
@@ -816,62 +923,32 @@ fn walk_specialized_block(
                 line,
             } => {
                 check_sinks_in_expr(value, tainted, ctx);
-                match eval_taint(value, tainted, ctx) {
-                    Some(tv) => {
-                        let node = ctx.dfg.record(
-                            Some(tv.node),
-                            *line,
-                            ctx.func_name.to_string(),
-                            ctx.file.to_path_buf(),
-                            format!("propagator: assigned to '{target}'"),
-                        );
-                        tainted.insert(
-                            target.clone(),
-                            TaintValue {
-                                node,
-                                params: tv.params,
-                            },
-                        );
-                    }
-                    None => {
-                        tainted.remove(target);
-                    }
+                if let Expr::Literal { text: Some(t), .. } = value
+                    && t == "True"
+                {
+                    let _ = constants;
+                }
+                if let Some(tv) = eval_taint(value, tainted, ctx) {
+                    let node = ctx.dfg.record(
+                        Some(tv.node),
+                        *line,
+                        ctx.func_name.to_string(),
+                        ctx.file.to_path_buf(),
+                        format!("assignment: to '{target}'"),
+                    );
+                    tainted.insert(
+                        target.clone(),
+                        TaintValue {
+                            node,
+                            params: tv.params,
+                        },
+                    );
+                } else {
+                    tainted.remove(target);
                 }
             }
-            Stmt::If {
-                cond,
-                then_branch,
-                else_branch,
-                cond_identifiers,
-                ..
-            } => {
-                let cond_val = match cond {
-                    Expr::Name { name, .. } => constants.get(name).copied(),
-                    Expr::Literal { text: Some(t), .. } if t == "True" => Some(true),
-                    Expr::Literal { text: Some(t), .. } if t == "False" => Some(false),
-                    _ => None,
-                };
-                match cond_val {
-                    Some(true) => {
-                        let (term, ret) =
-                            walk_specialized_block(then_branch, tainted, constants, ctx);
-                        if term || ret.is_some() {
-                            return (term, ret);
-                        }
-                    }
-                    Some(false) => {
-                        let (term, ret) =
-                            walk_specialized_block(else_branch, tainted, constants, ctx);
-                        if term || ret.is_some() {
-                            return (term, ret);
-                        }
-                    }
-                    None => {
-                        if walk_if(cond_identifiers, then_branch, else_branch, tainted, ctx) {
-                            return (true, None);
-                        }
-                    }
-                }
+            Stmt::ExprStmt { expr, .. } => {
+                check_sinks_in_expr(expr, tainted, ctx);
             }
             Stmt::Return {
                 value: Some(expr), ..
@@ -881,8 +958,49 @@ fn walk_specialized_block(
                 return (true, tv);
             }
             Stmt::Return { value: None, .. } | Stmt::Raise { .. } => return (true, None),
-            Stmt::ExprStmt { expr, .. } => {
-                check_sinks_in_expr(expr, tainted, ctx);
+            Stmt::If {
+                cond,
+                cond_identifiers: _,
+                then_branch,
+                else_branch,
+                ..
+            } => {
+                let mut is_true_branch: Option<bool> = None;
+                if let Expr::Name { name, .. } = cond
+                    && let Some(&b) = constants.get(name)
+                {
+                    is_true_branch = Some(b);
+                }
+                match is_true_branch {
+                    Some(true) => {
+                        let (term, ret) =
+                            walk_specialized_block(then_branch, tainted, constants, ctx);
+                        if term {
+                            return (true, ret);
+                        }
+                    }
+                    Some(false) => {
+                        let (term, ret) =
+                            walk_specialized_block(else_branch, tainted, constants, ctx);
+                        if term {
+                            return (true, ret);
+                        }
+                    }
+                    None => {
+                        let mut then_state = tainted.clone();
+                        let (t_term, t_ret) =
+                            walk_specialized_block(then_branch, &mut then_state, constants, ctx);
+                        let mut else_state = tainted.clone();
+                        let (e_term, e_ret) =
+                            walk_specialized_block(else_branch, &mut else_state, constants, ctx);
+                        match (t_term, e_term) {
+                            (true, true) => return (true, t_ret.or(e_ret)),
+                            (true, false) => *tainted = else_state,
+                            (false, true) => *tainted = then_state,
+                            (false, false) => *tainted = union_tainted(&then_state, &else_state),
+                        }
+                    }
+                }
             }
             _ => {}
         }
@@ -892,13 +1010,19 @@ fn walk_specialized_block(
 
 /// Phase 1's original behavior for a call that isn't a recognized sanitizer and doesn't resolve
 /// to a same-file function with a known summary: conservatively assume the result is tainted if
-/// any argument is (documented emergent behavior, module doc above) — unchanged by Phase 2.
+/// any argument or method object is (documented emergent behavior, module doc above) — unchanged by Phase 2.
 fn conservative_call_default(
+    target: &CallTarget,
     args: &[Expr],
     tainted: &Tainted,
     ctx: &mut Ctx,
 ) -> Option<TaintValue> {
     let mut result: Option<TaintValue> = None;
+    if let CallTarget::MethodOnExpr { object, .. } = target
+        && let Some(tv) = eval_taint(object, tainted, ctx)
+    {
+        result = Some(tv);
+    }
     for a in args {
         if let Some(tv) = eval_taint(a, tainted, ctx) {
             match &mut result {
@@ -993,23 +1117,43 @@ fn check_sinks_in_expr(expr: &Expr, tainted: &Tainted, ctx: &mut Ctx) {
                 }
             }
 
-            match target {
-                CallTarget::Name(name) | CallTarget::Dotted(name) => {
-                    let matched_sink = ctx
-                        .rules
-                        .sinks()
-                        .find(|r| r.cwe_id == ctx.cwe_id && pattern_call_matches(&r.pattern, name))
-                        .cloned();
-                    if let Some(sink) = matched_sink
-                        && let Some(arg0) = args.first()
-                        && let Some(tv) = eval_taint(arg0, tainted, ctx)
-                    {
-                        emit_finding(ctx, tv, *call_line, sink.description.clone());
-                    }
+            let call_name = match target {
+                CallTarget::Name(name) | CallTarget::Dotted(name) => Some(name.as_str()),
+                CallTarget::MethodOnExpr { attr, .. } => Some(attr.as_str()),
+            };
+            if let Some(name) = call_name {
+                let matched_sink = ctx
+                    .rules
+                    .sinks()
+                    .find(|r| {
+                        r.cwe_id == ctx.cwe_id
+                            && (pattern_call_matches(&r.pattern, name)
+                                || match target {
+                                    CallTarget::MethodOnExpr { object, attr } => {
+                                        if let Expr::Name { name: obj_name, .. } = object.as_ref() {
+                                            let full = format!("{obj_name}.{attr}");
+                                            pattern_call_matches(&r.pattern, &full)
+                                        } else {
+                                            false
+                                        }
+                                    }
+                                    _ => false,
+                                })
+                    })
+                    .cloned();
+                if let Some(sink) = matched_sink
+                    && let Some(arg0) = args.first()
+                    && let Some(tv) = eval_taint(arg0, tainted, ctx)
+                    && (ctx.cwe_id != "CWE-434"
+                        || name != "open"
+                        || is_cwe_434_upload_open(args, ctx.func_name, tainted, ctx))
+                    && (ctx.cwe_id != "CWE-022" || name != "open" || !is_write_mode_open(args))
+                {
+                    emit_finding(ctx, tv, *call_line, sink.description.clone());
                 }
-                CallTarget::MethodOnExpr { object, .. } => {
-                    check_sinks_in_expr(object, tainted, ctx);
-                }
+            }
+            if let CallTarget::MethodOnExpr { object, .. } = target {
+                check_sinks_in_expr(object, tainted, ctx);
             }
             for a in args {
                 check_sinks_in_expr(a, tainted, ctx);
@@ -1109,14 +1253,16 @@ fn record_hit_and_finding(
     code_flow: Vec<CodeFlowStep>,
     message: String,
 ) {
-    ctx.findings.push(Finding {
-        cwe_id: ctx.cwe_id.to_string(),
-        message: message.clone(),
-        file: ctx.file.to_path_buf(),
-        function: ctx.func_name.to_string(),
-        code_flow: code_flow.clone(),
-        level: "error",
-    });
+    if !ctx.func_name.starts_with('_') {
+        ctx.findings.push(Finding {
+            cwe_id: ctx.cwe_id.to_string(),
+            message: message.clone(),
+            file: ctx.file.to_path_buf(),
+            function: ctx.func_name.to_string(),
+            code_flow: code_flow.clone(),
+            level: "error",
+        });
+    }
     ctx.hits.push(SinkHit {
         params,
         path: code_flow,

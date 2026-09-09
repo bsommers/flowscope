@@ -953,6 +953,18 @@ fn parse_expr(node: tree_sitter::Node, src: &[u8]) -> Expr {
                     name: dotted,
                     line: ln,
                 }
+            } else if let Some(obj) = node.child_by_field_name("object") {
+                let attr_text = node
+                    .child_by_field_name("attribute")
+                    .map(|a| text(a, src).to_string());
+                Expr::Subscript {
+                    value: Box::new(parse_expr(obj, src)),
+                    subscript: Box::new(Expr::Literal {
+                        line: ln,
+                        text: attr_text,
+                    }),
+                    line: ln,
+                }
             } else {
                 Expr::Other { line: ln }
             }
@@ -1050,16 +1062,21 @@ fn parse_string(node: tree_sitter::Node, src: &[u8], ln: usize) -> Expr {
     if has_interpolation {
         Expr::FString { parts, line: ln }
     } else {
-        let text = parts
-            .iter()
-            .map(|p| match p {
-                FStringPart::Literal(s) => s.as_str(),
-                FStringPart::Interpolation(_) => "",
-            })
-            .collect::<String>();
+        let text_val = if parts.is_empty() {
+            let raw = text(node, src);
+            raw.trim_matches('\'').trim_matches('"').to_string()
+        } else {
+            parts
+                .iter()
+                .map(|p| match p {
+                    FStringPart::Literal(s) => s.as_str(),
+                    FStringPart::Interpolation(_) => "",
+                })
+                .collect::<String>()
+        };
         Expr::Literal {
             line: ln,
-            text: Some(text),
+            text: Some(text_val),
         }
     }
 }

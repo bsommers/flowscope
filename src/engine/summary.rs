@@ -230,7 +230,7 @@ pub fn compute_summaries_with_budget(
 /// `005-cross-file-interprocedural-taint`) — used both for the call graph (`sccs`) and for
 /// cache-key callee composition (research.md #6 in `004-intrafile-function-summaries`). A call
 /// that resolves to neither is never collected here (`naming::resolve_call_target`'s `None` case).
-fn extract_resolvable_calls(
+pub(crate) fn extract_resolvable_calls(
     func: &FunctionIr,
     file: &Path,
     function_index: &FunctionIndex,
