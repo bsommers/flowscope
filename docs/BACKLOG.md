@@ -1,7 +1,7 @@
 # Flowscope Backlog & Strategic Pipeline
 
 **Last Updated**: 2026-09-08  
-**Current Release**: `v0.3.1`  
+**Current Release**: `v0.3.2`  
 **Status**: Active Backlog & Strategic Roadmap  
 
 ---

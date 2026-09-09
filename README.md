@@ -1,6 +1,6 @@
 # Flowscope: Sub-Second Interprocedural SAST & Taint Engine
 
-[![Version](https://img.shields.io/badge/version-v0.3.1-blue.svg)](file:///home/bill/src/flowscope/Cargo.toml)
+[![Version](https://img.shields.io/badge/version-v0.3.2-blue.svg)](file:///home/bill/src/flowscope/Cargo.toml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](file:///home/bill/src/flowscope/Cargo.toml)
 [![Precision Engine: Wave 1 & 2](https://img.shields.io/badge/Precision%20Engine-Wave%201%20%26%202%20Active-brightgreen.svg)](file:///home/bill/src/flowscope/docs/improvement_plan_001.md)
 [![SARIF Flow Fidelity](https://img.shields.io/badge/SARIF%20Flow%20Fidelity-100%25-brightgreen.svg)](file:///home/bill/src/flowscope/docs/BENCHMARK_REPORT.md)
@@ -233,7 +233,7 @@ Add Flowscope to your [`.pre-commit-config.yaml`](file:///home/bill/src/flowscop
 ```yaml
 repos:
   - repo: https://github.com/bsommers/flowscope
-    rev: v0.3.1
+    rev: v0.3.2
     hooks:
       - id: flowscope
 ```
@@ -260,7 +260,7 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v4
-      - uses: bsommers/flowscope@v0.3.1
+      - uses: bsommers/flowscope@v0.3.2
         with:
           paths: "."
           fail-on-findings: "true"
