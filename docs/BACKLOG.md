@@ -96,3 +96,12 @@
 ### Phase 14: Comprehensive MITRE ATT&CK & CAPEC Taxonomy Expansion
 *Spec: [`specs/002-capec-attack-annotation`](file:///home/bill/src/flowscope/specs/002-capec-attack-annotation/spec.md)*
 - [ ] Complete mapping coverage across all CWE rules to CAPEC attack patterns and ATT&CK matrix techniques (`Enterprise` and `ATLAS` AI matrices).
+
+### Phase 17: Remote Git URL Ingestion & Sandboxed Repository Scanning
+*Target: Upcoming Milestone*
+- [ ] **Native Remote Git Ingestion**:
+  - Direct scanning of public/private Git URLs (e.g. `flowscope scan https://github.com/org/repo` or `git@github.com:...`).
+  - Ephemeral shallow cloning (`git clone --depth 1`) in a secure temporary sandbox directory.
+  - Branch, tag, or commit reference selection (`--ref <branch|tag|sha>`).
+  - Automatic cleanup of temporary clone sandboxes after scan and report generation.
+
