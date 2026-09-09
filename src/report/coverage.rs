@@ -269,34 +269,9 @@ pub fn build_coverage_matrix(rules: &RuleSet) -> CoverageMatrix {
     }
 }
 
-/// Renders the coverage matrix as an interactive, self-contained HTML document.
-pub fn render_coverage_html(matrix: &CoverageMatrix) -> String {
-    let mut out = String::with_capacity(32768);
-    out.push_str("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n");
-    out.push_str("  <meta charset=\"UTF-8\">\n");
-    out.push_str("  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n");
-    out.push_str(&format!(
-        "  <title>Flowscope Security Coverage Matrix (v{})</title>\n",
-        escape_html(&matrix.tool_version)
-    ));
-    out.push_str("  <style>\n");
-    out.push_str(COVERAGE_CSS);
-    out.push_str("  </style>\n</head>\n<body>\n");
-
-    // Navbar
-    out.push_str("  <header class=\"navbar\">\n");
-    out.push_str("    <div class=\"brand\">\n");
-    out.push_str("      <span class=\"logo-shield\">🗺️</span>\n");
-    out.push_str("      <span class=\"brand-title\">flowscope Coverage Matrix</span>\n");
-    out.push_str(&format!(
-        "      <span class=\"version-badge\">v{}</span>\n",
-        escape_html(&matrix.tool_version)
-    ));
-    out.push_str("    </div>\n");
-    out.push_str("    <div class=\"header-meta\"><span class=\"target-tag\">Taxonomy: <code>MITRE CWE / CAPEC / ATT&CK</code></span></div>\n");
-    out.push_str("  </header>\n\n");
-
-    out.push_str("  <main class=\"container\">\n");
+/// Renders the inner HTML body content of the coverage matrix (KPI cards, heatmap, catalog table).
+pub fn render_coverage_body_html(matrix: &CoverageMatrix) -> String {
+    let mut out = String::with_capacity(16384);
 
     // KPI Cards
     out.push_str("    <section class=\"kpi-grid\">\n");
@@ -444,24 +419,59 @@ pub fn render_coverage_html(matrix: &CoverageMatrix) -> String {
         ));
     }
 
-    out.push_str("        </tbody>\n      </table>\n    </section>\n  </main>\n\n");
+    out.push_str("        </tbody>\n      </table>\n    </section>\n");
+    out
+}
+
+/// Renders the coverage matrix as an interactive, self-contained HTML dashboard.
+pub fn render_coverage_html(matrix: &CoverageMatrix) -> String {
+    let mut out = String::with_capacity(32768);
+    out.push_str("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n");
+    out.push_str("  <meta charset=\"UTF-8\">\n");
+    out.push_str("  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n");
+    out.push_str(&format!(
+        "  <title>Flowscope Coverage Matrix (v{})</title>\n",
+        escape_html(&matrix.tool_version)
+    ));
+    out.push_str("  <style>\n");
+    out.push_str(COVERAGE_CSS);
+    out.push_str("  </style>\n</head>\n<body>\n");
+
+    // Navbar
+    out.push_str("  <header class=\"navbar\">\n");
+    out.push_str("    <div class=\"brand\">\n");
+    out.push_str("      <span class=\"logo-shield\">🗺️</span>\n");
+    out.push_str("      <span class=\"brand-title\">flowscope Coverage Matrix</span>\n");
+    out.push_str(&format!(
+        "      <span class=\"version-badge\">v{}</span>\n",
+        escape_html(&matrix.tool_version)
+    ));
+    out.push_str("    </div>\n");
+    out.push_str("    <div class=\"header-meta\"><span class=\"target-tag\">Taxonomy: <code>MITRE CWE / CAPEC / ATT&CK</code></span></div>\n");
+    out.push_str("  </header>\n\n");
+
+    out.push_str("  <main class=\"container\">\n");
+    out.push_str(&render_coverage_body_html(matrix));
+    out.push_str("  </main>\n\n");
 
     // Client-side search JS
     out.push_str("  <script>\n");
-    out.push_str(
-        "function filterCatalog() {\n\
-  const input = document.getElementById('catalogSearch').value.toLowerCase();\n\
-  const rows = document.querySelectorAll('.catalog-row');\n\
-  rows.forEach(row => {\n\
-    const text = row.textContent.toLowerCase();\n\
-    row.style.display = text.includes(input) ? '' : 'none';\n\
-  });\n\
-}\n",
-    );
+    out.push_str(COVERAGE_JS);
     out.push_str("  </script>\n</body>\n</html>\n");
 
     out
 }
+
+const COVERAGE_JS: &str = r#"
+function filterCatalog() {
+  const input = document.getElementById('catalogSearch').value.toLowerCase();
+  const rows = document.querySelectorAll('.catalog-row');
+  rows.forEach(row => {
+    const text = row.textContent.toLowerCase();
+    row.style.display = text.includes(input) ? '' : 'none';
+  });
+}
+"#;
 
 /// Renders the coverage matrix as GitHub Flavored Markdown.
 pub fn render_coverage_markdown(matrix: &CoverageMatrix) -> String {

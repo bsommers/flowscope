@@ -118,6 +118,15 @@ pub enum Command {
         #[arg(long)]
         output: Option<PathBuf>,
     },
+    /// Generate a multi-scanner comparative benchmark report with embedded charts (Phase 17).
+    Compare {
+        /// Output format: "html" (the default), "markdown", or "json".
+        #[arg(long, default_value = "html")]
+        format: String,
+        /// Write the rendered report to this file instead of stdout.
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
 }
 
 #[derive(Subcommand, Debug)]

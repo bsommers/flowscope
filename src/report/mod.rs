@@ -1,10 +1,15 @@
 //! Markdown report and diagram rendering (contracts/markdown-report-shape.md).
 
+pub mod compare;
 pub mod coverage;
 pub mod diagram;
 pub mod escape;
 pub mod html;
 
+pub use compare::{
+    BenchmarkSuite, DepthResilienceEntry, ScannerBenchmarkEntry, get_benchmark_suite,
+    render_compare_html, render_compare_json, render_compare_markdown,
+};
 pub use coverage::{
     CoverageMatrix, CweCoverageEntry, LanguageCoverage, build_coverage_matrix,
     render_coverage_html, render_coverage_json, render_coverage_markdown,

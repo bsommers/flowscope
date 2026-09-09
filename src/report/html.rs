@@ -11,7 +11,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use crate::engine::model::{Finding, ScanRun};
-use crate::report::cwe_name;
+use crate::report::{compare, coverage, cwe_name};
 use crate::rules::RuleSet;
 
 /// Escapes HTML special characters to prevent XSS and formatting breakage.
@@ -30,7 +30,7 @@ fn escape_html(s: &str) -> String {
     out
 }
 
-/// Renders a completed `ScanRun` into a self-contained interactive HTML dashboard.
+/// Renders a completed `ScanRun` into a self-contained interactive HTML dashboard with tab navigation.
 pub fn render_html(run: &ScanRun, rules: &RuleSet, roots: &[PathBuf]) -> String {
     let version = if run.tool_version.is_empty() {
         env!("CARGO_PKG_VERSION")
@@ -69,7 +69,10 @@ pub fn render_html(run: &ScanRun, rules: &RuleSet, roots: &[PathBuf]) -> String 
         }
     }
 
-    let mut out = String::with_capacity(32768);
+    let coverage_matrix = coverage::build_coverage_matrix(rules);
+    let benchmark_suite = compare::get_benchmark_suite();
+
+    let mut out = String::with_capacity(65536);
     out.push_str("<!DOCTYPE html>\n");
     out.push_str("<html lang=\"en\">\n");
     out.push_str("<head>\n");
@@ -103,21 +106,36 @@ pub fn render_html(run: &ScanRun, rules: &RuleSet, roots: &[PathBuf]) -> String 
     out.push_str("    </div>\n");
     out.push_str("  </header>\n\n");
 
+    // Tab Navigation Bar
+    out.push_str("  <nav class=\"tab-bar\">\n");
+    out.push_str(&format!(
+        "    <button class=\"tab-btn active\" onclick=\"switchTab('findingsTab', this)\">🛡️ Findings Explorer ({total_findings})</button>\n"
+    ));
+    out.push_str(&format!(
+        "    <button class=\"tab-btn\" onclick=\"switchTab('coverageTab', this)\">🗺️ Coverage Matrix ({} CWEs)</button>\n",
+        coverage_matrix.total_cwes
+    ));
+    out.push_str("    <button class=\"tab-btn\" onclick=\"switchTab('compareTab', this)\">🏆 Benchmark Comparison (7 Scanners)</button>\n");
+    out.push_str("  </nav>\n\n");
+
     out.push_str("  <main class=\"container\">\n");
 
+    // TAB 1: Findings Explorer
+    out.push_str("    <div id=\"findingsTab\" class=\"tab-content active-tab\">\n");
+
     // Hero KPI Cards
-    out.push_str("    <section class=\"kpi-grid\">\n");
+    out.push_str("      <section class=\"kpi-grid\">\n");
     let status_class = if total_findings == 0 {
         "kpi-card success"
     } else {
         "kpi-card danger"
     };
     out.push_str(&format!(
-        "      <div class=\"{status_class}\">\n\
-         <div class=\"kpi-title\">Total Findings</div>\n\
-         <div class=\"kpi-value\">{total_findings}</div>\n\
-         <div class=\"kpi-subtitle\">{}</div>\n\
-       </div>\n",
+        "        <div class=\"{status_class}\">\n\
+           <div class=\"kpi-title\">Total Findings</div>\n\
+           <div class=\"kpi-value\">{total_findings}</div>\n\
+           <div class=\"kpi-subtitle\">{}</div>\n\
+         </div>\n",
         if total_findings == 0 {
             "No vulnerabilities detected"
         } else {
@@ -126,87 +144,98 @@ pub fn render_html(run: &ScanRun, rules: &RuleSet, roots: &[PathBuf]) -> String 
     ));
 
     out.push_str(&format!(
-        "      <div class=\"kpi-card warning\">\n\
-         <div class=\"kpi-title\">Severity Breakdown</div>\n\
-         <div class=\"kpi-value\">{error_count} <span class=\"sub-val\">Err</span> / {warning_count} <span class=\"sub-val\">Warn</span></div>\n\
-         <div class=\"kpi-subtitle\">{note_count} Informational notes</div>\n\
-       </div>\n"
+        "        <div class=\"kpi-card warning\">\n\
+           <div class=\"kpi-title\">Severity Breakdown</div>\n\
+           <div class=\"kpi-value\">{error_count} <span class=\"sub-val\">Err</span> / {warning_count} <span class=\"sub-val\">Warn</span></div>\n\
+           <div class=\"kpi-subtitle\">{note_count} Informational notes</div>\n\
+         </div>\n"
     ));
 
     out.push_str(&format!(
-        "      <div class=\"kpi-card info\">\n\
-         <div class=\"kpi-title\">Vulnerability Diversity</div>\n\
-         <div class=\"kpi-value\">{} <span class=\"sub-val\">CWEs</span></div>\n\
-         <div class=\"kpi-subtitle\">Across {} affected files</div>\n\
-       </div>\n",
+        "        <div class=\"kpi-card info\">\n\
+           <div class=\"kpi-title\">Vulnerability Diversity</div>\n\
+           <div class=\"kpi-value\">{} <span class=\"sub-val\">CWEs</span></div>\n\
+           <div class=\"kpi-subtitle\">Across {} affected files</div>\n\
+         </div>\n",
         unique_cwes.len(),
         affected_files.len()
     ));
 
     out.push_str(&format!(
-        "      <div class=\"kpi-card accent\">\n\
-         <div class=\"kpi-title\">Interprocedural Depth</div>\n\
-         <div class=\"kpi-value\">{multi_hop_count} <span class=\"sub-val\">Multi-Hop</span></div>\n\
-         <div class=\"kpi-subtitle\">100% SARIF CodeFlow Fidelity</div>\n\
-       </div>\n"
+        "        <div class=\"kpi-card accent\">\n\
+           <div class=\"kpi-title\">Interprocedural Depth</div>\n\
+           <div class=\"kpi-value\">{multi_hop_count} <span class=\"sub-val\">Multi-Hop</span></div>\n\
+           <div class=\"kpi-subtitle\">100% SARIF CodeFlow Fidelity</div>\n\
+         </div>\n"
     ));
-    out.push_str("    </section>\n\n");
+    out.push_str("      </section>\n\n");
 
     // Controls: Search & Filters
-    out.push_str("    <section class=\"controls-bar\">\n");
-    out.push_str("      <div class=\"search-box\">\n");
-    out.push_str("        <span class=\"search-icon\">🔍</span>\n");
-    out.push_str("        <input type=\"text\" id=\"searchInput\" placeholder=\"Search by CWE, file, function, message...\" oninput=\"filterFindings()\">\n");
-    out.push_str("      </div>\n");
-    out.push_str("      <div class=\"filter-group\">\n");
-    out.push_str("        <select id=\"severityFilter\" onchange=\"filterFindings()\">\n");
-    out.push_str("          <option value=\"all\">All Severities</option>\n");
-    out.push_str("          <option value=\"error\">Errors Only</option>\n");
-    out.push_str("          <option value=\"warning\">Warnings Only</option>\n");
-    out.push_str("          <option value=\"note\">Notes Only</option>\n");
-    out.push_str("        </select>\n");
+    out.push_str("      <section class=\"controls-bar\">\n");
+    out.push_str("        <div class=\"search-box\">\n");
+    out.push_str("          <span class=\"search-icon\">🔍</span>\n");
+    out.push_str("          <input type=\"text\" id=\"searchInput\" placeholder=\"Search by CWE, file, function, message...\" oninput=\"filterFindings()\">\n");
+    out.push_str("        </div>\n");
+    out.push_str("        <div class=\"filter-group\">\n");
+    out.push_str("          <select id=\"severityFilter\" onchange=\"filterFindings()\">\n");
+    out.push_str("            <option value=\"all\">All Severities</option>\n");
+    out.push_str("            <option value=\"error\">Errors Only</option>\n");
+    out.push_str("            <option value=\"warning\">Warnings Only</option>\n");
+    out.push_str("            <option value=\"note\">Notes Only</option>\n");
+    out.push_str("          </select>\n");
 
-    out.push_str("        <select id=\"cweFilter\" onchange=\"filterFindings()\">\n");
-    out.push_str("          <option value=\"all\">All CWE Types</option>\n");
+    out.push_str("          <select id=\"cweFilter\" onchange=\"filterFindings()\">\n");
+    out.push_str("            <option value=\"all\">All CWE Types</option>\n");
     for cwe in &unique_cwes {
         let name = cwe_name(cwe);
         out.push_str(&format!(
-            "          <option value=\"{}\">{}: {}</option>\n",
+            "            <option value=\"{}\">{}: {}</option>\n",
             escape_html(cwe),
             escape_html(cwe),
             escape_html(name)
         ));
     }
-    out.push_str("        </select>\n");
-    out.push_str("      </div>\n");
-    out.push_str("      <div class=\"match-counter\" id=\"matchCounter\">\n");
+    out.push_str("          </select>\n");
+    out.push_str("        </div>\n");
+    out.push_str("        <div class=\"match-counter\" id=\"matchCounter\">\n");
     out.push_str(&format!(
-        "        Showing <strong id=\"visibleCount\">{total_findings}</strong> of <strong>{total_findings}</strong> findings\n"
+        "          Showing <strong id=\"visibleCount\">{total_findings}</strong> of <strong>{total_findings}</strong> findings\n"
     ));
-    out.push_str("      </div>\n");
-    out.push_str("    </section>\n\n");
+    out.push_str("        </div>\n");
+    out.push_str("      </section>\n\n");
 
     // Findings List
-    out.push_str("    <section class=\"findings-section\">\n");
+    out.push_str("      <section class=\"findings-section\">\n");
     if run.findings.is_empty() {
-        out.push_str("      <div class=\"empty-state\">\n");
-        out.push_str("        <div class=\"empty-icon\">🎉</div>\n");
-        out.push_str("        <h2>Clean Scan! No Vulnerabilities Found</h2>\n");
-        out.push_str("        <p>No taint dataflow paths reached any modeled vulnerability sinks in the scanned target.</p>\n");
-        out.push_str("      </div>\n");
+        out.push_str("        <div class=\"empty-state\">\n");
+        out.push_str("          <div class=\"empty-icon\">🎉</div>\n");
+        out.push_str("          <h2>Clean Scan! No Vulnerabilities Found</h2>\n");
+        out.push_str("          <p>No taint dataflow paths reached any modeled vulnerability sinks in the scanned target.</p>\n");
+        out.push_str("        </div>\n");
     } else {
-        out.push_str("      <div class=\"findings-list\" id=\"findingsList\">\n");
+        out.push_str("        <div class=\"findings-list\" id=\"findingsList\">\n");
         for (idx, finding) in run.findings.iter().enumerate() {
             render_finding_card(&mut out, idx + 1, finding, rules, roots);
         }
-        out.push_str("      </div>\n");
+        out.push_str("        </div>\n");
     }
-    out.push_str("    </section>\n\n");
+    out.push_str("      </section>\n\n");
 
     // MITRE ATT&CK & CAPEC Taxonomy Matrix
     if let Some(ref mappings) = rules.attack_mappings {
         render_taxonomy_matrix(&mut out, &run.findings, mappings);
     }
+    out.push_str("    </div>\n\n");
+
+    // TAB 2: Coverage Matrix
+    out.push_str("    <div id=\"coverageTab\" class=\"tab-content\">\n");
+    out.push_str(&coverage::render_coverage_body_html(&coverage_matrix));
+    out.push_str("    </div>\n\n");
+
+    // TAB 3: Benchmark Comparison
+    out.push_str("    <div id=\"compareTab\" class=\"tab-content\">\n");
+    out.push_str(&compare::render_compare_body_html(&benchmark_suite));
+    out.push_str("    </div>\n\n");
 
     out.push_str("  </main>\n\n");
 
@@ -642,12 +671,49 @@ code {
 .logo-shield { font-size: 1.6rem; }
 .brand-title { font-size: 1.3rem; font-weight: 700; letter-spacing: -0.5px; }
 .version-badge {
-  background: var(--accent-blue);
-  color: #000;
+  background: #238636;
+  color: #fff;
   font-size: 0.75rem;
   font-weight: 700;
   padding: 2px 8px;
   border-radius: 12px;
+}
+
+.tab-bar {
+  display: flex;
+  gap: 8px;
+  background-color: var(--bg-secondary);
+  border-bottom: 1px solid var(--border-color);
+  padding: 0 32px;
+}
+
+.tab-btn {
+  background: transparent;
+  border: none;
+  border-bottom: 3px solid transparent;
+  color: var(--text-secondary);
+  padding: 12px 18px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.tab-btn:hover {
+  color: var(--text-primary);
+}
+
+.tab-btn.active {
+  color: var(--accent-blue);
+  border-bottom-color: var(--accent-blue);
+}
+
+.tab-content {
+  display: none;
+}
+
+.tab-content.active-tab {
+  display: block;
 }
 
 .container {
@@ -873,10 +939,295 @@ code {
 .empty-state { text-align: center; padding: 60px 20px; background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius); }
 .empty-icon { font-size: 3rem; margin-bottom: 16px; }
 
+.section-box {
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+  padding: 24px;
+  margin-bottom: 28px;
+}
+
+.section-heading {
+  font-size: 18px;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.section-sub {
+  font-size: 14px;
+  color: var(--text-secondary);
+  margin-bottom: 20px;
+}
+
+.heatmap-container {
+  overflow-x: auto;
+}
+
+.heatmap-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.heatmap-table th {
+  background-color: var(--bg-tertiary);
+  padding: 12px 14px;
+  text-align: left;
+  border: 1px solid var(--border-color);
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.heatmap-table td {
+  padding: 12px 14px;
+  border: 1px solid var(--border-color);
+}
+
+.cwe-cell { white-space: nowrap; }
+.cwe-subname { font-size: 11px; color: var(--text-secondary); }
+
+.heat-cell {
+  text-align: center;
+  font-weight: 600;
+  font-size: 12px;
+  border-radius: 4px;
+}
+
+.density-high {
+  background-color: rgba(63, 185, 80, 0.25);
+  color: var(--accent-green);
+  border: 1px solid rgba(63, 185, 80, 0.4) !important;
+}
+
+.density-med {
+  background-color: rgba(88, 166, 255, 0.18);
+  color: var(--accent-blue);
+  border: 1px solid rgba(88, 166, 255, 0.3) !important;
+}
+
+.density-low {
+  background-color: rgba(110, 118, 129, 0.12);
+  color: var(--text-secondary);
+}
+
+.depth-cell { font-size: 12px; color: var(--text-primary); }
+.depth-badge {
+  background-color: var(--bg-tertiary);
+  padding: 3px 8px;
+  border-radius: 12px;
+  font-weight: 500;
+  border: 1px solid var(--border-color);
+}
+
+.search-bar-row { margin-bottom: 16px; }
+.search-input {
+  width: 100%;
+  padding: 10px 16px;
+  background-color: var(--bg-tertiary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+  color: var(--text-primary);
+  font-size: 14px;
+}
+
+.search-input:focus { outline: none; border-color: var(--accent-blue); }
+
+.catalog-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.catalog-table th {
+  background-color: var(--bg-tertiary);
+  padding: 12px 14px;
+  text-align: left;
+  border: 1px solid var(--border-color);
+  color: var(--text-secondary);
+}
+
+.catalog-table td {
+  padding: 12px 14px;
+  border: 1px solid var(--border-color);
+}
+
+.cwe-id-badge {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  color: var(--accent-blue);
+}
+
+.num-col { text-align: center; font-family: var(--font-mono); }
+
+.tax-pill {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 10px;
+  margin: 1px;
+}
+
+.tax-pill.capec {
+  background-color: rgba(188, 140, 255, 0.15);
+  color: var(--accent-purple);
+  border: 1px solid rgba(188, 140, 255, 0.3);
+}
+
+.tax-pill.attack {
+  background-color: rgba(210, 153, 34, 0.15);
+  color: var(--accent-amber);
+  border: 1px solid rgba(210, 153, 34, 0.3);
+}
+
+.charts-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  margin-bottom: 28px;
+}
+
+@media (max-width: 900px) {
+  .charts-grid { grid-template-columns: 1fr; }
+}
+
+.chart-box {
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+  padding: 20px;
+}
+
+.chart-title {
+  font-size: 16px;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.chart-sub {
+  font-size: 13px;
+  color: var(--text-secondary);
+  margin-bottom: 16px;
+}
+
+.svg-wrapper { width: 100%; }
+.chart-svg { width: 100%; height: auto; }
+
+.latency-bars-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.latency-bar-row {
+  display: grid;
+  grid-template-columns: 200px 1fr;
+  align-items: center;
+  gap: 16px;
+}
+
+.latency-bar-label {
+  font-size: 13px;
+  color: var(--text-primary);
+}
+
+.latency-bar-track {
+  background-color: var(--bg-tertiary);
+  border-radius: 6px;
+  height: 24px;
+  overflow: hidden;
+  border: 1px solid var(--border-color);
+}
+
+.latency-bar-fill {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #fff;
+  white-space: nowrap;
+  border-radius: 5px;
+}
+
+.speed-fastest { background: linear-gradient(90deg, #238636, #3fb950); }
+.speed-fast { background: linear-gradient(90deg, #1f6feb, #58a6ff); }
+.speed-med { background: linear-gradient(90deg, #9e6a03, #d29922); }
+.speed-slow { background: linear-gradient(90deg, #bd561d, #f0883e); }
+.speed-slowest { background: linear-gradient(90deg, #da3633, #f85149); }
+
+.flowscope-highlight {
+  background-color: rgba(63, 185, 80, 0.08);
+  font-weight: 600;
+}
+
+.tool-cell { white-space: nowrap; }
+.ver-tag { font-size: 11px; color: var(--text-secondary); }
+.lang-tag {
+  background-color: var(--bg-tertiary);
+  padding: 2px 7px;
+  border-radius: 10px;
+  font-size: 11px;
+  border: 1px solid var(--border-color);
+}
+
+.tp-val { color: var(--accent-green); }
+.fp-val { color: var(--accent-red); }
+.fn-val { color: var(--accent-amber); }
+.metric-bold { font-weight: 700; color: var(--text-primary); }
+.latency-val { color: var(--accent-blue); }
+
+.badge-green {
+  background-color: rgba(63, 185, 80, 0.15);
+  color: var(--accent-green);
+  border: 1px solid rgba(63, 185, 80, 0.3);
+  padding: 2px 7px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.badge-gray {
+  background-color: rgba(110, 118, 129, 0.15);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-color);
+  padding: 2px 7px;
+  border-radius: 10px;
+  font-size: 11px;
+}
+
 .footer { text-align: center; margin-top: 60px; color: var(--text-muted); font-size: 0.85rem; }
+
+@media print {
+  body { background: #fff; color: #000; padding: 0; }
+  .navbar, .tab-bar, .controls-bar, .search-bar-row { display: none !important; }
+  .tab-content { display: block !important; margin-bottom: 40px; page-break-after: always; }
+  .tab-content:last-child { page-break-after: auto; }
+  .container { max-width: 100%; margin: 0; padding: 0; }
+  .kpi-card, .finding-card, .chart-box, .section-box, .table-card { border: 1px solid #ccc; background: #fff; }
+  .kpi-value, .brand-title, .section-heading, .chart-title, .section-title { color: #000; }
+  .heatmap-table th, .catalog-table th, .taxonomy-table th { background: #eee; color: #000; }
+  .flowscope-highlight { background-color: #f0fdf4; }
+  .chart-svg text { fill: #000 !important; }
+  .card-body { display: block !important; }
+}
 "#;
 
 const EMBEDDED_JS: &str = r#"
+function switchTab(tabId, btn) {
+  document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active-tab'));
+  document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+  const target = document.getElementById(tabId);
+  if (target) {
+    target.classList.add('active-tab');
+  }
+  if (btn) {
+    btn.classList.add('active');
+  }
+}
+
 function toggleCard(header) {
   const card = header.parentElement;
   card.classList.toggle('collapsed');
@@ -912,4 +1263,100 @@ function filterFindings() {
     counter.innerText = visibleCount;
   }
 }
+
+function filterCatalog() {
+  const input = document.getElementById('catalogSearch');
+  if (!input) return;
+  const filter = input.value.toLowerCase();
+  const rows = document.querySelectorAll('.catalog-row');
+  rows.forEach(row => {
+    const text = row.textContent.toLowerCase();
+    row.style.display = text.includes(filter) ? '' : 'none';
+  });
+}
+
+function filterBenchmarkTable() {
+  const input = document.getElementById('benchSearch');
+  if (!input) return;
+  const filter = input.value.toLowerCase();
+  const rows = document.querySelectorAll('.bench-row');
+  rows.forEach(row => {
+    const text = row.textContent.toLowerCase();
+    row.style.display = text.includes(filter) ? '' : 'none';
+  });
+}
 "#;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ir::dfg::CodeFlowStep;
+
+    fn dummy_step(file: &str, line: usize, function: &str, message: &str) -> CodeFlowStep {
+        CodeFlowStep {
+            file: PathBuf::from(file),
+            line,
+            function: function.to_string(),
+            message: message.to_string(),
+        }
+    }
+
+    #[test]
+    fn test_render_html_with_3_tabs() {
+        let run = ScanRun {
+            tool_version: "0.3.5".to_string(),
+            findings: vec![Finding {
+                cwe_id: "CWE-078".to_string(),
+                message: "os.system injection".to_string(),
+                file: PathBuf::from("app.py"),
+                function: "run_cmd".to_string(),
+                code_flow: vec![
+                    dummy_step("app.py", 1, "run_cmd", "source: req"),
+                    dummy_step("app.py", 5, "run_cmd", "sink: os.system"),
+                ],
+                level: "error",
+            }],
+            ..Default::default()
+        };
+        let rules = RuleSet::default();
+        let html = render_html(&run, &rules, &[PathBuf::from("/workspace")]);
+
+        assert!(html.contains("<!DOCTYPE html>"));
+        assert!(html.contains("Findings Explorer (1)"));
+        assert!(html.contains("Coverage Matrix ("));
+        assert!(html.contains("Benchmark Comparison (7 Scanners)"));
+        assert!(html.contains("id=\"findingsTab\""));
+        assert!(html.contains("id=\"coverageTab\""));
+        assert!(html.contains("id=\"compareTab\""));
+        assert!(html.contains("switchTab"));
+    }
+
+    #[test]
+    fn test_render_html_from_sarif_json_tabbed() {
+        let sarif_json = r#"{
+            "$schema": "https://docs.oasis-open.org/sarif/sarif/v2.1.0/os/schemas/sarif-schema-2.1.0.json",
+            "version": "2.1.0",
+            "runs": [{
+                "tool": { "driver": { "name": "flowscope", "version": "0.3.5" } },
+                "results": [{
+                    "ruleId": "CWE-089",
+                    "level": "error",
+                    "message": { "text": "SQL injection detected" },
+                    "locations": [{
+                        "physicalLocation": {
+                            "artifactLocation": { "uri": "db.py" },
+                            "region": { "startLine": 12 }
+                        }
+                    }]
+                }]
+            }]
+        }"#;
+
+        let html = render_html_from_sarif_json(sarif_json).expect("HTML rendering failed");
+        assert!(html.contains("Findings Explorer (1)"));
+        assert!(html.contains("id=\"findingsTab\""));
+        assert!(html.contains("id=\"coverageTab\""));
+        assert!(html.contains("id=\"compareTab\""));
+        assert!(html.contains("SQL injection detected"));
+    }
+}

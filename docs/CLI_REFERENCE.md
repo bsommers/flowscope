@@ -239,7 +239,66 @@ flowscope diagram --input <SARIF_FILE> --finding <INDEX> [OPTIONS]
 
 ---
 
-## 7. Environment Variables
+## 7. `flowscope coverage`
+
+Generate comprehensive vulnerability and attack vector coverage matrices across all supported languages, CWE classes, and MITRE ATT&CK / CAPEC techniques.
+
+### Syntax
+```bash
+flowscope coverage [PATHS]... [OPTIONS]
+```
+
+### Options and Flags
+
+| Option | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `[PATHS]...` | Path | `.` | Optional target paths to inspect for custom models. |
+| `--models-dir <DIR>` | Path | `None` | Custom framework models directory. |
+| `--model <FILE>` | Path | `None` | Specific framework model YAML file. |
+| `--format <FORMAT>` | String | `html` | Output format: `html`, `markdown`, or `json`. |
+| `-o, --output <FILE>` | Path | `None` | Write rendered report to a file instead of stdout. |
+
+### Examples
+
+```bash
+# Generate interactive coverage matrix dashboard
+flowscope coverage --format html --output coverage.html
+
+# Emit Markdown table for documentation or PR comments
+flowscope coverage --format markdown
+```
+
+---
+
+## 8. `flowscope compare`
+
+Generate multi-scanner empirical benchmark reports with embedded SVG scatter plots, boundary depth resilience charts, and latency metrics comparing Flowscope against CodeQL, Semgrep, Bearer, Bandit, gosec, and flawfinder.
+
+### Syntax
+```bash
+flowscope compare [OPTIONS]
+```
+
+### Options and Flags
+
+| Option | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--format <FORMAT>` | String | `html` | Output format: `html`, `markdown`, or `json`. |
+| `-o, --output <FILE>` | Path | `None` | Write rendered report to a file instead of stdout. |
+
+### Examples
+
+```bash
+# Generate interactive benchmark report with SVG charts
+flowscope compare --format html --output compare.html
+
+# Emit comparative markdown table
+flowscope compare --format markdown
+```
+
+---
+
+## 9. Environment Variables
 
 | Variable | Description |
 | :--- | :--- |
@@ -251,10 +310,11 @@ flowscope diagram --input <SARIF_FILE> --finding <INDEX> [OPTIONS]
 
 ---
 
-## 8. Exit Codes
+## 10. Exit Codes
 
 | Exit Code | Meaning |
 | :---: | :--- |
 | `0` | **Success**: Scan completed cleanly with zero unsuppressed findings (or findings found without `--fail-on-findings`). |
 | `1` | **Vulnerabilities Found**: Scan completed and detected unsuppressed security findings under `--fail-on-findings`. |
 | `2` | **Execution Error**: Invalid CLI arguments, unparseable configuration, or fatal file I/O error. |
+

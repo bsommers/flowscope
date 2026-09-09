@@ -140,6 +140,7 @@ pub fn run() -> ExitCode {
             format,
             output,
         } => run_coverage(paths, models_dir, models, &format, output),
+        Command::Compare { format, output } => run_compare(&format, output),
     }
 }
 
@@ -629,6 +630,40 @@ fn run_coverage(
         other => {
             eprintln!(
                 "error: unsupported coverage format: {other} (expected 'html', 'markdown', or 'json')"
+            );
+            return ExitCode::from(2);
+        }
+    };
+
+    match output {
+        Some(path) => {
+            if let Err(e) = fs::write(&path, &output_str) {
+                eprintln!("error: failed to write {}: {e}", path.display());
+                return ExitCode::from(2);
+            }
+        }
+        None => {
+            print!("{output_str}");
+        }
+    }
+    ExitCode::from(0)
+}
+
+fn run_compare(format: &str, output: Option<PathBuf>) -> ExitCode {
+    let suite = report::get_benchmark_suite();
+    let output_str = match format {
+        "html" => report::render_compare_html(&suite),
+        "markdown" => report::render_compare_markdown(&suite),
+        "json" => match report::render_compare_json(&suite) {
+            Ok(j) => j,
+            Err(e) => {
+                eprintln!("error: failed to serialize compare JSON: {e}");
+                return ExitCode::from(1);
+            }
+        },
+        other => {
+            eprintln!(
+                "error: unsupported compare format: {other} (expected 'html', 'markdown', or 'json')"
             );
             return ExitCode::from(2);
         }

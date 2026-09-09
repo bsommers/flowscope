@@ -532,3 +532,7 @@ path = "tests/integration/us_html_dashboard.rs"
 name = "us_coverage_matrix"
 path = "tests/integration/us_coverage_matrix.rs"
 
+[[test]]
+name = "us_compare_reports"
+path = "tests/integration/us_compare_reports.rs"
+
