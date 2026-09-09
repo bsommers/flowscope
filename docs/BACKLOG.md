@@ -1,56 +1,73 @@
-# Flowscope Future Backlog & Feature Pipeline
+# Flowscope Backlog & Strategic Pipeline
 
-**Created**: 2026-09-08  
-**Status**: Active Backlog & Strategic Pipeline  
-
----
-
-## 1. Completed: Developer Tooling & Git / CI Integration (Phase 9)
-*Status: Completed & Tested*
-
-- [x] **Native Pre-Commit Hook (`.pre-commit-hooks.yaml`)**:
-  Enables zero-friction `pre-commit` integration in developer repos with fast sub-second incremental scanning on staged `.py` files.
-- [x] **Project Scaffolding CLI (`flowscope init`)**:
-  Scaffolds `.flowscope/`, `.flowscope.yaml`, and custom framework model templates in `.flowscope/models/`.
-- [x] **GitHub Action Workflow & SARIF CI Pipeline (`action.yml`, `.github/workflows/flowscope-scan.yml`)**:
-  Automated PR and push scanning with SARIF upload to GitHub Code Scanning Alerts and status checks.
-- [x] **Interactive Remediation & Auto-Patch CLI (`flowscope fix`)**:
-  Inspects findings and applies sanitization wrappers (`html.escape`, `shlex.quote`) or required security guards (`@permission_required`, `@login_required`, `Depends()`).
-
+**Last Updated**: 2026-09-08  
+**Current Release**: `v0.3.1`  
+**Status**: Active Backlog & Strategic Roadmap  
 
 ---
 
-## 2. Production Framework Model Packs Expansion
-*Target: Phase 10*
+## 1. Completed Milestones (Shipped in v0.3.0 & v0.3.1)
 
+### Phase 9: Developer Tooling & Git / CI Integration (`v0.3.0`)
+*Spec: [`specs/015-developer-tooling-and-git-integration`](file:///home/bill/src/flowscope/specs/015-developer-tooling-and-git-integration/spec.md)*
+- [x] **Native Pre-Commit Hook (`.pre-commit-hooks.yaml`)**: Zero-friction `pre-commit` integration with sub-second incremental scanning on staged `.py` files.
+- [x] **Project Scaffolding CLI (`flowscope init`)**: Scaffolds `.flowscope/`, `.flowscope.yaml`, and custom model templates in `.flowscope/models/`.
+- [x] **GitHub Action Workflow & SARIF CI Pipeline (`action.yml`, `.github/workflows/flowscope-scan.yml`)**: Automated PR/push scanning with SARIF upload to GitHub Code Scanning Alerts.
+- [x] **Interactive Remediation & Auto-Patch CLI (`flowscope fix`)**: Inspects findings and applies sanitizers (`html.escape`, `shlex.quote`) or auth guards (`@permission_required`, `Depends()`).
+- [x] **CI Strict Mode (`--fail-on-findings` / `--strict`)**: Clean exit-code control for automated build pipelines.
+
+### Wave 1 & Wave 2 Precision Engine (`v0.3.1`)
+*Plans: [`docs/improvement_plan_001.md`](file:///home/bill/src/flowscope/docs/improvement_plan_001.md), [`docs/improvement_plan_002.md`](file:///home/bill/src/flowscope/docs/improvement_plan_002.md)*
+- [x] **SARIF Sink Result Aggregation**: Groups multi-path traces reaching the same physical sink line into a single SARIF `result` with nested `codeFlows`, eliminating duplicate findings.
+- [x] **Scalar Type Neutralization**: Strongly-typed scalar expressions (`int`, `float`, `bool`, `uuid.UUID`) automatically neutralize injection taint for `CWE-089`, `CWE-078`, `CWE-079`, and `CWE-022`.
+- [x] **Branch Predicate & Assertion Guards**: Evaluates validation checks (`assert x.isalnum()`, `if not path.startswith(...)`) in IR CFG to prune false positives along safe control-flow branches.
+- [x] **Class Hierarchy & Mixin Resolution (MRO)**: Walks class inheritance trees to resolve security mixins (`PermissionRequiredMixin`, `LoginRequiredMixin`) for Django class-based views.
+
+---
+
+## 2. Active Feature Pipeline
+
+### Phase 10: Production Framework Model Packs Expansion
+*Target: Next Milestone*
 - [ ] **SQLAlchemy 2.0 ORM & Core Model Pack**:
   - Sinks: `session.execute(text(...))`, `conn.execute()`, raw `select().where()`.
   - Sanitizers: bound parameters, `bindparam()`, parameterized queries.
 - [ ] **Flask Ecosystem Model Pack**:
   - Sources: `request.args`, `request.form`, `request.values`, `request.get_json()`, `request.cookies`.
-  - Sinks: `render_template_string` (SSTI / CWE-094), `redirect(request.args.get('next'))` (Open Redirect / CWE-601).
+  - Sinks: `render_template_string` (SSTI / `CWE-094`), `redirect(request.args.get('next'))` (Open Redirect / `CWE-601`).
 - [ ] **Unsafe Deserialization & Cryptographic Invariants**:
   - Sinks: `yaml.load(Loader=Loader)`, `pickle.loads()`, `shelve.open()`.
   - Invariants: Weak hash usage (`hashlib.md5`, `hashlib.sha1`) for sensitive operations without salt.
 
----
-
-## 3. Multi-Language Frontends
-*Target: Phase 11*
-
+### Phase 11: Multi-Language Frontends
+*Target: Upcoming Milestone*
 - [ ] **JavaScript / TypeScript Frontend**:
-  - Parser using `tree-sitter-typescript` / `tree-sitter-javascript`.
-  - Framework models for Express.js, Next.js API routes, Fastify.
+  - Tree-sitter parser using `tree-sitter-typescript` and `tree-sitter-javascript`.
+  - Framework models for Express.js, Next.js API routes, Fastify, and NestJS.
   - Cross-file and microservice taint tracking for Node.js backends.
 - [ ] **Go Frontend**:
-  - Parser using `tree-sitter-go`.
-  - Framework models for `net/http`, Gin, Fiber, Echo.
+  - Tree-sitter parser using `tree-sitter-go`.
+  - Framework models for `net/http`, Gin, Fiber, Echo, and Chi.
 
----
+### Phase 12: Precision Engine Wave 3
+*Target: Precision & Soundness Evolution*
+- [ ] **Field-Sensitive & Key-Sensitive Taint Tracking**:
+  - Track structured access paths (`var.attr`, `dict["key"]`) in IR.
+  - Avoid over-tainting dictionaries when only untainted keys are accessed.
+- [ ] **Context-Sensitive Summary Specialization for Constant Flags**:
+  - Specialize function summaries when callers pass literal flags (e.g. `helper(val, sanitize=True)`).
+- [ ] **Baseline Suppression Mode (`flowscope scan --baseline <sarif_file>`)**:
+  - Suppress existing findings from a baseline scan and only fail CI on newly introduced vulnerabilities.
+- [ ] **Inline Comment Suppressions**:
+  - Support `# flowscope: ignore[CWE-089]` or `# noqa: CWE-078` to silence audited lines locally.
 
-## 4. Release & Comprehensive Documentation (`v0.3.0`)
-*Target: Post-Phase 9*
+### Phase 13: AI Remediation Coordinator & Autonomous Patch Generation
+*Spec: [`specs/003-ai-remediation-coordinator`](file:///home/bill/src/flowscope/specs/003-ai-remediation-coordinator/spec.md)*
+- [ ] **Isolated Sub-Graph Patch Generation**:
+  - Extract minimal source-to-sink context slices for external LLM coordinators.
+- [ ] **Deterministic Re-Verification Loop**:
+  - Re-run Flowscope against generated patch candidates to mathematically prove vulnerability elimination before presenting to developers.
 
-- [ ] Top-level documentation update in `README.md` for `flowscope model`, `flowscope init`, `flowscope fix`, task queues, and benchmark tooling.
-- [ ] Release tagging, CHANGELOG generation, and publishing artifacts.
-
+### Phase 14: Comprehensive MITRE ATT&CK & CAPEC Taxonomy Expansion
+*Spec: [`specs/002-capec-attack-annotation`](file:///home/bill/src/flowscope/specs/002-capec-attack-annotation/spec.md)*
+- [ ] Complete mapping coverage across all CWE rules to CAPEC attack patterns and ATT&CK matrix techniques (`Enterprise` and `ATLAS` AI matrices).

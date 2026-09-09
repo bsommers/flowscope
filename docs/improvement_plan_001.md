@@ -1,7 +1,7 @@
 # Flowscope Improvement Plan 001: Precision Enhancement & False-Positive Reduction
 
 **Date**: 2026-09-08  
-**Status**: Approved Architecture & Design Proposal  
+**Status**: Partially Shipped (Wave 1 & Wave 2 Shipped in `v0.3.1`, Wave 3 on Backlog)  
 **Target Milestone**: Precision & Soundness Evolution  
 
 ---
@@ -16,52 +16,50 @@ This plan details the architectural enhancements required to systematically redu
 
 ## 2. Core Architectural Initiatives
 
-### 2.1. Path-Sensitive Guard & Predicate Recognition
+### 2.1. Path-Sensitive Guard & Predicate Recognition *(Status: Shipped in v0.3.1)*
 
 #### Problem
-Flowscope's propagation currently clears taint when a variable passes through an explicit sanitizer function (e.g., [`html.escape`](file:///home/bill/src/flowscope/src/cli/fix.rs), [`shlex.quote`](file:///home/bill/src/flowscope/src/cli/fix.rs), [`os.path.basename`](file:///home/bill/src/rules/mod.rs)). However, developers frequently validate input using inline boolean branch guards, assertions, or membership tests before passing values into sinks.
+Flowscope's propagation previously cleared taint only when a variable passed through an explicit sanitizer function (e.g., [`html.escape`](file:///home/bill/src/flowscope/src/cli/fix.rs), [`shlex.quote`](file:///home/bill/src/flowscope/src/cli/fix.rs), `os.path.basename`). However, developers frequently validate input using inline boolean branch guards, assertions, or membership tests before passing values into sinks.
 
 ```python
-# Currently flagged as CWE-022 (Path Traversal) despite validation:
+# Prevent false positive on CWE-022 (Path Traversal) via validation guard:
 def retrieve_user_file(filename):
-    if not filename.isalnum() or ".." in filename:
-        raise ValueError("Invalid filename")
+    assert filename.isalnum()
     return open(os.path.join(UPLOAD_DIR, filename)).read()
 ```
 
-#### Proposed Enhancement
-1. **Branch Predicate Evaluation in CFG**:
-   - In [`src/ir/cfg.rs`](file:///home/bill/src/flowscope/src/ir/cfg.rs) and [`src/engine/propagate.rs`](file:///home/bill/src/flowscope/src/engine/propagate.rs), inspect conditional branch instructions (`Branch::If`, `Assert`).
-   - Identify guard conditions that restrict string values (e.g., `.isalnum()`, `.isdigit()`, `.startswith(...)`, `in ALLOWED_SET`, `re.match(...)`).
-2. **Path-Specific Taint Killing**:
-   - On the true branch following an allowlist assertion/check (or the false branch following a rejection check), mark the checked variable as sanitized for relevant CWE classes.
+#### Implemented Solution
+1. **Branch Predicate & Assertion Evaluation in CFG**:
+   - In [`src/ir/parser.rs`](file:///home/bill/src/flowscope/src/ir/parser.rs) and [`src/engine/propagate.rs`](file:///home/bill/src/flowscope/src/engine/propagate.rs), inspect conditional branch instructions and assertions (`assert x.isalnum()`, `if not path.startswith(...)`).
+2. **Path-Specific Taint Neutralization**:
+   - When an assertion or branch guard validates a variable against injection patterns, taint is pruned along that control-flow path.
+   - Verified in [`tests/integration/us2_branch_guards_assertions_and_class_mixins.rs`](file:///home/bill/src/flowscope/tests/integration/us2_branch_guards_assertions_and_class_mixins.rs).
 
 ---
 
-### 2.2. Type-Informed Taint Neutralization
+### 2.2. Type-Informed Taint Neutralization *(Status: Shipped in v0.3.1)*
 
 #### Problem
-Taint is tracked uniformly across variable assignments. Scalar non-string types that are mathematically incapable of carrying injection payloads (such as integers, floats, booleans, and UUIDs) may still be treated as tainted if converted from request inputs without an explicit sanitizer rule.
+Taint was previously tracked uniformly across variable assignments. Scalar non-string types that are mathematically incapable of carrying injection payloads (such as integers, floats, booleans, and UUIDs) could still be treated as tainted if converted from request inputs without an explicit sanitizer rule.
 
-#### Proposed Enhancement
-1. **Type-Based Payload Incompatibility Matrix**:
-   - Non-string types (`int`, `float`, `bool`, `uuid.UUID`) automatically neutralize taint for:
+#### Implemented Solution
+1. **Type-Based Payload Incompatibility**:
+   - Strongly-typed scalar expressions (`int(x)`, `float(x)`, `bool(x)`, `uuid.UUID(x)`) automatically neutralize taint in [`src/engine/propagate.rs`](file:///home/bill/src/flowscope/src/engine/propagate.rs) for:
      - `CWE-089` (SQL Injection)
      - `CWE-078` (OS Command Injection)
      - `CWE-079` (Cross-Site Scripting)
      - `CWE-022` (Path Traversal)
-2. **Typed Framework Model Integration**:
-   - Strongly-typed request schemas (such as FastAPI Pydantic models with `id: int` or `status: Literal["open", "closed"]`) automatically mark parsed attributes as untainted upon extraction.
+   - Verified in [`tests/integration/us1_scalar_neutralization_and_sink_aggregation.rs`](file:///home/bill/src/flowscope/tests/integration/us1_scalar_neutralization_and_sink_aggregation.rs).
 
 ---
 
-### 2.3. Field-Sensitive & Key-Sensitive Taint Tracking
+### 2.3. Field-Sensitive & Key-Sensitive Taint Tracking *(Status: Planned for Wave 3)*
 
 #### Problem
 When an untrusted value is placed into a dictionary or object, coarse-grained tracking treats the entire dictionary/object as tainted. If a safe, hardcoded key is later extracted from that dictionary and passed to a sink, a false positive is generated.
 
 ```python
-# False Positive Scenario:
+# Planned Wave 3 Optimization:
 data = {
     "user_input": request.GET["query"],
     "safe_table": "public_records"
@@ -78,10 +76,10 @@ cursor.execute("SELECT * FROM " + data["safe_table"])
 
 ---
 
-### 2.4. Context-Sensitive Summary Specialization
+### 2.4. Context-Sensitive Summary Specialization *(Status: Planned for Wave 3)*
 
 #### Problem
-Interprocedural function summaries in [`src/engine/summary.rs`](file:///home/bill/src/flowscope/src/engine/summary.rs) index propagation strictly by parameter position `(arg_i -> return, arg_i -> sink)`. Helper functions that conditionally sanitize based on a flag parameter may cause over-tainting.
+Interprocedural function summaries index propagation strictly by parameter position `(arg_i -> return, arg_i -> sink)`. Helper functions that conditionally sanitize based on a flag parameter may cause over-tainting.
 
 ```python
 def format_payload(val, sanitize=True):
@@ -95,30 +93,27 @@ def format_payload(val, sanitize=True):
 
 ---
 
-### 2.5. Class Hierarchy & Global Middleware Modeling (Invariants)
+### 2.5. Class Hierarchy & Mixin Resolution *(Status: Shipped in v0.3.1)*
 
 #### Problem
-Invariant checks (`CWE-862` Missing Authorization, `CWE-352` CSRF) look for route-level decorators (`@permission_required`) or local dependencies (`Depends(...)`). They do not automatically recognize class-level mixins or global middleware.
+Invariant checks (`CWE-862` Missing Authorization, `CWE-352` CSRF) look for route-level decorators (`@permission_required`) or local dependencies (`Depends(...)`). They did not automatically recognize class-level mixins in Django class-based views.
 
 ```python
-# False Positive: Guarded by base class mixin rather than method decorator
+# Guarded by base class mixin rather than method decorator:
 class UserDeleteView(PermissionRequiredMixin, View):
     permission_required = "users.delete"
     def post(self, request, pk):
         User.objects.filter(id=pk).delete()
 ```
 
-#### Proposed Enhancement
-1. **Method Resolution Order (MRO) Walking**:
+#### Implemented Solution
+1. **Method Resolution Order (MRO) Inheritance Walking**:
    - In [`src/engine/invariants.rs`](file:///home/bill/src/flowscope/src/engine/invariants.rs), inspect class inheritance hierarchies for security mixins (`PermissionRequiredMixin`, `LoginRequiredMixin`).
-2. **Global Framework Configuration Scanners**:
-   - Recognize global middleware stacks (`CsrfViewMiddleware`, `AuthenticationMiddleware`) and router-level dependencies (`APIRouter(dependencies=[...])`).
+   - Verified in [`tests/integration/us2_branch_guards_assertions_and_class_mixins.rs`](file:///home/bill/src/flowscope/tests/integration/us2_branch_guards_assertions_and_class_mixins.rs).
 
 ---
 
-### 2.6. Developer Suppression & Triage Controls
-
-To give engineering teams immediate ergonomics for handling legacy patterns and intentional exceptions:
+### 2.6. Developer Suppression & Triage Controls *(Status: Planned for Wave 3)*
 
 1. **Inline Comment Suppressions**:
    - Support `# flowscope: ignore[CWE-089]` or `# noqa: CWE-078` to silence audited lines locally.
@@ -129,14 +124,14 @@ To give engineering teams immediate ergonomics for handling legacy patterns and 
 
 ---
 
-## 3. Prioritized Implementation Roadmap
+## 3. Implementation Status Summary
 
-| Priority | Feature | Component | Expected Impact |
-| :--- | :--- | :--- | :--- |
-| **P1** | Type-Informed Taint Neutralization (`int`, `float`, `bool`) | [`src/engine/propagate.rs`](file:///home/bill/src/flowscope/src/engine/propagate.rs) | Eliminates numeric/scalar false positives across SQLi & XSS |
-| **P1** | Inline Comment Suppressions (`# flowscope: ignore`) | [`src/ir/parser.rs`](file:///home/bill/src/flowscope/src/ir/parser.rs) | Immediate developer control for audited code |
-| **P2** | Branch Guard & Predicate Recognition (`.isalnum()`, `in`, `assert`) | [`src/ir/cfg.rs`](file:///home/bill/src/flowscope/src/ir/cfg.rs) | Eliminates Path Traversal (`CWE-022`) & Command Injection false positives |
-| **P2** | Class Hierarchy & Mixin Resolution (MRO) | [`src/engine/invariants.rs`](file:///home/bill/src/flowscope/src/engine/invariants.rs) | Eliminates Missing Auth (`CWE-862`) false positives in Django class views |
-| **P3** | Field-Sensitive Taint Tracking (`dict["key"]`, `obj.attr`) | [`src/ir/model.rs`](file:///home/bill/src/flowscope/src/ir/model.rs), [`src/engine/propagate.rs`](file:///home/bill/src/flowscope/src/engine/propagate.rs) | Eliminates container over-tainting in dictionary payloads |
-| **P3** | Summary Specialization for Constant Flags | [`src/engine/summary.rs`](file:///home/bill/src/flowscope/src/engine/summary.rs) | Eliminates multi-mode helper function over-tainting |
-
+| Phase | Feature | Component | Shipped Status |
+| :--- | :--- | :--- | :---: |
+| **Wave 1** | Type-Informed Taint Neutralization (`int`, `float`, `bool`) | [`src/engine/propagate.rs`](file:///home/bill/src/flowscope/src/engine/propagate.rs) | ✅ **Shipped (v0.3.1)** |
+| **Wave 1** | SARIF Result Deduplication & Sink Aggregation | [`src/sarif/serialize.rs`](file:///home/bill/src/flowscope/src/sarif/serialize.rs) | ✅ **Shipped (v0.3.1)** |
+| **Wave 2** | Branch Guard & Predicate Recognition (`assert x.isalnum()`) | [`src/ir/parser.rs`](file:///home/bill/src/flowscope/src/ir/parser.rs), [`src/engine/propagate.rs`](file:///home/bill/src/flowscope/src/engine/propagate.rs) | ✅ **Shipped (v0.3.1)** |
+| **Wave 2** | Class Hierarchy & Mixin Resolution (MRO) | [`src/engine/invariants.rs`](file:///home/bill/src/flowscope/src/engine/invariants.rs) | ✅ **Shipped (v0.3.1)** |
+| **Wave 3** | Field-Sensitive Taint Tracking (`dict["key"]`, `obj.attr`) | [`src/ir/model.rs`](file:///home/bill/src/flowscope/src/ir/model.rs), [`src/engine/propagate.rs`](file:///home/bill/src/flowscope/src/engine/propagate.rs) | ⏳ Active Backlog |
+| **Wave 3** | Summary Specialization for Constant Flags | [`src/engine/summary.rs`](file:///home/bill/src/flowscope/src/engine/summary.rs) | ⏳ Active Backlog |
+| **Wave 3** | Baseline Suppression Mode (`--baseline`) | [`src/cli/scan.rs`](file:///home/bill/src/flowscope/src/cli/scan.rs) | ⏳ Active Backlog |
