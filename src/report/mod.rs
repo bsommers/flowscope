@@ -1,9 +1,14 @@
 //! Markdown report and diagram rendering (contracts/markdown-report-shape.md).
 
+pub mod coverage;
 pub mod diagram;
 pub mod escape;
 pub mod html;
 
+pub use coverage::{
+    CoverageMatrix, CweCoverageEntry, LanguageCoverage, build_coverage_matrix,
+    render_coverage_html, render_coverage_json, render_coverage_markdown,
+};
 pub use html::{render_html, render_html_from_sarif_json};
 
 use std::path::PathBuf;
@@ -21,9 +26,26 @@ pub fn cwe_name(cwe_id: &str) -> &'static str {
         "CWE-079" => "Cross-Site Scripting",
         "CWE-089" => "SQL Injection",
         "CWE-094" => "Code Injection",
+        "CWE-125" => "Out-of-bounds Read",
+        "CWE-190" => "Integer Overflow or Wraparound",
+        "CWE-269" => "Improper Privilege Management",
+        "CWE-276" => "Incorrect Default Permissions",
+        "CWE-287" => "Improper Authentication",
+        "CWE-306" => "Missing Authentication for Critical Function",
+        "CWE-352" => "Cross-Site Request Forgery (CSRF)",
+        "CWE-362" => {
+            "Concurrent Execution using Shared Resource with Improper Synchronization (Race Condition)"
+        }
+        "CWE-416" => "Use After Free",
         "CWE-434" => "Unrestricted Upload of File with Dangerous Type",
+        "CWE-476" => "NULL Pointer Dereference",
         "CWE-502" => "Deserialization of Untrusted Data",
-        "CWE-918" => "Server-Side Request Forgery",
+        "CWE-601" => "URL Redirection to Untrusted Site (Open Redirect)",
+        "CWE-787" => "Out-of-bounds Write",
+        "CWE-798" => "Use of Hard-coded Credentials",
+        "CWE-862" => "Missing Authorization",
+        "CWE-863" => "Incorrect Authorization",
+        "CWE-918" => "Server-Side Request Forgery (SSRF)",
         _ => "Security Weakness",
     }
 }

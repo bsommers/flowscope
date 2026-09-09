@@ -528,3 +528,7 @@ path = "tests/integration/us4_inline_comment_suppressions.rs"
 name = "us_html_dashboard"
 path = "tests/integration/us_html_dashboard.rs"
 
+[[test]]
+name = "us_coverage_matrix"
+path = "tests/integration/us_coverage_matrix.rs"
+

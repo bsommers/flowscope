@@ -100,6 +100,24 @@ pub enum Command {
         #[arg(long)]
         output: Option<PathBuf>,
     },
+    /// Generate a comprehensive vulnerability and attack vector coverage matrix (Phase 17).
+    Coverage {
+        /// Optional target directories or package roots to inspect for custom model packs.
+        #[arg(required = false)]
+        paths: Vec<PathBuf>,
+        /// Directory containing custom framework model packs (*.yaml).
+        #[arg(long = "models-dir")]
+        models_dir: Option<PathBuf>,
+        /// Path to a specific framework model pack YAML file (repeatable).
+        #[arg(long = "model")]
+        models: Vec<PathBuf>,
+        /// Output format: "html" (the default), "markdown", or "json".
+        #[arg(long, default_value = "html")]
+        format: String,
+        /// Write the rendered report to this file instead of stdout.
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
 }
 
 #[derive(Subcommand, Debug)]

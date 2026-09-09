@@ -16,10 +16,11 @@ flowscope [COMMAND] [OPTIONS]
 | :--- | :--- | :--- |
 | [`flowscope scan`](#1-flowscope-scan) | Run deep interprocedural taint analysis and invariant checks | `--format`, `--output`, `--baseline`, `--fail-on-findings` |
 | [`flowscope report`](#2-flowscope-report) | Convert existing SARIF scan results into HTML or Markdown reports | `--format`, `--output` |
-| [`flowscope init`](#3-flowscope-init) | Scaffold `.flowscope/` configuration and custom model packs | `--force` |
-| [`flowscope fix`](#4-flowscope-fix) | Preview and automatically apply code remediation patches | `--sarif`, `--apply`, `--finding` |
-| [`flowscope model`](#5-flowscope-model) | Validate and inspect declarative YAML framework model packs | `validate`, `list` |
-| [`flowscope diagram`](#6-flowscope-diagram) | Render ASCII or Mermaid dataflow diagrams from findings | `--input`, `--finding`, `--format` |
+| [`flowscope coverage`](#3-flowscope-coverage) | Generate vulnerability and attack vector coverage matrices | `--format`, `--output`, `--models-dir` |
+| [`flowscope init`](#4-flowscope-init) | Scaffold `.flowscope/` configuration and custom model packs | `--force` |
+| [`flowscope fix`](#5-flowscope-fix) | Preview and automatically apply code remediation patches | `--sarif`, `--apply`, `--finding` |
+| [`flowscope model`](#6-flowscope-model) | Validate and inspect declarative YAML framework model packs | `validate`, `list` |
+| [`flowscope diagram`](#7-flowscope-diagram) | Render ASCII or Mermaid dataflow diagrams from findings | `--input`, `--finding`, `--format` |
 
 ---
 
@@ -58,7 +59,10 @@ flowscope scan .
 flowscope scan src/ --format html --output dashboard.html
 
 # Scan multi-package monorepo with cross-service contracts
-flowscope scan ./services/auth ./services/billing   --contract ./contracts/auth_api.yaml   --format html   --output report.html
+flowscope scan ./services/auth ./services/billing \
+  --contract ./contracts/auth_api.yaml \
+  --format html \
+  --output report.html
 
 # CI gate: fail build on newly introduced vulnerabilities
 flowscope scan src/ --baseline .flowscope/baseline.sarif --fail-on-findings
@@ -98,7 +102,44 @@ flowscope report findings.sarif --format markdown --output summary.md
 
 ---
 
-## 3. `flowscope init`
+## 3. `flowscope coverage`
+
+Generate a comprehensive language vs. CWE and MITRE ATT&CK / CAPEC coverage matrix.
+
+### Syntax
+```bash
+flowscope coverage [PATHS]... [OPTIONS]
+```
+
+### Positional Arguments
+- `[PATHS]...`: Target directories or package roots to inspect for custom model packs.
+
+### Options and Flags
+
+| Option | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `-f, --format <FORMAT>` | String | `html` | Output format: `html` (interactive heatmap dashboard), `markdown`, or `json`. |
+| `-o, --output <FILE>` | Path | `stdout` | Write rendered report to a file instead of stdout. |
+| `--models-dir <DIR>` | Path | `None` | Directory containing custom YAML framework model packs. |
+| `--model <FILE>` | Path | `None` | Path to a specific custom model pack YAML file. |
+| `-h, --help` | Flag | — | Print help information. |
+
+### Examples
+
+```bash
+# Generate an interactive HTML coverage heatmap
+flowscope coverage --format html --output coverage.html
+
+# Emit a Markdown coverage summary table for documentation
+flowscope coverage --format markdown
+
+# Output structured JSON for CI compliance verification
+flowscope coverage --format json --output coverage.json
+```
+
+---
+
+## 4. `flowscope init`
 
 Initialize Flowscope configuration and sample model templates in a target project.
 

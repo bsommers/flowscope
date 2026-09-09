@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Flowscope Security Coverage Matrix (v0.3.5)</title>
+  <style>
+
+:root {
+  --bg-primary: #0d1117;
+  --bg-secondary: #161b22;
+  --bg-tertiary: #21262d;
+  --border-color: #30363d;
+  --text-primary: #e6edf3;
+  --text-secondary: #8b949e;
+  --text-muted: #6e7681;
+  --accent-blue: #58a6ff;
+  --accent-green: #3fb950;
+  --accent-red: #f85149;
+  --accent-amber: #d29922;
+  --accent-purple: #bc8cff;
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  --radius: 8px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  line-height: 1.5;
+  padding-bottom: 60px;
+}
+
+code {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  background: var(--bg-tertiary);
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.navbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 32px;
+  background-color: var(--bg-secondary);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.logo-shield { font-size: 24px; }
+.brand-title {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+}
+
+.version-badge {
+  background-color: #238636;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 12px;
+}
+
+.container {
+  max-width: 1300px;
+  margin: 28px auto;
+  padding: 0 24px;
+}
+
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+  margin-bottom: 28px;
+}
+
+.kpi-card {
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.kpi-card.success { border-left: 4px solid var(--accent-green); }
+.kpi-card.info { border-left: 4px solid var(--accent-blue); }
+.kpi-card.accent { border-left: 4px solid var(--accent-purple); }
+.kpi-card.warning { border-left: 4px solid var(--accent-amber); }
+
+.kpi-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.kpi-value {
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.sub-val { font-size: 14px; font-weight: 500; color: var(--text-muted); }
+.kpi-subtitle { font-size: 13px; color: var(--text-muted); }
+
+.section-box {
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+  padding: 24px;
+  margin-bottom: 28px;
+}
+
+.section-heading {
+  font-size: 18px;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.section-sub {
+  font-size: 14px;
+  color: var(--text-secondary);
+  margin-bottom: 20px;
+}
+
+.heatmap-container {
+  overflow-x: auto;
+}
+
+.heatmap-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.heatmap-table th {
+  background-color: var(--bg-tertiary);
+  padding: 12px 14px;
+  text-align: left;
+  border: 1px solid var(--border-color);
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.heatmap-table td {
+  padding: 12px 14px;
+  border: 1px solid var(--border-color);
+}
+
+.cwe-cell {
+  white-space: nowrap;
+}
+
+.cwe-subname {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.heat-cell {
+  text-align: center;
+  font-weight: 600;
+  font-size: 12px;
+  border-radius: 4px;
+}
+
+.density-high {
+  background-color: rgba(63, 185, 80, 0.25);
+  color: var(--accent-green);
+  border: 1px solid rgba(63, 185, 80, 0.4) !important;
+}
+
+.density-med {
+  background-color: rgba(88, 166, 255, 0.18);
+  color: var(--accent-blue);
+  border: 1px solid rgba(88, 166, 255, 0.3) !important;
+}
+
+.density-low {
+  background-color: rgba(110, 118, 129, 0.12);
+  color: var(--text-secondary);
+}
+
+.depth-cell {
+  font-size: 12px;
+  color: var(--text-primary);
+}
+
+.depth-badge {
+  background-color: var(--bg-tertiary);
+  padding: 3px 8px;
+  border-radius: 12px;
+  font-weight: 500;
+  border: 1px solid var(--border-color);
+}
+
+.search-bar-row {
+  margin-bottom: 16px;
+}
+
+.search-input {
+  width: 100%;
+  padding: 10px 16px;
+  background-color: var(--bg-tertiary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+  color: var(--text-primary);
+  font-size: 14px;
+}
+
+.search-input:focus {
+  outline: none;
+  border-color: var(--accent-blue);
+}
+
+.catalog-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.catalog-table th {
+  background-color: var(--bg-tertiary);
+  padding: 12px 14px;
+  text-align: left;
+  border: 1px solid var(--border-color);
+  color: var(--text-secondary);
+}
+
+.catalog-table td {
+  padding: 12px 14px;
+  border: 1px solid var(--border-color);
+}
+
+.cwe-id-badge {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  color: var(--accent-blue);
+}
+
+.num-col {
+  text-align: center;
+  font-family: var(--font-mono);
+}
+
+.tax-pill {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 10px;
+  margin: 1px;
+}
+
+.tax-pill.capec {
+  background-color: rgba(188, 140, 255, 0.15);
+  color: var(--accent-purple);
+  border: 1px solid rgba(188, 140, 255, 0.3);
+}
+
+.tax-pill.attack {
+  background-color: rgba(210, 153, 34, 0.15);
+  color: var(--accent-amber);
+  border: 1px solid rgba(210, 153, 34, 0.3);
+}
+
+@media print {
+  body { background: #fff; color: #000; padding: 0; }
+  .navbar, .search-bar-row { display: none; }
+  .container { max-width: 100%; margin: 0; padding: 0; }
+  .kpi-card, .section-box { border: 1px solid #ccc; background: #fff; }
+  .kpi-value, .brand-title, .section-heading { color: #000; }
+  .heatmap-table th, .catalog-table th { background: #eee; color: #000; }
+  .density-high, .density-med, .density-low { background: #f0f0f0; color: #000; border: 1px solid #ccc !important; }
+}
+  </style>
+</head>
+<body>
+  <header class="navbar">
+    <div class="brand">
+      <span class="logo-shield">🗺️</span>
+      <span class="brand-title">flowscope Coverage Matrix</span>
+      <span class="version-badge">v0.3.5</span>
+    </div>
+    <div class="header-meta"><span class="target-tag">Taxonomy: <code>MITRE CWE / CAPEC / ATT&CK</code></span></div>
+  </header>
+
+  <main class="container">
+    <section class="kpi-grid">
+      <div class="kpi-card success">
+<div class="kpi-title">Covered Vulnerability Classes</div>
+<div class="kpi-value">13 <span class="sub-val">CWEs</span></div>
+<div class="kpi-subtitle">Across 6 supported languages</div>
+</div>
+      <div class="kpi-card info">
+<div class="kpi-title">Active Detection Rules</div>
+<div class="kpi-value">48 <span class="sub-val">Rules</span></div>
+<div class="kpi-subtitle">16 Sources / 17 Sinks / 11 Sanitizers</div>
+</div>
+      <div class="kpi-card accent">
+<div class="kpi-title">State & Auth Invariants</div>
+<div class="kpi-value">4 <span class="sub-val">Guards</span></div>
+<div class="kpi-subtitle">Non-taint business logic rules</div>
+</div>
+      <div class="kpi-card warning">
+<div class="kpi-title">MITRE ATT&CK Alignment</div>
+<div class="kpi-value">10 <span class="sub-val">Techniques</span></div>
+<div class="kpi-subtitle">Mapped to official CAPEC patterns</div>
+</div>
+    </section>
+
+    <section class="section-box">
+      <h2 class="section-heading">📊 Language vs. CWE Coverage Heatmap</h2>
+      <p class="section-sub">Color density indicates rule granularity and detection depth capabilities.</p>
+      <div class="heatmap-container">
+        <table class="heatmap-table">
+          <thead>
+            <tr>
+              <th>Vulnerability Class (CWE)</th>
+              <th>Python</th>
+              <th>JavaScript / TypeScript</th>
+              <th>Go</th>
+              <th>Java</th>
+              <th>C / C++</th>
+              <th>Rust</th>
+              <th>Max Propagation Depth</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="cwe-cell"><strong>CWE-020</strong><br><span class="cwe-subname">Improper Input Validation</span></td>
+              <td class="heat-cell density-med" title="CWE-020 for Python: 1 sources, 1 sinks, 0 sanitizers, 0 invariants">2 rules</td>
+              <td class="heat-cell density-med" title="CWE-020 for JavaScript / TypeScript: 1 sources, 1 sinks, 0 sanitizers, 0 invariants">Model Active</td>
+              <td class="heat-cell density-med" title="CWE-020 for Go: 1 sources, 1 sinks, 0 sanitizers, 0 invariants">Model Active</td>
+              <td class="heat-cell density-med" title="CWE-020 for Java: 1 sources, 1 sinks, 0 sanitizers, 0 invariants">Model Active</td>
+              <td class="heat-cell density-med" title="CWE-020 for C / C++: 1 sources, 1 sinks, 0 sanitizers, 0 invariants">Model Active</td>
+              <td class="heat-cell density-med" title="CWE-020 for Rust: 1 sources, 1 sinks, 0 sanitizers, 0 invariants">Model Active</td>
+              <td class="depth-cell"><span class="depth-badge">Intraprocedural</span></td>
+            </tr>
+            <tr>
+              <td class="cwe-cell"><strong>CWE-022</strong><br><span class="cwe-subname">Path Traversal</span></td>
+              <td class="heat-cell density-high" title="CWE-022 for Python: 1 sources, 1 sinks, 3 sanitizers, 0 invariants">5 rules</td>
+              <td class="heat-cell density-med" title="CWE-022 for JavaScript / TypeScript: 1 sources, 1 sinks, 3 sanitizers, 0 invariants">Model Active</td>
+              <td class="heat-cell density-med" title="CWE-022 for Go: 1 sources, 1 sinks, 3 sanitizers, 0 invariants">Model Active</td>
+              <td class="heat-cell density-med" title="CWE-022 for Java: 1 sources, 1 sinks, 3 sanitizers, 0 invariants">Model Active</td>
+              <td class="heat-cell density-med" title="CWE-022 for C / C++: 1 sources, 1 sinks, 3 sanitizers, 0 invariants">Model Active</td>
+              <td class="heat-cell density-med" title="CWE-022 for Rust: 1 sources, 1 sinks, 3 sanitizers, 0 invariants">Model Active</td>
+              <td class="depth-cell"><span class="depth-badge">Cross-Service (HTTP/gRPC)</span></td>
+            </tr>
+            <tr>
+              <td class="cwe-cell"><strong>CWE-078</strong><br><span class="cwe-subname">OS Command Injection</span></td>
+              <td class="heat-cell density-high" title="CWE-078 for Python: 4 sources, 2 sinks, 1 sanitizers, 0 invariants">7 rules</td>
+              <td class="heat-cell density-med" title="CWE-078 for JavaScript / TypeScript: 4 sources, 2 sinks, 1 sanitizers, 0 invariants">Model Active</td>
+              <td class="heat-cell density-med" title="CWE-078 for Go: 4 sources, 2 sinks, 1 sanitizers, 0 invariants">Model Active</td>
+              <td class="heat-cell density-med" title="CWE-078 for Java: 4 sources, 2 sinks, 1 sanitizers, 0 invariants">Model Active</td>
+              <td class="heat-cell density-med" title="CWE-078 for C / C++: 4 sources, 2 sinks, 1 sanitizers, 0 invariants">Model Active</td>
+              <td class="heat-cell density-med" title="CWE-078 for Rust: 4 sources, 2 sinks, 1 sanitizers, 0 invariants">Model Active</td>
+              <td class="depth-cell"><span class="depth-badge">Cross-Service (HTTP/gRPC)</span></td>
+            </tr>
+            <tr>
+              <td class="cwe-cell"><strong>CWE-079</strong><br><span class="cwe-subname">Cross-Site Scripting</span></td>
+              <td class="heat-cell density-high" title="CWE-079 for Python: 1 sources, 4 sinks, 3 sanitizers, 0 invariants">8 rules</td>
+              <td class="heat-cell density-med" title="CWE-079 for JavaScript / TypeScript: 1 sources, 4 sinks, 3 sanitizers, 0 invariants">Model Active</td>
+              <td class="heat-cell density-med" title="CWE-079 for Go: 1 sources, 4 sinks, 3 sanitizers, 0 invariants">Model Active</td>
+              <td class="heat-cell density-med" title="CWE-079 for Java: 1 sources, 4 sinks, 3 sanitizers, 0 invariants">Model Active</td>
+              <td class="heat-cell density-med" title="CWE-079 for C / C++: 1 sources, 4 sinks, 3 sanitizers, 0 invariants">Model Active</td>
+              <td class="heat-cell density-med" title="CWE-079 for Rust: 1 sources, 4 sinks, 3 sanitizers, 0 invariants">Model Active</td>
+              <td class="depth-cell"><span class="depth-badge">Cross-File Interprocedural</span></td>
+            </tr>
+            <tr>
+              <td class="cwe-cell"><strong>CWE-089</strong><br><span class="cwe-subname">SQL Injection</span></td>
+              <td class="heat-cell density-high" title="CWE-089 for Python: 5 sources, 5 sinks, 0 sanitizers, 0 invariants">10 rules</td>
+              <td class="heat-cell density-med" title="CWE-089 for JavaScript / TypeScript: 5 sources, 5 sinks, 0 sanitizers, 0 invariants">Model Active</td>
+              <td class="heat-cell density-med" title="CWE-089 for Go: 5 sources, 5 sinks, 0 sanitizers, 0 invariants">Model Active</td>
+              <td class="heat-cell density-med" title="CWE-089 for Java: 5 sources, 5 sinks, 0 sanitizers, 0 invariants">Model Active</td>
+              <td class="heat-cell density-med" title="CWE-089 for C / C++: 5 sources, 5 sinks, 0 sanitizers, 0 invariants">Model Active</td>
+              <td class="heat-cell density-med" title="CWE-089 for Rust: 5 sources, 5 sinks, 0 sanitizers, 0 invariants">Model Active</td>
+              <td class="depth-cell"><span class="depth-badge">Cross-Service (HTTP/gRPC)</span></td>
+            </tr>
+            <tr>
+              <td class="cwe-cell"><strong>CWE-094</strong><br><span class="cwe-subname">Code Injection</span></td>
+              <td class="heat-cell density-med" title="CWE-094 for Python: 1 sources, 1 sinks, 0 sanitizers, 0 invariants">2 rules</td>
+              <td class="heat-cell density-med" title="CWE-094 for JavaScript / TypeScript: 1 sources, 1 sinks, 0 sanitizers, 0 invariants">Model Active</td>
+              <td class="heat-cell density-med" title="CWE-094 for Go: 1 sources, 1 sinks, 0 sanitizers, 0 invariants">Model Active</td>
+              <td class="heat-cell density-med" title="CWE-094 for Java: 1 sources, 1 sinks, 0 sanitizers, 0 invariants">Model Active</td>
+              <td class="heat-cell density-med" title="CWE-094 for C / C++: 1 sources, 1 sinks, 0 sanitizers, 0 invariants">Model Active</td>
+              <td class="heat-cell density-med" title="CWE-094 for Rust: 1 sources, 1 sinks, 0 sanitizers, 0 invariants">Model Active</td>
+              <td class="depth-cell"><span class="depth-badge">Cross-File Interprocedural</span></td>
+            </tr>
+            <tr>
+              <td class="cwe-cell"><strong>CWE-287</strong><br><span class="cwe-subname">Improper Authentication</span></td>
+              <td class="heat-cell density-low" title="CWE-287 for Python: 0 sources, 0 sinks, 0 sanitizers, 0 invariants">Invariant</td>
+              <td class="heat-cell density-low" title="CWE-287 for JavaScript / TypeScript: 0 sources, 0 sinks, 0 sanitizers, 0 invariants">AST Pattern</td>
+              <td class="heat-cell density-low" title="CWE-287 for Go: 0 sources, 0 sinks, 0 sanitizers, 0 invariants">AST Pattern</td>
+              <td class="heat-cell density-low" title="CWE-287 for Java: 0 sources, 0 sinks, 0 sanitizers, 0 invariants">AST Pattern</td>
+              <td class="heat-cell density-low" title="CWE-287 for C / C++: 0 sources, 0 sinks, 0 sanitizers, 0 invariants">AST Pattern</td>
+              <td class="heat-cell density-low" title="CWE-287 for Rust: 0 sources, 0 sinks, 0 sanitizers, 0 invariants">AST Pattern</td>
+              <td class="depth-cell"><span class="depth-badge">Intraprocedural</span></td>
+            </tr>
+            <tr>
+              <td class="cwe-cell"><strong>CWE-352</strong><br><span class="cwe-subname">Cross-Site Request Forgery (CSRF)</span></td>
+              <td class="heat-cell density-med" title="CWE-352 for Python: 0 sources, 0 sinks, 0 sanitizers, 1 invariants">1 rules</td>
+              <td class="heat-cell density-low" title="CWE-352 for JavaScript / TypeScript: 0 sources, 0 sinks, 0 sanitizers, 1 invariants">AST Pattern</td>
+              <td class="heat-cell density-low" title="CWE-352 for Go: 0 sources, 0 sinks, 0 sanitizers, 1 invariants">AST Pattern</td>
+              <td class="heat-cell density-low" title="CWE-352 for Java: 0 sources, 0 sinks, 0 sanitizers, 1 invariants">AST Pattern</td>
+              <td class="heat-cell density-low" title="CWE-352 for C / C++: 0 sources, 0 sinks, 0 sanitizers, 1 invariants">AST Pattern</td>
+              <td class="heat-cell density-low" title="CWE-352 for Rust: 0 sources, 0 sinks, 0 sanitizers, 1 invariants">AST Pattern</td>
+              <td class="depth-cell"><span class="depth-badge">Policy / Invariant Guard</span></td>
+            </tr>
+            <tr>
+              <td class="cwe-cell"><strong>CWE-434</strong><br><span class="cwe-subname">Unrestricted Upload of File with Dangerous Type</span></td>
+              <td class="heat-cell density-high" title="CWE-434 for Python: 1 sources, 1 sinks, 3 sanitizers, 0 invariants">5 rules</td>
+              <td class="heat-cell density-med" title="CWE-434 for JavaScript / TypeScript: 1 sources, 1 sinks, 3 sanitizers, 0 invariants">Model Active</td>
+              <td class="heat-cell density-med" title="CWE-434 for Go: 1 sources, 1 sinks, 3 sanitizers, 0 invariants">Model Active</td>
+              <td class="heat-cell density-med" title="CWE-434 for Java: 1 sources, 1 sinks, 3 sanitizers, 0 invariants">Model Active</td>
+              <td class="heat-cell density-med" title="CWE-434 for C / C++: 1 sources, 1 sinks, 3 sanitizers, 0 invariants">Model Active</td>
+              <td class="heat-cell density-med" title="CWE-434 for Rust: 1 sources, 1 sinks, 3 sanitizers, 0 invariants">Model Active</td>
+              <td class="depth-cell"><span class="depth-badge">Intraprocedural</span></td>
+            </tr>
+            <tr>
+              <td class="cwe-cell"><strong>CWE-502</strong><br><span class="cwe-subname">Deserialization of Untrusted Data</span></td>
+              <td class="heat-cell density-med" title="CWE-502 for Python: 1 sources, 1 sinks, 1 sanitizers, 0 invariants">3 rules</td>
+              <td class="heat-cell density-med" title="CWE-502 for JavaScript / TypeScript: 1 sources, 1 sinks, 1 sanitizers, 0 invariants">Model Active</td>
+              <td class="heat-cell density-med" title="CWE-502 for Go: 1 sources, 1 sinks, 1 sanitizers, 0 invariants">Model Active</td>
+              <td class="heat-cell density-med" title="CWE-502 for Java: 1 sources, 1 sinks, 1 sanitizers, 0 invariants">Model Active</td>
+              <td class="heat-cell density-med" title="CWE-502 for C / C++: 1 sources, 1 sinks, 1 sanitizers, 0 invariants">Model Active</td>
+              <td class="heat-cell density-med" title="CWE-502 for Rust: 1 sources, 1 sinks, 1 sanitizers, 0 invariants">Model Active</td>
+              <td class="depth-cell"><span class="depth-badge">Cross-File Interprocedural</span></td>
+            </tr>
+            <tr>
+              <td class="cwe-cell"><strong>CWE-798</strong><br><span class="cwe-subname">Use of Hard-coded Credentials</span></td>
+              <td class="heat-cell density-med" title="CWE-798 for Python: 0 sources, 0 sinks, 0 sanitizers, 1 invariants">1 rules</td>
+              <td class="heat-cell density-low" title="CWE-798 for JavaScript / TypeScript: 0 sources, 0 sinks, 0 sanitizers, 1 invariants">AST Pattern</td>
+              <td class="heat-cell density-low" title="CWE-798 for Go: 0 sources, 0 sinks, 0 sanitizers, 1 invariants">AST Pattern</td>
+              <td class="heat-cell density-low" title="CWE-798 for Java: 0 sources, 0 sinks, 0 sanitizers, 1 invariants">AST Pattern</td>
+              <td class="heat-cell density-low" title="CWE-798 for C / C++: 0 sources, 0 sinks, 0 sanitizers, 1 invariants">AST Pattern</td>
+              <td class="heat-cell density-low" title="CWE-798 for Rust: 0 sources, 0 sinks, 0 sanitizers, 1 invariants">AST Pattern</td>
+              <td class="depth-cell"><span class="depth-badge">Policy / Invariant Guard</span></td>
+            </tr>
+            <tr>
+              <td class="cwe-cell"><strong>CWE-862</strong><br><span class="cwe-subname">Missing Authorization</span></td>
+              <td class="heat-cell density-med" title="CWE-862 for Python: 0 sources, 0 sinks, 0 sanitizers, 2 invariants">2 rules</td>
+              <td class="heat-cell density-low" title="CWE-862 for JavaScript / TypeScript: 0 sources, 0 sinks, 0 sanitizers, 2 invariants">AST Pattern</td>
+              <td class="heat-cell density-low" title="CWE-862 for Go: 0 sources, 0 sinks, 0 sanitizers, 2 invariants">AST Pattern</td>
+              <td class="heat-cell density-low" title="CWE-862 for Java: 0 sources, 0 sinks, 0 sanitizers, 2 invariants">AST Pattern</td>
+              <td class="heat-cell density-low" title="CWE-862 for C / C++: 0 sources, 0 sinks, 0 sanitizers, 2 invariants">AST Pattern</td>
+              <td class="heat-cell density-low" title="CWE-862 for Rust: 0 sources, 0 sinks, 0 sanitizers, 2 invariants">AST Pattern</td>
+              <td class="depth-cell"><span class="depth-badge">Policy / Invariant Guard</span></td>
+            </tr>
+            <tr>
+              <td class="cwe-cell"><strong>CWE-918</strong><br><span class="cwe-subname">Server-Side Request Forgery (SSRF)</span></td>
+              <td class="heat-cell density-med" title="CWE-918 for Python: 1 sources, 1 sinks, 0 sanitizers, 0 invariants">2 rules</td>
+              <td class="heat-cell density-med" title="CWE-918 for JavaScript / TypeScript: 1 sources, 1 sinks, 0 sanitizers, 0 invariants">Model Active</td>
+              <td class="heat-cell density-med" title="CWE-918 for Go: 1 sources, 1 sinks, 0 sanitizers, 0 invariants">Model Active</td>
+              <td class="heat-cell density-med" title="CWE-918 for Java: 1 sources, 1 sinks, 0 sanitizers, 0 invariants">Model Active</td>
+              <td class="heat-cell density-med" title="CWE-918 for C / C++: 1 sources, 1 sinks, 0 sanitizers, 0 invariants">Model Active</td>
+              <td class="heat-cell density-med" title="CWE-918 for Rust: 1 sources, 1 sinks, 0 sanitizers, 0 invariants">Model Active</td>
+              <td class="depth-cell"><span class="depth-badge">Cross-File Interprocedural</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="section-box">
+      <h2 class="section-heading">📑 Granular Vulnerability Catalog & MITRE Mappings</h2>
+      <div class="search-bar-row">
+        <input type="text" id="catalogSearch" class="search-input" placeholder="🔍 Filter by CWE ID, name, or MITRE ATT&CK technique (e.g. T1190, SQL Injection)..." onkeyup="filterCatalog()">
+      </div>
+      <table class="catalog-table" id="catalogTable">
+        <thead>
+          <tr>
+            <th>CWE ID</th>
+            <th>Vulnerability Name</th>
+            <th>Sources</th>
+            <th>Sinks</th>
+            <th>Sanitizers</th>
+            <th>Invariants</th>
+            <th>CAPEC Pattern</th>
+            <th>MITRE ATT&CK</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="catalog-row">
+<td><span class="cwe-id-badge">CWE-020</span></td>
+<td class="cwe-name-col"><strong>Improper Input Validation</strong></td>
+<td class="num-col">1</td>
+<td class="num-col">1</td>
+<td class="num-col">0</td>
+<td class="num-col">0</td>
+<td><span class="tax-pill capec">CAPEC-153</span></td>
+<td><span class="tax-pill attack">T1190</span></td>
+</tr>
+          <tr class="catalog-row">
+<td><span class="cwe-id-badge">CWE-022</span></td>
+<td class="cwe-name-col"><strong>Path Traversal</strong></td>
+<td class="num-col">1</td>
+<td class="num-col">1</td>
+<td class="num-col">3</td>
+<td class="num-col">0</td>
+<td><span class="tax-pill capec">CAPEC-126</span></td>
+<td><span class="tax-pill attack">T1083</span> <span class="tax-pill attack">T1005</span></td>
+</tr>
+          <tr class="catalog-row">
+<td><span class="cwe-id-badge">CWE-078</span></td>
+<td class="cwe-name-col"><strong>OS Command Injection</strong></td>
+<td class="num-col">4</td>
+<td class="num-col">2</td>
+<td class="num-col">1</td>
+<td class="num-col">0</td>
+<td><span class="tax-pill capec">CAPEC-88</span></td>
+<td><span class="tax-pill attack">T1059</span> <span class="tax-pill attack">T1059.004</span></td>
+</tr>
+          <tr class="catalog-row">
+<td><span class="cwe-id-badge">CWE-079</span></td>
+<td class="cwe-name-col"><strong>Cross-Site Scripting</strong></td>
+<td class="num-col">1</td>
+<td class="num-col">4</td>
+<td class="num-col">3</td>
+<td class="num-col">0</td>
+<td><span class="tax-pill capec">CAPEC-63</span></td>
+<td><span class="tax-pill attack">T1189</span> <span class="tax-pill attack">T1059.007</span></td>
+</tr>
+          <tr class="catalog-row">
+<td><span class="cwe-id-badge">CWE-089</span></td>
+<td class="cwe-name-col"><strong>SQL Injection</strong></td>
+<td class="num-col">5</td>
+<td class="num-col">5</td>
+<td class="num-col">0</td>
+<td class="num-col">0</td>
+<td><span class="tax-pill capec">CAPEC-66</span></td>
+<td><span class="tax-pill attack">T1190</span></td>
+</tr>
+          <tr class="catalog-row">
+<td><span class="cwe-id-badge">CWE-094</span></td>
+<td class="cwe-name-col"><strong>Code Injection</strong></td>
+<td class="num-col">1</td>
+<td class="num-col">1</td>
+<td class="num-col">0</td>
+<td class="num-col">0</td>
+<td><span class="tax-pill capec">CAPEC-242</span></td>
+<td><span class="tax-pill attack">T1059</span></td>
+</tr>
+          <tr class="catalog-row">
+<td><span class="cwe-id-badge">CWE-287</span></td>
+<td class="cwe-name-col"><strong>Improper Authentication</strong></td>
+<td class="num-col">0</td>
+<td class="num-col">0</td>
+<td class="num-col">0</td>
+<td class="num-col">0</td>
+<td><span class="tax-pill capec">CAPEC-115</span></td>
+<td><span class="tax-pill attack">T1078</span></td>
+</tr>
+          <tr class="catalog-row">
+<td><span class="cwe-id-badge">CWE-352</span></td>
+<td class="cwe-name-col"><strong>Cross-Site Request Forgery (CSRF)</strong></td>
+<td class="num-col">0</td>
+<td class="num-col">0</td>
+<td class="num-col">0</td>
+<td class="num-col">1</td>
+<td><span class="tax-pill capec">CAPEC-62</span></td>
+<td><span class="tax-pill attack">T1204</span> <span class="tax-pill attack">T1189</span></td>
+</tr>
+          <tr class="catalog-row">
+<td><span class="cwe-id-badge">CWE-434</span></td>
+<td class="cwe-name-col"><strong>Unrestricted Upload of File with Dangerous Type</strong></td>
+<td class="num-col">1</td>
+<td class="num-col">1</td>
+<td class="num-col">3</td>
+<td class="num-col">0</td>
+<td><span class="tax-pill capec">CAPEC-650</span></td>
+<td><span class="tax-pill attack">T1190</span> <span class="tax-pill attack">T1059</span></td>
+</tr>
+          <tr class="catalog-row">
+<td><span class="cwe-id-badge">CWE-502</span></td>
+<td class="cwe-name-col"><strong>Deserialization of Untrusted Data</strong></td>
+<td class="num-col">1</td>
+<td class="num-col">1</td>
+<td class="num-col">1</td>
+<td class="num-col">0</td>
+<td><span class="tax-pill capec">CAPEC-586</span></td>
+<td><span class="tax-pill attack">T1059</span></td>
+</tr>
+          <tr class="catalog-row">
+<td><span class="cwe-id-badge">CWE-798</span></td>
+<td class="cwe-name-col"><strong>Use of Hard-coded Credentials</strong></td>
+<td class="num-col">0</td>
+<td class="num-col">0</td>
+<td class="num-col">0</td>
+<td class="num-col">1</td>
+<td><span class="tax-pill capec">CAPEC-191</span></td>
+<td><span class="tax-pill attack">T1552</span> <span class="tax-pill attack">T1078</span></td>
+</tr>
+          <tr class="catalog-row">
+<td><span class="cwe-id-badge">CWE-862</span></td>
+<td class="cwe-name-col"><strong>Missing Authorization</strong></td>
+<td class="num-col">0</td>
+<td class="num-col">0</td>
+<td class="num-col">0</td>
+<td class="num-col">2</td>
+<td><span class="tax-pill capec">CAPEC-180</span></td>
+<td><span class="tax-pill attack">T1078</span></td>
+</tr>
+          <tr class="catalog-row">
+<td><span class="cwe-id-badge">CWE-918</span></td>
+<td class="cwe-name-col"><strong>Server-Side Request Forgery (SSRF)</strong></td>
+<td class="num-col">1</td>
+<td class="num-col">1</td>
+<td class="num-col">0</td>
+<td class="num-col">0</td>
+<td><span class="tax-pill capec">CAPEC-664</span></td>
+<td><span class="tax-pill attack">T1190</span></td>
+</tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+
+  <script>
+function filterCatalog() {
+const input = document.getElementById('catalogSearch').value.toLowerCase();
+const rows = document.querySelectorAll('.catalog-row');
+rows.forEach(row => {
+const text = row.textContent.toLowerCase();
+row.style.display = text.includes(input) ? '' : 'none';
+});
+}
+  </script>
+</body>
+</html>

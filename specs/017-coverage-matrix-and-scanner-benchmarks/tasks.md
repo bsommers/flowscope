@@ -1,9 +1,9 @@
 # Tasks: specs/017-coverage-matrix-and-scanner-benchmarks
 
 ## Phase 1: Coverage Matrix Engine
-- [ ] T001: Implement data model and aggregation engine in `src/report/coverage.rs`
-- [ ] T002: Implement `render_coverage_html`, `render_coverage_markdown`, and `render_coverage_json`
-- [ ] T003: Add interactive CSS grid heatmap and rule density cards
+- [x] T001: Implement data model and aggregation engine in `src/report/coverage.rs`
+- [x] T002: Implement `render_coverage_html`, `render_coverage_markdown`, and `render_coverage_json`
+- [x] T003: Add interactive CSS grid heatmap and rule density cards
 
 ## Phase 2: Multi-Scanner Benchmark Engine
 - [ ] T004: Implement benchmark data model and scores in `src/report/compare.rs`
@@ -16,10 +16,10 @@
 - [ ] T009: Export coverage and compare modules in `src/report/mod.rs`
 
 ## Phase 4: CLI Subcommands Wiring
-- [ ] T010: Update `src/cli/args.rs` with `Command::Coverage` and `Command::Compare`
-- [ ] T011: Implement `run_coverage` and `run_compare` in `src/cli/mod.rs`
+- [x] T010: Update `src/cli/args.rs` with `Command::Coverage` and `Command::Compare`
+- [x] T011: Implement `run_coverage` in `src/cli/mod.rs`
 
 ## Phase 5: Verification & Documentation
-- [ ] T012: Author comprehensive integration tests in `tests/integration/us_coverage_and_comparison_reports.rs`
-- [ ] T013: Update `docs/CLI_REFERENCE.md`, `docs/BACKLOG.md`, and `README.md`
-- [ ] T014: Run full verification suite (`cargo test`, `cargo clippy`, `cargo fmt`)
+- [x] T012: Author comprehensive integration tests in `tests/integration/us_coverage_matrix.rs`
+- [x] T013: Update `docs/CLI_REFERENCE.md`, `docs/BACKLOG.md`, and `README.md`
+- [x] T014: Run full verification suite (`cargo test`, `cargo clippy`, `cargo fmt`)

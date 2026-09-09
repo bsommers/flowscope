@@ -82,9 +82,13 @@ flowscope scan ./services/auth ./services/api ./libs/common --output results.sar
 flowscope scan src/ --baseline .flowscope/baseline.sarif --fail-on-findings
 ```
 
-### 3. Convert SARIF Results to HTML Offline
+### 3. Generate Visual Coverage Matrix or Offline Reports
 
 ```bash
+# Generate interactive HTML vulnerability coverage heatmap
+flowscope coverage --format html --output coverage.html
+
+# Convert SARIF results to HTML offline
 flowscope report results.sarif --format html --output dashboard.html
 ```
 
@@ -95,6 +99,7 @@ flowscope report results.sarif --format html --output dashboard.html
 - **⚡ Sub-Second Strongly Connected Component (SCC) Engine**: Evaluates functions in reverse topological call-graph order with memoized summary transfer functions.
 - **🌐 Cross-Boundary Taint Propagation**: Resolves multi-hop helper functions, cross-file imports, and distributed microservice boundaries across OpenAPI and gRPC contracts.
 - **📊 Interactive Self-Contained HTML Dashboard**: Zero external CDN dependencies, dark-mode UI, executive KPI cards, instant client-side search, and step-by-step dataflow provenance timelines.
+- **🗺️ Language vs. CWE Coverage Heatmap**: Visual matrix tracking detection density across languages, CWEs, CAPEC attack patterns, and MITRE ATT&CK techniques.
 - **🎯 Wave 1–4 Precision Engine**: Field-sensitive dictionary taint, scalar type neutralization, branch guard pruning, entrypoint-aware sourcing, and comment suppressions (`# flowscope: ignore`).
 - **🧩 Declarative Framework Models**: Built-in and user-extensible YAML models for FastAPI, Django, Flask, Celery, and Redis/RQ task queues.
 - **🛠️ Automated Fixes & CI Integrations**: Pre-commit hooks, GitHub Actions workflows, project scaffolding (`flowscope init`), and auto-remediation (`flowscope fix`).
@@ -105,13 +110,13 @@ flowscope report results.sarif --format html --output dashboard.html
 
 | Document | Description |
 | :--- | :--- |
-| 📖 **[`docs/CLI_REFERENCE.md`](file:///home/bill/src/flowscope/docs/CLI_REFERENCE.md)** | **Complete CLI Reference Manual** — All subcommands (`scan`, `report`, `init`, `fix`, `model`, `diagram`), arguments, and flags. |
+| 📖 **[`docs/CLI_REFERENCE.md`](file:///home/bill/src/flowscope/docs/CLI_REFERENCE.md)** | **Complete CLI Reference Manual** — All subcommands (`scan`, `report`, `coverage`, `init`, `fix`, `model`, `diagram`), arguments, and flags. |
 | 🔄 **[`docs/INTEGRATIONS.md`](file:///home/bill/src/flowscope/docs/INTEGRATIONS.md)** | **CI/CD & Developer Workflows** — Pre-commit hooks, GitHub Actions, baseline CI gating, and comment suppressions. |
 | 📊 **[`docs/BENCHMARK_REPORT.md`](file:///home/bill/src/flowscope/docs/BENCHMARK_REPORT.md)** | **Benchmark Matrix** — Detailed performance & accuracy scores vs CodeQL, Semgrep, Bearer, Bandit, gosec, flawfinder. |
 | 🔬 **[`docs/SCANNER_COMPARISON.md`](file:///home/bill/src/flowscope/docs/SCANNER_COMPARISON.md)** | **Competitive & Architectural Comparison** — Deep dive into taint analysis depth and trade-offs. |
 | 📑 **[`docs/competitive_analysis_and_dashboard_design.md`](file:///home/bill/src/flowscope/docs/competitive_analysis_and_dashboard_design.md)** | **Strategic Market Positioning & Dashboard Spec** — Commercial SAST analysis and UI architecture. |
 | 🗺️ **[`docs/BACKLOG.md`](file:///home/bill/src/flowscope/docs/BACKLOG.md)** | **Project Roadmap & Pipeline** — Completed milestones and upcoming feature roadmap. |
-| 📐 **[`specs/`](file:///home/bill/src/flowscope/specs)** | **Engineering Specifications** — Formal specifications for all 16 architecture phases. |
+| 📐 **[`specs/`](file:///home/bill/src/flowscope/specs)** | **Engineering Specifications** — Formal specifications for all 17 architecture phases. |
 
 ---
 

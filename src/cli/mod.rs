@@ -133,6 +133,13 @@ pub fn run() -> ExitCode {
             format,
             output,
         } => run_report(&sarif, &format, output),
+        Command::Coverage {
+            paths,
+            models_dir,
+            models,
+            format,
+            output,
+        } => run_coverage(paths, models_dir, models, &format, output),
     }
 }
 
@@ -555,6 +562,76 @@ fn run_report(sarif_path: &Path, format: &str, output: Option<PathBuf>) -> ExitC
     } else {
         eprintln!("error: unsupported report format: {format} (expected 'html' or 'markdown')");
         return ExitCode::from(2);
+    };
+
+    match output {
+        Some(path) => {
+            if let Err(e) = fs::write(&path, &output_str) {
+                eprintln!("error: failed to write {}: {e}", path.display());
+                return ExitCode::from(2);
+            }
+        }
+        None => {
+            print!("{output_str}");
+        }
+    }
+    ExitCode::from(0)
+}
+
+fn run_coverage(
+    paths: Vec<PathBuf>,
+    models_dir: Option<PathBuf>,
+    model_files: Vec<PathBuf>,
+    format: &str,
+    output: Option<PathBuf>,
+) -> ExitCode {
+    let mut rule_set = match rules::load_rules(&default_rules_dir()) {
+        Ok(r) => r,
+        Err(e) => {
+            eprintln!("error: failed to load detection rules: {e}");
+            return ExitCode::from(2);
+        }
+    };
+
+    let mappings_path = default_mappings_path();
+    if mappings_path.exists()
+        && let Ok(mappings) = rules::load_attack_mappings(&mappings_path)
+    {
+        rule_set.attack_mappings = Some(mappings);
+    }
+
+    let invariants_dir = default_invariants_dir();
+    if invariants_dir.exists()
+        && let Ok(invs) = rules::load_invariant_rules(&invariants_dir)
+    {
+        rule_set.invariant_rules = invs;
+    }
+
+    let package_roots = compute_package_roots(&paths);
+    let custom_dirs: Vec<PathBuf> = models_dir.into_iter().collect();
+    if let Ok(models) =
+        rules::loader::discover_and_load_models(&package_roots, &custom_dirs, &model_files)
+    {
+        rules::loader::merge_models_into_ruleset(&mut rule_set, models);
+    }
+
+    let matrix = report::build_coverage_matrix(&rule_set);
+    let output_str = match format {
+        "html" => report::render_coverage_html(&matrix),
+        "markdown" => report::render_coverage_markdown(&matrix),
+        "json" => match report::render_coverage_json(&matrix) {
+            Ok(j) => j,
+            Err(e) => {
+                eprintln!("error: failed to serialize coverage JSON: {e}");
+                return ExitCode::from(1);
+            }
+        },
+        other => {
+            eprintln!(
+                "error: unsupported coverage format: {other} (expected 'html', 'markdown', or 'json')"
+            );
+            return ExitCode::from(2);
+        }
     };
 
     match output {
