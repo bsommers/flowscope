@@ -82,6 +82,7 @@ pub fn run() -> ExitCode {
             contracts,
             models_dir,
             models,
+            baseline,
             fail_on_findings,
         } => run_scan(
             paths,
@@ -90,6 +91,7 @@ pub fn run() -> ExitCode {
             contracts,
             models_dir,
             models,
+            baseline,
             fail_on_findings,
         ),
         Command::Init { path, force } => init::run_init(path, force),
@@ -129,6 +131,7 @@ pub fn run() -> ExitCode {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn run_scan(
     paths: Vec<PathBuf>,
     output: Option<PathBuf>,
@@ -136,6 +139,7 @@ fn run_scan(
     contract_paths: Vec<PathBuf>,
     models_dir: Option<PathBuf>,
     model_files: Vec<PathBuf>,
+    baseline: Option<PathBuf>,
     fail_on_findings: bool,
 ) -> ExitCode {
     // Phase 5 (specs/008-cross-service-http-taint, research.md #2, Rule 5): a contract that
@@ -297,6 +301,88 @@ fn run_scan(
         }
     }
 
+    // Phase 12 / Wave 3: Inline comment suppression filtering (# flowscope: ignore, # noqa, # nosec)
+    scan_run.findings.retain(|f| {
+        let sink_line = f.code_flow.last().map(|s| s.line).unwrap_or(0);
+        let is_suppressed = source_files.iter().any(|sf| {
+            if sf.path == f.file || sf.path.file_name() == f.file.file_name() {
+                if let Some(rules) = sf.comment_suppressions.get(&sink_line)
+                    && rules.iter().any(|r| r == "*" || r == &f.cwe_id)
+                {
+                    return true;
+                }
+                if sink_line > 1
+                    && let Some(rules) = sf.comment_suppressions.get(&(sink_line - 1))
+                    && rules.iter().any(|r| r == "*" || r == &f.cwe_id)
+                {
+                    return true;
+                }
+                if let Some(rules) = sf.comment_suppressions.get(&(sink_line + 1))
+                    && rules.iter().any(|r| r == "*" || r == &f.cwe_id)
+                {
+                    return true;
+                }
+            }
+            false
+        });
+        !is_suppressed
+    });
+
+    // Phase 12 / Wave 3: Baseline suppression mode (--baseline <sarif_file>)
+    let mut baseline_signatures = std::collections::HashSet::new();
+    if let Some(baseline_path) = &baseline
+        && let Ok(content) = fs::read_to_string(baseline_path)
+        && let Ok(sarif_val) = serde_json::from_str::<serde_json::Value>(&content)
+        && let Some(runs) = sarif_val["runs"].as_array()
+    {
+        for run in runs {
+            if let Some(results) = run["results"].as_array() {
+                for r in results {
+                    let rule_id = r["ruleId"].as_str().unwrap_or_default().to_string();
+                    if let Some(locations) = r["locations"].as_array() {
+                        for loc in locations {
+                            let uri = loc["physicalLocation"]["artifactLocation"]["uri"]
+                                .as_str()
+                                .unwrap_or_default();
+                            let start_line = loc["physicalLocation"]["region"]["startLine"]
+                                .as_u64()
+                                .unwrap_or(0) as usize;
+                            let file_name = Path::new(uri)
+                                .file_name()
+                                .and_then(|n| n.to_str())
+                                .unwrap_or(uri)
+                                .to_string();
+                            baseline_signatures.insert((rule_id.clone(), file_name, start_line));
+                            baseline_signatures.insert((
+                                rule_id.clone(),
+                                uri.to_string(),
+                                start_line,
+                            ));
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    let mut active_findings_count = scan_run.findings.len();
+    if !baseline_signatures.is_empty() {
+        scan_run.findings.retain(|f| {
+            let sink_line = f.code_flow.last().map(|s| s.line).unwrap_or(0);
+            let file_str = f.file.to_string_lossy().to_string();
+            let file_name = f
+                .file
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or(&file_str)
+                .to_string();
+            let matches = baseline_signatures.contains(&(f.cwe_id.clone(), file_name, sink_line))
+                || baseline_signatures.contains(&(f.cwe_id.clone(), file_str, sink_line));
+            !matches
+        });
+        active_findings_count = scan_run.findings.len();
+    }
+
     let output_str = if format == "markdown" {
         report::render_markdown(&scan_run, &rule_set, &package_roots)
     } else if format == "sarif" {
@@ -329,7 +415,7 @@ fn run_scan(
         }
     }
 
-    if fail_on_findings && !scan_run.findings.is_empty() {
+    if fail_on_findings && active_findings_count > 0 {
         return ExitCode::from(1);
     }
 

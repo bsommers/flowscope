@@ -1,12 +1,12 @@
 # Flowscope Backlog & Strategic Pipeline
 
 **Last Updated**: 2026-09-08  
-**Current Release**: `v0.3.2`  
+**Current Release**: `v0.3.3`  
 **Status**: Active Backlog & Strategic Roadmap  
 
 ---
 
-## 1. Completed Milestones (Shipped in v0.3.0 & v0.3.1)
+## 1. Completed Milestones (Shipped in v0.3.0, v0.3.1, & v0.3.3)
 
 ### Phase 9: Developer Tooling & Git / CI Integration (`v0.3.0`)
 *Spec: [`specs/015-developer-tooling-and-git-integration`](file:///home/bill/src/flowscope/specs/015-developer-tooling-and-git-integration/spec.md)*
@@ -22,6 +22,17 @@
 - [x] **Scalar Type Neutralization**: Strongly-typed scalar expressions (`int`, `float`, `bool`, `uuid.UUID`) automatically neutralize injection taint for `CWE-089`, `CWE-078`, `CWE-079`, and `CWE-022`.
 - [x] **Branch Predicate & Assertion Guards**: Evaluates validation checks (`assert x.isalnum()`, `if not path.startswith(...)`) in IR CFG to prune false positives along safe control-flow branches.
 - [x] **Class Hierarchy & Mixin Resolution (MRO)**: Walks class inheritance trees to resolve security mixins (`PermissionRequiredMixin`, `LoginRequiredMixin`) for Django class-based views.
+
+### Phase 12: Precision Engine Wave 3 (`v0.3.3`)
+*Roadmap Option 1: [`docs/ROADMAP_OPTIONS.md`](file:///home/bill/src/flowscope/docs/ROADMAP_OPTIONS.md)*
+- [x] **Field-Sensitive & Key-Sensitive Taint Tracking**:
+  - Models granular dictionary key assignments and subscript lookups (`data["vuln_key"]` vs `data["safe_key"]`) in [`src/engine/propagate.rs`](file:///home/bill/src/flowscope/src/engine/propagate.rs), eliminating dictionary container over-tainting.
+- [x] **Context-Sensitive Summary Specialization for Constant Flags**:
+  - Dynamically specializes function summaries when callers pass literal boolean flags (e.g. `helper(val, sanitize=True)`), correctly routing taint through sanitized branches.
+- [x] **Baseline Suppression Mode (`flowscope scan --baseline <sarif_file>`)**:
+  - Ingests prior baseline SARIF results to filter known pre-existing findings and only fail CI on newly introduced vulnerabilities.
+- [x] **Inline Comment Suppressions**:
+  - Supports inline comment suppressions (`# flowscope: ignore[CWE-089]`, `# noqa: CWE-078`, `# nosec`) with flexible per-line or preceding/trailing line scoping.
 
 ---
 
@@ -48,18 +59,6 @@
 - [ ] **Go Frontend**:
   - Tree-sitter parser using `tree-sitter-go`.
   - Framework models for `net/http`, Gin, Fiber, Echo, and Chi.
-
-### Phase 12: Precision Engine Wave 3
-*Target: Precision & Soundness Evolution*
-- [ ] **Field-Sensitive & Key-Sensitive Taint Tracking**:
-  - Track structured access paths (`var.attr`, `dict["key"]`) in IR.
-  - Avoid over-tainting dictionaries when only untainted keys are accessed.
-- [ ] **Context-Sensitive Summary Specialization for Constant Flags**:
-  - Specialize function summaries when callers pass literal flags (e.g. `helper(val, sanitize=True)`).
-- [ ] **Baseline Suppression Mode (`flowscope scan --baseline <sarif_file>`)**:
-  - Suppress existing findings from a baseline scan and only fail CI on newly introduced vulnerabilities.
-- [ ] **Inline Comment Suppressions**:
-  - Support `# flowscope: ignore[CWE-089]` or `# noqa: CWE-078` to silence audited lines locally.
 
 ### Phase 13: AI Remediation Coordinator & Autonomous Patch Generation
 *Spec: [`specs/003-ai-remediation-coordinator`](file:///home/bill/src/flowscope/specs/003-ai-remediation-coordinator/spec.md)*

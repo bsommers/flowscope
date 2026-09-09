@@ -459,6 +459,54 @@ fn collect_calls_in_expr(
                 );
             }
         }
+        Expr::Dict { entries, .. } => {
+            for (k, v) in entries {
+                collect_calls_in_expr(
+                    k,
+                    file,
+                    fi,
+                    env,
+                    contracts,
+                    custom_dispatch,
+                    custom_queue,
+                    out,
+                );
+                collect_calls_in_expr(
+                    v,
+                    file,
+                    fi,
+                    env,
+                    contracts,
+                    custom_dispatch,
+                    custom_queue,
+                    out,
+                );
+            }
+        }
+        Expr::Subscript {
+            value, subscript, ..
+        } => {
+            collect_calls_in_expr(
+                value,
+                file,
+                fi,
+                env,
+                contracts,
+                custom_dispatch,
+                custom_queue,
+                out,
+            );
+            collect_calls_in_expr(
+                subscript,
+                file,
+                fi,
+                env,
+                contracts,
+                custom_dispatch,
+                custom_queue,
+                out,
+            );
+        }
         Expr::Name { .. } | Expr::Literal { .. } | Expr::Other { .. } => {}
     }
 }

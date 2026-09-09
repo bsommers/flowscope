@@ -31,6 +31,8 @@ pub struct SourceFile {
     pub imports: Vec<ImportIr>,
     /// Phase 7 (`specs/012-state-and-csrf-invariants`): top-level module statements outside functions.
     pub top_level_stmts: Vec<Stmt>,
+    /// Inline comment suppressions: line number -> list of suppressed CWE IDs (or "*" for all).
+    pub comment_suppressions: std::collections::HashMap<usize, Vec<String>>,
 }
 
 /// A parsed `import` or `from ... import ...` statement (Phase 3, research.md #2) — new IR data
@@ -199,7 +201,18 @@ pub enum Expr {
         elements: Vec<Expr>,
         line: usize,
     },
-    /// Anything else (dict/set literals, comprehensions, lambdas, ...). Never tainted; kept
+    /// A dictionary literal `{"key": val, ...}`.
+    Dict {
+        entries: Vec<(Expr, Expr)>,
+        line: usize,
+    },
+    /// A subscript access `value[subscript]` (e.g. `data["key"]`, `items[0]`).
+    Subscript {
+        value: Box<Expr>,
+        subscript: Box<Expr>,
+        line: usize,
+    },
+    /// Anything else (set literals, comprehensions, lambdas, ...). Never tainted; kept
     /// as its own variant (not folded into `Literal`) so future phases can extend it without
     /// re-reading "Literal" to mean "definitely no sub-expressions."
     Other {

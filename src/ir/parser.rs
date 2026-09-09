@@ -42,6 +42,7 @@ pub fn parse_file(path: &Path, source: &str) -> Result<SourceFile, ParseError> {
     }
 
     let src = source.as_bytes();
+    let comment_suppressions = extract_comment_suppressions(source);
     let mut functions = Vec::new();
     let mut imports = Vec::new();
     let mut top_level_stmts = Vec::new();
@@ -90,7 +91,78 @@ pub fn parse_file(path: &Path, source: &str) -> Result<SourceFile, ParseError> {
         functions,
         imports,
         top_level_stmts,
+        comment_suppressions,
     })
+}
+
+fn extract_comment_suppressions(source: &str) -> std::collections::HashMap<usize, Vec<String>> {
+    let mut map = std::collections::HashMap::new();
+    for (idx, line) in source.lines().enumerate() {
+        let line_num = idx + 1;
+        if let Some(pos) = line.find('#') {
+            let comment = line[pos + 1..].trim();
+            let is_standalone_line = line[..pos].trim().is_empty();
+            let mut matched_rules = Vec::new();
+
+            if comment.starts_with("flowscope: ignore") || comment.starts_with("flowscope:ignore") {
+                let rest = comment
+                    .trim_start_matches("flowscope: ignore")
+                    .trim_start_matches("flowscope:ignore")
+                    .trim();
+                if rest.starts_with('[')
+                    && let Some(end) = rest.find(']')
+                {
+                    let inside = &rest[1..end];
+                    for item in inside.split(',') {
+                        let trimmed = item.trim();
+                        if !trimmed.is_empty() {
+                            matched_rules.push(trimmed.to_string());
+                        }
+                    }
+                } else {
+                    matched_rules.push("*".to_string());
+                }
+            } else if comment.starts_with("noqa") {
+                let rest = comment.trim_start_matches("noqa").trim();
+                if rest.starts_with(':') {
+                    let spec = rest.trim_start_matches(':').trim();
+                    for item in spec.split(',') {
+                        let trimmed = item.trim();
+                        if !trimmed.is_empty() {
+                            matched_rules.push(trimmed.to_string());
+                        }
+                    }
+                } else if rest.is_empty() {
+                    matched_rules.push("*".to_string());
+                }
+            } else if comment.starts_with("nosec") {
+                let rest = comment.trim_start_matches("nosec").trim();
+                if rest.starts_with(':') {
+                    let spec = rest.trim_start_matches(':').trim();
+                    for item in spec.split(',') {
+                        let trimmed = item.trim();
+                        if !trimmed.is_empty() {
+                            matched_rules.push(trimmed.to_string());
+                        }
+                    }
+                } else if rest.is_empty() {
+                    matched_rules.push("*".to_string());
+                }
+            }
+
+            if !matched_rules.is_empty() {
+                map.entry(line_num)
+                    .or_insert_with(Vec::new)
+                    .extend(matched_rules.clone());
+                if is_standalone_line {
+                    map.entry(line_num + 1)
+                        .or_insert_with(Vec::new)
+                        .extend(matched_rules);
+                }
+            }
+        }
+    }
+    map
 }
 
 /// Names bound by every dotted-name segment as separate components, e.g. `pkg.utils` ->
@@ -860,6 +932,21 @@ fn parse_expr(node: tree_sitter::Node, src: &[u8]) -> Expr {
                 .collect();
             Expr::Collection { elements, line: ln }
         }
+        "dictionary" => {
+            let mut entries = Vec::new();
+            let mut c = node.walk();
+            for child in node.named_children(&mut c) {
+                if child.kind() == "pair"
+                    && let (Some(k), Some(v)) = (
+                        child.child_by_field_name("key"),
+                        child.child_by_field_name("value"),
+                    )
+                {
+                    entries.push((parse_expr(k, src), parse_expr(v, src)));
+                }
+            }
+            Expr::Dict { entries, line: ln }
+        }
         "attribute" => {
             if let Some(dotted) = flatten_attribute(node, src) {
                 Expr::Name {
@@ -871,15 +958,33 @@ fn parse_expr(node: tree_sitter::Node, src: &[u8]) -> Expr {
             }
         }
         "subscript" => {
-            if let Some(val) = node.child_by_field_name("value") {
-                parse_expr(val, src)
-            } else {
-                Expr::Other { line: ln }
+            let val = node.child_by_field_name("value");
+            let sub = node.child_by_field_name("subscript");
+            match (val, sub) {
+                (Some(v), Some(s)) => Expr::Subscript {
+                    value: Box::new(parse_expr(v, src)),
+                    subscript: Box::new(parse_expr(s, src)),
+                    line: ln,
+                },
+                (Some(v), None) => parse_expr(v, src),
+                _ => Expr::Other { line: ln },
             }
         }
-        "true" | "false" | "none" | "integer" | "float" => Expr::Literal {
+        "true" => Expr::Literal {
             line: ln,
-            text: None,
+            text: Some("True".to_string()),
+        },
+        "false" => Expr::Literal {
+            line: ln,
+            text: Some("False".to_string()),
+        },
+        "none" => Expr::Literal {
+            line: ln,
+            text: Some("None".to_string()),
+        },
+        "integer" | "float" => Expr::Literal {
+            line: ln,
+            text: Some(text(node, src).to_string()),
         },
         _ => Expr::Other { line: ln },
     }

@@ -251,6 +251,44 @@ fn walk_block(stmts: &[Stmt], tainted: &mut Tainted, ctx: &mut Ctx) -> bool {
                 line,
             } => {
                 check_sinks_in_expr(value, tainted, ctx);
+                if let Expr::Dict { entries, .. } = value {
+                    for (k, v) in entries {
+                        if let Expr::Literal {
+                            text: Some(key_str),
+                            ..
+                        } = k
+                        {
+                            let key_name1 = format!("{target}[\"{key_str}\"]");
+                            let key_name2 = format!("{target}['{key_str}']");
+                            if let Some(tv) = eval_taint(v, tainted, ctx) {
+                                let node = ctx.dfg.record(
+                                    Some(tv.node),
+                                    *line,
+                                    ctx.func_name.to_string(),
+                                    ctx.file.to_path_buf(),
+                                    format!("propagator: assigned to '{key_name1}'"),
+                                );
+                                tainted.insert(
+                                    key_name1.clone(),
+                                    TaintValue {
+                                        node,
+                                        params: tv.params.clone(),
+                                    },
+                                );
+                                tainted.insert(
+                                    key_name2,
+                                    TaintValue {
+                                        node,
+                                        params: tv.params,
+                                    },
+                                );
+                            } else {
+                                tainted.remove(&key_name1);
+                                tainted.remove(&key_name2);
+                            }
+                        }
+                    }
+                }
                 match eval_taint(value, tainted, ctx) {
                     Some(tv) => {
                         let node = ctx.dfg.record(
@@ -600,6 +638,44 @@ fn eval_taint(expr: &Expr, tainted: &Tainted, ctx: &mut Ctx) -> Option<TaintValu
             result
         }
         Expr::Collection { .. } => None,
+        Expr::Dict { entries, .. } => {
+            let mut result: Option<TaintValue> = None;
+            for (_, val) in entries {
+                if let Some(tv) = eval_taint(val, tainted, ctx) {
+                    match &mut result {
+                        Some(acc) => acc.params.extend(tv.params),
+                        None => result = Some(tv),
+                    }
+                }
+            }
+            result
+        }
+        Expr::Subscript {
+            value, subscript, ..
+        } => {
+            if let Expr::Name { name: base_var, .. } = &**value
+                && let Expr::Literal {
+                    text: Some(key_str),
+                    ..
+                } = &**subscript
+            {
+                let key1 = format!("{base_var}[\"{key_str}\"]");
+                let key2 = format!("{base_var}['{key_str}']");
+                if let Some(tv) = tainted.get(&key1).or_else(|| tainted.get(&key2)) {
+                    return Some(tv.clone());
+                }
+                if tainted
+                    .keys()
+                    .any(|k| k.starts_with(&format!("{base_var}[")))
+                {
+                    return None;
+                }
+            }
+            if let Some(tv) = eval_taint(value, tainted, ctx) {
+                return Some(tv);
+            }
+            eval_taint(subscript, tainted, ctx)
+        }
         Expr::Call { target, args, line } => {
             if let Some(name) = call_dotted_name(target) {
                 if is_scalar_neutralizing_call(name, ctx.cwe_id) {
@@ -632,6 +708,45 @@ fn eval_taint(expr: &Expr, tainted: &Tainted, ctx: &mut Ctx) -> Option<TaintValu
                     line: *line,
                 };
                 let cwe_id = ctx.cwe_id.to_string();
+
+                // Phase 12 / Wave 3: Context-sensitive constant flag evaluation
+                let has_bool_const = effective_args.iter().any(|a| {
+                    matches!(
+                        a,
+                        Expr::Literal {
+                            text: Some(t),
+                            ..
+                        } if t == "True" || t == "False"
+                    )
+                });
+                if has_bool_const {
+                    let mut local_tainted: Tainted = HashMap::new();
+                    let mut local_constants: HashMap<String, bool> = HashMap::new();
+                    let param_offset = if callee.is_servicer_method { 1 } else { 0 };
+                    for (arg_expr, param_name) in effective_args
+                        .iter()
+                        .zip(callee.parameters.iter().skip(param_offset))
+                    {
+                        if let Some(tv) = eval_taint(arg_expr, tainted, ctx) {
+                            local_tainted.insert(param_name.clone(), tv);
+                        }
+                        if let Expr::Literal { text: Some(t), .. } = arg_expr {
+                            if t == "True" {
+                                local_constants.insert(param_name.clone(), true);
+                            } else if t == "False" {
+                                local_constants.insert(param_name.clone(), false);
+                            }
+                        }
+                    }
+                    let (_term, ret) = walk_specialized_block(
+                        &callee.body,
+                        &mut local_tainted,
+                        &local_constants,
+                        ctx,
+                    );
+                    ret.as_ref()?;
+                }
+
                 let Some(summary) =
                     sums.get(&(callee_file, call_site.callee_function.clone(), cwe_id))
                 else {
@@ -685,6 +800,94 @@ fn eval_taint(expr: &Expr, tainted: &Tainted, ctx: &mut Ctx) -> Option<TaintValu
         }
         Expr::Literal { .. } | Expr::Other { .. } => None,
     }
+}
+
+fn walk_specialized_block(
+    stmts: &[Stmt],
+    tainted: &mut Tainted,
+    constants: &HashMap<String, bool>,
+    ctx: &mut Ctx,
+) -> (bool, Option<TaintValue>) {
+    for stmt in stmts {
+        match stmt {
+            Stmt::Assign {
+                target,
+                value,
+                line,
+            } => {
+                check_sinks_in_expr(value, tainted, ctx);
+                match eval_taint(value, tainted, ctx) {
+                    Some(tv) => {
+                        let node = ctx.dfg.record(
+                            Some(tv.node),
+                            *line,
+                            ctx.func_name.to_string(),
+                            ctx.file.to_path_buf(),
+                            format!("propagator: assigned to '{target}'"),
+                        );
+                        tainted.insert(
+                            target.clone(),
+                            TaintValue {
+                                node,
+                                params: tv.params,
+                            },
+                        );
+                    }
+                    None => {
+                        tainted.remove(target);
+                    }
+                }
+            }
+            Stmt::If {
+                cond,
+                then_branch,
+                else_branch,
+                cond_identifiers,
+                ..
+            } => {
+                let cond_val = match cond {
+                    Expr::Name { name, .. } => constants.get(name).copied(),
+                    Expr::Literal { text: Some(t), .. } if t == "True" => Some(true),
+                    Expr::Literal { text: Some(t), .. } if t == "False" => Some(false),
+                    _ => None,
+                };
+                match cond_val {
+                    Some(true) => {
+                        let (term, ret) =
+                            walk_specialized_block(then_branch, tainted, constants, ctx);
+                        if term || ret.is_some() {
+                            return (term, ret);
+                        }
+                    }
+                    Some(false) => {
+                        let (term, ret) =
+                            walk_specialized_block(else_branch, tainted, constants, ctx);
+                        if term || ret.is_some() {
+                            return (term, ret);
+                        }
+                    }
+                    None => {
+                        if walk_if(cond_identifiers, then_branch, else_branch, tainted, ctx) {
+                            return (true, None);
+                        }
+                    }
+                }
+            }
+            Stmt::Return {
+                value: Some(expr), ..
+            } => {
+                check_sinks_in_expr(expr, tainted, ctx);
+                let tv = eval_taint(expr, tainted, ctx);
+                return (true, tv);
+            }
+            Stmt::Return { value: None, .. } | Stmt::Raise { .. } => return (true, None),
+            Stmt::ExprStmt { expr, .. } => {
+                check_sinks_in_expr(expr, tainted, ctx);
+            }
+            _ => {}
+        }
+    }
+    (false, None)
 }
 
 /// Phase 1's original behavior for a call that isn't a recognized sanitizer and doesn't resolve
@@ -852,6 +1055,18 @@ fn check_sinks_in_expr(expr: &Expr, tainted: &Tainted, ctx: &mut Ctx) {
             for e in elements {
                 check_sinks_in_expr(e, tainted, ctx);
             }
+        }
+        Expr::Dict { entries, .. } => {
+            for (k, v) in entries {
+                check_sinks_in_expr(k, tainted, ctx);
+                check_sinks_in_expr(v, tainted, ctx);
+            }
+        }
+        Expr::Subscript {
+            value, subscript, ..
+        } => {
+            check_sinks_in_expr(value, tainted, ctx);
+            check_sinks_in_expr(subscript, tainted, ctx);
         }
         Expr::Name { .. } | Expr::Literal { .. } | Expr::Other { .. } => {}
     }

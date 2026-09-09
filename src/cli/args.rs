@@ -40,6 +40,9 @@ pub enum Command {
         /// Path to a specific framework model pack YAML file (repeatable) (Phase 8).
         #[arg(long = "model")]
         models: Vec<PathBuf>,
+        /// Optional baseline SARIF file to compare against; existing findings are suppressed from CI gates.
+        #[arg(long = "baseline")]
+        baseline: Option<PathBuf>,
         /// Fail with non-zero exit code if vulnerabilities are detected (useful for CI / pre-commit).
         #[arg(long = "fail-on-findings", alias = "strict", default_value_t = false)]
         fail_on_findings: bool,

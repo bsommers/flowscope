@@ -1,6 +1,6 @@
 [package]
 name = "flowscope"
-version = "0.3.2"
+version = "0.3.3"
 edition = "2024"
 license = "Apache-2.0"
 
@@ -508,6 +508,18 @@ path = "tests/integration/us1_scalar_neutralization_and_sink_aggregation.rs"
 name = "us2_branch_guards_assertions_and_class_mixins"
 path = "tests/integration/us2_branch_guards_assertions_and_class_mixins.rs"
 
+[[test]]
+name = "us1_field_sensitive_dict_and_subscript"
+path = "tests/integration/us1_field_sensitive_dict_and_subscript.rs"
 
+[[test]]
+name = "us2_context_sensitive_constant_flags"
+path = "tests/integration/us2_context_sensitive_constant_flags.rs"
 
+[[test]]
+name = "us3_baseline_suppression_cli"
+path = "tests/integration/us3_baseline_suppression_cli.rs"
 
+[[test]]
+name = "us4_inline_comment_suppressions"
+path = "tests/integration/us4_inline_comment_suppressions.rs"

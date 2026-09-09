@@ -1,8 +1,8 @@
 # Flowscope: Sub-Second Interprocedural SAST & Taint Engine
 
-[![Version](https://img.shields.io/badge/version-v0.3.2-blue.svg)](file:///home/bill/src/flowscope/Cargo.toml)
+[![Version](https://img.shields.io/badge/version-v0.3.3-blue.svg)](file:///home/bill/src/flowscope/Cargo.toml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](file:///home/bill/src/flowscope/Cargo.toml)
-[![Precision Engine: Wave 1 & 2](https://img.shields.io/badge/Precision%20Engine-Wave%201%20%26%202%20Active-brightgreen.svg)](file:///home/bill/src/flowscope/docs/improvement_plan_001.md)
+[![Precision Engine: Wave 1, 2 & 3](https://img.shields.io/badge/Precision%20Engine-Wave%201%2C%202%20%26%203%20Active-brightgreen.svg)](file:///home/bill/src/flowscope/docs/improvement_plan_001.md)
 [![SARIF Flow Fidelity](https://img.shields.io/badge/SARIF%20Flow%20Fidelity-100%25-brightgreen.svg)](file:///home/bill/src/flowscope/docs/BENCHMARK_REPORT.md)
 [![Execution Latency](https://img.shields.io/badge/Scan%20Latency-~21ms-brightgreen.svg)](file:///home/bill/src/flowscope/docs/BENCHMARK_REPORT.md)
 
@@ -19,7 +19,11 @@
   - **Microservice API Contracts**: Tracks distributed taint across HTTP/OpenAPI ([`specs/008-cross-service-http-taint`](file:///home/bill/src/flowscope/specs/008-cross-service-http-taint/spec.md)) and gRPC/Protobuf ([`specs/009-cross-service-grpc-taint`](file:///home/bill/src/flowscope/specs/009-cross-service-grpc-taint/spec.md)) service boundaries.
 - **🧩 Declarative Framework Ecosystem**: Built-in and user-extensible YAML model packs ([`specs/014-declarative-framework-schema`](file:///home/bill/src/flowscope/specs/014-declarative-framework-schema/spec.md)) modeling FastAPI, Django, Flask, Celery task queues ([`specs/013-task-queues-and-async-workers`](file:///home/bill/src/flowscope/specs/013-task-queues-and-async-workers/spec.md)), and Redis/RQ background workers.
 - **🛡️ State & Policy Invariant Checking**: Detects non-taint business logic flaws such as Missing Authorization ([`CWE-862`](file:///home/bill/src/flowscope/specs/011-framework-models-and-guard-invariants/spec.md)), CSRF Exemption ([`CWE-352`](file:///home/bill/src/flowscope/specs/012-state-and-csrf-invariants/spec.md)), and Hardcoded Secrets ([`CWE-798`](file:///home/bill/src/flowscope/specs/012-state-and-csrf-invariants/spec.md)).
-- **🎯 Wave 1 & Wave 2 Precision Engine**:
+- **🎯 Wave 1, Wave 2 & Wave 3 Precision Engine**:
+  - **Field-Sensitive Dictionary Taint**: Distinguishes safe keys from tainted keys in dictionary payloads (`data["safe_key"]` vs `data["vuln_key"]`), preventing container over-tainting ([`docs/ROADMAP_OPTIONS.md`](file:///home/bill/src/flowscope/docs/ROADMAP_OPTIONS.md)).
+  - **Context-Sensitive Constant Flag Specialization**: Evaluates callee summaries conditionally when callers pass constant/boolean arguments (`helper(arg, sanitize=True)`), activating sanitizer branches accurately.
+  - **CI Baseline Suppression Mode (`--baseline <sarif>`)**: Ingests prior baseline SARIF results to filter known pre-existing findings and only fail CI on newly introduced vulnerabilities.
+  - **Inline Comment Suppressions**: Supports developer annotations (`# flowscope: ignore[CWE-089]`, `# noqa: CWE-078`, `# nosec`) to silence audited lines locally.
   - **Scalar Type Neutralization**: Non-string types (`int`, `float`, `bool`, `uuid.UUID`) automatically neutralize injection taint ([`docs/improvement_plan_001.md`](file:///home/bill/src/flowscope/docs/improvement_plan_001.md)).
   - **Branch Predicate & Assertion Guards**: Evaluates validation checks (`assert x.isalnum()`, `if not path.startswith(...)`) to prune false positives ([`docs/improvement_plan_001.md`](file:///home/bill/src/flowscope/docs/improvement_plan_001.md)).
   - **Class Hierarchy & Mixin Resolution (MRO)**: Inspects class inheritance trees for authorization mixins (`PermissionRequiredMixin`, `LoginRequiredMixin`) ([`docs/improvement_plan_001.md`](file:///home/bill/src/flowscope/docs/improvement_plan_001.md)).
@@ -37,8 +41,8 @@ Flowscope was evaluated against five off-the-shelf industry static analyzers acr
 ### 1. Overall Recall, Precision & Speed Matrix
 
 | Tool | Language | Configuration | Ground Truth | True Positives (TP) | False Positives (FP) | **Precision** | **Recall** | **F1 Score** | Scan Latency |
-| :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| 🏆 **Flowscope (v0.3.1)** | **Python** | `rules/python` (default) | **50** | **30** | **62** | **0.3261** | **0.6000** | **0.4225** | **21.2 ms** |
+| :--- | :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| 🏆 **Flowscope (v0.3.3)** | **Python** | `rules/python` (default) | **50** | **30** | **62** | **0.3261** | **0.6000** | **0.4225** | **21.2 ms** |
 | **Bandit 1.9.4** | Python | default | 50 | 10 | 23 | 0.3030 | 0.2000 | 0.2410 | 125.8 ms |
 | **Semgrep 1.176.1** | Python | `p/security-audit` | 50 | 4 | 1 | 0.8000 | 0.0800 | 0.1455 | 1,921.9 ms |
 | **CodeQL 2.26.4** | Python | `python-security-extended.qls` | 50 | 0 | 0 | 0.0000 | 0.0000 | 0.0000 | >30,000 ms |
@@ -55,7 +59,7 @@ Holding detectable vulnerability classes fixed (`CWE-022`, `CWE-078`, `CWE-079`,
 ```
                            Recall Across Boundary Depths
                        Single-Function    Interprocedural    Cross-File
-  Flowscope (v0.3.1)       90.5%              88.9%             75.0%
+  Flowscope (v0.3.3)       90.5%              88.9%             75.0%
   Bandit 1.9.4             87.5%              66.7%             50.0%
   Semgrep 1.176.1          60.0%              50.0%              0.0%
   CodeQL 2.26.4            33.3%               0.0%              0.0%
@@ -93,6 +97,9 @@ flowscope scan .
 # Scan and output formatted SARIF to a file
 flowscope scan src/ --output findings.sarif
 
+# Scan with baseline suppression to fail CI only on new vulnerabilities
+flowscope scan src/ --baseline baseline.sarif --fail-on-findings
+
 # Generate a human-readable Markdown security report with diagrams
 flowscope scan src/ --format markdown --output report.md
 
@@ -100,7 +107,27 @@ flowscope scan src/ --format markdown --output report.md
 flowscope scan src/ --fail-on-findings
 ```
 
-### 3. Initialize Flowscope in Your Project
+### 3. Baseline & Comment Suppressions
+
+Flowscope provides multiple mechanisms for developer triage and suppression:
+
+```python
+# Inline comment suppression for specific CWE:
+user_input = request.args.get("path")
+os.system(user_input)  # flowscope: ignore[CWE-078]
+
+# Or standard linters compatibility:
+cursor.execute(f"SELECT * FROM users WHERE id = {user_id}")  # noqa: CWE-089
+open(file_path, "r")  # nosec
+```
+
+In CI pipelines, suppress all pre-existing baseline findings to fail only on net-new vulnerabilities:
+
+```bash
+flowscope scan src/ --baseline .flowscope/baseline.sarif --fail-on-findings
+```
+
+### 4. Initialize Flowscope in Your Project
 
 Generate a project `.flowscope/` directory, configuration file, and custom model templates:
 
@@ -108,7 +135,7 @@ Generate a project `.flowscope/` directory, configuration file, and custom model
 flowscope init
 ```
 
-### 4. Interactive Remediation & Auto-Patching
+### 5. Interactive Remediation & Auto-Patching
 
 Inspect findings and automatically apply recommended sanitizers or auth guards:
 
@@ -120,7 +147,7 @@ flowscope fix --sarif findings.sarif
 flowscope fix src/ --apply
 ```
 
-### 5. Inspect and Validate Custom Framework Models
+### 6. Inspect and Validate Custom Framework Models
 
 Validate user-defined YAML models or list active framework rules:
 
@@ -132,7 +159,7 @@ flowscope model validate .flowscope/models/*.yaml
 flowscope model list --format table
 ```
 
-### 6. Render Dataflow Diagrams
+### 7. Render Dataflow Diagrams
 
 Visualize the exact propagation trace from source to sink in ASCII or Mermaid format:
 
@@ -173,7 +200,8 @@ Arguments:
 Options:
   -f, --format <FORMAT>     Output format: `sarif` (default) or `markdown`
   -o, --output <FILE>       Write results to file instead of stdout
-      --fail-on-findings    Exit with non-zero status code if any vulnerability is found
+      --baseline <FILE>     Baseline SARIF report to suppress known findings
+      --fail-on-findings    Exit with non-zero status code if any unsuppressed vulnerability is found
       --models-dir <DIR>    Directory containing custom YAML framework models
       --model <FILE>        Load a specific custom framework model file
       --contract <FILE>     Load an API contract (OpenAPI JSON/YAML or Protobuf .proto)
@@ -233,7 +261,7 @@ Add Flowscope to your [`.pre-commit-config.yaml`](file:///home/bill/src/flowscop
 ```yaml
 repos:
   - repo: https://github.com/bsommers/flowscope
-    rev: v0.3.2
+    rev: v0.3.3
     hooks:
       - id: flowscope
 ```
@@ -260,7 +288,7 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v4
-      - uses: bsommers/flowscope@v0.3.2
+      - uses: bsommers/flowscope@v0.3.3
         with:
           paths: "."
           fail-on-findings: "true"
