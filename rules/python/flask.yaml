@@ -1,0 +1,228 @@
+# Flask framework sources, sinks, and sanitizers (specs/019-production-framework-model-packs-expansion)
+
+# Flask Request Sources (for common injection CWEs)
+- cwe_id: CWE-089
+  kind: source
+  pattern:
+    parameter: request.args
+  description: Flask request.args query parameters
+
+- cwe_id: CWE-089
+  kind: source
+  pattern:
+    parameter: request.form
+  description: Flask request.form POST body parameters
+
+- cwe_id: CWE-089
+  kind: source
+  pattern:
+    parameter: request.values
+  description: Flask request.values combined parameters
+
+- cwe_id: CWE-089
+  kind: source
+  pattern:
+    call: request.get_json
+  description: Flask request.get_json() payload
+
+- cwe_id: CWE-078
+  kind: source
+  pattern:
+    parameter: request.args
+  description: Flask request.args query parameters
+
+- cwe_id: CWE-078
+  kind: source
+  pattern:
+    parameter: request.form
+  description: Flask request.form POST body parameters
+
+- cwe_id: CWE-078
+  kind: source
+  pattern:
+    call: request.get_json
+  description: Flask request.get_json() payload
+
+- cwe_id: CWE-079
+  kind: source
+  pattern:
+    parameter: request.args
+  description: Flask request.args query parameters
+
+- cwe_id: CWE-079
+  kind: source
+  pattern:
+    parameter: request.form
+  description: Flask request.form POST body parameters
+
+- cwe_id: CWE-022
+  kind: source
+  pattern:
+    parameter: request.args
+  description: Flask request.args query parameters
+
+- cwe_id: CWE-022
+  kind: source
+  pattern:
+    parameter: request.form
+  description: Flask request.form POST body parameters
+
+- cwe_id: CWE-022
+  kind: source
+  pattern:
+    call: request.get_json
+  description: Flask request.get_json() payload
+
+- cwe_id: CWE-094
+  kind: source
+  pattern:
+    parameter: request.args
+  description: Flask request.args query parameters
+
+- cwe_id: CWE-094
+  kind: source
+  pattern:
+    parameter: request.form
+  description: Flask request.form POST body parameters
+
+- cwe_id: CWE-094
+  kind: source
+  pattern:
+    call: request.get_json
+  description: Flask request.get_json() payload
+
+- cwe_id: CWE-502
+  kind: source
+  pattern:
+    parameter: request.data
+  description: Flask request.data raw payload
+
+- cwe_id: CWE-502
+  kind: source
+  pattern:
+    parameter: request.args
+  description: Flask request.args query parameters
+
+- cwe_id: CWE-601
+  kind: source
+  pattern:
+    parameter: request.args
+  description: Flask request.args query parameters
+
+- cwe_id: CWE-601
+  kind: source
+  pattern:
+    parameter: request.form
+  description: Flask request.form POST body parameters
+
+- cwe_id: CWE-601
+  kind: source
+  pattern:
+    call: request.get_json
+  description: Flask request.get_json() payload
+
+- cwe_id: CWE-918
+  kind: source
+  pattern:
+    parameter: request.args
+  description: Flask request.args query parameters
+
+# Sinks for CWE-094 (Server-Side Template Injection)
+- cwe_id: CWE-094
+  kind: sink
+  pattern:
+    call: render_template_string
+  description: Flask render_template_string compiles and renders untrusted Jinja2 template strings
+
+- cwe_id: CWE-094
+  kind: sink
+  pattern:
+    call: flask.render_template_string
+  description: Flask render_template_string compiles and renders untrusted Jinja2 template strings
+
+# Sinks for CWE-601 (Open Redirect)
+- cwe_id: CWE-601
+  kind: sink
+  pattern:
+    call: redirect
+  description: Flask redirect() navigates users to untrusted destination URLs
+
+- cwe_id: CWE-601
+  kind: sink
+  pattern:
+    call: flask.redirect
+  description: Flask redirect() navigates users to untrusted destination URLs
+
+# Sinks for CWE-022 (Path Traversal)
+- cwe_id: CWE-022
+  kind: sink
+  pattern:
+    call: send_file
+  description: Flask send_file sends file from untrusted path
+
+- cwe_id: CWE-022
+  kind: sink
+  pattern:
+    call: flask.send_file
+  description: Flask send_file sends file from untrusted path
+
+- cwe_id: CWE-022
+  kind: sink
+  pattern:
+    call: send_from_directory
+  description: Flask send_from_directory sends file from untrusted path
+
+- cwe_id: CWE-022
+  kind: sink
+  pattern:
+    call: flask.send_from_directory
+  description: Flask send_from_directory sends file from untrusted path
+
+# Sanitizers
+- cwe_id: CWE-022
+  kind: sanitizer
+  pattern:
+    call: werkzeug.utils.secure_filename
+  description: Werkzeug secure_filename removes path traversal sequences
+
+- cwe_id: CWE-022
+  kind: sanitizer
+  pattern:
+    call: secure_filename
+  description: Werkzeug secure_filename removes path traversal sequences
+
+- cwe_id: CWE-434
+  kind: sanitizer
+  pattern:
+    call: werkzeug.utils.secure_filename
+  description: Werkzeug secure_filename sanitizes uploaded filename
+
+- cwe_id: CWE-434
+  kind: sanitizer
+  pattern:
+    call: secure_filename
+  description: Werkzeug secure_filename sanitizes uploaded filename
+
+- cwe_id: CWE-079
+  kind: sanitizer
+  pattern:
+    call: markupsafe.escape
+  description: MarkupSafe HTML escaping
+
+- cwe_id: CWE-079
+  kind: sanitizer
+  pattern:
+    call: flask.escape
+  description: Flask HTML escaping
+
+- cwe_id: CWE-601
+  kind: sanitizer
+  pattern:
+    call: url_for
+  description: Flask url_for generates safe internal application routes
+
+- cwe_id: CWE-601
+  kind: sanitizer
+  pattern:
+    call: flask.url_for
+  description: Flask url_for generates safe internal application routes

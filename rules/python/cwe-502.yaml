@@ -24,9 +24,70 @@
     is Deserialization of Untrusted Data (CWE-502).
 
 - cwe_id: CWE-502
+  kind: sink
+  pattern:
+    call: pickle.load
+  description: pickle.load deserializes untrusted streams
+
+- cwe_id: CWE-502
+  kind: sink
+  pattern:
+    call: _pickle.loads
+  description: _pickle.loads deserializes untrusted bytes
+
+- cwe_id: CWE-502
+  kind: sink
+  pattern:
+    call: _pickle.load
+  description: _pickle.load deserializes untrusted streams
+
+- cwe_id: CWE-502
+  kind: sink
+  pattern:
+    call: yaml.load
+  description: PyYAML yaml.load without SafeLoader can instantiate arbitrary Python objects
+
+- cwe_id: CWE-502
+  kind: sink
+  pattern:
+    call: yaml.unsafe_load
+  description: PyYAML yaml.unsafe_load instantiates arbitrary Python objects
+
+- cwe_id: CWE-502
+  kind: sink
+  pattern:
+    call: shelve.open
+  description: shelve.open uses pickle under the hood to deserialize persisted objects
+
+- cwe_id: CWE-502
+  kind: sink
+  pattern:
+    call: marshal.loads
+  description: marshal.loads deserializes untrusted Python code objects
+
+- cwe_id: CWE-502
+  kind: sink
+  pattern:
+    call: marshal.load
+  description: marshal.load deserializes untrusted Python code streams
+
+- cwe_id: CWE-502
+  kind: sink
+  pattern:
+    call: jsonpickle.decode
+  description: jsonpickle.decode decodes arbitrary serialized Python object graphs
+
+- cwe_id: CWE-502
   kind: sanitizer
   pattern:
     call: hmac.compare_digest
   description: >
     hmac.compare_digest verifies the cryptographic authenticity of serialized payloads before deserialization.
+
+- cwe_id: CWE-502
+  kind: sanitizer
+  pattern:
+    call: yaml.safe_load
+  description: yaml.safe_load restricts deserialization to safe YAML scalars and structures
+
 

@@ -1,0 +1,37 @@
+# Invariant rule: Use of a Broken or Risky Cryptographic Algorithm (specs/019-production-framework-model-packs-expansion)
+
+- cwe_id: "CWE-327"
+  description: "Use of broken cryptographic hashing algorithm (MD5)"
+  target_action:
+    call: "hashlib.md5"
+  required_guards: []
+
+- cwe_id: "CWE-327"
+  description: "Use of broken cryptographic hashing algorithm (SHA1)"
+  target_action:
+    call: "hashlib.sha1"
+  required_guards: []
+
+- cwe_id: "CWE-327"
+  description: "Use of broken cryptographic hashing algorithm (MD5)"
+  target_action:
+    call: "md5"
+  required_guards: []
+
+- cwe_id: "CWE-327"
+  description: "Use of broken cryptographic hashing algorithm (SHA1)"
+  target_action:
+    call: "sha1"
+  required_guards: []
+
+- cwe_id: "CWE-327"
+  description: "Use of broken legacy cipher algorithm (DES)"
+  target_action:
+    call: "Crypto.Cipher.DES.new"
+  required_guards: []
+
+- cwe_id: "CWE-327"
+  description: "Use of broken legacy cipher algorithm (ARC4)"
+  target_action:
+    call: "Crypto.Cipher.ARC4.new"
+  required_guards: []

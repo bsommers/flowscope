@@ -165,6 +165,7 @@ pub enum Expr {
     Call {
         target: CallTarget,
         args: Vec<Expr>,
+        keyword_args: Vec<(String, String)>,
         line: usize,
     },
     /// `left <op> right` — Phase 1 only cares about `+` (string/collection concatenation) and

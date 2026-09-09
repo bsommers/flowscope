@@ -539,3 +539,20 @@ path = "tests/integration/us_compare_reports.rs"
 [[test]]
 name = "us_remote_git_scan"
 path = "tests/integration/us_remote_git_scan.rs"
+
+[[test]]
+name = "us1_sqlalchemy_taint_detection"
+path = "tests/integration/us1_sqlalchemy_taint_detection.rs"
+
+[[test]]
+name = "us2_flask_taint_detection"
+path = "tests/integration/us2_flask_taint_detection.rs"
+
+[[test]]
+name = "us3_deserialization_expansion"
+path = "tests/integration/us3_deserialization_expansion.rs"
+
+[[test]]
+name = "us4_weak_cryptography_invariants"
+path = "tests/integration/us4_weak_cryptography_invariants.rs"
+

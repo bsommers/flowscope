@@ -884,10 +884,20 @@ fn parse_expr(node: tree_sitter::Node, src: &[u8]) -> Expr {
                 .map(|f| parse_call_target(f, src))
                 .unwrap_or(CallTarget::Name(String::new()));
             let mut args = Vec::new();
+            let mut keyword_args = Vec::new();
             if let Some(arglist) = node.child_by_field_name("arguments") {
                 let mut c = arglist.walk();
                 for a in arglist.named_children(&mut c) {
                     if a.kind() == "keyword_argument" {
+                        let k = a
+                            .child_by_field_name("name")
+                            .map(|n| text(n, src).to_string())
+                            .unwrap_or_default();
+                        let v = a
+                            .child_by_field_name("value")
+                            .map(|v| text(v, src).to_string())
+                            .unwrap_or_default();
+                        keyword_args.push((k, v));
                         if let Some(val) = a.child_by_field_name("value") {
                             args.push(parse_expr(val, src));
                         } else {
@@ -901,6 +911,7 @@ fn parse_expr(node: tree_sitter::Node, src: &[u8]) -> Expr {
             Expr::Call {
                 target,
                 args,
+                keyword_args,
                 line: ln,
             }
         }

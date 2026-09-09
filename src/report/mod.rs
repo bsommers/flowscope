@@ -37,6 +37,8 @@ pub fn cwe_name(cwe_id: &str) -> &'static str {
         "CWE-276" => "Incorrect Default Permissions",
         "CWE-287" => "Improper Authentication",
         "CWE-306" => "Missing Authentication for Critical Function",
+        "CWE-327" => "Use of a Broken or Risky Cryptographic Algorithm",
+        "CWE-328" => "Use of Weak Hash",
         "CWE-352" => "Cross-Site Request Forgery (CSRF)",
         "CWE-362" => {
             "Concurrent Execution using Shared Resource with Improper Synchronization (Race Condition)"

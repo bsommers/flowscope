@@ -162,7 +162,11 @@ pub fn validate_invariant(inv: &InvariantRule, file: Option<&Path>) -> Result<()
         });
     }
 
-    if inv.required_guards.is_empty() {
+    if inv.required_guards.is_empty()
+        && !matches!(inv.target_action, Pattern::SecretAssignment { .. })
+        && inv.cwe_id != "CWE-327"
+        && inv.cwe_id != "CWE-798"
+    {
         return Err(ValidationError {
             file: file.map(Path::to_path_buf),
             field: Some("required_guards".to_string()),

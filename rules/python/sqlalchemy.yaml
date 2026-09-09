@@ -1,0 +1,57 @@
+# SQLAlchemy 2.0 ORM & Core framework model pack (specs/019-production-framework-model-packs-expansion)
+
+# Sinks for CWE-089 (SQL Injection)
+- cwe_id: CWE-089
+  kind: sink
+  pattern:
+    call: sqlalchemy.text
+  description: SQLAlchemy text() construct containing raw SQL query string
+
+- cwe_id: CWE-089
+  kind: sink
+  pattern:
+    call: text
+  description: SQLAlchemy text() construct containing raw SQL query string
+
+- cwe_id: CWE-089
+  kind: sink
+  pattern:
+    call: session.execute
+  description: SQLAlchemy Session.execute running raw or text() SQL statement
+
+- cwe_id: CWE-089
+  kind: sink
+  pattern:
+    call: conn.execute
+  description: SQLAlchemy Connection.execute running raw SQL statement
+
+- cwe_id: CWE-089
+  kind: sink
+  pattern:
+    call: connection.execute
+  description: SQLAlchemy Connection.execute running raw SQL statement
+
+- cwe_id: CWE-089
+  kind: sink
+  pattern:
+    call: engine.execute
+  description: SQLAlchemy Engine.execute running raw SQL statement
+
+- cwe_id: CWE-089
+  kind: sink
+  pattern:
+    call: select.where
+  description: SQLAlchemy select().where() clause receiving unparameterized SQL expression
+
+# Sanitizers for CWE-089
+- cwe_id: CWE-089
+  kind: sanitizer
+  pattern:
+    call: sqlalchemy.bindparam
+  description: SQLAlchemy bindparam() binds user input as a safe query parameter
+
+- cwe_id: CWE-089
+  kind: sanitizer
+  pattern:
+    call: bindparam
+  description: SQLAlchemy bindparam() binds user input as a safe query parameter

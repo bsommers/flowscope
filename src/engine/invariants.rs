@@ -18,7 +18,7 @@ pub fn check_invariants_for_file(file: &SourceFile, rules: &RuleSet) -> Vec<Find
 
     let mut findings = Vec::new();
 
-    // 1. Check top-level statements for module-level secrets (CWE-798)
+    // 1. Check top-level statements for module-level secrets (CWE-798) and broken crypto (CWE-327)
     for inv_rule in &rules.invariant_rules {
         if matches!(inv_rule.target_action, Pattern::SecretAssignment { .. }) {
             find_secrets_in_stmts(
@@ -28,12 +28,25 @@ pub fn check_invariants_for_file(file: &SourceFile, rules: &RuleSet) -> Vec<Find
                 inv_rule,
                 &mut findings,
             );
+        } else if inv_rule.cwe_id == "CWE-327" {
+            find_weak_crypto_in_stmts(
+                &file.top_level_stmts,
+                &file.path,
+                "<module>",
+                inv_rule,
+                &mut findings,
+            );
         }
     }
 
-    // 2. Check functions for route invariants and function-level secrets
+    // 2. Check functions for route invariants, function-level secrets, and function-level broken crypto (CWE-327)
     for f in &file.functions {
         for inv_rule in &rules.invariant_rules {
+            if inv_rule.cwe_id == "CWE-327" {
+                find_weak_crypto_in_stmts(&f.body, &file.path, &f.name, inv_rule, &mut findings);
+                continue;
+            }
+
             match &inv_rule.target_action {
                 Pattern::Call { .. } => {
                     if f.route_info.is_some()
@@ -306,7 +319,7 @@ fn matches_call_pattern(target: &CallTarget, pattern_call: &str) -> Option<Strin
     let suffix = pattern_call.rsplit('.').next().unwrap_or(pattern_call);
     match target {
         CallTarget::Name(name) => {
-            if name == pattern_call || name == suffix {
+            if name == pattern_call || (suffix != "new" && name == suffix) {
                 Some(name.clone())
             } else {
                 None
@@ -315,21 +328,163 @@ fn matches_call_pattern(target: &CallTarget, pattern_call: &str) -> Option<Strin
         CallTarget::Dotted(dotted) => {
             if dotted == pattern_call
                 || dotted.ends_with(&format!(".{pattern_call}"))
-                || dotted.ends_with(&format!(".{suffix}"))
-                || dotted == suffix
+                || (pattern_call.contains('.') && dotted.ends_with(pattern_call))
             {
                 Some(dotted.clone())
             } else {
-                None
+                let suffix = pattern_call.rsplit('.').next().unwrap_or(pattern_call);
+                if suffix != "new" && (dotted.ends_with(&format!(".{suffix}")) || dotted == suffix)
+                {
+                    Some(dotted.clone())
+                } else if pattern_call.starts_with("Crypto.Cipher.") {
+                    let short_form = pattern_call.trim_start_matches("Crypto.");
+                    let short_form_cipher = pattern_call.trim_start_matches("Crypto.Cipher.");
+                    if dotted == short_form
+                        || dotted.ends_with(&format!(".{short_form}"))
+                        || dotted == short_form_cipher
+                        || dotted.ends_with(&format!(".{short_form_cipher}"))
+                    {
+                        Some(dotted.clone())
+                    } else {
+                        None
+                    }
+                } else {
+                    None
+                }
             }
         }
         CallTarget::MethodOnExpr { attr, .. } => {
-            if attr == pattern_call || attr == suffix {
+            if attr == pattern_call || (suffix != "new" && attr == suffix) {
                 Some(attr.clone())
             } else {
                 None
             }
         }
+    }
+}
+
+fn find_weak_crypto_in_stmts(
+    stmts: &[Stmt],
+    file_path: &Path,
+    func_name: &str,
+    inv_rule: &InvariantRule,
+    out: &mut Vec<Finding>,
+) {
+    for stmt in stmts {
+        match stmt {
+            Stmt::Assign { value, .. } => {
+                find_weak_crypto_in_expr(value, file_path, func_name, inv_rule, out);
+            }
+            Stmt::ExprStmt { expr, .. } => {
+                find_weak_crypto_in_expr(expr, file_path, func_name, inv_rule, out);
+            }
+            Stmt::Return {
+                value: Some(expr), ..
+            } => {
+                find_weak_crypto_in_expr(expr, file_path, func_name, inv_rule, out);
+            }
+            Stmt::If {
+                cond,
+                then_branch,
+                else_branch,
+                ..
+            } => {
+                find_weak_crypto_in_expr(cond, file_path, func_name, inv_rule, out);
+                find_weak_crypto_in_stmts(then_branch, file_path, func_name, inv_rule, out);
+                find_weak_crypto_in_stmts(else_branch, file_path, func_name, inv_rule, out);
+            }
+            Stmt::With {
+                context_expr, body, ..
+            } => {
+                find_weak_crypto_in_expr(context_expr, file_path, func_name, inv_rule, out);
+                find_weak_crypto_in_stmts(body, file_path, func_name, inv_rule, out);
+            }
+            _ => {}
+        }
+    }
+}
+
+fn find_weak_crypto_in_expr(
+    expr: &Expr,
+    file_path: &Path,
+    func_name: &str,
+    inv_rule: &InvariantRule,
+    out: &mut Vec<Finding>,
+) {
+    match expr {
+        Expr::Call {
+            target,
+            args,
+            keyword_args,
+            line,
+        } => {
+            if let Pattern::Call { call } = &inv_rule.target_action
+                && let Some(matched_name) = matches_call_pattern(target, call)
+            {
+                let is_exempt = keyword_args.iter().any(|(k, v)| {
+                    k.eq_ignore_ascii_case("usedforsecurity")
+                        && (v == "False" || v == "false" || v == "0")
+                });
+
+                if !is_exempt {
+                    out.push(Finding {
+                        cwe_id: inv_rule.cwe_id.clone(),
+                        message: format!(
+                            "{}: use of broken or weak cryptographic primitive '{}'",
+                            inv_rule.description, matched_name
+                        ),
+                        file: file_path.to_path_buf(),
+                        function: func_name.to_string(),
+                        code_flow: vec![CodeFlowStep {
+                            line: *line,
+                            message: format!(
+                                "Call to broken or weak cryptographic primitive '{}'",
+                                matched_name
+                            ),
+                            function: func_name.to_string(),
+                            file: file_path.to_path_buf(),
+                        }],
+                        level: "error",
+                    });
+                }
+            }
+
+            if let CallTarget::MethodOnExpr { object, .. } = target {
+                find_weak_crypto_in_expr(object, file_path, func_name, inv_rule, out);
+            }
+            for arg in args {
+                find_weak_crypto_in_expr(arg, file_path, func_name, inv_rule, out);
+            }
+        }
+        Expr::BinOp { left, right, .. } => {
+            find_weak_crypto_in_expr(left, file_path, func_name, inv_rule, out);
+            find_weak_crypto_in_expr(right, file_path, func_name, inv_rule, out);
+        }
+        Expr::Collection { elements, .. } => {
+            for el in elements {
+                find_weak_crypto_in_expr(el, file_path, func_name, inv_rule, out);
+            }
+        }
+        Expr::Dict { entries, .. } => {
+            for (k, v) in entries {
+                find_weak_crypto_in_expr(k, file_path, func_name, inv_rule, out);
+                find_weak_crypto_in_expr(v, file_path, func_name, inv_rule, out);
+            }
+        }
+        Expr::Subscript {
+            value, subscript, ..
+        } => {
+            find_weak_crypto_in_expr(value, file_path, func_name, inv_rule, out);
+            find_weak_crypto_in_expr(subscript, file_path, func_name, inv_rule, out);
+        }
+        Expr::FString { parts, .. } => {
+            for part in parts {
+                if let FStringPart::Interpolation(e) = part {
+                    find_weak_crypto_in_expr(e, file_path, func_name, inv_rule, out);
+                }
+            }
+        }
+        _ => {}
     }
 }
 
@@ -387,7 +542,9 @@ fn find_sensitive_call_in_expr(
         return;
     }
     match expr {
-        Expr::Call { target, args, line } => {
+        Expr::Call {
+            target, args, line, ..
+        } => {
             if let Pattern::Call { call } = target_action
                 && let Some(matched_name) = matches_call_pattern(target, call)
             {
@@ -744,5 +901,116 @@ API_KEY = "changeme"
         };
         let findings = check_invariants_for_file(&file, &rules);
         assert_eq!(findings.len(), 0);
+    }
+
+    fn sample_cwe327_rules() -> Vec<InvariantRule> {
+        vec![
+            InvariantRule {
+                cwe_id: "CWE-327".to_string(),
+                description: "Use of broken cryptographic hashing algorithm (MD5)".to_string(),
+                target_action: Pattern::Call {
+                    call: "hashlib.md5".to_string(),
+                },
+                required_guards: vec![],
+            },
+            InvariantRule {
+                cwe_id: "CWE-327".to_string(),
+                description: "Use of broken cryptographic hashing algorithm (SHA1)".to_string(),
+                target_action: Pattern::Call {
+                    call: "hashlib.sha1".to_string(),
+                },
+                required_guards: vec![],
+            },
+            InvariantRule {
+                cwe_id: "CWE-327".to_string(),
+                description: "Use of broken legacy cipher algorithm (DES)".to_string(),
+                target_action: Pattern::Call {
+                    call: "Crypto.Cipher.DES.new".to_string(),
+                },
+                required_guards: vec![],
+            },
+        ]
+    }
+
+    #[test]
+    fn weak_crypto_md5_triggers_cwe327() {
+        let code = r#"
+import hashlib
+
+def create_checksum(data):
+    return hashlib.md5(data).hexdigest()
+"#;
+        let file = parse_file(Path::new("crypto_utils.py"), code).expect("parses");
+        let rules = RuleSet {
+            rules: vec![],
+            invariant_rules: sample_cwe327_rules(),
+            attack_mappings: None,
+            ..Default::default()
+        };
+        let findings = check_invariants_for_file(&file, &rules);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].cwe_id, "CWE-327");
+        assert_eq!(findings[0].function, "create_checksum");
+    }
+
+    #[test]
+    fn weak_crypto_usedforsecurity_false_is_suppressed() {
+        let code = r#"
+import hashlib
+
+def generate_etag(data):
+    return hashlib.md5(data, usedforsecurity=False).hexdigest()
+"#;
+        let file = parse_file(Path::new("etag.py"), code).expect("parses");
+        let rules = RuleSet {
+            rules: vec![],
+            invariant_rules: sample_cwe327_rules(),
+            attack_mappings: None,
+            ..Default::default()
+        };
+        let findings = check_invariants_for_file(&file, &rules);
+        assert_eq!(findings.len(), 0);
+    }
+
+    #[test]
+    fn weak_cipher_des_triggers_cwe327() {
+        let code = r#"
+from Crypto.Cipher import DES
+
+def encrypt_legacy(key, plaintext):
+    cipher = DES.new(key, DES.MODE_ECB)
+    return cipher.encrypt(plaintext)
+"#;
+        let file = parse_file(Path::new("cipher.py"), code).expect("parses");
+        let rules = RuleSet {
+            rules: vec![],
+            invariant_rules: sample_cwe327_rules(),
+            attack_mappings: None,
+            ..Default::default()
+        };
+        let findings = check_invariants_for_file(&file, &rules);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].cwe_id, "CWE-327");
+        assert_eq!(findings[0].function, "encrypt_legacy");
+    }
+
+    #[test]
+    fn module_level_weak_crypto_triggers_cwe327() {
+        let code = r#"
+import hashlib
+
+DEFAULT_DIGEST = hashlib.sha1(b"initial").digest()
+"#;
+        let file = parse_file(Path::new("constants.py"), code).expect("parses");
+        let rules = RuleSet {
+            rules: vec![],
+            invariant_rules: sample_cwe327_rules(),
+            attack_mappings: None,
+            ..Default::default()
+        };
+        let findings = check_invariants_for_file(&file, &rules);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].cwe_id, "CWE-327");
+        assert_eq!(findings[0].function, "<module>");
     }
 }

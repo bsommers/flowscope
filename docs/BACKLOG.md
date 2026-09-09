@@ -77,23 +77,25 @@
   - Ephemeral shallow cloning (`git clone --depth 1`) in an isolated temporary directory sandbox.
   - Branch, tag, or commit reference selection (`--ref <branch|tag|sha>`) and subfolder targeting (`--subpath <dir>`).
   - Automatic RAII drop cleanup (`ClonedRepoSandbox`) ensuring 0 leftover filesystem artifacts.
-  - SARIF standard `versionControlProvenance` metadata emission (`repositoryUri`, `revisionId`, `branch`) and relative path normalization.
+### Phase 19: Production Framework Model Packs Expansion (`v0.3.5`)
+*Spec: [`specs/019-production-framework-model-packs-expansion`](specs/019-production-framework-model-packs-expansion/spec.md)*
+- [x] **SQLAlchemy 2.0 ORM & Core Model Pack (`rules/python/sqlalchemy.yaml`)**:
+  - Sinks: `session.execute(text(...))`, `conn.execute()`, `engine.execute()`, raw `select().where()`.
+  - Sanitizers: bound parameters, `bindparam()`, parameterized queries.
+- [x] **Flask Ecosystem Model Pack (`rules/python/flask.yaml`)**:
+  - Sources: `request.args`, `request.form`, `request.values`, `request.get_json()`, `request.cookies`, `request.headers`, `request.data`, `request.files`.
+  - Sinks: `render_template_string` (SSTI / `CWE-094`), `redirect` (Open Redirect / `CWE-601`), `send_file` (Path Traversal / `CWE-022`).
+  - Sanitizers: `werkzeug.utils.secure_filename` (`CWE-022`, `CWE-434`), `markupsafe.escape` (`CWE-079`), `url_for` (`CWE-601`).
+- [x] **Unsafe Deserialization Expansion (`rules/python/cwe-502.yaml`)**:
+  - Sinks: `yaml.load`, `yaml.unsafe_load`, `pickle.load(s)`, `shelve.open`, `marshal.load(s)`, `jsonpickle.decode`.
+  - Sanitizers: `yaml.safe_load`.
+- [x] **Cryptographic Invariants & Keyword Exemption (`rules/invariants/cwe-327.yaml`)**:
+  - Invariants: Weak hash and cipher usage (`hashlib.md5`, `hashlib.sha1`, `Crypto.Cipher.DES`, `Crypto.Cipher.ARC4`).
+  - Engine: Automatic policy exemption when `usedforsecurity=False` is passed as a keyword argument.
 
 ---
 
 ## 2. Active Feature Pipeline
-
-### Phase 10: Production Framework Model Packs Expansion
-*Target: Next Milestone*
-- [ ] **SQLAlchemy 2.0 ORM & Core Model Pack**:
-  - Sinks: `session.execute(text(...))`, `conn.execute()`, raw `select().where()`.
-  - Sanitizers: bound parameters, `bindparam()`, parameterized queries.
-- [ ] **Flask Ecosystem Model Pack**:
-  - Sources: `request.args`, `request.form`, `request.values`, `request.get_json()`, `request.cookies`.
-  - Sinks: `render_template_string` (SSTI / `CWE-094`), `redirect(request.args.get('next'))` (Open Redirect / `CWE-601`).
-- [ ] **Unsafe Deserialization & Cryptographic Invariants**:
-  - Sinks: `yaml.load(Loader=Loader)`, `pickle.loads()`, `shelve.open()`.
-  - Invariants: Weak hash usage (`hashlib.md5`, `hashlib.sha1`) for sensitive operations without salt.
 
 ### Phase 11: Multi-Language Frontends
 *Target: Upcoming Milestone*

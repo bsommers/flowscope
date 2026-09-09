@@ -192,6 +192,30 @@ fn analyze_for_cwe(
         }
     }
 
+    let has_request_source_rule = rules
+        .for_kind(cwe_id, Kind::Source)
+        .any(|r| match &r.pattern {
+            Pattern::Parameter { parameter } => parameter.starts_with("request"),
+            Pattern::Call { call } => call.starts_with("request."),
+            _ => false,
+        });
+    if has_request_source_rule && !tainted.contains_key("request") {
+        let node = dfg.record(
+            None,
+            func.start_line,
+            func.name.clone(),
+            file.to_path_buf(),
+            "source: request".to_string(),
+        );
+        tainted.insert(
+            "request".to_string(),
+            TaintValue {
+                node,
+                params: BTreeSet::from(["request".to_string()]),
+            },
+        );
+    }
+
     let mut findings = Vec::new();
     let mut hits = Vec::new();
     let mut return_hits = Vec::new();
@@ -783,7 +807,9 @@ fn eval_taint(expr: &Expr, tainted: &Tainted, ctx: &mut Ctx) -> Option<TaintValu
             }
             eval_taint(subscript, tainted, ctx)
         }
-        Expr::Call { target, args, line } => {
+        Expr::Call {
+            target, args, line, ..
+        } => {
             if let Some(name) = call_dotted_name(target) {
                 if is_scalar_neutralizing_call(name, ctx.cwe_id) {
                     return None;
@@ -1023,6 +1049,16 @@ fn conservative_call_default(
     {
         result = Some(tv);
     }
+    if let CallTarget::Dotted(dotted) = target {
+        if let Some(tv) = tainted.get(dotted) {
+            result = Some(tv.clone());
+        } else {
+            let base = dotted.split('.').next().unwrap_or(dotted);
+            if let Some(tv) = tainted.get(base) {
+                result = Some(tv.clone());
+            }
+        }
+    }
     for a in args {
         if let Some(tv) = eval_taint(a, tainted, ctx) {
             match &mut result {
@@ -1049,6 +1085,7 @@ fn check_sinks_in_expr(expr: &Expr, tainted: &Tainted, ctx: &mut Ctx) {
             target,
             args,
             line: call_line,
+            ..
         } => {
             // Skip for a return-value-shaped sink (CWE-079): there, "reaches a sink" and
             // "reaches the return value" are the *same* fact (the return statement itself is

@@ -92,6 +92,18 @@
       "capec_id": "CAPEC-191",
       "capec_name": "Read Sensitive Strings Through An Insecure Mechanism",
       "attack_technique_ids": ["T1552", "T1078"]
+    },
+    {
+      "cwe_id": "CWE-601",
+      "capec_id": "CAPEC-383",
+      "capec_name": "Client-side URL Redirect",
+      "attack_technique_ids": ["T1204"]
+    },
+    {
+      "cwe_id": "CWE-327",
+      "capec_id": "CAPEC-459",
+      "capec_name": "Using a Broken Cryptographic Algorithm",
+      "attack_technique_ids": ["T1557", "T1110"]
     }
   ]
 }

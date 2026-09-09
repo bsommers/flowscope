@@ -12,7 +12,7 @@ use super::model::{DetectionRule, Kind, RuleSet};
 /// oversight.
 pub const IN_SCOPE_CWES: &[&str] = &[
     "CWE-020", "CWE-022", "CWE-078", "CWE-079", "CWE-089", "CWE-094", "CWE-434", "CWE-502",
-    "CWE-918",
+    "CWE-601", "CWE-918",
 ];
 
 #[derive(Debug)]
