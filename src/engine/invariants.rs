@@ -163,6 +163,20 @@ fn is_guard_satisfied(f: &FunctionIr, inv_rule: &InvariantRule) -> bool {
                 if satisfied {
                     return true;
                 }
+                let auth_mixins = [
+                    "PermissionRequiredMixin",
+                    "LoginRequiredMixin",
+                    "UserPassesTestMixin",
+                    "AccessMixin",
+                    "AdminRequiredMixin",
+                    "StaffRequiredMixin",
+                ];
+                if f.class_bases
+                    .iter()
+                    .any(|b| auth_mixins.iter().any(|m| b == m || b.ends_with(m)))
+                {
+                    return true;
+                }
             }
             GuardPattern::Dependency { dependency } => {
                 if let Some(route_info) = &f.route_info {

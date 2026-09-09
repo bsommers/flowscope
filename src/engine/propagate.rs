@@ -530,6 +530,28 @@ fn sink_is_list_repetition(rules: &RuleSet, cwe_id: &str) -> bool {
     })
 }
 
+fn is_scalar_neutralizing_call(name: &str, cwe_id: &str) -> bool {
+    match cwe_id {
+        "CWE-089" | "CWE-078" | "CWE-079" | "CWE-022" | "CWE-094" | "CWE-502" | "CWE-918"
+        | "CWE-434" => matches!(
+            name,
+            "int"
+                | "float"
+                | "bool"
+                | "len"
+                | "ord"
+                | "abs"
+                | "round"
+                | "sizeof"
+                | "uuid.UUID"
+                | "UUID"
+                | "math.floor"
+                | "math.ceil"
+        ),
+        _ => false,
+    }
+}
+
 /// Whether `expr` is currently tainted, and if so, its DFG node (used as the path's predecessor
 /// when a sink fires or a new propagation step is recorded) plus the set of this function's own
 /// parameters that contributed (research.md #4). Deliberately does **not** treat
@@ -579,13 +601,17 @@ fn eval_taint(expr: &Expr, tainted: &Tainted, ctx: &mut Ctx) -> Option<TaintValu
         }
         Expr::Collection { .. } => None,
         Expr::Call { target, args, line } => {
-            if let Some(name) = call_dotted_name(target)
-                && ctx
+            if let Some(name) = call_dotted_name(target) {
+                if is_scalar_neutralizing_call(name, ctx.cwe_id) {
+                    return None;
+                }
+                if ctx
                     .rules
                     .sanitizers_for(ctx.cwe_id)
                     .any(|r| pattern_call_matches(&r.pattern, name))
-            {
-                return None;
+                {
+                    return None;
+                }
             }
 
             if let (Some(fi), Some(sums)) = (ctx.function_index, ctx.summaries)

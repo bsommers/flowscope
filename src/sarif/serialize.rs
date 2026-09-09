@@ -2,7 +2,7 @@
 //! dynamically from whatever `DetectionRule`s were actually loaded (not a hardcoded list of 9)
 //! so it never drifts from the rule set actually in effect for a given run.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 
 use crate::engine::ScanRun;
@@ -64,11 +64,36 @@ pub fn to_sarif(run: &ScanRun, rules: &RuleSet, roots: &[PathBuf]) -> SarifDocum
         Vec::new()
     };
 
-    let results = run
-        .findings
-        .iter()
-        .map(|f| finding_to_result(f, rules, roots))
-        .collect();
+    let mut results: Vec<SarifResult> = Vec::new();
+    let mut index_by_key: HashMap<(String, String, usize, String), usize> = HashMap::new();
+    for finding in &run.findings {
+        let uri = finding.file.display().to_string();
+        let sink_line = finding.code_flow.last().map(|s| s.line).unwrap_or(1);
+        let key = (
+            finding.cwe_id.clone(),
+            uri.clone(),
+            sink_line,
+            finding.function.clone(),
+        );
+
+        let new_res = finding_to_result(finding, rules, roots);
+        if let Some(&idx) = index_by_key.get(&key) {
+            let existing = &mut results[idx];
+            for cf in new_res.code_flows {
+                if !existing
+                    .code_flows
+                    .iter()
+                    .any(|ecf| code_flow_equals(ecf, &cf))
+                {
+                    existing.code_flows.push(cf);
+                }
+            }
+        } else {
+            let idx = results.len();
+            index_by_key.insert(key, idx);
+            results.push(new_res);
+        }
+    }
 
     let mut notifications: Vec<Notification> = run
         .errors
@@ -238,6 +263,28 @@ fn finding_to_result(
             }],
         }],
     }
+}
+
+fn code_flow_equals(a: &CodeFlow, b: &CodeFlow) -> bool {
+    if a.thread_flows.len() != b.thread_flows.len() {
+        return false;
+    }
+    for (tf_a, tf_b) in a.thread_flows.iter().zip(b.thread_flows.iter()) {
+        if tf_a.locations.len() != tf_b.locations.len() {
+            return false;
+        }
+        for (loc_a, loc_b) in tf_a.locations.iter().zip(tf_b.locations.iter()) {
+            if loc_a.location.physical_location.artifact_location.uri
+                != loc_b.location.physical_location.artifact_location.uri
+                || loc_a.location.physical_location.region.start_line
+                    != loc_b.location.physical_location.region.start_line
+                || loc_a.message.text != loc_b.message.text
+            {
+                return false;
+            }
+        }
+    }
+    true
 }
 
 /// The owning Package Root's own given path for `file` (Phase 4, research.md #6;

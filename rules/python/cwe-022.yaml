@@ -29,3 +29,25 @@
     A file is opened using a path built from untrusted input with no canonicalization/
     containment check, allowing access outside the intended directory (CWE-022: Path
     Traversal).
+
+- cwe_id: CWE-022
+  kind: sanitizer
+  pattern:
+    call: os.path.basename
+  description: >
+    os.path.basename strips directory components from a path, neutralizing path traversal.
+
+- cwe_id: CWE-022
+  kind: sanitizer
+  pattern:
+    call: secure_filename
+  description: >
+    secure_filename strips dangerous path components and characters from a filename.
+
+- cwe_id: CWE-022
+  kind: sanitizer
+  pattern:
+    call: werkzeug.utils.secure_filename
+  description: >
+    werkzeug.utils.secure_filename strips dangerous path components and characters from a filename.
+

@@ -30,3 +30,25 @@
     A file is written using a path and/or filename derived from untrusted input with no
     verified file-type restriction, allowing Unrestricted Upload of File with Dangerous Type
     (CWE-434).
+
+- cwe_id: CWE-434
+  kind: sanitizer
+  pattern:
+    call: os.path.basename
+  description: >
+    os.path.basename strips directory components from a path.
+
+- cwe_id: CWE-434
+  kind: sanitizer
+  pattern:
+    call: secure_filename
+  description: >
+    secure_filename strips dangerous path components and characters from a filename.
+
+- cwe_id: CWE-434
+  kind: sanitizer
+  pattern:
+    call: werkzeug.utils.secure_filename
+  description: >
+    werkzeug.utils.secure_filename strips dangerous path components and characters from a filename.
+

@@ -67,14 +67,15 @@ pub fn parse_file(path: &Path, source: &str) -> Result<SourceFile, ParseError> {
                             &param_defaults,
                         );
                         functions.push(function_ir);
-                    } else if n.kind() == "class_definition" && is_servicer_class(n, src) {
-                        functions.extend(parse_servicer_methods(n, src));
+                    } else if n.kind() == "class_definition" && is_relevant_class(n, src) {
+                        let class_decs = parse_decorators(child, src);
+                        functions.extend(parse_class_methods(n, src, &class_decs));
                     }
                 }
             }
             "class_definition" => {
-                if is_servicer_class(child, src) {
-                    functions.extend(parse_servicer_methods(child, src));
+                if is_relevant_class(child, src) {
+                    functions.extend(parse_class_methods(child, src, &[]));
                 }
             }
             "import_statement" => imports.extend(parse_import_statement(child, src)),
@@ -270,6 +271,7 @@ fn parse_function(node: tree_sitter::Node, src: &[u8]) -> FunctionIr {
         start_line: line(node),
         decorators: Vec::new(),
         is_servicer_method: false,
+        class_bases: Vec::new(),
         route_info: None,
     }
 }
@@ -295,9 +297,37 @@ fn is_servicer_class(node: tree_sitter::Node, src: &[u8]) -> bool {
     false
 }
 
-/// Parses methods defined inside a `*Servicer` class into `FunctionIr`s with `is_servicer_method: true`.
-fn parse_servicer_methods(node: tree_sitter::Node, src: &[u8]) -> Vec<FunctionIr> {
+fn is_relevant_class(node: tree_sitter::Node, src: &[u8]) -> bool {
+    if is_servicer_class(node, src) {
+        return true;
+    }
+    let bases = extract_superclasses(node, src);
+    is_django_class_view(&bases)
+}
+
+fn extract_superclasses(node: tree_sitter::Node, src: &[u8]) -> Vec<String> {
+    let mut bases = Vec::new();
+    if let Some(superclasses) = node.child_by_field_name("superclasses") {
+        let mut c = superclasses.walk();
+        for child in superclasses.named_children(&mut c) {
+            let sc_text = text(child, src).trim().to_string();
+            if !sc_text.is_empty() {
+                bases.push(sc_text);
+            }
+        }
+    }
+    bases
+}
+
+/// Parses methods defined inside a class into `FunctionIr`s with `class_bases` and route info.
+fn parse_class_methods(
+    node: tree_sitter::Node,
+    src: &[u8],
+    class_decorators: &[DecoratorIr],
+) -> Vec<FunctionIr> {
     let mut methods = Vec::new();
+    let bases = extract_superclasses(node, src);
+    let is_servicer = is_servicer_class(node, src);
     if let Some(body) = node.child_by_field_name("body") {
         let mut c = body.walk();
         for child in body.named_children(&mut c) {
@@ -305,8 +335,13 @@ fn parse_servicer_methods(node: tree_sitter::Node, src: &[u8]) -> Vec<FunctionIr
                 "function_definition" => {
                     let mut f = parse_function(child, src);
                     let param_defaults = extract_param_defaults(child, src);
+                    f.class_bases = bases.clone();
+                    f.decorators.extend(class_decorators.iter().cloned());
                     f.route_info = infer_route_info(&f.decorators, &f.parameters, &param_defaults);
-                    f.is_servicer_method = true;
+                    if f.route_info.is_none() && is_django_class_view(&bases) {
+                        f.route_info = infer_class_view_route(&f.name);
+                    }
+                    f.is_servicer_method = is_servicer;
                     methods.push(f);
                 }
                 "decorated_definition" => {
@@ -316,11 +351,16 @@ fn parse_servicer_methods(node: tree_sitter::Node, src: &[u8]) -> Vec<FunctionIr
                         .find(|n| n.kind() == "function_definition")
                     {
                         let mut f = parse_function(fn_node, src);
+                        f.class_bases = bases.clone();
                         f.decorators = parse_decorators(child, src);
+                        f.decorators.extend(class_decorators.iter().cloned());
                         let param_defaults = extract_param_defaults(fn_node, src);
                         f.route_info =
                             infer_route_info(&f.decorators, &f.parameters, &param_defaults);
-                        f.is_servicer_method = true;
+                        if f.route_info.is_none() && is_django_class_view(&bases) {
+                            f.route_info = infer_class_view_route(&f.name);
+                        }
+                        f.is_servicer_method = is_servicer;
                         methods.push(f);
                     }
                 }
@@ -329,6 +369,27 @@ fn parse_servicer_methods(node: tree_sitter::Node, src: &[u8]) -> Vec<FunctionIr
         }
     }
     methods
+}
+
+fn is_django_class_view(bases: &[String]) -> bool {
+    bases.iter().any(|b| {
+        b.contains("View") || b.contains("ViewSet") || b.contains("APIView") || b.contains("Mixin")
+    })
+}
+
+fn infer_class_view_route(method_name: &str) -> Option<RouteInfo> {
+    let method_upper = method_name.to_uppercase();
+    if ["GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS"].contains(&method_upper.as_str())
+    {
+        Some(RouteInfo {
+            framework: FrameworkType::Django,
+            path: format!("/{}", method_name.to_lowercase()),
+            methods: vec![method_upper],
+            dependencies: Vec::new(),
+        })
+    } else {
+        None
+    }
 }
 
 fn extract_param_defaults(node: tree_sitter::Node, src: &[u8]) -> Vec<(String, String)> {
@@ -679,6 +740,22 @@ fn parse_stmt(node: tree_sitter::Node, src: &[u8]) -> Stmt {
             }
         }
         "with_statement" => parse_with(node, src, ln),
+        "assert_statement" => {
+            let mut cond_identifiers = Vec::new();
+            if let Some(c) = node.named_child(0) {
+                collect_identifiers(c, src, &mut cond_identifiers);
+            }
+            Stmt::If {
+                cond: node
+                    .named_child(0)
+                    .map(|c| parse_expr(c, src))
+                    .unwrap_or(Expr::Other { line: ln }),
+                cond_identifiers,
+                then_branch: vec![Stmt::Raise { line: ln }],
+                else_branch: vec![],
+                line: ln,
+            }
+        }
         _ => Stmt::Other { line: ln },
     }
 }

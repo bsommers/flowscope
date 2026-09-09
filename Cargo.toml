@@ -500,4 +500,14 @@ path = "tests/integration/us2_flowscope_init.rs"
 name = "us3_flowscope_fix"
 path = "tests/integration/us3_flowscope_fix.rs"
 
+[[test]]
+name = "us1_scalar_neutralization_and_sink_aggregation"
+path = "tests/integration/us1_scalar_neutralization_and_sink_aggregation.rs"
+
+[[test]]
+name = "us2_branch_guards_assertions_and_class_mixins"
+path = "tests/integration/us2_branch_guards_assertions_and_class_mixins.rs"
+
+
+
 

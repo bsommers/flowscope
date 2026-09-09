@@ -129,6 +129,7 @@ mod tests {
             start_line: 1,
             decorators,
             is_servicer_method: false,
+            class_bases: Vec::new(),
             route_info: None,
         }
     }
@@ -145,6 +146,7 @@ mod tests {
             start_line: 1,
             decorators: Vec::new(),
             is_servicer_method: true,
+            class_bases: Vec::new(),
             route_info: None,
         }
     }

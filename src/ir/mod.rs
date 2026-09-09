@@ -83,6 +83,8 @@ pub struct FunctionIr {
     /// Phase 5 Part 2 (`specs/009-cross-service-grpc-taint`): `true` if this function is a
     /// method defined inside a class matching `*Servicer` naming convention.
     pub is_servicer_method: bool,
+    /// Enclosing class base classes / mixins when defined inside a class.
+    pub class_bases: Vec<String>,
     /// Phase 6 (`specs/011-framework-models-and-guard-invariants`): web framework route info when recognized.
     pub route_info: Option<RouteInfo>,
 }
