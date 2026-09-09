@@ -97,11 +97,24 @@
 *Spec: [`specs/002-capec-attack-annotation`](file:///home/bill/src/flowscope/specs/002-capec-attack-annotation/spec.md)*
 - [ ] Complete mapping coverage across all CWE rules to CAPEC attack patterns and ATT&CK matrix techniques (`Enterprise` and `ATLAS` AI matrices).
 
-### Phase 17: Remote Git URL Ingestion & Sandboxed Repository Scanning
+### Phase 17: Unified Coverage Matrix, Multi-Scanner Benchmark Suite & Visual Reporting
+*Spec: [`specs/017-coverage-matrix-and-scanner-benchmarks`](file:///home/bill/src/flowscope/specs/017-coverage-matrix-and-scanner-benchmarks/spec.md)*
+- [ ] **Language vs. CWE Coverage Heatmap (`flowscope coverage`)**:
+  - Full Language $\times$ CWE / ATT&CK / CAPEC matrix with rule counts (sources, sinks, sanitizers, invariants) and propagation depth tags.
+  - Multi-format output (`--format html|markdown|json`).
+- [ ] **Multi-Scanner Comparative Benchmark Suite (`flowscope compare`)**:
+  - Pre-compiled empirical dataset across 7 scanners (Flowscope, Bearer, Bandit, Semgrep, CodeQL, gosec, flawfinder) and 15 configurations.
+  - Embedded SVG scatter plots (Precision vs Recall), depth resilience bar charts, and speedup log charts.
+- [ ] **Unified Interactive HTML Dashboard with Tab Navigation**:
+  - Embedded `[ 🛡️ Findings Explorer ]`, `[ 🗺️ Coverage Matrix ]`, and `[ 🏆 Benchmark Comparison ]` tabs.
+  - Print / PDF export styling via `@media print`.
+
+### Phase 18: Remote Git URL Ingestion & Sandboxed Repository Scanning
 *Target: Upcoming Milestone*
 - [ ] **Native Remote Git Ingestion**:
   - Direct scanning of public/private Git URLs (e.g. `flowscope scan https://github.com/org/repo` or `git@github.com:...`).
   - Ephemeral shallow cloning (`git clone --depth 1`) in a secure temporary sandbox directory.
   - Branch, tag, or commit reference selection (`--ref <branch|tag|sha>`).
   - Automatic cleanup of temporary clone sandboxes after scan and report generation.
+
 
