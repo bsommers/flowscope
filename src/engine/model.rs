@@ -39,6 +39,14 @@ pub struct CoverageGapFinding {
     pub line: usize,
 }
 
+/// Remote Git repository provenance metadata (Phase 18, Spec 018).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct GitProvenance {
+    pub repository_url: String,
+    pub revision_id: Option<String>,
+    pub branch: Option<String>,
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct ScanRun {
     pub findings: Vec<Finding>,
@@ -46,6 +54,8 @@ pub struct ScanRun {
     /// Phase 2 (FR-006; `data-model.md`).
     pub coverage_gaps: Vec<CoverageGapFinding>,
     pub tool_version: String,
+    /// Remote git repository provenance metadata (Phase 18).
+    pub git_provenance: Option<GitProvenance>,
 }
 
 /// A per-function, per-CWE, reusable record of how that function propagates taint

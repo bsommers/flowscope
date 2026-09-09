@@ -1,6 +1,7 @@
 mod cli;
 mod contracts;
 mod engine;
+pub mod git;
 mod ir;
 pub mod report;
 mod rules;

@@ -536,3 +536,6 @@ path = "tests/integration/us_coverage_matrix.rs"
 name = "us_compare_reports"
 path = "tests/integration/us_compare_reports.rs"
 
+[[test]]
+name = "us_remote_git_scan"
+path = "tests/integration/us_remote_git_scan.rs"

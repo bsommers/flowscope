@@ -2,7 +2,7 @@
 //! dynamically from whatever `DetectionRule`s were actually loaded (not a hardcoded list of 9)
 //! so it never drifts from the rule set actually in effect for a given run.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use crate::engine::ScanRun;
@@ -13,7 +13,7 @@ use super::model::{
     ArtifactLocation, CodeFlow, Driver, Invocation, Location, Message, Notification,
     NotificationDescriptor, PhysicalLocation, Region, ReportingDescriptor,
     ReportingDescriptorReference, Run, SarifDocument, SarifResult, Taxonomy, ThreadFlow,
-    ThreadFlowLocation, Tool, ToolComponentReference,
+    ThreadFlowLocation, Tool, ToolComponentReference, VersionControlDetails,
 };
 
 /// Fixed, documented `descriptor.id` for a coverage-gap notification
@@ -64,85 +64,87 @@ pub fn to_sarif(run: &ScanRun, rules: &RuleSet, roots: &[PathBuf]) -> SarifDocum
         Vec::new()
     };
 
-    let mut results: Vec<SarifResult> = Vec::new();
-    let mut index_by_key: HashMap<(String, String, usize, String), usize> = HashMap::new();
-    for finding in &run.findings {
-        let sink_step = finding.code_flow.last();
-        let uri = sink_step
-            .map(|s| s.file.display().to_string())
-            .unwrap_or_else(|| finding.file.display().to_string());
-        let sink_line = sink_step.map(|s| s.line).unwrap_or(1);
-        let key = (
-            finding.cwe_id.clone(),
-            uri.clone(),
-            sink_line,
-            finding.function.clone(),
-        );
+    let is_git_scan = run.git_provenance.is_some();
 
-        let new_res = finding_to_result(finding, rules, roots);
-        if let Some(&idx) = index_by_key.get(&key) {
-            let existing = &mut results[idx];
-            for cf in new_res.code_flows {
-                if !existing
-                    .code_flows
-                    .iter()
-                    .any(|ecf| code_flow_equals(ecf, &cf))
-                {
-                    existing.code_flows.push(cf);
-                }
-            }
-        } else {
-            let idx = results.len();
-            index_by_key.insert(key, idx);
-            results.push(new_res);
-        }
-    }
+    let results: Vec<SarifResult> = run
+        .findings
+        .iter()
+        .map(|f| finding_to_result(f, rules, roots, is_git_scan))
+        .collect();
 
     let mut notifications: Vec<Notification> = run
         .errors
         .iter()
-        .map(|e| Notification {
-            descriptor: None,
-            level: "error".to_string(),
+        .map(|e| {
+            let file_uri = if is_git_scan {
+                roots
+                    .iter()
+                    .find_map(|r| e.file.strip_prefix(r).ok())
+                    .map(|p| p.display().to_string())
+                    .unwrap_or_else(|| e.file.display().to_string())
+            } else {
+                e.file.display().to_string()
+            };
+            Notification {
+                descriptor: None,
+                level: "error".to_string(),
+                message: Message {
+                    text: e.reason.clone(),
+                },
+                locations: vec![Location {
+                    physical_location: PhysicalLocation {
+                        artifact_location: ArtifactLocation { uri: file_uri },
+                        region: Region { start_line: 1 },
+                    },
+                }],
+            }
+        })
+        .collect();
+    notifications.extend(run.coverage_gaps.iter().map(|g| {
+        let gap_uri = if is_git_scan {
+            roots
+                .iter()
+                .find_map(|r| g.file.strip_prefix(r).ok())
+                .map(|p| p.display().to_string())
+                .unwrap_or_else(|| g.file.display().to_string())
+        } else {
+            g.file.display().to_string()
+        };
+        Notification {
+            descriptor: Some(NotificationDescriptor {
+                id: COVERAGE_GAP_DESCRIPTOR_ID.to_string(),
+            }),
+            level: "warning".to_string(),
             message: Message {
-                text: e.reason.clone(),
+                text: format!(
+                    "Same-file summary computation for '{}' did not complete: {}. Cross-function \
+                     findings involving this function may be incomplete.",
+                    g.function, g.reason
+                ),
             },
             locations: vec![Location {
                 physical_location: PhysicalLocation {
-                    artifact_location: ArtifactLocation {
-                        uri: e.file.display().to_string(),
-                    },
-                    region: Region { start_line: 1 },
+                    artifact_location: ArtifactLocation { uri: gap_uri },
+                    region: Region { start_line: g.line },
                 },
             }],
-        })
-        .collect();
-    notifications.extend(run.coverage_gaps.iter().map(|g| Notification {
-        descriptor: Some(NotificationDescriptor {
-            id: COVERAGE_GAP_DESCRIPTOR_ID.to_string(),
-        }),
-        level: "warning".to_string(),
-        message: Message {
-            text: format!(
-                "Same-file summary computation for '{}' did not complete: {}. Cross-function \
-                 findings involving this function may be incomplete.",
-                g.function, g.reason
-            ),
-        },
-        locations: vec![Location {
-            physical_location: PhysicalLocation {
-                artifact_location: ArtifactLocation {
-                    uri: g.file.display().to_string(),
-                },
-                region: Region { start_line: g.line },
-            },
-        }],
+        }
     }));
 
     let invocations = vec![Invocation {
         execution_successful: true,
         tool_execution_notifications: notifications,
     }];
+
+    let version_control_provenance = if let Some(ref gp) = run.git_provenance {
+        vec![VersionControlDetails {
+            repository_uri: gp.repository_url.clone(),
+            revision_id: gp.revision_id.clone(),
+            branch: gp.branch.clone(),
+        }]
+    } else {
+        Vec::new()
+    };
 
     SarifDocument {
         schema: "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/master/Schemata/sarif-schema-2.1.0.json"
@@ -160,6 +162,7 @@ pub fn to_sarif(run: &ScanRun, rules: &RuleSet, roots: &[PathBuf]) -> SarifDocum
             taxonomies,
             results,
             invocations,
+            version_control_provenance,
         }],
     }
 }
@@ -168,61 +171,62 @@ fn finding_to_result(
     finding: &crate::engine::Finding,
     rules: &RuleSet,
     roots: &[PathBuf],
+    is_git_scan: bool,
 ) -> SarifResult {
     let sink_step = finding.code_flow.last();
-    let uri = sink_step
-        .map(|s| s.file.display().to_string())
-        .unwrap_or_else(|| finding.file.display().to_string());
+    let sink_file = sink_step.map(|s| &s.file).unwrap_or(&finding.file);
+    let sink_uri = if is_git_scan {
+        roots
+            .iter()
+            .find_map(|r| sink_file.strip_prefix(r).ok())
+            .map(|p| p.display().to_string())
+            .unwrap_or_else(|| sink_file.display().to_string())
+    } else {
+        sink_file.display().to_string()
+    };
     let sink_line = sink_step.map(|s| s.line).unwrap_or(1);
 
     let thread_flow_locations = finding
         .code_flow
         .iter()
-        .map(|step| ThreadFlowLocation {
-            location: Location {
-                physical_location: PhysicalLocation {
-                    // Phase 3 (specs/005-cross-file-interprocedural-taint,
-                    // contracts/cli-interface-addendum.md): each step's own `uri` — not
-                    // uniformly the finding's top-level file — since a cross-file path's steps
-                    // can span more than one file. Single-file findings (Phase 1/2) are
-                    // unaffected: every step there already carries the same file.
-                    artifact_location: ArtifactLocation {
-                        uri: step.file.display().to_string(),
-                    },
-                    region: Region {
-                        start_line: step.line,
+        .map(|step| {
+            let step_file_display = if is_git_scan {
+                roots
+                    .iter()
+                    .find_map(|r| step.file.strip_prefix(r).ok())
+                    .map(|p| p.display().to_string())
+                    .unwrap_or_else(|| step.file.display().to_string())
+            } else {
+                step.file.display().to_string()
+            };
+            ThreadFlowLocation {
+                location: Location {
+                    physical_location: PhysicalLocation {
+                        artifact_location: ArtifactLocation {
+                            uri: step_file_display.clone(),
+                        },
+                        region: Region {
+                            start_line: step.line,
+                        },
                     },
                 },
-            },
-            message: Message {
-                // Phase 2 (specs/004-intrafile-function-summaries, FR-009) embeds which function
-                // each step occurred in; Phase 3 additionally embeds which file
-                // (contracts/cli-interface-addendum.md) — both reuse a field slot that was
-                // always present, so their *value* is unchanged for a same-file/single-file
-                // finding, preserving Phase 1/2's exact message text in that case. Phase 4
-                // (specs/007-cross-module-interprocedural-taint, data-model.md's `CodeFlowStep`
-                // extension) adds a genuinely new clause instead — the package a step belongs
-                // to — so it is only ever appended when more than one Package Root took part in
-                // this scan (`roots.len() > 1`); a single-root scan (every Phase 1-3 invocation,
-                // and Phase 4's own single-package case, FR-014/SC-006) keeps byte-identical
-                // message text to Phase 3's own output.
-                text: if roots.len() > 1 {
-                    format!(
-                        "{} (in function '{}', file '{}', package '{}')",
-                        step.message,
-                        step.function,
-                        step.file.display(),
-                        package_label(&step.file, roots),
-                    )
-                } else {
-                    format!(
-                        "{} (in function '{}', file '{}')",
-                        step.message,
-                        step.function,
-                        step.file.display()
-                    )
+                message: Message {
+                    text: if roots.len() > 1 && !is_git_scan {
+                        format!(
+                            "{} (in function '{}', file '{}', package '{}')",
+                            step.message,
+                            step.function,
+                            step.file.display(),
+                            package_label(&step.file, roots),
+                        )
+                    } else {
+                        format!(
+                            "{} (in function '{}', file '{}')",
+                            step.message, step.function, step_file_display,
+                        )
+                    },
                 },
-            },
+            }
         })
         .collect();
 
@@ -256,7 +260,7 @@ fn finding_to_result(
         },
         locations: vec![Location {
             physical_location: PhysicalLocation {
-                artifact_location: ArtifactLocation { uri: uri.clone() },
+                artifact_location: ArtifactLocation { uri: sink_uri },
                 region: Region {
                     start_line: sink_line,
                 },
@@ -271,6 +275,7 @@ fn finding_to_result(
     }
 }
 
+#[allow(dead_code)]
 fn code_flow_equals(a: &CodeFlow, b: &CodeFlow) -> bool {
     if a.thread_flows.len() != b.thread_flows.len() {
         return false;

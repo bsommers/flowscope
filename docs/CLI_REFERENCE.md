@@ -30,11 +30,11 @@ Analyze source code files, directories, or multi-package workspaces for vulnerab
 
 ### Syntax
 ```bash
-flowscope scan <PATH>... [OPTIONS]
+flowscope scan <PATH_OR_GIT_URL>... [OPTIONS]
 ```
 
 ### Positional Arguments
-- `<PATH>...` *(required)*: One or more target files, directories, or package roots to scan. Directories are scanned recursively. When multiple paths are specified, each path is treated as an independent package root for cross-module import resolution.
+- `<PATH_OR_GIT_URL>...` *(required)*: One or more target files, directories, package roots, or remote Git repository URLs (HTTPS, SSH, git protocol, or `file://`) to scan. When a remote Git URL is passed, Flowscope shallow-clones the repository into an ephemeral sandbox, extracts commit SHA provenance, and cleans up upon exit with zero disk trace.
 
 ### Options and Flags
 
@@ -42,6 +42,8 @@ flowscope scan <PATH>... [OPTIONS]
 | :--- | :--- | :--- | :--- |
 | `-f, --format <FORMAT>` | String | `sarif` | Output format: `sarif` (SARIF v2.1.0 JSON), `html` (interactive air-gapped dashboard), or `markdown` (human-readable report). |
 | `-o, --output <FILE>` | Path | `stdout` | Write output report to the specified file path instead of standard output. |
+| `--ref <REF>`, `--branch <REF>` | String | `None` | Git branch, tag, or commit SHA to checkout when scanning a remote Git repository URL (Phase 18). |
+| `--subpath <DIR>` | Path | `None` | Specific subdirectory within a remote Git repository to restrict the scan to (Phase 18). |
 | `--baseline <FILE>` | Path | `None` | Path to a baseline SARIF report. Pre-existing findings in the baseline will be suppressed, allowing CI gates to focus strictly on new vulnerabilities. |
 | `--fail-on-findings`, `--strict` | Flag | `false` | Return exit code `1` if any unsuppressed vulnerability is detected. Ideal for CI/CD pipelines and pre-commit hooks. |
 | `--models-dir <DIR>` | Path | `None` | Directory containing custom YAML framework model packs (`*.yaml`). |
@@ -54,6 +56,16 @@ flowscope scan <PATH>... [OPTIONS]
 ```bash
 # Scan current repository and emit SARIF to stdout
 flowscope scan .
+
+# Scan remote Git repository directly with zero local setup
+flowscope scan https://github.com/org/payment-service --format sarif
+
+# Scan specific branch and subpath of remote repo into an HTML dashboard
+flowscope scan https://github.com/org/monorepo \
+  --ref release/v2.1 \
+  --subpath services/auth \
+  --format html \
+  --output auth-report.html
 
 # Scan directory and generate an interactive self-contained HTML dashboard
 flowscope scan src/ --format html --output dashboard.html

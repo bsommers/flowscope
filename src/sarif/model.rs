@@ -14,6 +14,16 @@ pub struct SarifDocument {
     pub runs: Vec<Run>,
 }
 
+#[derive(Debug, Serialize, Clone, PartialEq, Eq)]
+pub struct VersionControlDetails {
+    #[serde(rename = "repositoryUri")]
+    pub repository_uri: String,
+    #[serde(rename = "revisionId", skip_serializing_if = "Option::is_none")]
+    pub revision_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub branch: Option<String>,
+}
+
 #[derive(Debug, Serialize)]
 pub struct Run {
     pub tool: Tool,
@@ -22,6 +32,11 @@ pub struct Run {
     pub results: Vec<SarifResult>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub invocations: Vec<Invocation>,
+    #[serde(
+        rename = "versionControlProvenance",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub version_control_provenance: Vec<VersionControlDetails>,
 }
 
 #[derive(Debug, Serialize)]

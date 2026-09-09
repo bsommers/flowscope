@@ -46,6 +46,12 @@ pub enum Command {
         /// Fail with non-zero exit code if vulnerabilities are detected (useful for CI / pre-commit).
         #[arg(long = "fail-on-findings", alias = "strict", default_value_t = false)]
         fail_on_findings: bool,
+        /// Optional Git branch, tag, or commit SHA to check out when scanning a remote Git repository URL (Phase 18).
+        #[arg(long = "ref", alias = "branch")]
+        git_ref: Option<String>,
+        /// Optional subpath within a remote Git repository to restrict the scan to (Phase 18).
+        #[arg(long)]
+        subpath: Option<PathBuf>,
     },
     /// Initialize Flowscope configuration and sample model templates in a repository (Phase 9).
     Init {

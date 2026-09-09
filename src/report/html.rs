@@ -38,7 +38,23 @@ pub fn render_html(run: &ScanRun, rules: &RuleSet, roots: &[PathBuf]) -> String 
         &run.tool_version
     };
 
-    let target_display = if roots.is_empty() {
+    let target_display = if let Some(ref git) = run.git_provenance {
+        let rev_short = git
+            .revision_id
+            .as_deref()
+            .map(|s| &s[..s.len().min(7)])
+            .unwrap_or("");
+        let ref_str = git.branch.as_deref().unwrap_or("");
+        if !ref_str.is_empty() && !rev_short.is_empty() {
+            format!("{} @ {} ({})", git.repository_url, ref_str, rev_short)
+        } else if !ref_str.is_empty() {
+            format!("{} @ {}", git.repository_url, ref_str)
+        } else if !rev_short.is_empty() {
+            format!("{} ({})", git.repository_url, rev_short)
+        } else {
+            git.repository_url.clone()
+        }
+    } else if roots.is_empty() {
         ".".to_string()
     } else {
         roots
@@ -484,7 +500,12 @@ fn render_taxonomy_matrix(
     out.push_str("    </section>\n\n");
 }
 
-fn relative_file_path(file: &Path, _roots: &[PathBuf]) -> String {
+fn relative_file_path(file: &Path, roots: &[PathBuf]) -> String {
+    for root in roots {
+        if let Ok(rel) = file.strip_prefix(root) {
+            return rel.display().to_string();
+        }
+    }
     file.display().to_string()
 }
 
@@ -506,6 +527,23 @@ pub fn render_html_from_sarif_json(sarif_json: &str) -> Result<String, String> {
         .and_then(|v| v.as_str())
         .unwrap_or(env!("CARGO_PKG_VERSION"))
         .to_string();
+
+    let git_provenance = run
+        .get("versionControlProvenance")
+        .and_then(|v| v.as_array())
+        .and_then(|v| v.first())
+        .map(|v| crate::engine::model::GitProvenance {
+            repository_url: v
+                .get("repositoryUri")
+                .and_then(|u| u.as_str())
+                .unwrap_or_default()
+                .to_string(),
+            revision_id: v
+                .get("revisionId")
+                .and_then(|u| u.as_str())
+                .map(String::from),
+            branch: v.get("branch").and_then(|u| u.as_str()).map(String::from),
+        });
 
     let mut findings = Vec::new();
 
@@ -610,6 +648,7 @@ pub fn render_html_from_sarif_json(sarif_json: &str) -> Result<String, String> {
         errors: Vec::new(),
         coverage_gaps: Vec::new(),
         tool_version: version,
+        git_provenance,
     };
 
     let rules = RuleSet::default();

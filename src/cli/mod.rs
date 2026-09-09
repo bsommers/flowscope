@@ -84,6 +84,8 @@ pub fn run() -> ExitCode {
             models,
             baseline,
             fail_on_findings,
+            git_ref,
+            subpath,
         } => run_scan(
             paths,
             output,
@@ -93,6 +95,8 @@ pub fn run() -> ExitCode {
             models,
             baseline,
             fail_on_findings,
+            git_ref,
+            subpath,
         ),
         Command::Init { path, force } => init::run_init(path, force),
         Command::Fix {
@@ -154,7 +158,33 @@ fn run_scan(
     model_files: Vec<PathBuf>,
     baseline: Option<PathBuf>,
     fail_on_findings: bool,
+    git_ref: Option<String>,
+    subpath: Option<PathBuf>,
 ) -> ExitCode {
+    // Phase 18 (specs/018-remote-git-url-ingestion-and-sandboxed-scanning):
+    // Check if a single remote Git URL was provided as the scan target.
+    let (_sandbox_guard, effective_paths, git_provenance) =
+        if paths.len() == 1 && crate::git::is_git_url(&paths[0]) {
+            let url_str = paths[0].to_string_lossy().to_string();
+            match crate::git::clone_remote_repo(&url_str, git_ref.as_deref(), subpath.as_deref()) {
+                Ok(sandbox) => {
+                    let target = sandbox.target_path.clone();
+                    let prov = crate::engine::model::GitProvenance {
+                        repository_url: sandbox.repository_url.clone(),
+                        revision_id: sandbox.commit_sha.clone(),
+                        branch: sandbox.git_ref.clone(),
+                    };
+                    (Some(sandbox), vec![target], Some(prov))
+                }
+                Err(e) => {
+                    eprintln!("error: failed to clone remote repository: {e}");
+                    return ExitCode::from(2);
+                }
+            }
+        } else {
+            (None, paths, None)
+        };
+
     // Phase 5 (specs/008-cross-service-http-taint, research.md #2, Rule 5): a contract that
     // fails to parse or is out of dialect scope is dropped, never a crash and never a partial
     // parse — the calls it would have described simply fall through to the existing
@@ -210,7 +240,7 @@ fn run_scan(
         }
     }
 
-    let package_roots = compute_package_roots(&paths);
+    let package_roots = compute_package_roots(&effective_paths);
 
     // Phase 8 (specs/014-declarative-framework-schema): Discover and load dynamic framework model packs
     let custom_dirs: Vec<PathBuf> = models_dir.into_iter().collect();
@@ -223,10 +253,11 @@ fn run_scan(
         }
     }
 
-    let files = collect_python_files(&paths);
+    let files = collect_python_files(&effective_paths);
 
     let mut scan_run = ScanRun {
         tool_version: env!("CARGO_PKG_VERSION").to_string(),
+        git_provenance,
         ..Default::default()
     };
 

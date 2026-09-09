@@ -66,11 +66,17 @@ cd flowscope && cargo build --release
 cp target/release/flowscope /usr/local/bin/
 ```
 
-### 2. Scan Any Local Project or Cloned Repository
+### 2. Scan Any Local Project, Monorepo, or Remote Git URL
 
 ```bash
-# Generate an interactive self-contained HTML security dashboard
-flowscope scan /path/to/project --format html --output dashboard.html
+# Scan remote Git repository directly with zero local setup (Phase 18)
+flowscope scan https://github.com/org/payment-service --format html --output dashboard.html
+
+# Scan specific branch and subpath of a remote repository
+flowscope scan https://github.com/org/monorepo --ref release/v2.1 --subpath services/auth
+
+# Generate an interactive self-contained HTML security dashboard from local path
+flowscope scan src/ --format html --output dashboard.html
 
 # Emit SARIF v2.1.0 for CI/CD pipelines
 flowscope scan src/ --output results.sarif
@@ -82,11 +88,14 @@ flowscope scan ./services/auth ./services/api ./libs/common --output results.sar
 flowscope scan src/ --baseline .flowscope/baseline.sarif --fail-on-findings
 ```
 
-### 3. Generate Visual Coverage Matrix or Offline Reports
+### 3. Generate Visual Coverage Matrix, Benchmark Reports, or Offline Dashboards
 
 ```bash
-# Generate interactive HTML vulnerability coverage heatmap
+# Generate interactive HTML vulnerability coverage heatmap (Phase 17)
 flowscope coverage --format html --output coverage.html
+
+# Generate multi-scanner comparative benchmark report with SVG charts (Phase 17)
+flowscope compare --format html --output benchmark-compare.html
 
 # Convert SARIF results to HTML offline
 flowscope report results.sarif --format html --output dashboard.html
@@ -98,6 +107,7 @@ flowscope report results.sarif --format html --output dashboard.html
 
 - **⚡ Sub-Second Strongly Connected Component (SCC) Engine**: Evaluates functions in reverse topological call-graph order with memoized summary transfer functions.
 - **🌐 Cross-Boundary Taint Propagation**: Resolves multi-hop helper functions, cross-file imports, and distributed microservice boundaries across OpenAPI and gRPC contracts.
+- **📦 Direct Remote Git URL Ingestion**: Shallow-clones remote repos (`https://...`, `ssh://...`, `git://...`) into ephemeral sandboxes with automatic RAII teardown and standard SARIF `versionControlProvenance`.
 - **📊 Interactive Self-Contained HTML Dashboard**: Zero external CDN dependencies, dark-mode UI, executive KPI cards, instant client-side search, and step-by-step dataflow provenance timelines.
 - **🗺️ Language vs. CWE Coverage Heatmap**: Visual matrix tracking detection density across languages, CWEs, CAPEC attack patterns, and MITRE ATT&CK techniques.
 - **🎯 Wave 1–4 Precision Engine**: Field-sensitive dictionary taint, scalar type neutralization, branch guard pruning, entrypoint-aware sourcing, and comment suppressions (`# flowscope: ignore`).
