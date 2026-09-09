@@ -1,0 +1,219 @@
+# Flowscope CLI Reference Manual
+
+Comprehensive command-line reference for the **Flowscope** static application security testing (SAST) engine.
+
+---
+
+## Command Overview
+
+```text
+flowscope [COMMAND] [OPTIONS]
+```
+
+### Available Subcommands
+
+| Command | Purpose | Key Flags |
+| :--- | :--- | :--- |
+| [`flowscope scan`](#1-flowscope-scan) | Run deep interprocedural taint analysis and invariant checks | `--format`, `--output`, `--baseline`, `--fail-on-findings` |
+| [`flowscope report`](#2-flowscope-report) | Convert existing SARIF scan results into HTML or Markdown reports | `--format`, `--output` |
+| [`flowscope init`](#3-flowscope-init) | Scaffold `.flowscope/` configuration and custom model packs | `--force` |
+| [`flowscope fix`](#4-flowscope-fix) | Preview and automatically apply code remediation patches | `--sarif`, `--apply`, `--finding` |
+| [`flowscope model`](#5-flowscope-model) | Validate and inspect declarative YAML framework model packs | `validate`, `list` |
+| [`flowscope diagram`](#6-flowscope-diagram) | Render ASCII or Mermaid dataflow diagrams from findings | `--input`, `--finding`, `--format` |
+
+---
+
+## 1. `flowscope scan`
+
+Analyze source code files, directories, or multi-package workspaces for vulnerabilities and invariant violations.
+
+### Syntax
+```bash
+flowscope scan <PATH>... [OPTIONS]
+```
+
+### Positional Arguments
+- `<PATH>...` *(required)*: One or more target files, directories, or package roots to scan. Directories are scanned recursively. When multiple paths are specified, each path is treated as an independent package root for cross-module import resolution.
+
+### Options and Flags
+
+| Option | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `-f, --format <FORMAT>` | String | `sarif` | Output format: `sarif` (SARIF v2.1.0 JSON), `html` (interactive air-gapped dashboard), or `markdown` (human-readable report). |
+| `-o, --output <FILE>` | Path | `stdout` | Write output report to the specified file path instead of standard output. |
+| `--baseline <FILE>` | Path | `None` | Path to a baseline SARIF report. Pre-existing findings in the baseline will be suppressed, allowing CI gates to focus strictly on new vulnerabilities. |
+| `--fail-on-findings`, `--strict` | Flag | `false` | Return exit code `1` if any unsuppressed vulnerability is detected. Ideal for CI/CD pipelines and pre-commit hooks. |
+| `--models-dir <DIR>` | Path | `None` | Directory containing custom YAML framework model packs (`*.yaml`). |
+| `--model <FILE>` | Path | `None` | Path to a specific custom framework model pack YAML file (repeatable). |
+| `--contract <FILE>` | Path | `None` | Path to an OpenAPI (JSON/YAML) or Protobuf (`.proto`) microservice contract linking cross-service calls (repeatable). |
+| `-h, --help` | Flag | — | Print command-line help and options. |
+
+### Examples
+
+```bash
+# Scan current repository and emit SARIF to stdout
+flowscope scan .
+
+# Scan directory and generate an interactive self-contained HTML dashboard
+flowscope scan src/ --format html --output dashboard.html
+
+# Scan multi-package monorepo with cross-service contracts
+flowscope scan ./services/auth ./services/billing   --contract ./contracts/auth_api.yaml   --format html   --output report.html
+
+# CI gate: fail build on newly introduced vulnerabilities
+flowscope scan src/ --baseline .flowscope/baseline.sarif --fail-on-findings
+```
+
+---
+
+## 2. `flowscope report`
+
+Convert a previously generated SARIF v2.1.0 document into an interactive, self-contained HTML security dashboard or Markdown report offline.
+
+### Syntax
+```bash
+flowscope report <SARIF_FILE> [OPTIONS]
+```
+
+### Positional Arguments
+- `<SARIF_FILE>` *(required)*: Path to the input SARIF v2.1.0 JSON file.
+
+### Options and Flags
+
+| Option | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `-f, --format <FORMAT>` | String | `html` | Output report format: `html` (default) or `markdown`. |
+| `-o, --output <FILE>` | Path | `stdout` | Write rendered report to a file instead of stdout. |
+| `-h, --help` | Flag | — | Print help information. |
+
+### Examples
+
+```bash
+# Convert existing SARIF log into an interactive HTML dashboard
+flowscope report findings.sarif --format html --output dashboard.html
+
+# Convert SARIF log into a Markdown summary for PR descriptions
+flowscope report findings.sarif --format markdown --output summary.md
+```
+
+---
+
+## 3. `flowscope init`
+
+Initialize Flowscope configuration and sample model templates in a target project.
+
+### Syntax
+```bash
+flowscope init [PATH] [OPTIONS]
+```
+
+### Positional Arguments
+- `[PATH]`: Target directory to initialize (default: current working directory `.`).
+
+### Options and Flags
+
+| Option | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--force` | Flag | `false` | Overwrite existing `.flowscope` configuration and model files if present. |
+| `-h, --help` | Flag | — | Print help information. |
+
+### Generated Artifacts
+- `.flowscope/`: Configuration directory.
+- `.flowscope/config.yaml`: Project scanning and baseline settings.
+- `.flowscope/models/custom_models.yaml`: Starter template for custom sources, sinks, and sanitizers.
+
+---
+
+## 4. `flowscope fix`
+
+Inspect findings and automatically apply recommended remediation patches (such as sanitization calls or authentication decorators).
+
+### Syntax
+```bash
+flowscope fix [PATHS]... [OPTIONS]
+```
+
+### Positional Arguments
+- `[PATHS]...`: Target source code files to patch (optional when `--sarif` is provided).
+
+### Options and Flags
+
+| Option | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--sarif <FILE>` | Path | `None` | Input SARIF file containing findings to remediate. |
+| `--apply` | Flag | `false` | Directly modify target source code files. When omitted, runs in **dry-run preview mode** showing proposed diffs. |
+| `--finding <INDEX>` | Integer | `None` | Apply remediation fix to a specific finding index only. |
+| `-h, --help` | Flag | — | Print help information. |
+
+### Examples
+
+```bash
+# Dry-run patch preview for findings
+flowscope fix --sarif findings.sarif
+
+# Apply patch directly to source code
+flowscope fix src/ --sarif findings.sarif --apply
+```
+
+---
+
+## 5. `flowscope model`
+
+Validate and inspect declarative YAML framework model packs.
+
+### Subcommands
+
+#### `flowscope model validate`
+Validate user-defined YAML framework model packs against the official schema:
+
+```bash
+flowscope model validate <PATH>...
+```
+
+#### `flowscope model list`
+Display all active framework models, registered sources, sinks, sanitizers, and invariants:
+
+```bash
+flowscope model list [--format table|json] [--models-dir <DIR>] [--model <FILE>]
+```
+
+---
+
+## 6. `flowscope diagram`
+
+Render ASCII or Mermaid dataflow provenance diagrams directly from SARIF findings.
+
+### Syntax
+```bash
+flowscope diagram --input <SARIF_FILE> --finding <INDEX> [OPTIONS]
+```
+
+### Options and Flags
+
+| Option | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `-i, --input <FILE>` | Path | *(required)* | Input SARIF file containing findings. |
+| `-f, --finding <INDEX>` | Integer | `0` | Finding index (0-based) to render. |
+| `--format <FORMAT>` | String | `ascii` | Diagram format: `ascii` or `mermaid`. |
+
+---
+
+## 7. Environment Variables
+
+| Variable | Description |
+| :--- | :--- |
+| `FLOWSCOPE_RULES_DIR` | Override the default directory containing built-in detection rules. |
+| `FLOWSCOPE_MAPPINGS_PATH` | Override the default path to MITRE ATT&CK and CAPEC mapping files. |
+| `FLOWSCOPE_INVARIANTS_DIR` | Override the default directory for invariant policy rules. |
+| `FLOWSCOPE_CACHE_DIR` | Override the cache directory for function summary reuse. |
+| `FLOWSCOPE_DEBUG_CACHE` | When set to `1`, prints debug summary cache hit/miss statistics to stderr. |
+
+---
+
+## 8. Exit Codes
+
+| Exit Code | Meaning |
+| :---: | :--- |
+| `0` | **Success**: Scan completed cleanly with zero unsuppressed findings (or findings found without `--fail-on-findings`). |
+| `1` | **Vulnerabilities Found**: Scan completed and detected unsuppressed security findings under `--fail-on-findings`. |
+| `2` | **Execution Error**: Invalid CLI arguments, unparseable configuration, or fatal file I/O error. |

@@ -1,0 +1,96 @@
+# Flowscope CI/CD, Git & Developer Integrations
+
+Guide for integrating **Flowscope** into developer environments, pre-commit workflows, and CI/CD pipelines.
+
+---
+
+## 1. Pre-Commit Hook Integration
+
+Add Flowscope to your `.pre-commit-config.yaml` for instant, sub-second pre-commit feedback on staged files:
+
+```yaml
+repos:
+  - repo: https://github.com/bsommers/flowscope
+    rev: v0.3.5
+    hooks:
+      - id: flowscope
+```
+
+---
+
+## 2. GitHub Actions CI Workflow
+
+Add automated scanning and SARIF upload to GitHub Code Scanning Alerts:
+
+```yaml
+name: "Flowscope Security Scan"
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  pull_request:
+    branches: [ "main", "master" ]
+
+jobs:
+  flowscope:
+    name: "Flowscope Taint Analysis"
+    runs-on: ubuntu-latest
+    permissions:
+      security-events: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: bsommers/flowscope@v0.3.5
+        with:
+          paths: "."
+          fail-on-findings: "true"
+          sarif-file: "flowscope-results.sarif"
+      - uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with:
+          sarif_file: "flowscope-results.sarif"
+```
+
+---
+
+## 3. Baseline CI Gating
+
+When onboarding Flowscope to legacy codebases, use **Baseline Mode** to suppress existing findings and only block PRs or builds when new vulnerabilities are introduced:
+
+```bash
+# 1. Generate initial baseline SARIF file from master branch
+flowscope scan src/ --output .flowscope/baseline.sarif
+
+# 2. In CI on PR branches, compare against baseline
+flowscope scan src/ --baseline .flowscope/baseline.sarif --fail-on-findings
+```
+
+---
+
+## 4. Inline Comment Suppressions
+
+Flowscope supports flexible developer inline comment annotations:
+
+```python
+# Specific CWE suppression:
+user_input = request.args.get("path")
+os.system(user_input)  # flowscope: ignore[CWE-078]
+
+# Standard linter compatibility:
+cursor.execute(f"SELECT * FROM users WHERE id = {user_id}")  # noqa: CWE-089
+open(file_path, "r")  # nosec
+```
+
+---
+
+## 5. Automated Remediation & Auto-Patching
+
+Flowscope can suggest and apply automated patches for detected vulnerabilities:
+
+```bash
+# Preview proposed fixes (dry-run)
+flowscope fix --sarif findings.sarif
+
+# Interactively apply patches to codebase
+flowscope fix src/ --sarif findings.sarif --apply
+```
