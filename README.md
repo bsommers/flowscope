@@ -116,7 +116,30 @@ flowscope scan src/ --format markdown --output report.md
 flowscope scan src/ --fail-on-findings
 ```
 
-### 3. Baseline & Comment Suppressions
+### 3. Scanning Any Software Project, Local Directory, or Cloned Git Repo
+
+Flowscope is completely self-contained and language/framework agnostic. It can scan **any local directory of source code, multi-package monorepos, or freshly cloned GitHub repositories** without needing to install the target project's build toolchains, Python virtual environments, or database extractors:
+
+```bash
+# 1. Scan any arbitrary local directory on your filesystem
+flowscope scan /home/user/projects/ecommerce-backend/ --format html --output report.html
+
+# 2. Scan multiple package roots or monorepos simultaneously with cross-package resolution
+flowscope scan ./services/auth_api ./services/billing ./libs/shared_utils --output results.sarif
+
+# 3. Clone and scan any public/private GitHub repository
+git clone https://github.com/OWASP-Benchmark/BenchmarkJava.git /tmp/benchmark
+flowscope scan /tmp/benchmark --format html --output /tmp/benchmark_report.html
+
+# 4. Scan a project with custom framework models and OpenAPI microservice contracts
+flowscope scan ./backend \
+  --models-dir ./custom_models \
+  --contract ./contracts/orders_api.yaml \
+  --format html \
+  --output report.html
+```
+
+### 4. Baseline & Comment Suppressions
 
 Flowscope provides multiple mechanisms for developer triage and suppression:
 
@@ -136,7 +159,7 @@ In CI pipelines, suppress all pre-existing baseline findings to fail only on net
 flowscope scan src/ --baseline .flowscope/baseline.sarif --fail-on-findings
 ```
 
-### 4. Initialize Flowscope in Your Project
+### 5. Initialize Flowscope in Your Project
 
 Generate a project `.flowscope/` directory, configuration file, and custom model templates:
 
@@ -144,7 +167,7 @@ Generate a project `.flowscope/` directory, configuration file, and custom model
 flowscope init
 ```
 
-### 5. Interactive Remediation & Auto-Patching
+### 6. Interactive Remediation & Auto-Patching
 
 Inspect findings and automatically apply recommended sanitizers or auth guards:
 
@@ -156,7 +179,7 @@ flowscope fix --sarif findings.sarif
 flowscope fix src/ --apply
 ```
 
-### 6. Inspect and Validate Custom Framework Models
+### 7. Inspect and Validate Custom Framework Models
 
 Validate user-defined YAML models or list active framework rules:
 
@@ -168,7 +191,7 @@ flowscope model validate .flowscope/models/*.yaml
 flowscope model list --format table
 ```
 
-### 7. Render Dataflow Diagrams
+### 8. Render Dataflow Diagrams
 
 Visualize the exact propagation trace from source to sink in ASCII or Mermaid format:
 
@@ -191,6 +214,7 @@ flowscope <COMMAND>
 
 Commands:
   scan      Run taint analysis and invariant checks on source directories
+  report    Convert existing SARIF files into HTML or Markdown reports
   init      Scaffold .flowscope directory, configuration, and model templates
   fix       Inspect findings and automatically apply remediation patches
   model     Validate and inspect declarative framework model packs
@@ -207,13 +231,27 @@ Arguments:
   <PATH>...                 Target files, directories, or packages to analyze
 
 Options:
-  -f, --format <FORMAT>     Output format: `sarif` (default) or `markdown`
+  -f, --format <FORMAT>     Output format: `sarif` (default), `html`, or `markdown`
   -o, --output <FILE>       Write results to file instead of stdout
       --baseline <FILE>     Baseline SARIF report to suppress known findings
       --fail-on-findings    Exit with non-zero status code if any unsuppressed vulnerability is found
       --models-dir <DIR>    Directory containing custom YAML framework models
       --model <FILE>        Load a specific custom framework model file
       --contract <FILE>     Load an API contract (OpenAPI JSON/YAML or Protobuf .proto)
+  -h, --help                Print help
+```
+
+### `flowscope report`
+
+```bash
+flowscope report <SARIF_FILE> [OPTIONS]
+
+Arguments:
+  <SARIF_FILE>              Input SARIF v2.1.0 file to render
+
+Options:
+  -f, --format <FORMAT>     Report format: `html` (default) or `markdown`
+  -o, --output <FILE>       Write generated report to file instead of stdout
   -h, --help                Print help
 ```
 
@@ -355,13 +393,16 @@ Flowscope is built from the ground up around four core architectural principles:
 - [`specs/013-task-queues-and-async-workers`](file:///home/bill/src/flowscope/specs/013-task-queues-and-async-workers/spec.md): Celery, Redis/RQ background worker taint channels.
 - [`specs/014-declarative-framework-schema`](file:///home/bill/src/flowscope/specs/014-declarative-framework-schema/spec.md): Declarative YAML framework model schema and CLI.
 - [`specs/015-developer-tooling-and-git-integration`](file:///home/bill/src/flowscope/specs/015-developer-tooling-and-git-integration/spec.md): Pre-commit hook, GitHub Actions, `init`, and `fix`.
+- [`specs/016-interactive-html-dashboard`](file:///home/bill/src/flowscope/specs/016-interactive-html-dashboard/spec.md): Native self-contained, air-gapped HTML security dashboard generator and SARIF converter.
 
 ### Strategic Plans & Reports (`docs/`)
+- [`docs/competitive_analysis_and_dashboard_design.md`](file:///home/bill/src/flowscope/docs/competitive_analysis_and_dashboard_design.md): Strategic competitive analysis against open-source/commercial SAST and HTML dashboard design specification.
 - [`docs/BENCHMARK_REPORT.md`](file:///home/bill/src/flowscope/docs/BENCHMARK_REPORT.md): Detailed multi-scanner benchmark matrix & flow-fidelity evaluation.
 - [`docs/SCANNER_COMPARISON.md`](file:///home/bill/src/flowscope/docs/SCANNER_COMPARISON.md): Deep architectural comparison of Flowscope vs CodeQL, Semgrep, and Bandit.
 - [`docs/ARCHITECTURAL_ANALYSIS.md`](file:///home/bill/src/flowscope/docs/ARCHITECTURAL_ANALYSIS.md): Technical deep dive into interprocedural analysis depth and performance.
 - [`docs/improvement_plan_001.md`](file:///home/bill/src/flowscope/docs/improvement_plan_001.md): Improvement Plan 001: Precision enhancement & false-positive reduction.
 - [`docs/improvement_plan_002.md`](file:///home/bill/src/flowscope/docs/improvement_plan_002.md): Improvement Plan 002: False-positive reduction & precision engineering blueprint.
+- [`docs/improvement_plan_003.md`](file:///home/bill/src/flowscope/docs/improvement_plan_003.md): Improvement Plan 003: Entrypoint sourcing & field-sensitive dictionary precision.
 - [`docs/ROADMAP_DOMAIN_AND_ECOSYSTEM.md`](file:///home/bill/src/flowscope/docs/ROADMAP_DOMAIN_AND_ECOSYSTEM.md): Multi-phase domain expansion & framework roadmap.
 - [`docs/BACKLOG.md`](file:///home/bill/src/flowscope/docs/BACKLOG.md): Future feature pipeline & upcoming milestones.
 - [`BETTER_SCANNER.md`](file:///home/bill/src/flowscope/BETTER_SCANNER.md): Foundational design brief and anti-overfitting charter.
@@ -371,7 +412,7 @@ Flowscope is built from the ground up around four core architectural principles:
 ## 🧪 Development & Testing
 
 ```bash
-# Run full unit, integration, and contract test suite (76 tests)
+# Run full unit, integration, and contract test suite (86 suites / 130+ tests)
 cargo test
 
 # Run linter checks with zero warnings policy
