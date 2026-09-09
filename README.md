@@ -1,8 +1,9 @@
 # Flowscope: Sub-Second Interprocedural SAST & Taint Engine
 
-[![Version](https://img.shields.io/badge/version-v0.3.4-blue.svg)](file:///home/bill/src/flowscope/Cargo.toml)
+[![Version](https://img.shields.io/badge/version-v0.3.5-blue.svg)](file:///home/bill/src/flowscope/Cargo.toml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](file:///home/bill/src/flowscope/Cargo.toml)
 [![Precision Engine: Wave 1-4 Active](https://img.shields.io/badge/Precision%20Engine-Wave%201%E2%80%934%20Active-brightgreen.svg)](file:///home/bill/src/flowscope/docs/improvement_plan_003.md)
+[![Interactive HTML Dashboard](https://img.shields.io/badge/HTML%20Dashboard-Air--Gapped%20%26%20Interactive-blueviolet.svg)](file:///home/bill/src/flowscope/specs/016-interactive-html-dashboard/spec.md)
 [![SARIF Flow Fidelity](https://img.shields.io/badge/SARIF%20Flow%20Fidelity-100%25-brightgreen.svg)](file:///home/bill/src/flowscope/docs/BENCHMARK_REPORT.md)
 [![Execution Latency](https://img.shields.io/badge/Scan%20Latency-~21ms-brightgreen.svg)](file:///home/bill/src/flowscope/docs/BENCHMARK_REPORT.md)
 
@@ -17,6 +18,7 @@
   - **Intraprocedural & Multi-Hop**: Traces taint across local functions and helper call chains ([`specs/001-single-function-taint`](file:///home/bill/src/flowscope/specs/001-single-function-taint/spec.md), [`specs/004-intrafile-function-summaries`](file:///home/bill/src/flowscope/specs/004-intrafile-function-summaries/spec.md)).
   - **Cross-File & Module Resolution**: Resolves dotted imports, `from ... import`, and package `__init__.py` re-exports via two-phase naming environments ([`specs/005-cross-file-interprocedural-taint`](file:///home/bill/src/flowscope/specs/005-cross-file-interprocedural-taint/spec.md), [`specs/007-cross-module-interprocedural-taint`](file:///home/bill/src/flowscope/specs/007-cross-module-interprocedural-taint/spec.md)).
   - **Microservice API Contracts**: Tracks distributed taint across HTTP/OpenAPI ([`specs/008-cross-service-http-taint`](file:///home/bill/src/flowscope/specs/008-cross-service-http-taint/spec.md)) and gRPC/Protobuf ([`specs/009-cross-service-grpc-taint`](file:///home/bill/src/flowscope/specs/009-cross-service-grpc-taint/spec.md)) service boundaries.
+- **📊 Interactive Self-Contained HTML Dashboard**: Generates responsive, air-gapped HTML security dashboards with executive KPI cards, instant client-side search, step-by-step dataflow provenance steppers, and MITRE ATT&CK / CAPEC alignment matrices ([`specs/016-interactive-html-dashboard`](file:///home/bill/src/flowscope/specs/016-interactive-html-dashboard/spec.md)).
 - **🧩 Declarative Framework Ecosystem**: Built-in and user-extensible YAML model packs ([`specs/014-declarative-framework-schema`](file:///home/bill/src/flowscope/specs/014-declarative-framework-schema/spec.md)) modeling FastAPI, Django, Flask, Celery task queues ([`specs/013-task-queues-and-async-workers`](file:///home/bill/src/flowscope/specs/013-task-queues-and-async-workers/spec.md)), and Redis/RQ background workers.
 - **🛡️ State & Policy Invariant Checking**: Detects non-taint business logic flaws such as Missing Authorization ([`CWE-862`](file:///home/bill/src/flowscope/specs/011-framework-models-and-guard-invariants/spec.md)), CSRF Exemption ([`CWE-352`](file:///home/bill/src/flowscope/specs/012-state-and-csrf-invariants/spec.md)), and Hardcoded Secrets ([`CWE-798`](file:///home/bill/src/flowscope/specs/012-state-and-csrf-invariants/spec.md)).
 - **🎯 Wave 1–4 Precision & False Positive Elimination Engine**:
@@ -43,7 +45,7 @@ Flowscope was evaluated against five off-the-shelf industry static analyzers acr
 
 | Tool | Language | Configuration | Ground Truth | True Positives (TP) | False Positives (FP) | **Precision** | **Recall** | **F1 Score** | Scan Latency |
 | :--- | :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| 🏆 **Flowscope (v0.3.4)** | **Python** | `rules/python` (default) | **50** | **29** | **4** | **0.8788** | **0.5800** | **0.6988** | **21.2 ms** |
+| 🏆 **Flowscope (v0.3.5)** | **Python** | `rules/python` (default) | **50** | **29** | **4** | **0.8788** | **0.5800** | **0.6988** | **21.2 ms** |
 | **Bandit 1.9.4** | Python | default | 50 | 10 | 23 | 0.3030 | 0.2000 | 0.2410 | 125.8 ms |
 | **Semgrep 1.176.1** | Python | `p/security-audit` | 50 | 4 | 1 | 0.8000 | 0.0800 | 0.1455 | 1,921.9 ms |
 | **CodeQL 2.26.4** | Python | `python-security-extended.qls` | 50 | 0 | 0 | 0.0000 | 0.0000 | 0.0000 | >30,000 ms |
@@ -97,6 +99,12 @@ flowscope scan .
 
 # Scan and output formatted SARIF to a file
 flowscope scan src/ --output findings.sarif
+
+# Generate an interactive, self-contained HTML security dashboard
+flowscope scan src/ --format html --output dashboard.html
+
+# Convert a previously generated SARIF file into an interactive HTML dashboard
+flowscope report findings.sarif --format html --output dashboard.html
 
 # Scan with baseline suppression to fail CI only on new vulnerabilities
 flowscope scan src/ --baseline baseline.sarif --fail-on-findings

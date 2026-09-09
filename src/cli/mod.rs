@@ -128,6 +128,11 @@ pub fn run() -> ExitCode {
             finding,
             format,
         } => run_diagram(&input, finding, &format),
+        Command::Report {
+            sarif,
+            format,
+            output,
+        } => run_report(&sarif, &format, output),
     }
 }
 
@@ -406,6 +411,8 @@ fn run_scan(
 
     let output_str = if format == "markdown" {
         report::render_markdown(&scan_run, &rule_set, &package_roots)
+    } else if format == "html" {
+        report::render_html(&scan_run, &rule_set, &package_roots)
     } else if format == "sarif" {
         let doc = sarif::to_sarif(&scan_run, &rule_set, &package_roots);
         match sarif::to_json_string(&doc) {
@@ -416,7 +423,9 @@ fn run_scan(
             }
         }
     } else {
-        eprintln!("error: unsupported output format: {format} (expected 'sarif' or 'markdown')");
+        eprintln!(
+            "error: unsupported output format: {format} (expected 'sarif', 'markdown', or 'html')"
+        );
         return ExitCode::from(2);
     };
 
@@ -428,7 +437,7 @@ fn run_scan(
             }
         }
         None => {
-            if format == "markdown" {
+            if format == "markdown" || format == "html" {
                 print!("{output_str}");
             } else {
                 println!("{output_str}");
@@ -487,6 +496,78 @@ fn run_diagram(input: &Path, finding: usize, format: &str) -> ExitCode {
     };
 
     print!("{diagram_str}");
+    ExitCode::from(0)
+}
+
+fn run_report(sarif_path: &Path, format: &str, output: Option<PathBuf>) -> ExitCode {
+    let content = match fs::read_to_string(sarif_path) {
+        Ok(c) => c,
+        Err(e) => {
+            eprintln!(
+                "error: failed to read SARIF file {}: {e}",
+                sarif_path.display()
+            );
+            return ExitCode::from(1);
+        }
+    };
+
+    let output_str = if format == "html" {
+        match report::render_html_from_sarif_json(&content) {
+            Ok(h) => h,
+            Err(e) => {
+                eprintln!("error: failed to render HTML dashboard: {e}");
+                return ExitCode::from(1);
+            }
+        }
+    } else if format == "markdown" {
+        match serde_json::from_str::<serde_json::Value>(&content) {
+            Ok(val) => {
+                let mut md = String::new();
+                md.push_str("# flowscope Report\n\n");
+                if let Some(results) = val.pointer("/runs/0/results").and_then(|r| r.as_array()) {
+                    md.push_str(&format!("{} finding(s) reported.\n\n", results.len()));
+                    for (i, res) in results.iter().enumerate() {
+                        let rule_id = res
+                            .get("ruleId")
+                            .and_then(|r| r.as_str())
+                            .unwrap_or("Unknown");
+                        let msg = res
+                            .pointer("/message/text")
+                            .and_then(|t| t.as_str())
+                            .unwrap_or("");
+                        md.push_str(&format!(
+                            "### Finding #{}: {}\n\n{}\n\n",
+                            i + 1,
+                            rule_id,
+                            msg
+                        ));
+                    }
+                } else {
+                    md.push_str("No findings reported.\n\n");
+                }
+                md
+            }
+            Err(e) => {
+                eprintln!("error: failed to parse SARIF: {e}");
+                return ExitCode::from(1);
+            }
+        }
+    } else {
+        eprintln!("error: unsupported report format: {format} (expected 'html' or 'markdown')");
+        return ExitCode::from(2);
+    };
+
+    match output {
+        Some(path) => {
+            if let Err(e) = fs::write(&path, &output_str) {
+                eprintln!("error: failed to write {}: {e}", path.display());
+                return ExitCode::from(2);
+            }
+        }
+        None => {
+            print!("{output_str}");
+        }
+    }
     ExitCode::from(0)
 }
 

@@ -2,6 +2,9 @@
 
 pub mod diagram;
 pub mod escape;
+pub mod html;
+
+pub use html::{render_html, render_html_from_sarif_json};
 
 use std::path::PathBuf;
 

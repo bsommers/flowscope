@@ -26,7 +26,7 @@ pub enum Command {
         /// Write the SARIF document to this file instead of stdout.
         #[arg(long)]
         output: Option<PathBuf>,
-        /// Output format: "sarif" (the default) or "markdown".
+        /// Output format: "sarif" (the default), "markdown", or "html".
         #[arg(long, default_value = "sarif")]
         format: String,
         /// An OpenAPI contract file linking a cross-service call to its handler (Phase 5,
@@ -87,6 +87,18 @@ pub enum Command {
         /// Diagram format to emit ("ascii" or "mermaid").
         #[arg(long, default_value = "mermaid")]
         format: String,
+    },
+    /// Convert or render a previously-produced SARIF file into an HTML dashboard or Markdown report (Phase 16).
+    Report {
+        /// Path to a previously-produced SARIF file.
+        #[arg(required = true)]
+        sarif: PathBuf,
+        /// Output format: "html" (the default) or "markdown".
+        #[arg(long, default_value = "html")]
+        format: String,
+        /// Write the rendered report to this file instead of stdout.
+        #[arg(long)]
+        output: Option<PathBuf>,
     },
 }
 

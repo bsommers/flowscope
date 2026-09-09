@@ -1,12 +1,12 @@
 # Flowscope Backlog & Strategic Pipeline
 
 **Last Updated**: 2026-09-09  
-**Current Release**: `v0.3.4`  
+**Current Release**: `v0.3.5`  
 **Status**: Active Backlog & Strategic Roadmap  
 
 ---
 
-## 1. Completed Milestones (Shipped in v0.3.0, v0.3.1, v0.3.3, & v0.3.4)
+## 1. Completed Milestones (Shipped in v0.3.0, v0.3.1, v0.3.3, v0.3.4, & v0.3.5)
 
 ### Phase 9: Developer Tooling & Git / CI Integration (`v0.3.0`)
 *Spec: [`specs/015-developer-tooling-and-git-integration`](file:///home/bill/src/flowscope/specs/015-developer-tooling-and-git-integration/spec.md)*
@@ -46,6 +46,18 @@
   - Restricted return-value sinks to HTML markup builders (`<...>`, `<h1>`, `<html>`) and added `response.write()` method sink support.
 - [x] **Multi-Variable Guard Predicate Invalidation**:
   - Enhanced guard evaluation to clear taint from all upstream parameters and dependent variables along guarded control-flow paths.
+
+### Phase 16: Interactive Self-Contained HTML Dashboard (`v0.3.5`)
+*Spec: [`specs/016-interactive-html-dashboard`](file:///home/bill/src/flowscope/specs/016-interactive-html-dashboard/spec.md)*
+- [x] **Native Rust Dashboard Renderer (`--format html`)**:
+  - Implemented `src/report/html.rs` rendering self-contained, air-gapped HTML security dashboards with zero external CDN dependencies.
+- [x] **Report Conversion Subcommand (`flowscope report <sarif> --format html`)**:
+  - Converts any valid Flowscope SARIF document into an interactive HTML dashboard.
+- [x] **Executive Summary KPI Cards & Real-Time Search**:
+  - Embedded client-side live search, severity dropdown filtering, CWE filtering, and expandable taint dataflow timelines.
+- [x] **MITRE ATT&CK & CAPEC Taxonomy Matrix**:
+  - Visual matrix and interactive badges linking findings directly to MITRE attack techniques.
+
 
 
 ---

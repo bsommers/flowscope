@@ -1,6 +1,6 @@
 [package]
 name = "flowscope"
-version = "0.3.4"
+version = "0.3.5"
 edition = "2024"
 license = "Apache-2.0"
 
@@ -523,3 +523,8 @@ path = "tests/integration/us3_baseline_suppression_cli.rs"
 [[test]]
 name = "us4_inline_comment_suppressions"
 path = "tests/integration/us4_inline_comment_suppressions.rs"
+
+[[test]]
+name = "us_html_dashboard"
+path = "tests/integration/us_html_dashboard.rs"
+
