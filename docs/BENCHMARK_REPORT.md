@@ -2,8 +2,8 @@
 
 **Target Benchmark**: [`bsommers/synth`](https://github.com/bsommers/synth) Security Corpus & Multi-Scanner Gold Standard  
 **Evaluator Tooling**: `tools/evaluate_scanner.py`, `tools/recall_by_shape.py`, and `tools/score_codeflows.py`  
-**Date**: 2026-09-08  
-**Flowscope Version**: `v0.3.0` (with Wave 1 & Wave 2 Precision Engine)
+**Date**: 2026-09-09  
+**Flowscope Version**: `v0.3.3` (with Wave 1, Wave 2 & Wave 3 Precision Engine)
 
 ---
 
@@ -25,7 +25,7 @@ Evaluated via `tools/evaluate_scanner.py` against the gold standard SARIF ground
 
 | Tool | Target Language | Configuration / Ruleset | Ground Truth | True Positives (TP) | False Positives (FP) | False Negatives (FN) | **Precision** | **Recall** | **F1 Score** |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| 🏆 **Flowscope (v0.3.0)** | **Python** | `rules/python` (default) | **50** | **30** | **62** | **20** | **0.3261** | **0.6000** | **0.4225** |
+| 🏆 **Flowscope (v0.3.3)** | **Python** | `rules/python` (default) | **50** | **30** | **62** | **20** | **0.3261** | **0.6000** | **0.4225** |
 | **Bandit 1.9.4** | Python | default | 50 | 10 | 23 | 40 | 0.3030 | 0.2000 | 0.2410 |
 | **Semgrep 1.176.1** | Python | `p/security-audit` | 50 | 4 | 1 | 46 | 0.8000 | 0.0800 | 0.1455 |
 | **CodeQL 2.26.4** | Python | `python-security-extended.qls` | 50 | 0 | 0 | 50 | 0.0000 | 0.0000 | 0.0000 |
