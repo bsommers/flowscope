@@ -1,0 +1,13 @@
+# Go Open Redirect rules (specs/022-multilanguage-backend-golang)
+
+- cwe_id: CWE-601
+  kind: sink
+  pattern:
+    call: http.Redirect
+  description: net/http Redirect redirects client to target URL
+
+- cwe_id: CWE-601
+  kind: sink
+  pattern:
+    call: c.Redirect
+  description: Gin / Fiber / Echo Context Redirect redirects client to target URL

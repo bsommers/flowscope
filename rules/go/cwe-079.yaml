@@ -1,0 +1,43 @@
+# Go Cross-Site Scripting rules (specs/022-multilanguage-backend-golang)
+
+- cwe_id: CWE-079
+  kind: sink
+  pattern:
+    call: template.HTML
+  description: html/template HTML bypasses HTML escaping
+
+- cwe_id: CWE-079
+  kind: sink
+  pattern:
+    call: template.JS
+  description: html/template JS bypasses JavaScript escaping
+
+- cwe_id: CWE-079
+  kind: sink
+  pattern:
+    call: template.CSS
+  description: html/template CSS bypasses CSS escaping
+
+- cwe_id: CWE-079
+  kind: sink
+  pattern:
+    call: template.URL
+  description: html/template URL bypasses URL escaping
+
+- cwe_id: CWE-079
+  kind: sink
+  pattern:
+    call: w.Write
+  description: http.ResponseWriter Write directly outputs unescaped bytes
+
+- cwe_id: CWE-079
+  kind: sink
+  pattern:
+    call: c.Data
+  description: Gin Context Data outputs raw unescaped payload
+
+- cwe_id: CWE-079
+  kind: sanitizer
+  pattern:
+    call: html.EscapeString
+  description: html.EscapeString escapes HTML special characters

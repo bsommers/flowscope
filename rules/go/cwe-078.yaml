@@ -1,0 +1,25 @@
+# Go OS Command Injection rules (specs/022-multilanguage-backend-golang)
+
+- cwe_id: CWE-078
+  kind: sink
+  pattern:
+    call: exec.Command
+  description: os/exec Command executing external process
+
+- cwe_id: CWE-078
+  kind: sink
+  pattern:
+    call: exec.CommandContext
+  description: os/exec CommandContext executing external process with context
+
+- cwe_id: CWE-078
+  kind: sink
+  pattern:
+    call: os.StartProcess
+  description: os StartProcess executing external process
+
+- cwe_id: CWE-078
+  kind: sink
+  pattern:
+    call: syscall.Exec
+  description: syscall Exec executing binary in process image

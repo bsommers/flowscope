@@ -1,0 +1,49 @@
+# Go SQL Injection rules (specs/022-multilanguage-backend-golang)
+
+- cwe_id: CWE-089
+  kind: sink
+  pattern:
+    call: db.Query
+  description: database/sql Query executing raw SQL
+
+- cwe_id: CWE-089
+  kind: sink
+  pattern:
+    call: db.QueryRow
+  description: database/sql QueryRow executing raw SQL
+
+- cwe_id: CWE-089
+  kind: sink
+  pattern:
+    call: db.Exec
+  description: database/sql Exec executing raw SQL
+
+- cwe_id: CWE-089
+  kind: sink
+  pattern:
+    call: tx.Query
+  description: database/sql transaction Query executing raw SQL
+
+- cwe_id: CWE-089
+  kind: sink
+  pattern:
+    call: tx.Exec
+  description: database/sql transaction Exec executing raw SQL
+
+- cwe_id: CWE-089
+  kind: sink
+  pattern:
+    call: tx.QueryRow
+  description: database/sql transaction QueryRow executing raw SQL
+
+- cwe_id: CWE-089
+  kind: sink
+  pattern:
+    call: db.Raw
+  description: GORM DB.Raw executing raw SQL
+
+- cwe_id: CWE-089
+  kind: sink
+  pattern:
+    call: db.Where
+  description: GORM DB.Where clause with unparameterized condition
