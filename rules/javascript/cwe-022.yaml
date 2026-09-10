@@ -1,0 +1,37 @@
+# JavaScript / Node.js Path Traversal rules (specs/020-multilanguage-frontend-javascript-typescript)
+
+- cwe_id: CWE-022
+  kind: sink
+  pattern:
+    call: fs.readFile
+  description: Node.js fs.readFile reads arbitrary file from filesystem
+
+- cwe_id: CWE-022
+  kind: sink
+  pattern:
+    call: fs.readFileSync
+  description: Node.js fs.readFileSync reads synchronous file from filesystem
+
+- cwe_id: CWE-022
+  kind: sink
+  pattern:
+    call: fs.createReadStream
+  description: Node.js fs.createReadStream opens file stream
+
+- cwe_id: CWE-022
+  kind: sink
+  pattern:
+    call: fs.open
+  description: Node.js fs.open opens arbitrary file descriptor
+
+- cwe_id: CWE-022
+  kind: sink
+  pattern:
+    call: res.sendFile
+  description: Express response.sendFile serves arbitrary file to client
+
+- cwe_id: CWE-022
+  kind: sanitizer
+  pattern:
+    call: path.basename
+  description: Path basename sanitizer strips directory traversal sequences

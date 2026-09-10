@@ -1,0 +1,31 @@
+# JavaScript / Node.js Code Injection rules (specs/020-multilanguage-frontend-javascript-typescript)
+
+- cwe_id: CWE-094
+  kind: sink
+  pattern:
+    call: eval
+  description: Built-in eval executes arbitrary JavaScript code
+
+- cwe_id: CWE-094
+  kind: sink
+  pattern:
+    call: Function
+  description: Function constructor evaluates dynamic string code
+
+- cwe_id: CWE-094
+  kind: sink
+  pattern:
+    call: vm.runInContext
+  description: Node.js VM module executes untrusted script in context
+
+- cwe_id: CWE-094
+  kind: sink
+  pattern:
+    call: vm.runInNewContext
+  description: Node.js VM module executes untrusted script in new context
+
+- cwe_id: CWE-094
+  kind: sink
+  pattern:
+    call: vm.runInThisContext
+  description: Node.js VM module executes untrusted script in current context

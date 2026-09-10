@@ -1,0 +1,37 @@
+# JavaScript / Node.js Cross-Site Scripting (XSS) rules (specs/020-multilanguage-frontend-javascript-typescript)
+
+- cwe_id: CWE-079
+  kind: sink
+  pattern:
+    call: res.send
+  description: Express response.send rendering unescaped HTML content to browser
+
+- cwe_id: CWE-079
+  kind: sink
+  pattern:
+    call: res.write
+  description: HTTP server response.write outputting unescaped HTML
+
+- cwe_id: CWE-079
+  kind: sink
+  pattern:
+    call: document.write
+  description: DOM document.write injecting unescaped markup
+
+- cwe_id: CWE-079
+  kind: sanitizer
+  pattern:
+    call: validator.escape
+  description: Validator.js HTML entity escaping
+
+- cwe_id: CWE-079
+  kind: sanitizer
+  pattern:
+    call: DOMPurify.sanitize
+  description: DOMPurify HTML sanitizer
+
+- cwe_id: CWE-079
+  kind: sanitizer
+  pattern:
+    call: escapeHtml
+  description: HTML escaping utility function

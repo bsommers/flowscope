@@ -1,0 +1,55 @@
+# JavaScript / Node.js SQL Injection rules (specs/020-multilanguage-frontend-javascript-typescript)
+
+- cwe_id: CWE-089
+  kind: sink
+  pattern:
+    call: db.query
+  description: Database client executing raw SQL query
+
+- cwe_id: CWE-089
+  kind: sink
+  pattern:
+    call: client.query
+  description: Database client executing raw SQL query
+
+- cwe_id: CWE-089
+  kind: sink
+  pattern:
+    call: connection.query
+  description: Database connection executing raw SQL query
+
+- cwe_id: CWE-089
+  kind: sink
+  pattern:
+    call: pool.query
+  description: Connection pool executing raw SQL query
+
+- cwe_id: CWE-089
+  kind: sink
+  pattern:
+    call: sequelize.query
+  description: Sequelize ORM raw query execution
+
+- cwe_id: CWE-089
+  kind: sink
+  pattern:
+    call: knex.raw
+  description: Knex.js raw SQL query builder
+
+- cwe_id: CWE-089
+  kind: sink
+  pattern:
+    call: prisma.$queryRawUnsafe
+  description: Prisma raw SQL query without parameterized template
+
+- cwe_id: CWE-089
+  kind: sanitizer
+  pattern:
+    call: mysql.escape
+  description: MySQL library SQL string escaping
+
+- cwe_id: CWE-089
+  kind: sanitizer
+  pattern:
+    call: prisma.$queryRaw
+  description: Prisma parameterized tagged template literal

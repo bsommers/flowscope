@@ -16,6 +16,7 @@
 
 pub mod cfg;
 pub mod dfg;
+pub mod javascript;
 pub mod parser;
 
 use std::path::PathBuf;
@@ -62,6 +63,8 @@ pub enum FrameworkType {
     FastApi,
     Django,
     Flask,
+    Express,
+    NextJs,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

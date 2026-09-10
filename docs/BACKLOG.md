@@ -93,16 +93,26 @@
   - Invariants: Weak hash and cipher usage (`hashlib.md5`, `hashlib.sha1`, `Crypto.Cipher.DES`, `Crypto.Cipher.ARC4`).
   - Engine: Automatic policy exemption when `usedforsecurity=False` is passed as a keyword argument.
 
+### Phase 20: Multi-Language Frontend Expansion (JavaScript & TypeScript) (`v0.3.5`)
+*Spec: [`specs/020-multilanguage-frontend-javascript-typescript`](file:///home/bill/src/flowscope/specs/020-multilanguage-frontend-javascript-typescript/spec.md)*
+- [x] **Tree-Sitter JavaScript & TypeScript Adapters**:
+  - Direct IR parsing for `.js`, `.jsx`, `.mjs`, `.cjs`, `.ts`, and `.tsx` files via `tree-sitter-javascript` (0.25.0) and `tree-sitter-typescript` (0.23.2).
+  - Handles function declarations, arrow functions, class methods, variable declarators, template literal interpolations, CommonJS `require()`, ES modules `import`, and inline comment suppressions.
+- [x] **Framework Route Synthesizers**:
+  - Express.js route detection (`app.get`, `app.post`, `router.*`).
+  - Next.js API route detection (`pages/api/*`, `app/api/*`).
+- [x] **JavaScript & TypeScript Security Model Packs (`rules/javascript/`)**:
+  - Sinks and sanitizers for `CWE-078` (Command Injection), `CWE-089` (SQL Injection), `CWE-079` (XSS), `CWE-094` (Code Injection), `CWE-022` (Path Traversal).
+  - Source models for Express (`req.query`, `req.body`, `req.params`, `req.headers`, `req.cookies`, `res.redirect`) and Next.js (`req.query`, `req.body`, `req.cookies`, `NextResponse.redirect`).
+- [x] **Polyglot Monorepo & Multi-Language Scanning**:
+  - Unified multi-language repository scanning producing cross-language findings in SARIF, HTML dashboard, and coverage matrices.
+
 ---
 
 ## 2. Active Feature Pipeline
 
-### Phase 11: Multi-Language Frontends
+### Phase 11: Multi-Language Frontends (Go / Additional Languages)
 *Target: Upcoming Milestone*
-- [ ] **JavaScript / TypeScript Frontend**:
-  - Tree-sitter parser using `tree-sitter-typescript` and `tree-sitter-javascript`.
-  - Framework models for Express.js, Next.js API routes, Fastify, and NestJS.
-  - Cross-file and microservice taint tracking for Node.js backends.
 - [ ] **Go Frontend**:
   - Tree-sitter parser using `tree-sitter-go`.
   - Framework models for `net/http`, Gin, Fiber, Echo, and Chi.

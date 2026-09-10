@@ -1,0 +1,55 @@
+# Next.js API Routes & Server Components model pack (specs/020-multilanguage-frontend-javascript-typescript)
+
+- cwe_id: CWE-089
+  kind: source
+  pattern:
+    parameter: req.query
+  description: Next.js Pages router req.query parameters
+
+- cwe_id: CWE-089
+  kind: source
+  pattern:
+    parameter: req.body
+  description: Next.js Pages router req.body payload
+
+- cwe_id: CWE-078
+  kind: source
+  pattern:
+    parameter: req.query
+  description: Next.js Pages router req.query parameters
+
+- cwe_id: CWE-078
+  kind: source
+  pattern:
+    parameter: req.body
+  description: Next.js Pages router req.body payload
+
+- cwe_id: CWE-079
+  kind: source
+  pattern:
+    parameter: req.query
+  description: Next.js Pages router req.query parameters
+
+- cwe_id: CWE-022
+  kind: source
+  pattern:
+    parameter: req.query
+  description: Next.js Pages router req.query parameters
+
+- cwe_id: CWE-094
+  kind: source
+  pattern:
+    parameter: req.query
+  description: Next.js Pages router req.query parameters
+
+- cwe_id: CWE-601
+  kind: source
+  pattern:
+    parameter: req.query
+  description: Next.js Pages router req.query parameters
+
+- cwe_id: CWE-601
+  kind: sink
+  pattern:
+    call: NextResponse.redirect
+  description: Next.js NextResponse.redirect navigates user to target URL

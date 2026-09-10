@@ -1,0 +1,49 @@
+# JavaScript / Node.js OS Command Injection rules (specs/020-multilanguage-frontend-javascript-typescript)
+
+- cwe_id: CWE-078
+  kind: source
+  pattern:
+    parameter: process.argv
+  description: Node.js process.argv command line arguments
+
+- cwe_id: CWE-078
+  kind: sink
+  pattern:
+    call: child_process.exec
+  description: Node.js child_process.exec runs command in system shell
+
+- cwe_id: CWE-078
+  kind: sink
+  pattern:
+    call: exec
+  description: Node.js exec executes shell command string
+
+- cwe_id: CWE-078
+  kind: sink
+  pattern:
+    call: child_process.execSync
+  description: Node.js child_process.execSync runs synchronous shell command
+
+- cwe_id: CWE-078
+  kind: sink
+  pattern:
+    call: execSync
+  description: Node.js execSync runs synchronous shell command
+
+- cwe_id: CWE-078
+  kind: sink
+  pattern:
+    call: child_process.spawn
+  description: Node.js child_process.spawn executes process
+
+- cwe_id: CWE-078
+  kind: sink
+  pattern:
+    call: spawn
+  description: Node.js spawn executes process
+
+- cwe_id: CWE-078
+  kind: sink
+  pattern:
+    call: child_process.execFile
+  description: Node.js child_process.execFile executes executable

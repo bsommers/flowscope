@@ -22,6 +22,18 @@ pub struct ParseError {
 }
 
 pub fn parse_file(path: &Path, source: &str) -> Result<SourceFile, ParseError> {
+    if let Some(ext) = path.extension().and_then(|e| e.to_str()) {
+        match ext {
+            "js" | "jsx" | "mjs" | "cjs" => {
+                return crate::ir::javascript::parse_javascript_file(path, source, false);
+            }
+            "ts" | "tsx" => {
+                return crate::ir::javascript::parse_javascript_file(path, source, true);
+            }
+            _ => {}
+        }
+    }
+
     let mut parser = tree_sitter::Parser::new();
     parser
         .set_language(&tree_sitter_python::LANGUAGE.into())

@@ -1,0 +1,1003 @@
+//! JavaScript and TypeScript Semantic IR Parser (specs/020-multilanguage-frontend-javascript-typescript).
+//!
+//! Parses JavaScript (.js, .jsx, .mjs, .cjs) and TypeScript (.ts, .tsx) source code into
+//! Flowscope's unified semantic IR (`SourceFile`, `FunctionIr`, `Stmt`, `Expr`), supporting:
+//! - Function declarations, function expressions, arrow functions, and class methods.
+//! - Variable declarations (const/let/var), assignments, returns, conditionals, and expression statements.
+//! - Template literals (mapped to `Expr::FString`), member chains, binary operations, calls, object/array literals.
+//! - CommonJS `require()` and ES module `import` declarations (mapped to `ImportIr`).
+//! - Express.js and Next.js route handler detection (mapped to `RouteInfo`).
+//! - Inline comment suppressions (`// flowscope: ignore`, `// noqa`, `// nosec`).
+
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use tree_sitter::{Node, Parser};
+
+use crate::ir::parser::ParseError;
+use crate::ir::{
+    CallTarget, Expr, FStringPart, FrameworkType, FunctionIr, ImportIr, RouteInfo, SourceFile, Stmt,
+};
+
+/// Parses a JavaScript or TypeScript file into a `SourceFile` semantic IR representation.
+pub fn parse_javascript_file(
+    path: &Path,
+    source: &str,
+    is_typescript: bool,
+) -> Result<SourceFile, ParseError> {
+    let mut parser = Parser::new();
+    let language = if is_typescript {
+        if path.extension().is_some_and(|e| e == "tsx") {
+            tree_sitter_typescript::LANGUAGE_TSX.into()
+        } else {
+            tree_sitter_typescript::LANGUAGE_TYPESCRIPT.into()
+        }
+    } else {
+        tree_sitter_javascript::LANGUAGE.into()
+    };
+
+    parser.set_language(&language).map_err(|e| ParseError {
+        message: format!(
+            "failed to initialize JS/TS parser for {}: {e}",
+            path.display()
+        ),
+    })?;
+
+    let tree = parser
+        .parse(source.as_bytes(), None)
+        .ok_or_else(|| ParseError {
+            message: format!("tree-sitter failed to parse {}", path.display()),
+        })?;
+
+    let root = tree.root_node();
+    let src = source.as_bytes();
+    let comment_suppressions = extract_js_comment_suppressions(source);
+
+    let mut functions = Vec::new();
+    let mut imports = Vec::new();
+    let mut top_level_stmts = Vec::new();
+
+    let is_nextjs_api_route = path
+        .to_str()
+        .map(|p| {
+            p.contains("pages/api/")
+                || p.contains("pages/api\\")
+                || p.contains("app/api/")
+                || p.contains("app/api\\")
+        })
+        .unwrap_or(false);
+
+    let mut cursor = root.walk();
+    for child in root.named_children(&mut cursor) {
+        process_top_level_node(
+            child,
+            src,
+            &mut functions,
+            &mut imports,
+            &mut top_level_stmts,
+            is_nextjs_api_route,
+        );
+    }
+
+    Ok(SourceFile {
+        path: PathBuf::from(path),
+        functions,
+        imports,
+        top_level_stmts,
+        comment_suppressions,
+    })
+}
+
+fn text<'a>(node: Node<'a>, src: &'a [u8]) -> &'a str {
+    node.utf8_text(src).unwrap_or("")
+}
+
+fn line(node: Node) -> usize {
+    node.start_position().row + 1
+}
+
+fn extract_js_comment_suppressions(source: &str) -> HashMap<usize, Vec<String>> {
+    let mut map = HashMap::new();
+    for (idx, line_str) in source.lines().enumerate() {
+        let line_num = idx + 1;
+        let mut comment_opt = None;
+        if let Some(pos) = line_str.find("//") {
+            comment_opt = Some(line_str[pos + 2..].trim());
+        } else if let Some(pos) = line_str.find("/*") {
+            let rest = &line_str[pos + 2..];
+            let content = if let Some(end_pos) = rest.find("*/") {
+                &rest[..end_pos]
+            } else {
+                rest
+            };
+            comment_opt = Some(content.trim());
+        }
+
+        if let Some(comment) = comment_opt {
+            let mut matched_rules = Vec::new();
+            if comment.starts_with("flowscope: ignore") || comment.starts_with("flowscope:ignore") {
+                let rest = comment
+                    .trim_start_matches("flowscope: ignore")
+                    .trim_start_matches("flowscope:ignore")
+                    .trim();
+                if rest.starts_with('[')
+                    && let Some(end) = rest.find(']')
+                {
+                    let inside = &rest[1..end];
+                    for item in inside.split(',') {
+                        let trimmed = item.trim();
+                        if !trimmed.is_empty() {
+                            matched_rules.push(trimmed.to_string());
+                        }
+                    }
+                } else {
+                    matched_rules.push("*".to_string());
+                }
+            } else if comment.starts_with("noqa") {
+                let rest = comment.trim_start_matches("noqa").trim();
+                if rest.starts_with(':') {
+                    let spec = rest.trim_start_matches(':').trim();
+                    for item in spec.split(',') {
+                        let trimmed = item.trim();
+                        if !trimmed.is_empty() {
+                            matched_rules.push(trimmed.to_string());
+                        }
+                    }
+                } else if rest.is_empty() {
+                    matched_rules.push("*".to_string());
+                }
+            } else if comment.starts_with("nosec") {
+                let rest = comment.trim_start_matches("nosec").trim();
+                if rest.starts_with(':') {
+                    let spec = rest.trim_start_matches(':').trim();
+                    for item in spec.split(',') {
+                        let trimmed = item.trim();
+                        if !trimmed.is_empty() {
+                            matched_rules.push(trimmed.to_string());
+                        }
+                    }
+                } else if rest.is_empty() {
+                    matched_rules.push("*".to_string());
+                }
+            }
+
+            if !matched_rules.is_empty() {
+                map.insert(line_num, matched_rules);
+            }
+        }
+    }
+    map
+}
+
+fn process_top_level_node(
+    node: Node,
+    src: &[u8],
+    functions: &mut Vec<FunctionIr>,
+    imports: &mut Vec<ImportIr>,
+    top_level_stmts: &mut Vec<Stmt>,
+    is_nextjs_api_route: bool,
+) {
+    match node.kind() {
+        "import_statement" => {
+            parse_es_import(node, src, imports);
+        }
+        "function_declaration" => {
+            let func_name = node
+                .child_by_field_name("name")
+                .map(|n| text(n, src).to_string())
+                .unwrap_or_else(|| "anonymous".to_string());
+            let route_info = if is_nextjs_api_route {
+                Some(RouteInfo {
+                    framework: FrameworkType::NextJs,
+                    path: String::new(),
+                    methods: if func_name == "handler" || func_name == "default" {
+                        vec!["ALL".to_string()]
+                    } else {
+                        vec![func_name.to_uppercase()]
+                    },
+                    dependencies: vec![],
+                })
+            } else {
+                None
+            };
+            functions.push(parse_function(node, src, func_name, route_info));
+        }
+        "export_statement" => {
+            let is_default = node
+                .children(&mut node.walk())
+                .any(|c| c.kind() == "default");
+            if let Some(decl) = node.child_by_field_name("declaration") {
+                if decl.kind() == "function_declaration" {
+                    let func_name = decl
+                        .child_by_field_name("name")
+                        .map(|n| text(n, src).to_string())
+                        .unwrap_or_else(|| {
+                            if is_default {
+                                "default".to_string()
+                            } else {
+                                "anonymous".to_string()
+                            }
+                        });
+                    let route_info = if is_nextjs_api_route {
+                        Some(RouteInfo {
+                            framework: FrameworkType::NextJs,
+                            path: String::new(),
+                            methods: if is_default || func_name == "handler" {
+                                vec!["ALL".to_string()]
+                            } else {
+                                vec![func_name.to_uppercase()]
+                            },
+                            dependencies: vec![],
+                        })
+                    } else {
+                        None
+                    };
+                    functions.push(parse_function(decl, src, func_name, route_info));
+                } else {
+                    process_top_level_node(
+                        decl,
+                        src,
+                        functions,
+                        imports,
+                        top_level_stmts,
+                        is_nextjs_api_route,
+                    );
+                }
+            } else if let Some(val) = node.child_by_field_name("value")
+                && (val.kind() == "arrow_function" || val.kind() == "function_expression")
+            {
+                let func_name = if is_default {
+                    "default".to_string()
+                } else {
+                    "handler".to_string()
+                };
+                let route_info = if is_nextjs_api_route {
+                    Some(RouteInfo {
+                        framework: FrameworkType::NextJs,
+                        path: String::new(),
+                        methods: vec!["ALL".to_string()],
+                        dependencies: vec![],
+                    })
+                } else {
+                    None
+                };
+                functions.push(parse_function(val, src, func_name, route_info));
+            }
+        }
+        "lexical_declaration" | "variable_declaration" => {
+            let mut c = node.walk();
+            for decl in node.named_children(&mut c) {
+                if decl.kind() == "variable_declarator" {
+                    let name_node = decl.child_by_field_name("name");
+                    let val_node = decl.child_by_field_name("value");
+                    let name_str = name_node
+                        .map(|n| text(n, src).to_string())
+                        .unwrap_or_default();
+
+                    if let Some(val) = val_node {
+                        if val.kind() == "arrow_function" || val.kind() == "function_expression" {
+                            let route_info = if is_nextjs_api_route {
+                                Some(RouteInfo {
+                                    framework: FrameworkType::NextJs,
+                                    path: String::new(),
+                                    methods: if name_str == "handler" || name_str == "default" {
+                                        vec!["ALL".to_string()]
+                                    } else {
+                                        vec![name_str.to_uppercase()]
+                                    },
+                                    dependencies: vec![],
+                                })
+                            } else {
+                                None
+                            };
+                            functions.push(parse_function(val, src, name_str.clone(), route_info));
+                        } else if is_require_call(val, src) {
+                            parse_require_import(decl, src, imports);
+                        }
+
+                        let expr = parse_js_expr(val, src);
+                        top_level_stmts.push(Stmt::Assign {
+                            target: name_str,
+                            value: expr,
+                            line: line(decl),
+                        });
+                    }
+                }
+            }
+        }
+        "class_declaration" => {
+            let class_name = node
+                .child_by_field_name("name")
+                .map(|n| text(n, src).to_string())
+                .unwrap_or_else(|| "AnonymousClass".to_string());
+            if let Some(body) = node.child_by_field_name("body") {
+                let mut c = body.walk();
+                for member in body.named_children(&mut c) {
+                    if member.kind() == "method_definition" {
+                        let method_name = member
+                            .child_by_field_name("name")
+                            .map(|n| text(n, src).to_string())
+                            .unwrap_or_else(|| "anonymous".to_string());
+                        let full_name = format!("{class_name}.{method_name}");
+                        functions.push(parse_function(member, src, full_name, None));
+                    }
+                }
+            }
+        }
+        "expression_statement" => {
+            if let Some(expr_node) = node.named_child(0) {
+                // Check for Express route handler registration e.g. app.get('/path', (req, res) => { ... })
+                if expr_node.kind() == "call_expression"
+                    && let Some(express_func) = extract_express_route(expr_node, src)
+                {
+                    functions.push(express_func);
+                }
+                let expr = parse_js_expr(expr_node, src);
+                top_level_stmts.push(Stmt::ExprStmt {
+                    expr,
+                    line: line(node),
+                });
+            }
+        }
+        _ => {
+            top_level_stmts.push(Stmt::Other { line: line(node) });
+        }
+    }
+}
+
+fn is_require_call(node: Node, src: &[u8]) -> bool {
+    if node.kind() == "call_expression"
+        && let Some(callee) = node.child_by_field_name("function")
+    {
+        return text(callee, src) == "require";
+    }
+    false
+}
+
+fn parse_require_import(declarator: Node, src: &[u8], imports: &mut Vec<ImportIr>) {
+    let name_node = declarator.child_by_field_name("name");
+    let val_node = declarator.child_by_field_name("value");
+
+    let Some(name_n) = name_node else { return };
+    let Some(val_n) = val_node else { return };
+
+    let args = val_n.child_by_field_name("arguments");
+    let first_arg = args.and_then(|a| a.named_child(0));
+    let raw_mod = first_arg.map(|a| text(a, src)).unwrap_or("");
+    let mod_path = raw_mod.trim_matches(|c| c == '\'' || c == '"');
+
+    let (rel_level, parts) = parse_js_module_path(mod_path);
+
+    if name_n.kind() == "identifier" {
+        let local_name = text(name_n, src).to_string();
+        imports.push(ImportIr {
+            local_name,
+            module_path: parts,
+            relative_level: rel_level,
+            original_name: None,
+            is_wildcard: false,
+            line: line(declarator),
+        });
+    } else if name_n.kind() == "object_pattern" {
+        let mut c = name_n.walk();
+        for prop in name_n.named_children(&mut c) {
+            if prop.kind() == "shorthand_property_identifier_pattern"
+                || prop.kind() == "shorthand_property_identifier"
+                || prop.kind() == "identifier"
+            {
+                let prop_name = text(prop, src).to_string();
+                imports.push(ImportIr {
+                    local_name: prop_name.clone(),
+                    module_path: parts.clone(),
+                    relative_level: rel_level,
+                    original_name: Some(prop_name),
+                    is_wildcard: false,
+                    line: line(declarator),
+                });
+            } else if prop.kind() == "pair_pattern" || prop.kind() == "pair" {
+                let key_name = prop
+                    .child_by_field_name("key")
+                    .map(|k| text(k, src).to_string())
+                    .unwrap_or_default();
+                let val_name = prop
+                    .child_by_field_name("value")
+                    .map(|v| text(v, src).to_string())
+                    .unwrap_or_default();
+                imports.push(ImportIr {
+                    local_name: val_name,
+                    module_path: parts.clone(),
+                    relative_level: rel_level,
+                    original_name: Some(key_name),
+                    is_wildcard: false,
+                    line: line(declarator),
+                });
+            }
+        }
+    }
+}
+
+fn parse_es_import(node: Node, src: &[u8], imports: &mut Vec<ImportIr>) {
+    let source_node = node.child_by_field_name("source");
+    let raw_mod = source_node.map(|s| text(s, src)).unwrap_or("");
+    let mod_path = raw_mod.trim_matches(|c| c == '\'' || c == '"');
+    let (rel_level, parts) = parse_js_module_path(mod_path);
+
+    let mut c = node.walk();
+    for child in node.named_children(&mut c) {
+        if child.kind() == "import_clause" {
+            let mut c2 = child.walk();
+            for clause_child in child.named_children(&mut c2) {
+                if clause_child.kind() == "identifier" {
+                    imports.push(ImportIr {
+                        local_name: text(clause_child, src).to_string(),
+                        module_path: parts.clone(),
+                        relative_level: rel_level,
+                        original_name: None,
+                        is_wildcard: false,
+                        line: line(node),
+                    });
+                } else if clause_child.kind() == "named_imports" {
+                    let mut c3 = clause_child.walk();
+                    for spec in clause_child.named_children(&mut c3) {
+                        if spec.kind() == "import_specifier" {
+                            let name = spec
+                                .child_by_field_name("name")
+                                .map(|n| text(n, src).to_string())
+                                .unwrap_or_default();
+                            let alias = spec
+                                .child_by_field_name("alias")
+                                .map(|a| text(a, src).to_string());
+                            let local_name = alias.unwrap_or_else(|| name.clone());
+                            imports.push(ImportIr {
+                                local_name,
+                                module_path: parts.clone(),
+                                relative_level: rel_level,
+                                original_name: Some(name),
+                                is_wildcard: false,
+                                line: line(node),
+                            });
+                        }
+                    }
+                } else if clause_child.kind() == "namespace_import" {
+                    let alias = clause_child
+                        .named_child(0)
+                        .map(|n| text(n, src).to_string())
+                        .unwrap_or_default();
+                    imports.push(ImportIr {
+                        local_name: alias,
+                        module_path: parts.clone(),
+                        relative_level: rel_level,
+                        original_name: None,
+                        is_wildcard: true,
+                        line: line(node),
+                    });
+                }
+            }
+        }
+    }
+}
+
+fn parse_js_module_path(mod_str: &str) -> (usize, Vec<String>) {
+    let mut level = 0;
+    let mut clean_str = mod_str;
+    if clean_str.starts_with("./") {
+        level = 1;
+        clean_str = clean_str.trim_start_matches("./");
+    } else if clean_str.starts_with("../") {
+        while clean_str.starts_with("../") {
+            level += 1;
+            clean_str = clean_str.trim_start_matches("../");
+        }
+    }
+    let parts: Vec<String> = clean_str
+        .split('/')
+        .map(|s| {
+            s.trim_end_matches(".js")
+                .trim_end_matches(".ts")
+                .to_string()
+        })
+        .filter(|s| !s.is_empty())
+        .collect();
+    (level, parts)
+}
+
+fn extract_express_route(call_node: Node, src: &[u8]) -> Option<FunctionIr> {
+    let callee = call_node.child_by_field_name("function")?;
+    let callee_text = text(callee, src);
+    let is_express_method = callee_text.ends_with(".get")
+        || callee_text.ends_with(".post")
+        || callee_text.ends_with(".put")
+        || callee_text.ends_with(".delete")
+        || callee_text.ends_with(".patch")
+        || callee_text.ends_with(".use");
+
+    if !is_express_method {
+        return None;
+    }
+
+    let method_name = callee_text
+        .rsplit('.')
+        .next()
+        .unwrap_or("get")
+        .to_uppercase();
+    let args_node = call_node.child_by_field_name("arguments")?;
+    let mut path_str = String::new();
+    let mut callback_node = None;
+
+    let mut c = args_node.walk();
+    for arg in args_node.named_children(&mut c) {
+        if arg.kind() == "string" {
+            path_str = text(arg, src)
+                .trim_matches(|c| c == '\'' || c == '"' || c == '`')
+                .to_string();
+        } else if arg.kind() == "arrow_function"
+            || arg.kind() == "function_expression"
+            || arg.kind() == "function"
+        {
+            callback_node = Some(arg);
+            break;
+        }
+    }
+
+    let cb = callback_node?;
+    let path_suffix = if path_str.is_empty() {
+        "handler".to_string()
+    } else {
+        path_str.trim_start_matches('/').replace('/', "_")
+    };
+    let func_name = format!(
+        "express_route_{}_{}",
+        method_name.to_lowercase(),
+        path_suffix
+    );
+
+    let route_info = Some(RouteInfo {
+        framework: FrameworkType::Express,
+        path: path_str,
+        methods: vec![method_name],
+        dependencies: vec![],
+    });
+
+    Some(parse_function(cb, src, func_name, route_info))
+}
+
+fn parse_function(
+    func_node: Node,
+    src: &[u8],
+    func_name: String,
+    route_info: Option<RouteInfo>,
+) -> FunctionIr {
+    let start_line = line(func_node);
+    let mut parameters = Vec::new();
+
+    if let Some(params_node) = func_node.child_by_field_name("parameters") {
+        let mut c = params_node.walk();
+        for p in params_node.named_children(&mut c) {
+            if p.kind() == "identifier" {
+                parameters.push(text(p, src).to_string());
+            } else if p.kind() == "required_parameter" || p.kind() == "optional_parameter" {
+                if let Some(pattern) = p.child_by_field_name("pattern") {
+                    parameters.push(text(pattern, src).to_string());
+                } else {
+                    let t = text(p, src).split(':').next().unwrap_or("").trim();
+                    if !t.is_empty() {
+                        parameters.push(t.to_string());
+                    }
+                }
+            } else if p.kind() == "assignment_pattern"
+                && let Some(left) = p.child_by_field_name("left")
+            {
+                parameters.push(text(left, src).to_string());
+            }
+        }
+    }
+
+    let body_node = func_node.child_by_field_name("body");
+    let mut body = Vec::new();
+
+    if let Some(b) = body_node {
+        if b.kind() == "statement_block" {
+            let mut c = b.walk();
+            for stmt_node in b.named_children(&mut c) {
+                parse_js_stmt(stmt_node, src, &mut body);
+            }
+        } else {
+            // Arrow function with concise body expression e.g. `(req, res) => res.send(req.query.x)`
+            let expr = parse_js_expr(b, src);
+            body.push(Stmt::Return {
+                value: Some(expr),
+                line: line(b),
+            });
+        }
+    }
+
+    FunctionIr {
+        name: func_name,
+        parameters,
+        body,
+        start_line,
+        decorators: Vec::new(),
+        is_servicer_method: false,
+        class_bases: Vec::new(),
+        route_info,
+    }
+}
+
+fn parse_js_stmt(node: Node, src: &[u8], out: &mut Vec<Stmt>) {
+    let ln = line(node);
+    match node.kind() {
+        "lexical_declaration" | "variable_declaration" => {
+            let mut c = node.walk();
+            for decl in node.named_children(&mut c) {
+                if decl.kind() == "variable_declarator" {
+                    let name_node = decl.child_by_field_name("name");
+                    let val_node = decl.child_by_field_name("value");
+                    let name_str = name_node
+                        .map(|n| text(n, src).to_string())
+                        .unwrap_or_default();
+                    let value = val_node
+                        .map(|v| parse_js_expr(v, src))
+                        .unwrap_or(Expr::Other { line: ln });
+                    out.push(Stmt::Assign {
+                        target: name_str,
+                        value,
+                        line: ln,
+                    });
+                }
+            }
+        }
+        "expression_statement" => {
+            if let Some(inner) = node.named_child(0) {
+                if inner.kind() == "assignment_expression" {
+                    let left = inner
+                        .child_by_field_name("left")
+                        .map(|n| text(n, src).to_string())
+                        .unwrap_or_default();
+                    let right = inner
+                        .child_by_field_name("right")
+                        .map(|n| parse_js_expr(n, src))
+                        .unwrap_or(Expr::Other { line: ln });
+                    out.push(Stmt::Assign {
+                        target: left,
+                        value: right,
+                        line: ln,
+                    });
+                } else {
+                    out.push(Stmt::ExprStmt {
+                        expr: parse_js_expr(inner, src),
+                        line: ln,
+                    });
+                }
+            }
+        }
+        "return_statement" => {
+            let val = node.named_child(0).map(|n| parse_js_expr(n, src));
+            out.push(Stmt::Return {
+                value: val,
+                line: ln,
+            });
+        }
+        "if_statement" => {
+            let cond_node = node.child_by_field_name("condition");
+            let cond_expr = cond_node
+                .map(|c| parse_js_expr(c, src))
+                .unwrap_or(Expr::Other { line: ln });
+            let mut cond_identifiers = Vec::new();
+            if let Some(cn) = cond_node {
+                collect_js_identifiers(cn, src, &mut cond_identifiers);
+            }
+
+            let mut then_branch = Vec::new();
+            if let Some(consequence) = node.child_by_field_name("consequence") {
+                if consequence.kind() == "statement_block" {
+                    let mut c = consequence.walk();
+                    for s in consequence.named_children(&mut c) {
+                        parse_js_stmt(s, src, &mut then_branch);
+                    }
+                } else {
+                    parse_js_stmt(consequence, src, &mut then_branch);
+                }
+            }
+
+            let mut else_branch = Vec::new();
+            if let Some(alternative) = node.child_by_field_name("alternative") {
+                if alternative.kind() == "statement_block" {
+                    let mut c = alternative.walk();
+                    for s in alternative.named_children(&mut c) {
+                        parse_js_stmt(s, src, &mut else_branch);
+                    }
+                } else {
+                    parse_js_stmt(alternative, src, &mut else_branch);
+                }
+            }
+
+            out.push(Stmt::If {
+                cond: cond_expr,
+                cond_identifiers,
+                then_branch,
+                else_branch,
+                line: ln,
+            });
+        }
+        "throw_statement" => {
+            out.push(Stmt::Raise { line: ln });
+        }
+        _ => {
+            out.push(Stmt::Other { line: ln });
+        }
+    }
+}
+
+fn collect_js_identifiers(node: Node, src: &[u8], out: &mut Vec<String>) {
+    if node.kind() == "identifier" {
+        out.push(text(node, src).to_string());
+    } else {
+        let mut c = node.walk();
+        for child in node.named_children(&mut c) {
+            collect_js_identifiers(child, src, out);
+        }
+    }
+}
+
+fn parse_js_expr(node: Node, src: &[u8]) -> Expr {
+    let ln = line(node);
+    match node.kind() {
+        "identifier" => Expr::Name {
+            name: text(node, src).to_string(),
+            line: ln,
+        },
+        "member_expression" => {
+            let full_dotted = flatten_js_member_expression(node, src);
+            if let Some(dotted) = full_dotted {
+                Expr::Name {
+                    name: dotted,
+                    line: ln,
+                }
+            } else {
+                let obj = node
+                    .child_by_field_name("object")
+                    .map(|o| parse_js_expr(o, src))
+                    .unwrap_or(Expr::Other { line: ln });
+                let prop = node
+                    .child_by_field_name("property")
+                    .map(|p| parse_js_expr(p, src))
+                    .unwrap_or(Expr::Other { line: ln });
+                Expr::Subscript {
+                    value: Box::new(obj),
+                    subscript: Box::new(prop),
+                    line: ln,
+                }
+            }
+        }
+        "subscript_expression" => {
+            let obj = node
+                .child_by_field_name("object")
+                .map(|o| parse_js_expr(o, src))
+                .unwrap_or(Expr::Other { line: ln });
+            let index = node
+                .child_by_field_name("index")
+                .map(|i| parse_js_expr(i, src))
+                .unwrap_or(Expr::Other { line: ln });
+            Expr::Subscript {
+                value: Box::new(obj),
+                subscript: Box::new(index),
+                line: ln,
+            }
+        }
+        "call_expression" => {
+            let callee = node.child_by_field_name("function");
+            let target = match callee {
+                Some(c) => parse_js_call_target(c, src),
+                None => CallTarget::Name(String::new()),
+            };
+            let mut args = Vec::new();
+            if let Some(arglist) = node.child_by_field_name("arguments") {
+                let mut c = arglist.walk();
+                for a in arglist.named_children(&mut c) {
+                    args.push(parse_js_expr(a, src));
+                }
+            }
+            Expr::Call {
+                target,
+                args,
+                keyword_args: Vec::new(),
+                line: ln,
+            }
+        }
+        "binary_expression" => {
+            let left = node
+                .child_by_field_name("left")
+                .map(|n| parse_js_expr(n, src));
+            let right = node
+                .child_by_field_name("right")
+                .map(|n| parse_js_expr(n, src));
+            let op = node
+                .child_by_field_name("operator")
+                .map(|n| text(n, src).to_string())
+                .unwrap_or_default();
+            match (left, right) {
+                (Some(l), Some(r)) => Expr::BinOp {
+                    left: Box::new(l),
+                    op,
+                    right: Box::new(r),
+                    line: ln,
+                },
+                _ => Expr::Other { line: ln },
+            }
+        }
+        "template_string" => {
+            let mut parts = Vec::new();
+            let mut c = node.walk();
+            for child in node.children(&mut c) {
+                if child.kind() == "template_substitution" {
+                    if let Some(inner) = child.named_child(0) {
+                        parts.push(FStringPart::Interpolation(parse_js_expr(inner, src)));
+                    }
+                } else if child.kind() == "string_fragment" || child.kind() == "escape_sequence" {
+                    parts.push(FStringPart::Literal(text(child, src).to_string()));
+                }
+            }
+            Expr::FString { parts, line: ln }
+        }
+        "string" => {
+            let raw = text(node, src);
+            let cleaned = raw.trim_matches(|c| c == '\'' || c == '"' || c == '`');
+            Expr::Literal {
+                line: ln,
+                text: Some(cleaned.to_string()),
+            }
+        }
+        "number" | "true" | "false" | "null" | "undefined" => Expr::Literal {
+            line: ln,
+            text: None,
+        },
+        "array" => {
+            let mut elements = Vec::new();
+            let mut c = node.walk();
+            for child in node.named_children(&mut c) {
+                elements.push(parse_js_expr(child, src));
+            }
+            Expr::Collection { elements, line: ln }
+        }
+        "object" => {
+            let mut entries = Vec::new();
+            let mut c = node.walk();
+            for child in node.named_children(&mut c) {
+                if child.kind() == "pair" {
+                    let key = child
+                        .child_by_field_name("key")
+                        .map(|k| parse_js_expr(k, src))
+                        .unwrap_or(Expr::Other { line: ln });
+                    let val = child
+                        .child_by_field_name("value")
+                        .map(|v| parse_js_expr(v, src))
+                        .unwrap_or(Expr::Other { line: ln });
+                    entries.push((key, val));
+                } else if child.kind() == "shorthand_property_identifier" {
+                    let key = Expr::Name {
+                        name: text(child, src).to_string(),
+                        line: ln,
+                    };
+                    let val = key.clone();
+                    entries.push((key, val));
+                }
+            }
+            Expr::Dict { entries, line: ln }
+        }
+        // TypeScript unwrapping nodes
+        "as_expression" | "type_assertion" | "satisfies_expression" | "non_null_expression" => {
+            if let Some(inner) = node
+                .child_by_field_name("expression")
+                .or_else(|| node.named_child(0))
+            {
+                parse_js_expr(inner, src)
+            } else {
+                Expr::Other { line: ln }
+            }
+        }
+        "parenthesized_expression" | "await_expression" => {
+            if let Some(inner) = node.named_child(0) {
+                parse_js_expr(inner, src)
+            } else {
+                Expr::Other { line: ln }
+            }
+        }
+        _ => Expr::Other { line: ln },
+    }
+}
+
+fn parse_js_call_target(node: Node, src: &[u8]) -> CallTarget {
+    match node.kind() {
+        "identifier" => CallTarget::Name(text(node, src).to_string()),
+        "member_expression" => match flatten_js_member_expression(node, src) {
+            Some(dotted) => CallTarget::Dotted(dotted),
+            None => {
+                let object = node.child_by_field_name("object");
+                let prop = node.child_by_field_name("property");
+                match (object, prop) {
+                    (Some(o), Some(p)) => CallTarget::MethodOnExpr {
+                        object: Box::new(parse_js_expr(o, src)),
+                        attr: text(p, src).to_string(),
+                    },
+                    _ => CallTarget::Name(String::new()),
+                }
+            }
+        },
+        _ => CallTarget::Name(String::new()),
+    }
+}
+
+fn flatten_js_member_expression(node: Node, src: &[u8]) -> Option<String> {
+    let mut parts = Vec::new();
+    let mut current = Some(node);
+    while let Some(curr) = current {
+        if curr.kind() == "identifier" {
+            parts.push(text(curr, src).to_string());
+            break;
+        } else if curr.kind() == "member_expression" {
+            let prop = curr.child_by_field_name("property")?;
+            parts.push(text(prop, src).to_string());
+            current = curr.child_by_field_name("object");
+        } else {
+            return None;
+        }
+    }
+    parts.reverse();
+    Some(parts.join("."))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_parse_javascript_express_route() {
+        let code = r#"
+const express = require('express');
+const app = express();
+
+app.get('/search', (req, res) => {
+    const user = req.query.user;
+    const query = `SELECT * FROM users WHERE name = '${user}'`;
+    db.query(query);
+});
+"#;
+        let file = parse_javascript_file(Path::new("app.js"), code, false).expect("parses");
+        assert_eq!(file.functions.len(), 1);
+        let f = &file.functions[0];
+        assert!(f.name.starts_with("express_route_get"));
+        assert_eq!(f.parameters, vec!["req", "res"]);
+        assert!(f.route_info.is_some());
+        assert_eq!(
+            f.route_info.as_ref().unwrap().framework,
+            FrameworkType::Express
+        );
+        assert_eq!(f.route_info.as_ref().unwrap().path, "/search");
+        assert_eq!(file.imports.len(), 1);
+        assert_eq!(file.imports[0].local_name, "express");
+    }
+
+    #[test]
+    fn test_parse_typescript_nextjs_api_route() {
+        let code = r#"
+import { NextApiRequest, NextApiResponse } from 'next';
+import { exec } from 'child_process';
+
+export default function handler(req: NextApiRequest, res: NextApiResponse) {
+    const cmd = req.query.cmd as string;
+    exec(cmd);
+}
+"#;
+        let file =
+            parse_javascript_file(Path::new("pages/api/run.ts"), code, true).expect("parses");
+        assert_eq!(file.functions.len(), 1);
+        let f = &file.functions[0];
+        assert_eq!(f.name, "handler");
+        assert_eq!(f.parameters, vec!["req", "res"]);
+        assert!(f.route_info.is_some());
+        assert_eq!(
+            f.route_info.as_ref().unwrap().framework,
+            FrameworkType::NextJs
+        );
+        assert_eq!(file.imports.len(), 3); // NextApiRequest, NextApiResponse, exec
+    }
+}

@@ -745,6 +745,14 @@ pub(crate) fn collect_python_files(paths: &[PathBuf]) -> Vec<PathBuf> {
     out
 }
 
+fn is_supported_source_file(path: &Path) -> bool {
+    if let Some(ext) = path.extension().and_then(|e| e.to_str()) {
+        matches!(ext, "py" | "js" | "jsx" | "mjs" | "cjs" | "ts" | "tsx")
+    } else {
+        false
+    }
+}
+
 fn collect_python_files_into(path: &Path, out: &mut Vec<PathBuf>) {
     if path.is_dir() {
         let Ok(entries) = fs::read_dir(path) else {
@@ -755,7 +763,7 @@ fn collect_python_files_into(path: &Path, out: &mut Vec<PathBuf>) {
         for child in children {
             collect_python_files_into(&child, out);
         }
-    } else if path.extension().is_some_and(|e| e == "py") {
+    } else if is_supported_source_file(path) {
         out.push(path.to_path_buf());
     } else if !path.exists() {
         out.push(path.to_path_buf()); // surfaced as a read error, not silently dropped

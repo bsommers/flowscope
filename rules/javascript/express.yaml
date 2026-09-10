@@ -1,0 +1,105 @@
+# Express.js web framework model pack (specs/020-multilanguage-frontend-javascript-typescript)
+
+# Express Request Sources for common CWEs
+- cwe_id: CWE-089
+  kind: source
+  pattern:
+    parameter: req.query
+  description: Express req.query URL query parameters
+
+- cwe_id: CWE-089
+  kind: source
+  pattern:
+    parameter: req.body
+  description: Express req.body parsed request body
+
+- cwe_id: CWE-089
+  kind: source
+  pattern:
+    parameter: req.params
+  description: Express req.params URL route parameters
+
+- cwe_id: CWE-078
+  kind: source
+  pattern:
+    parameter: req.query
+  description: Express req.query URL query parameters
+
+- cwe_id: CWE-078
+  kind: source
+  pattern:
+    parameter: req.body
+  description: Express req.body parsed request body
+
+- cwe_id: CWE-078
+  kind: source
+  pattern:
+    parameter: req.params
+  description: Express req.params URL route parameters
+
+- cwe_id: CWE-079
+  kind: source
+  pattern:
+    parameter: req.query
+  description: Express req.query URL query parameters
+
+- cwe_id: CWE-079
+  kind: source
+  pattern:
+    parameter: req.body
+  description: Express req.body parsed request body
+
+- cwe_id: CWE-079
+  kind: source
+  pattern:
+    parameter: req.params
+  description: Express req.params URL route parameters
+
+- cwe_id: CWE-022
+  kind: source
+  pattern:
+    parameter: req.query
+  description: Express req.query URL query parameters
+
+- cwe_id: CWE-022
+  kind: source
+  pattern:
+    parameter: req.body
+  description: Express req.body parsed request body
+
+- cwe_id: CWE-022
+  kind: source
+  pattern:
+    parameter: req.params
+  description: Express req.params URL route parameters
+
+- cwe_id: CWE-094
+  kind: source
+  pattern:
+    parameter: req.query
+  description: Express req.query URL query parameters
+
+- cwe_id: CWE-094
+  kind: source
+  pattern:
+    parameter: req.body
+  description: Express req.body parsed request body
+
+- cwe_id: CWE-601
+  kind: source
+  pattern:
+    parameter: req.query
+  description: Express req.query URL query parameters
+
+- cwe_id: CWE-601
+  kind: source
+  pattern:
+    parameter: req.body
+  description: Express req.body parsed request body
+
+# Express Sinks
+- cwe_id: CWE-601
+  kind: sink
+  pattern:
+    call: res.redirect
+  description: Express res.redirect navigates user to target URL
