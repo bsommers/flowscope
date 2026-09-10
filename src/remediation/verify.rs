@@ -11,7 +11,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use crate::engine::model::Finding;
 use crate::remediation::context::{extract_finding_context, scan_paths};
-use crate::remediation::provider::{ConversationMessage, LlmProvider, RemediationPromptRequest};
+use crate::remediation::provider::{
+    ConversationMessage, FilePatchCandidate, LlmProvider, RemediationPromptRequest,
+};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum VerificationStatus {
@@ -27,6 +29,10 @@ pub struct PatchVerificationResult {
     pub explanation: String,
     pub candidate_diff: String,
     pub patched_files: HashMap<PathBuf, String>,
+    /// The `FilePatchCandidate`s from the winning (or last, on exhaustion) attempt's
+    /// `LlmPatchResponse.patches` — used by the SARIF fixes builder (Task 5) to report
+    /// accurate before/after regions instead of a whole-file diff.
+    pub applied_patches: Vec<crate::remediation::provider::FilePatchCandidate>,
 }
 
 pub struct RemediationCoordinator {
@@ -49,6 +55,7 @@ impl RemediationCoordinator {
         let context = extract_finding_context(finding, repo_root)?;
         let mut conversation_history: Vec<ConversationMessage> = Vec::new();
         let mut last_patched_files: HashMap<PathBuf, String> = HashMap::new();
+        let mut last_patches: Vec<FilePatchCandidate> = Vec::new();
         let mut last_explanation = String::new();
         // Tracks whether any provider-proposed patch, across every attempt, ever matched one of
         // `context.target_files` and was actually applied. If this stays `false` all the way
@@ -107,6 +114,7 @@ impl RemediationCoordinator {
             }
             last_unmatched_patch_files = unmatched_patch_files;
             last_patched_files = in_memory_files.clone();
+            last_patches = response.patches.clone();
 
             // SAFETY: write the candidate into a brand-new temp directory,
             // keyed ONLY by each file's `file_name()` — never by its original
@@ -150,6 +158,7 @@ impl RemediationCoordinator {
                             explanation: last_explanation,
                             candidate_diff: generate_diff(&context.target_files, &in_memory_files),
                             patched_files: in_memory_files,
+                            applied_patches: last_patches,
                         });
                     }
                     conversation_history.push(ConversationMessage {
@@ -199,6 +208,7 @@ impl RemediationCoordinator {
             explanation: last_explanation,
             candidate_diff: generate_diff(&context.target_files, &last_patched_files),
             patched_files: last_patched_files,
+            applied_patches: last_patches,
         })
     }
 }
