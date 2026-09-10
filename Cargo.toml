@@ -15,6 +15,7 @@ serde_yaml = "0.9.34"
 tree-sitter = "0.26.13"
 tree-sitter-javascript = "0.25.0"
 tree-sitter-typescript = "0.23.2"
+tree-sitter-go = "0.25.0"
 tree-sitter-proto = "0.6.0"
 tree-sitter-python = "0.25.0"
 twox-hash = { version = "2.1.4", default-features = false, features = ["xxhash64"] }
@@ -592,5 +593,22 @@ path = "tests/integration/us4_ai_remediation_sarif_fixes.rs"
 [[test]]
 name = "us5_ai_remediation_verification_correctness"
 path = "tests/integration/us5_ai_remediation_verification_correctness.rs"
+
+[[test]]
+name = "us_golang_parser"
+path = "tests/integration/us_golang_parser.rs"
+
+[[test]]
+name = "us_golang_frameworks"
+path = "tests/integration/us_golang_frameworks.rs"
+
+[[test]]
+name = "us_golang_taint_propagation"
+path = "tests/integration/us_golang_taint_propagation.rs"
+
+[[test]]
+name = "us_golang_polyglot"
+path = "tests/integration/us_golang_polyglot.rs"
+
 
 

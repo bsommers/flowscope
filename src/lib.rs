@@ -14,10 +14,10 @@ mod cli;
 mod contracts;
 mod engine;
 pub mod git;
-mod ir;
+pub mod ir;
 pub mod remediation;
 pub mod report;
-mod rules;
+pub mod rules;
 mod sarif;
 
 pub use cli::run;

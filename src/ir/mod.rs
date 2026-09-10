@@ -16,6 +16,7 @@
 
 pub mod cfg;
 pub mod dfg;
+pub mod golang;
 pub mod javascript;
 pub mod parser;
 
@@ -65,6 +66,11 @@ pub enum FrameworkType {
     Flask,
     Express,
     NextJs,
+    GoNetHttp,
+    GoGin,
+    GoChi,
+    GoFiber,
+    GoEcho,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

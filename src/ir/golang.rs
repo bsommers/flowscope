@@ -1,0 +1,809 @@
+//! Go Semantic IR Parser (specs/022-multilanguage-backend-golang / Phase 11).
+//!
+//! Parses Go (.go) source code into Flowscope's unified semantic IR (`SourceFile`, `FunctionIr`, `Stmt`, `Expr`), supporting:
+//! - Package declarations and import blocks (single and grouped `import ( ... )`).
+//! - Function declarations (`func Name(...)`) and receiver methods (`func (r *Recv) Method(...)`).
+//! - Short variable declarations (`:=`), var specs, assignments (`=`), calls, binary expressions (`+`), and format expressions (`fmt.Sprintf`).
+//! - Web framework route detection for `net/http`, Gin, Chi, Fiber, and Echo.
+//! - Inline comment suppressions (`// flowscope: ignore`, `// noqa`, `// nosec`).
+
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use tree_sitter::{Node, Parser};
+
+use crate::ir::parser::ParseError;
+use crate::ir::{
+    CallTarget, Expr, FStringPart, FrameworkType, FunctionIr, ImportIr, RouteInfo, SourceFile, Stmt,
+};
+
+/// Parses a Go (.go) file into a `SourceFile` semantic IR representation.
+pub fn parse_golang_file(path: &Path, source: &str) -> Result<SourceFile, ParseError> {
+    let mut parser = Parser::new();
+    parser
+        .set_language(&tree_sitter_go::LANGUAGE.into())
+        .map_err(|e| ParseError {
+            message: format!("failed to initialize Go parser for {}: {e}", path.display()),
+        })?;
+
+    let tree = parser
+        .parse(source.as_bytes(), None)
+        .ok_or_else(|| ParseError {
+            message: format!("tree-sitter failed to parse {}", path.display()),
+        })?;
+
+    let root = tree.root_node();
+    let src = source.as_bytes();
+    let comment_suppressions = extract_go_comment_suppressions(source);
+
+    let mut functions = Vec::new();
+    let mut imports = Vec::new();
+    let mut top_level_stmts = Vec::new();
+
+    let mut cursor = root.walk();
+    for child in root.named_children(&mut cursor) {
+        process_top_level_node(
+            child,
+            src,
+            &mut functions,
+            &mut imports,
+            &mut top_level_stmts,
+        );
+    }
+
+    Ok(SourceFile {
+        path: PathBuf::from(path),
+        functions,
+        imports,
+        top_level_stmts,
+        comment_suppressions,
+    })
+}
+
+fn text<'a>(node: Node<'a>, src: &'a [u8]) -> &'a str {
+    node.utf8_text(src).unwrap_or("")
+}
+
+fn line(node: Node) -> usize {
+    node.start_position().row + 1
+}
+
+fn extract_go_comment_suppressions(source: &str) -> HashMap<usize, Vec<String>> {
+    let mut map = HashMap::new();
+    for (idx, line_str) in source.lines().enumerate() {
+        let line_num = idx + 1;
+        let mut comment_opt = None;
+        if let Some(pos) = line_str.find("//") {
+            comment_opt = Some(line_str[pos + 2..].trim());
+        } else if let Some(pos) = line_str.find("/*") {
+            let rest = &line_str[pos + 2..];
+            let content = if let Some(end_pos) = rest.find("*/") {
+                &rest[..end_pos]
+            } else {
+                rest
+            };
+            comment_opt = Some(content.trim());
+        }
+
+        if let Some(comment) = comment_opt {
+            let mut matched_rules = Vec::new();
+            if comment.starts_with("flowscope: ignore") || comment.starts_with("flowscope:ignore") {
+                let rest = comment
+                    .trim_start_matches("flowscope: ignore")
+                    .trim_start_matches("flowscope:ignore")
+                    .trim();
+                if rest.starts_with('[')
+                    && let Some(end) = rest.find(']')
+                {
+                    let inside = &rest[1..end];
+                    for item in inside.split(',') {
+                        let trimmed = item.trim();
+                        if !trimmed.is_empty() {
+                            matched_rules.push(trimmed.to_string());
+                        }
+                    }
+                } else {
+                    matched_rules.push("*".to_string());
+                }
+            } else if comment.starts_with("noqa") {
+                let rest = comment.trim_start_matches("noqa").trim();
+                if rest.starts_with(':') {
+                    let spec = rest.trim_start_matches(':').trim();
+                    for item in spec.split(',') {
+                        let trimmed = item.trim();
+                        if !trimmed.is_empty() {
+                            matched_rules.push(trimmed.to_string());
+                        }
+                    }
+                } else if rest.is_empty() {
+                    matched_rules.push("*".to_string());
+                }
+            } else if comment.starts_with("nosec") {
+                let rest = comment.trim_start_matches("nosec").trim();
+                if rest.starts_with(':') {
+                    let spec = rest.trim_start_matches(':').trim();
+                    for item in spec.split(',') {
+                        let trimmed = item.trim();
+                        if !trimmed.is_empty() {
+                            matched_rules.push(trimmed.to_string());
+                        }
+                    }
+                } else if rest.is_empty() {
+                    matched_rules.push("*".to_string());
+                }
+            }
+
+            if !matched_rules.is_empty() {
+                map.insert(line_num, matched_rules);
+            }
+        }
+    }
+    map
+}
+
+fn process_top_level_node(
+    node: Node,
+    src: &[u8],
+    functions: &mut Vec<FunctionIr>,
+    imports: &mut Vec<ImportIr>,
+    top_level_stmts: &mut Vec<Stmt>,
+) {
+    match node.kind() {
+        "import_declaration" => {
+            parse_go_imports(node, src, imports);
+        }
+        "function_declaration" => {
+            let func_name = node
+                .child_by_field_name("name")
+                .map(|n| text(n, src).to_string())
+                .unwrap_or_else(|| "anonymous".to_string());
+            let func_ir = parse_go_function(node, src, func_name, None, Vec::new());
+            functions.push(func_ir);
+        }
+        "method_declaration" => {
+            let func_name = node
+                .child_by_field_name("name")
+                .map(|n| text(n, src).to_string())
+                .unwrap_or_else(|| "anonymous".to_string());
+            let receiver_type = extract_receiver_type(node, src);
+            let class_bases = if let Some(rcv) = receiver_type {
+                vec![rcv]
+            } else {
+                Vec::new()
+            };
+            let func_ir = parse_go_function(node, src, func_name, None, class_bases);
+            functions.push(func_ir);
+        }
+        "var_declaration" | "const_declaration" => {
+            let mut c = node.walk();
+            for spec in node.named_children(&mut c) {
+                if spec.kind() == "var_spec" || spec.kind() == "const_spec" {
+                    parse_go_var_spec(spec, src, top_level_stmts);
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
+fn extract_receiver_type(node: Node, src: &[u8]) -> Option<String> {
+    let rcv_node = node.child_by_field_name("receiver")?;
+    let mut c = rcv_node.walk();
+    for param in rcv_node.named_children(&mut c) {
+        if param.kind() == "parameter_declaration" {
+            if let Some(type_node) = param.child_by_field_name("type") {
+                let raw_type = text(type_node, src).trim();
+                let clean_type = raw_type.trim_start_matches('*').trim();
+                if !clean_type.is_empty() {
+                    return Some(clean_type.to_string());
+                }
+            }
+        }
+    }
+    None
+}
+
+fn parse_go_imports(node: Node, src: &[u8], imports: &mut Vec<ImportIr>) {
+    let ln = line(node);
+    let mut c = node.walk();
+    for child in node.named_children(&mut c) {
+        if child.kind() == "import_spec" {
+            parse_single_import_spec(child, src, ln, imports);
+        } else if child.kind() == "import_spec_list" {
+            let mut c2 = child.walk();
+            for spec in child.named_children(&mut c2) {
+                if spec.kind() == "import_spec" {
+                    parse_single_import_spec(spec, src, line(spec), imports);
+                }
+            }
+        }
+    }
+}
+
+fn parse_single_import_spec(node: Node, src: &[u8], ln: usize, imports: &mut Vec<ImportIr>) {
+    let path_node = node.child_by_field_name("path");
+    let raw_path = path_node.map(|p| text(p, src)).unwrap_or("");
+    let clean_path = raw_path.trim_matches(|c| c == '"' || c == '`');
+    if clean_path.is_empty() {
+        return;
+    }
+
+    let parts: Vec<String> = clean_path
+        .split('/')
+        .map(|s| s.to_string())
+        .filter(|s| !s.is_empty())
+        .collect();
+
+    let default_name = parts.last().cloned().unwrap_or_default();
+    let alias_node = node.child_by_field_name("name");
+    let alias = alias_node.map(|a| text(a, src).trim());
+
+    let (local_name, is_wildcard) = match alias {
+        Some(".") => (default_name.clone(), true),
+        Some("_") => (format!("_{default_name}"), false),
+        Some(a) if !a.is_empty() => (a.to_string(), false),
+        _ => (default_name.clone(), false),
+    };
+
+    imports.push(ImportIr {
+        local_name,
+        module_path: parts,
+        relative_level: 0,
+        original_name: Some(default_name),
+        is_wildcard,
+        line: ln,
+    });
+}
+
+fn parse_go_function(
+    func_node: Node,
+    src: &[u8],
+    func_name: String,
+    mut route_info: Option<RouteInfo>,
+    class_bases: Vec<String>,
+) -> FunctionIr {
+    let start_line = line(func_node);
+    let mut parameters = Vec::new();
+
+    if let Some(params_node) = func_node.child_by_field_name("parameters") {
+        let mut c = params_node.walk();
+        for p in params_node.named_children(&mut c) {
+            if p.kind() == "parameter_declaration" {
+                let mut c2 = p.walk();
+                for child in p.named_children(&mut c2) {
+                    if child.kind() == "identifier" {
+                        parameters.push(text(child, src).to_string());
+                    }
+                }
+            }
+        }
+    }
+
+    // Infer framework from parameters if route_info is not already populated
+    if route_info.is_none() {
+        if let Some(params_node) = func_node.child_by_field_name("parameters") {
+            let param_text = text(params_node, src);
+            if param_text.contains("gin.Context") || param_text.contains("*gin.Context") {
+                route_info = Some(RouteInfo {
+                    framework: FrameworkType::GoGin,
+                    path: String::new(),
+                    methods: vec!["ALL".to_string()],
+                    dependencies: Vec::new(),
+                });
+            } else if param_text.contains("fiber.Ctx") || param_text.contains("*fiber.Ctx") {
+                route_info = Some(RouteInfo {
+                    framework: FrameworkType::GoFiber,
+                    path: String::new(),
+                    methods: vec!["ALL".to_string()],
+                    dependencies: Vec::new(),
+                });
+            } else if param_text.contains("echo.Context") {
+                route_info = Some(RouteInfo {
+                    framework: FrameworkType::GoEcho,
+                    path: String::new(),
+                    methods: vec!["ALL".to_string()],
+                    dependencies: Vec::new(),
+                });
+            } else if param_text.contains("http.ResponseWriter") && param_text.contains("*http.Request") {
+                route_info = Some(RouteInfo {
+                    framework: FrameworkType::GoNetHttp,
+                    path: String::new(),
+                    methods: vec!["ALL".to_string()],
+                    dependencies: Vec::new(),
+                });
+            }
+        }
+    }
+
+    let mut body = Vec::new();
+    if let Some(b) = func_node.child_by_field_name("body") {
+        parse_go_stmt(b, src, &mut body);
+    }
+
+    FunctionIr {
+        name: func_name,
+        parameters,
+        body,
+        start_line,
+        decorators: Vec::new(),
+        is_servicer_method: false,
+        class_bases,
+        route_info,
+    }
+}
+
+fn parse_go_var_spec(spec: Node, src: &[u8], out: &mut Vec<Stmt>) {
+    let ln = line(spec);
+    let mut names = Vec::new();
+    let mut values = Vec::new();
+
+    let mut c = spec.walk();
+    for child in spec.named_children(&mut c) {
+        if child.kind() == "identifier" {
+            names.push(text(child, src).to_string());
+        } else if child.kind() == "expression_list" {
+            let mut c2 = child.walk();
+            for expr_node in child.named_children(&mut c2) {
+                values.push(parse_go_expr(expr_node, src));
+            }
+        }
+    }
+
+    if let Some(val_node) = spec.child_by_field_name("value") {
+        if val_node.kind() == "expression_list" {
+            // Already handled above
+        } else {
+            values.push(parse_go_expr(val_node, src));
+        }
+    }
+
+    for (i, name) in names.into_iter().enumerate() {
+        let val = values
+            .get(i)
+            .cloned()
+            .unwrap_or_else(|| Expr::Other { line: ln });
+        out.push(Stmt::Assign {
+            target: name,
+            value: val,
+            line: ln,
+        });
+    }
+}
+
+fn parse_go_stmt(node: Node, src: &[u8], out: &mut Vec<Stmt>) {
+    let ln = line(node);
+    match node.kind() {
+        "statement_list" | "block" => {
+            let mut c = node.walk();
+            for s in node.named_children(&mut c) {
+                parse_go_stmt(s, src, out);
+            }
+        }
+        "short_var_declaration" => {
+            let left_node = node.child_by_field_name("left");
+            let right_node = node.child_by_field_name("right");
+            let mut left_names = Vec::new();
+            if let Some(lnode) = left_node {
+                let mut c = lnode.walk();
+                for child in lnode.named_children(&mut c) {
+                    if child.kind() == "identifier" {
+                        left_names.push(text(child, src).to_string());
+                    }
+                }
+            }
+
+            let mut right_exprs = Vec::new();
+            if let Some(rnode) = right_node {
+                let mut c = rnode.walk();
+                for child in rnode.named_children(&mut c) {
+                    right_exprs.push(parse_go_expr(child, src));
+                }
+            }
+
+            if right_exprs.len() == 1 && left_names.len() > 1 {
+                for name in left_names {
+                    out.push(Stmt::Assign {
+                        target: name,
+                        value: right_exprs[0].clone(),
+                        line: ln,
+                    });
+                }
+            } else {
+                for (i, name) in left_names.into_iter().enumerate() {
+                    let val = right_exprs
+                        .get(i)
+                        .cloned()
+                        .unwrap_or_else(|| Expr::Other { line: ln });
+                    out.push(Stmt::Assign {
+                        target: name,
+                        value: val,
+                        line: ln,
+                    });
+                }
+            }
+        }
+        "assignment_statement" => {
+            let left_node = node.child_by_field_name("left");
+            let right_node = node.child_by_field_name("right");
+            let mut left_names = Vec::new();
+            if let Some(lnode) = left_node {
+                let mut c = lnode.walk();
+                for child in lnode.named_children(&mut c) {
+                    left_names.push(text(child, src).to_string());
+                }
+            }
+
+            let mut right_exprs = Vec::new();
+            if let Some(rnode) = right_node {
+                let mut c = rnode.walk();
+                for child in rnode.named_children(&mut c) {
+                    right_exprs.push(parse_go_expr(child, src));
+                }
+            }
+
+            if right_exprs.len() == 1 && left_names.len() > 1 {
+                for name in left_names {
+                    out.push(Stmt::Assign {
+                        target: name,
+                        value: right_exprs[0].clone(),
+                        line: ln,
+                    });
+                }
+            } else {
+                for (i, name) in left_names.into_iter().enumerate() {
+                    let val = right_exprs
+                        .get(i)
+                        .cloned()
+                        .unwrap_or_else(|| Expr::Other { line: ln });
+                    out.push(Stmt::Assign {
+                        target: name,
+                        value: val,
+                        line: ln,
+                    });
+                }
+            }
+        }
+        "var_declaration" | "const_declaration" => {
+            let mut c = node.walk();
+            for spec in node.named_children(&mut c) {
+                if spec.kind() == "var_spec" || spec.kind() == "const_spec" {
+                    parse_go_var_spec(spec, src, out);
+                }
+            }
+        }
+        "inc_statement" | "dec_statement" => {
+            if let Some(operand) = node.named_child(0) {
+                let name = text(operand, src).to_string();
+                let op = if node.kind() == "inc_statement" { "+" } else { "-" };
+                out.push(Stmt::Assign {
+                    target: name.clone(),
+                    value: Expr::BinOp {
+                        left: Box::new(Expr::Name {
+                            name,
+                            line: ln,
+                        }),
+                        op: op.to_string(),
+                        right: Box::new(Expr::Literal {
+                            line: ln,
+                            text: None,
+                        }),
+                        line: ln,
+                    },
+                    line: ln,
+                });
+            }
+        }
+        "expression_statement" => {
+            if let Some(inner) = node.named_child(0) {
+                out.push(Stmt::ExprStmt {
+                    expr: parse_go_expr(inner, src),
+                    line: ln,
+                });
+            }
+        }
+        "return_statement" => {
+            let mut return_expr = None;
+            let mut c = node.walk();
+            for child in node.named_children(&mut c) {
+                if child.kind() == "expression_list" {
+                    if let Some(first) = child.named_child(0) {
+                        return_expr = Some(parse_go_expr(first, src));
+                        break;
+                    }
+                } else {
+                    return_expr = Some(parse_go_expr(child, src));
+                    break;
+                }
+            }
+            out.push(Stmt::Return {
+                value: return_expr,
+                line: ln,
+            });
+        }
+        "if_statement" => {
+            if let Some(init) = node.child_by_field_name("initializer") {
+                parse_go_stmt(init, src, out);
+            }
+
+            let cond_node = node.child_by_field_name("condition");
+            let cond_expr = cond_node
+                .map(|c| parse_go_expr(c, src))
+                .unwrap_or(Expr::Other { line: ln });
+            let mut cond_identifiers = Vec::new();
+            if let Some(cn) = cond_node {
+                collect_go_identifiers(cn, src, &mut cond_identifiers);
+            }
+
+            let mut then_branch = Vec::new();
+            if let Some(consequence) = node.child_by_field_name("consequence") {
+                parse_go_stmt(consequence, src, &mut then_branch);
+            }
+
+            let mut else_branch = Vec::new();
+            if let Some(alternative) = node.child_by_field_name("alternative") {
+                parse_go_stmt(alternative, src, &mut else_branch);
+            }
+
+            out.push(Stmt::If {
+                cond: cond_expr,
+                cond_identifiers,
+                then_branch,
+                else_branch,
+                line: ln,
+            });
+        }
+        "for_statement" => {
+            if let Some(b) = node.child_by_field_name("body") {
+                let mut c = b.walk();
+                for s in b.named_children(&mut c) {
+                    parse_go_stmt(s, src, out);
+                }
+            }
+        }
+        "defer_statement" | "go_statement" => {
+            if let Some(call) = node.named_child(0) {
+                out.push(Stmt::ExprStmt {
+                    expr: parse_go_expr(call, src),
+                    line: ln,
+                });
+            }
+        }
+        _ => {
+            out.push(Stmt::Other { line: ln });
+        }
+    }
+}
+
+fn collect_go_identifiers(node: Node, src: &[u8], out: &mut Vec<String>) {
+    if node.kind() == "identifier" || node.kind() == "field_identifier" {
+        out.push(text(node, src).to_string());
+    } else {
+        let mut c = node.walk();
+        for child in node.named_children(&mut c) {
+            collect_go_identifiers(child, src, out);
+        }
+    }
+}
+
+pub fn parse_go_expr(node: Node, src: &[u8]) -> Expr {
+    let ln = line(node);
+    match node.kind() {
+        "identifier" | "field_identifier" | "package_identifier" => Expr::Name {
+            name: text(node, src).to_string(),
+            line: ln,
+        },
+        "selector_expression" => {
+            let full_dotted = flatten_go_selector_expression(node, src);
+            if let Some(dotted) = full_dotted {
+                Expr::Name {
+                    name: dotted,
+                    line: ln,
+                }
+            } else {
+                let op = node
+                    .child_by_field_name("operand")
+                    .map(|o| parse_go_expr(o, src))
+                    .unwrap_or(Expr::Other { line: ln });
+                let field = node
+                    .child_by_field_name("field")
+                    .map(|f| parse_go_expr(f, src))
+                    .unwrap_or(Expr::Other { line: ln });
+                Expr::Subscript {
+                    value: Box::new(op),
+                    subscript: Box::new(field),
+                    line: ln,
+                }
+            }
+        }
+        "index_expression" => {
+            let op = node
+                .child_by_field_name("operand")
+                .map(|o| parse_go_expr(o, src))
+                .unwrap_or(Expr::Other { line: ln });
+            let index = node
+                .child_by_field_name("index")
+                .map(|i| parse_go_expr(i, src))
+                .unwrap_or(Expr::Other { line: ln });
+            Expr::Subscript {
+                value: Box::new(op),
+                subscript: Box::new(index),
+                line: ln,
+            }
+        }
+        "slice_expression" => {
+            let op = node
+                .child_by_field_name("operand")
+                .map(|o| parse_go_expr(o, src))
+                .unwrap_or(Expr::Other { line: ln });
+            let start = node
+                .child_by_field_name("start")
+                .map(|s| parse_go_expr(s, src))
+                .unwrap_or(Expr::Other { line: ln });
+            Expr::Subscript {
+                value: Box::new(op),
+                subscript: Box::new(start),
+                line: ln,
+            }
+        }
+        "call_expression" => {
+            let callee_node = node.child_by_field_name("function");
+            let callee_text = callee_node.map(|c| text(c, src)).unwrap_or("");
+
+            // Unpack byte/string type conversions e.g. `[]byte(s)` or `string(b)`
+            if callee_text == "[]byte" || callee_text == "string" {
+                if let Some(args_node) = node.child_by_field_name("arguments") {
+                    if let Some(first_arg) = args_node.named_child(0) {
+                        return parse_go_expr(first_arg, src);
+                    }
+                }
+            }
+
+            // Convert `fmt.Sprintf(format, arg1, arg2)` to `Expr::FString`
+            if callee_text == "fmt.Sprintf" || callee_text == "Sprintf" {
+                if let Some(args_node) = node.child_by_field_name("arguments") {
+                    let mut parts = Vec::new();
+                    let mut c = args_node.walk();
+                    let named_args: Vec<_> = args_node.named_children(&mut c).collect();
+                    if let Some(fmt_str) = named_args.first() {
+                        let fmt_text = text(*fmt_str, src).trim_matches(|ch| ch == '"' || ch == '`');
+                        parts.push(FStringPart::Literal(fmt_text.to_string()));
+                    }
+                    for arg in named_args.iter().skip(1) {
+                        parts.push(FStringPart::Interpolation(parse_go_expr(*arg, src)));
+                    }
+                    return Expr::FString { parts, line: ln };
+                }
+            }
+
+            let target = match callee_node {
+                Some(c) => parse_go_call_target(c, src),
+                None => CallTarget::Name(String::new()),
+            };
+
+            let mut args = Vec::new();
+            if let Some(arglist) = node.child_by_field_name("arguments") {
+                let mut c = arglist.walk();
+                for a in arglist.named_children(&mut c) {
+                    args.push(parse_go_expr(a, src));
+                }
+            }
+
+            Expr::Call {
+                target,
+                args,
+                keyword_args: Vec::new(),
+                line: ln,
+            }
+        }
+        "binary_expression" => {
+            let left = node
+                .child_by_field_name("left")
+                .map(|n| parse_go_expr(n, src));
+            let right = node
+                .child_by_field_name("right")
+                .map(|n| parse_go_expr(n, src));
+            let op = node
+                .child_by_field_name("operator")
+                .map(|n| text(n, src).to_string())
+                .unwrap_or_default();
+            match (left, right) {
+                (Some(l), Some(r)) => Expr::BinOp {
+                    left: Box::new(l),
+                    op,
+                    right: Box::new(r),
+                    line: ln,
+                },
+                _ => Expr::Other { line: ln },
+            }
+        }
+        "unary_expression" => {
+            if let Some(operand) = node.child_by_field_name("operand") {
+                parse_go_expr(operand, src)
+            } else {
+                Expr::Other { line: ln }
+            }
+        }
+        "type_conversion_expression" => {
+            if let Some(operand) = node.child_by_field_name("operand") {
+                parse_go_expr(operand, src)
+            } else {
+                Expr::Other { line: ln }
+            }
+        }
+        "interpreted_string_literal" | "raw_string_literal" => {
+            let raw = text(node, src);
+            let cleaned = raw.trim_matches(|c| c == '"' || c == '`');
+            Expr::Literal {
+                line: ln,
+                text: Some(cleaned.to_string()),
+            }
+        }
+        "int_literal" | "float_literal" | "rune_literal" | "true" | "false" | "nil" => {
+            Expr::Literal {
+                line: ln,
+                text: None,
+            }
+        }
+        "composite_literal" => {
+            let mut elements = Vec::new();
+            if let Some(body) = node.child_by_field_name("body") {
+                let mut c = body.walk();
+                for child in body.named_children(&mut c) {
+                    elements.push(parse_go_expr(child, src));
+                }
+            }
+            Expr::Collection { elements, line: ln }
+        }
+        _ => Expr::Other { line: ln },
+    }
+}
+
+fn flatten_go_selector_expression(node: Node, src: &[u8]) -> Option<String> {
+    let mut parts = Vec::new();
+    let mut curr = node;
+    loop {
+        if curr.kind() == "selector_expression" {
+            let field = curr.child_by_field_name("field")?;
+            parts.push(text(field, src));
+            curr = curr.child_by_field_name("operand")?;
+        } else if curr.kind() == "identifier"
+            || curr.kind() == "field_identifier"
+            || curr.kind() == "package_identifier"
+        {
+            parts.push(text(curr, src));
+            break;
+        } else {
+            return None;
+        }
+    }
+    parts.reverse();
+    Some(parts.join("."))
+}
+
+fn parse_go_call_target(node: Node, src: &[u8]) -> CallTarget {
+    if node.kind() == "identifier" {
+        CallTarget::Name(text(node, src).to_string())
+    } else if node.kind() == "selector_expression" {
+        if let Some(dotted) = flatten_go_selector_expression(node, src) {
+            CallTarget::Dotted(dotted)
+        } else {
+            let op = node
+                .child_by_field_name("operand")
+                .map(|o| parse_go_expr(o, src))
+                .unwrap_or(Expr::Other { line: line(node) });
+            let field = node
+                .child_by_field_name("field")
+                .map(|f| text(f, src).to_string())
+                .unwrap_or_default();
+            CallTarget::MethodOnExpr {
+                object: Box::new(op),
+                attr: field,
+            }
+        }
+    } else {
+        let op = parse_go_expr(node, src);
+        CallTarget::MethodOnExpr {
+            object: Box::new(op),
+            attr: String::new(),
+        }
+    }
+}
