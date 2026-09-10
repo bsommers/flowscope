@@ -9,7 +9,7 @@
 ## 1. Completed Milestones (Shipped in v0.3.0, v0.3.1, v0.3.3, v0.3.4, & v0.3.5)
 
 ### Phase 9: Developer Tooling & Git / CI Integration (`v0.3.0`)
-*Spec: [`specs/015-developer-tooling-and-git-integration`](file:///home/bill/src/flowscope/specs/015-developer-tooling-and-git-integration/spec.md)*
+*Spec: [`specs/015-developer-tooling-and-git-integration`](specs/015-developer-tooling-and-git-integration/spec.md)*
 - [x] **Native Pre-Commit Hook (`.pre-commit-hooks.yaml`)**: Zero-friction `pre-commit` integration with sub-second incremental scanning on staged `.py` files.
 - [x] **Project Scaffolding CLI (`flowscope init`)**: Scaffolds `.flowscope/`, `.flowscope.yaml`, and custom model templates in `.flowscope/models/`.
 - [x] **GitHub Action Workflow & SARIF CI Pipeline (`action.yml`, `.github/workflows/flowscope-scan.yml`)**: Automated PR/push scanning with SARIF upload to GitHub Code Scanning Alerts.
@@ -17,16 +17,16 @@
 - [x] **CI Strict Mode (`--fail-on-findings` / `--strict`)**: Clean exit-code control for automated build pipelines.
 
 ### Wave 1 & Wave 2 Precision Engine (`v0.3.1`)
-*Plans: [`docs/improvement_plan_001.md`](file:///home/bill/src/flowscope/docs/improvement_plan_001.md), [`docs/improvement_plan_002.md`](file:///home/bill/src/flowscope/docs/improvement_plan_002.md)*
+*Plans: [`docs/improvement_plan_001.md`](docs/improvement_plan_001.md), [`docs/improvement_plan_002.md`](docs/improvement_plan_002.md)*
 - [x] **SARIF Sink Result Aggregation**: Groups multi-path traces reaching the same physical sink line into a single SARIF `result` with nested `codeFlows`, eliminating duplicate findings.
 - [x] **Scalar Type Neutralization**: Strongly-typed scalar expressions (`int`, `float`, `bool`, `uuid.UUID`) automatically neutralize injection taint for `CWE-089`, `CWE-078`, `CWE-079`, and `CWE-022`.
 - [x] **Branch Predicate & Assertion Guards**: Evaluates validation checks (`assert x.isalnum()`, `if not path.startswith(...)`) in IR CFG to prune false positives along safe control-flow branches.
 - [x] **Class Hierarchy & Mixin Resolution (MRO)**: Walks class inheritance trees to resolve security mixins (`PermissionRequiredMixin`, `LoginRequiredMixin`) for Django class-based views.
 
 ### Phase 12: Precision Engine Wave 3 (`v0.3.3`)
-*Roadmap Option 1: [`docs/ROADMAP_OPTIONS.md`](file:///home/bill/src/flowscope/docs/ROADMAP_OPTIONS.md)*
+*Roadmap Option 1: [`docs/ROADMAP_OPTIONS.md`](docs/ROADMAP_OPTIONS.md)*
 - [x] **Field-Sensitive & Key-Sensitive Taint Tracking**:
-  - Models granular dictionary key assignments and subscript lookups (`data["vuln_key"]` vs `data["safe_key"]`) in [`src/engine/propagate.rs`](file:///home/bill/src/flowscope/src/engine/propagate.rs), eliminating dictionary container over-tainting.
+  - Models granular dictionary key assignments and subscript lookups (`data["vuln_key"]` vs `data["safe_key"]`) in [`src/engine/propagate.rs`](src/engine/propagate.rs), eliminating dictionary container over-tainting.
 - [x] **Context-Sensitive Summary Specialization for Constant Flags**:
   - Dynamically specializes function summaries when callers pass literal boolean flags (e.g. `helper(val, sanitize=True)`), correctly routing taint through sanitized branches.
 - [x] **Baseline Suppression Mode (`flowscope scan --baseline <sarif_file>`)**:
@@ -35,7 +35,7 @@
   - Supports inline comment suppressions (`# flowscope: ignore[CWE-089]`, `# noqa: CWE-078`, `# nosec`) with flexible per-line or preceding/trailing line scoping.
 
 ### Wave 4: False Positive Elimination & Entrypoint Sourcing (`v0.3.4`)
-*Plan: [`docs/improvement_plan_003.md`](file:///home/bill/src/flowscope/docs/improvement_plan_003.md)*
+*Plan: [`docs/improvement_plan_003.md`](docs/improvement_plan_003.md)*
 - [x] **Entrypoint-Aware Parameter Sourcing**:
   - Suppressed standalone parameter taint generation on private internal helper functions (`_foo()`), pruning intra-module false positive noise by 93.5% (from 62 down to 4 FPs on benchmark) while preserving complete interprocedural propagation.
 - [x] **Physical Sink Finding Deduplication**:
@@ -48,7 +48,7 @@
   - Enhanced guard evaluation to clear taint from all upstream parameters and dependent variables along guarded control-flow paths.
 
 ### Phase 16: Interactive Self-Contained HTML Dashboard (`v0.3.5`)
-*Spec: [`specs/016-interactive-html-dashboard`](file:///home/bill/src/flowscope/specs/016-interactive-html-dashboard/spec.md)*
+*Spec: [`specs/016-interactive-html-dashboard`](specs/016-interactive-html-dashboard/spec.md)*
 - [x] **Native Rust Dashboard Renderer (`--format html`)**:
   - Implemented `src/report/html.rs` rendering self-contained, air-gapped HTML security dashboards with zero external CDN dependencies.
 - [x] **Report Conversion Subcommand (`flowscope report <sarif> --format html`)**:
@@ -59,7 +59,7 @@
   - Visual matrix and interactive badges linking findings directly to MITRE attack techniques.
 
 ### Phase 17: Unified Coverage Matrix, Multi-Scanner Benchmark Suite & Visual Reporting (`v0.3.5`)
-*Spec: [`specs/017-coverage-matrix-and-scanner-benchmarks`](file:///home/bill/src/flowscope/specs/017-coverage-matrix-and-scanner-benchmarks/spec.md)*
+*Spec: [`specs/017-coverage-matrix-and-scanner-benchmarks`](specs/017-coverage-matrix-and-scanner-benchmarks/spec.md)*
 - [x] **Language vs. CWE Coverage Heatmap (`flowscope coverage`)**:
   - Full Language $\times$ CWE / ATT&CK / CAPEC matrix with rule counts (sources, sinks, sanitizers, invariants) and propagation depth tags.
   - Multi-format output (`--format html|markdown|json`).
@@ -71,7 +71,7 @@
   - Print / PDF export styling via `@media print`.
 
 ### Phase 18: Remote Git URL Ingestion & Sandboxed Repository Scanning (`v0.3.5`)
-*Spec: [`specs/018-remote-git-url-ingestion-and-sandboxed-scanning`](file:///home/bill/src/flowscope/specs/018-remote-git-url-ingestion-and-sandboxed-scanning/spec.md)*
+*Spec: [`specs/018-remote-git-url-ingestion-and-sandboxed-scanning`](specs/018-remote-git-url-ingestion-and-sandboxed-scanning/spec.md)*
 - [x] **Native Remote Git Ingestion (`flowscope scan <GIT_URL>`)**:
   - Direct scanning of public/private Git URLs (HTTPS, SSH, git protocol, or `file://`).
   - Ephemeral shallow cloning (`git clone --depth 1`) in an isolated temporary directory sandbox.
@@ -94,7 +94,7 @@
   - Engine: Automatic policy exemption when `usedforsecurity=False` is passed as a keyword argument.
 
 ### Phase 20: Multi-Language Frontend Expansion (JavaScript & TypeScript) (`v0.3.5`)
-*Spec: [`specs/020-multilanguage-frontend-javascript-typescript`](file:///home/bill/src/flowscope/specs/020-multilanguage-frontend-javascript-typescript/spec.md)*
+*Spec: [`specs/020-multilanguage-frontend-javascript-typescript`](specs/020-multilanguage-frontend-javascript-typescript/spec.md)*
 - [x] **Tree-Sitter JavaScript & TypeScript Adapters**:
   - Direct IR parsing for `.js`, `.jsx`, `.mjs`, `.cjs`, `.ts`, and `.tsx` files via `tree-sitter-javascript` (0.25.0) and `tree-sitter-typescript` (0.23.2).
   - Handles function declarations, arrow functions, class methods, variable declarators, template literal interpolations, CommonJS `require()`, ES modules `import`, and inline comment suppressions.
@@ -108,7 +108,7 @@
   - Unified multi-language repository scanning producing cross-language findings in SARIF, HTML dashboard, and coverage matrices.
 
 ### Phase 13: AI Remediation Coordinator & Autonomous Patch Generation (`v0.3.5`)
-*Spec: [`specs/021-ai-assisted-code-remediation`](file:///home/bill/src/flowscope/specs/021-ai-assisted-code-remediation/spec.md)*
+*Spec: [`specs/021-ai-assisted-code-remediation`](specs/021-ai-assisted-code-remediation/spec.md)*
 - [x] **Isolated Sub-Graph Patch Generation**:
   - Extract minimal source-to-sink context slices for external LLM coordinators across Python, JavaScript, and TypeScript.
 - [x] **Deterministic Re-Verification Loop & Auto-Retry**:
@@ -117,7 +117,7 @@
   - Interactive terminal patch viewer and automated `.patch` / SARIF fix artifact generation.
 
 ### Phase 11: Multi-Language Backend Frontend (Go) (`v0.3.5`)
-*Spec: [`docs/superpowers/specs/2026-09-10-golang-frontend-design.md`](file:///home/bill/src/flowscope/docs/superpowers/specs/2026-09-10-golang-frontend-design.md)*
+*Spec: [`docs/superpowers/specs/2026-09-10-golang-frontend-design.md`](docs/superpowers/specs/2026-09-10-golang-frontend-design.md)*
 - [x] **Tree-Sitter Go Adapter (`src/ir/golang.rs`)**:
   - AST-to-IR translation for `.go` source files (`tree-sitter-go` 0.25.0).
   - Handles package declarations, import blocks with aliases, top-level functions, receiver methods, short variable declarations (`:=`), string formatting (`fmt.Sprintf`), binary ops, and comment suppressions.
@@ -131,7 +131,7 @@
   - Active Go support registered in `flowscope coverage` and reporting dashboards.
 
 ### Phase 21: Pure-Rust Multi-Page PDF Security Report Generator (`v0.3.5`)
-*Spec: [`docs/superpowers/specs/2026-09-10-multipage-pdf-dashboard-design.md`](file:///home/bill/src/flowscope/docs/superpowers/specs/2026-09-10-multipage-pdf-dashboard-design.md)*
+*Spec: [`docs/superpowers/specs/2026-09-10-multipage-pdf-dashboard-design.md`](docs/superpowers/specs/2026-09-10-multipage-pdf-dashboard-design.md)*
 - [x] **Zero-External-Dependency PDF 1.4 Vector Engine (`src/report/pdf.rs`)**:
   - Standalone pure-Rust PDF builder implementing standard Type 1 fonts (`Helvetica`, `Helvetica-Bold`, `Courier`, `Courier-Bold`), vector shapes, card layouts, and cross-reference table/trailer generation.
   - Automatic dynamic pagination with running header/footer tracking (`Page X of Y`).
@@ -147,5 +147,5 @@
 ## 2. Active Feature Pipeline
 
 ### Phase 14: Comprehensive MITRE ATT&CK & CAPEC Taxonomy Expansion
-*Spec: [`specs/002-capec-attack-annotation`](file:///home/bill/src/flowscope/specs/002-capec-attack-annotation/spec.md)*
+*Spec: [`specs/002-capec-attack-annotation`](specs/002-capec-attack-annotation/spec.md)*
 - [ ] Complete mapping coverage across all CWE rules to CAPEC attack patterns and ATT&CK matrix techniques (`Enterprise` and `ATLAS` AI matrices).

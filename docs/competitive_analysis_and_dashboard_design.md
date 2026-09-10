@@ -103,4 +103,4 @@ flowscope report findings.sarif --format html --output report.html
 4. **MITRE ATT&CK & CAPEC Badges**:
    - Visual badges linking to official ATT&CK techniques (`T1190`, `T1059`, etc.) and CAPEC patterns.
 5. **Native Rust Integration**:
-   - Added cleanly under [`src/report/html.rs`](file:///home/bill/src/flowscope/src/report/html.rs) and exposed via CLI `--format html` alongside existing `sarif` and `markdown` options.
+   - Added cleanly under [`src/report/html.rs`](src/report/html.rs) and exposed via CLI `--format html` alongside existing `sarif` and `markdown` options.
