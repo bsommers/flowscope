@@ -131,8 +131,12 @@ pub fn run_fix(
 /// The `--ai` path (Task 5, Phase 13/Spec 021): runs the full remediation coordinator (Tasks
 /// 1-4) against real `Finding`s from `scan_paths`, rendering each verification result through
 /// `render_terminal_proposal` and either applying/exporting it non-interactively or handing it
-/// to the interactive wizard — never both without one of those two explicit confirmations. Does
-/// not modify `run_fix` or its static-template remediation path above; entirely additive.
+/// to the interactive wizard — never both without one of those two explicit confirmations. When
+/// `--export-patches-dir` is set, every `VerifiedResolved` finding's `.patch` diff AND a
+/// standalone SARIF v2.1.0 `fixes` JSON file (`finding_NNN.fixes.sarif.json`, via
+/// `interactive::export_verified_result`/`build_sarif_fixes`) are both written; a non-resolved
+/// finding is never exported through this path (see Task 5 review finding 2). Does not modify
+/// `run_fix` or its static-template remediation path above; entirely additive.
 #[allow(clippy::too_many_arguments)]
 pub fn run_ai_fix(
     paths: Vec<PathBuf>,
@@ -282,16 +286,26 @@ pub fn run_ai_fix(
                 }
             }
             if export_patches_dir.is_some() {
-                match crate::remediation::interactive::export_patch_file(
-                    &export_dir,
-                    idx,
-                    &result.candidate_diff,
-                ) {
-                    Ok(path) => {
-                        println!("Exported diff to {}", path.display());
-                        exported_count += 1;
+                if result.status == crate::remediation::verify::VerificationStatus::VerifiedResolved
+                {
+                    match crate::remediation::interactive::export_verified_result(
+                        &export_dir,
+                        idx,
+                        &result,
+                        &repo_root,
+                    ) {
+                        Ok((patch_path, fixes_path)) => {
+                            println!("Exported diff to {}", patch_path.display());
+                            println!("Exported SARIF fixes to {}", fixes_path.display());
+                            exported_count += 1;
+                        }
+                        Err(e) => eprintln!("error: failed to export patch: {e}"),
                     }
-                    Err(e) => eprintln!("error: failed to export patch: {e}"),
+                } else {
+                    println!(
+                        "Skipping export for finding {idx}: not verified resolved (status: {:?}).",
+                        result.status
+                    );
                 }
             }
             println!();

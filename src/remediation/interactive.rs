@@ -60,6 +60,39 @@ pub fn export_patch_file(
     Ok(patch_path)
 }
 
+/// Exports a **verified** finding's remediation artifacts into `output_dir`: the plain-text
+/// candidate diff (via `export_patch_file`) and a standalone SARIF v2.1.0 `fixes` JSON array
+/// (`<output_dir>/finding_<idx>.fixes.sarif.json`, via `build_sarif_fixes`, pretty-printed).
+/// Returns both paths.
+///
+/// Callers MUST only call this for a `VerificationStatus::VerifiedResolved` result (see Task 5
+/// review finding 2): a `.patch` file exists specifically so a human can review/apply it, and an
+/// unverified/failed candidate's diff exported through this same path would be visually
+/// indistinguishable from a verified one — a real hazard. Both current call sites
+/// (`run_ai_fix`'s non-interactive export in `src/cli/fix.rs`, and `run_wizard_prompt`'s `e`
+/// handler below) check `result.status` before calling this and print a skip/rejection message
+/// otherwise; this function itself doesn't re-check, so it stays a plain, honest "export what
+/// I'm given" primitive rather than silently swallowing a caller bug.
+pub fn export_verified_result(
+    output_dir: &Path,
+    finding_idx: usize,
+    result: &PatchVerificationResult,
+    repo_root: &Path,
+) -> std::io::Result<(PathBuf, PathBuf)> {
+    let patch_path = export_patch_file(output_dir, finding_idx, &result.candidate_diff)?;
+
+    let fixes = build_sarif_fixes(result, repo_root);
+    // `Vec<serde_json::Value>` built entirely from owned `String`s can't actually fail to
+    // serialize; the fallback exists only so a future change to `build_sarif_fixes` can't turn
+    // this into a panic.
+    let fixes_json = serde_json::to_string_pretty(&fixes).unwrap_or_else(|_| "[]".to_string());
+    std::fs::create_dir_all(output_dir)?;
+    let fixes_path = output_dir.join(format!("finding_{finding_idx:03}.fixes.sarif.json"));
+    std::fs::write(&fixes_path, fixes_json)?;
+
+    Ok((patch_path, fixes_path))
+}
+
 /// Writes every entry of `patched_files` to disk under `repo_root`, joining the same way
 /// `RemediationCoordinator`/`extract_finding_context` resolve a finding's target file
 /// (`repo_root.join(target_file)` — a no-op join when `target_file` is already absolute, which
@@ -110,8 +143,11 @@ pub struct WizardOutcome {
 ///   loop for this finding.
 /// - `r` — re-run `coordinate_remediation` for this finding (regenerate/retry) and re-render the
 ///   new result; loops back to the prompt.
-/// - `e` — export this finding's current candidate diff via `export_patch_file`; loops back to
-///   the prompt (so the user can still apply or skip afterward).
+/// - `e` — export this finding's current candidate diff and SARIF fixes via
+///   `export_verified_result`. Only valid when `result.status == VerifiedResolved`, for the same
+///   reason `y` is (an unverified/failed candidate must never be written to a `.patch` file
+///   indistinguishable from a verified one — Task 5 review finding 2). Loops back to the prompt
+///   (so the user can still apply or skip afterward).
 /// - `s` — skip; leave the file untouched. Ends the loop for this finding.
 /// - `q` — quit the whole wizard immediately; remaining findings are left unprocessed. Ends the
 ///   loop for this finding and signals the caller (via `WizardOutcome::quit`) to stop.
@@ -169,13 +205,23 @@ pub fn run_wizard_prompt(
                     Err(e) => eprintln!("error: retry failed: {e}"),
                 }
             }
-            "e" => match export_patch_file(export_dir, idx, &result.candidate_diff) {
-                Ok(path) => {
-                    println!("Exported diff to {}", path.display());
-                    outcome.exported_to = Some(path);
+            "e" => {
+                if result.status == VerificationStatus::VerifiedResolved {
+                    match export_verified_result(export_dir, idx, &result, repo_root) {
+                        Ok((patch_path, fixes_path)) => {
+                            println!("Exported diff to {}", patch_path.display());
+                            println!("Exported SARIF fixes to {}", fixes_path.display());
+                            outcome.exported_to = Some(patch_path);
+                        }
+                        Err(e) => eprintln!("error: failed to export patch: {e}"),
+                    }
+                } else {
+                    println!(
+                        "Cannot export: this finding was not verified resolved ({:?}).",
+                        result.status
+                    );
                 }
-                Err(e) => eprintln!("error: failed to export patch: {e}"),
-            },
+            }
             "s" => {
                 println!("Skipped.");
                 break;

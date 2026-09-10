@@ -2,14 +2,24 @@
 //! `PatchVerificationResult`'s `applied_patches` into a standalone SARIF v2.1.0 `fixes` array
 //! (design spec section 4), independent of the crate's core `src/sarif` writer.
 //!
-//! This test constructs its `PatchVerificationResult` fixture directly rather than running the
-//! full coordinator — that isolates it to `build_sarif_fixes`'s own logic (the coordinator's
-//! behavior is already covered by Tasks 3/4's `us2_ai_remediation_reverification.rs` and
-//! `us3_ai_remediation_polyglot_patches.rs`).
+//! The first three tests construct their `PatchVerificationResult` fixture directly rather than
+//! running the full coordinator — that isolates them to `build_sarif_fixes`'s own logic (the
+//! coordinator's behavior is already covered by Tasks 3/4's `us2_ai_remediation_reverification.rs`
+//! and `us3_ai_remediation_polyglot_patches.rs`).
+//!
+//! The last two tests, added after the Task 5 review (findings 1 and 2), instead drive the real
+//! `flowscope` binary end-to-end through `fix --ai --non-interactive --export-patches-dir`, to
+//! confirm (a) `build_sarif_fixes` is actually reachable from the CLI and not just a tested but
+//! uncalled library function, and (b) an unverified/failed candidate is never exported alongside
+//! a verified one through that same `--export-patches-dir` path.
+
+#[path = "../common/mod.rs"]
+mod common;
 
 use std::collections::HashMap;
 use std::fs;
 
+use common::run_raw;
 use flowscope::remediation::interactive::build_sarif_fixes;
 use flowscope::remediation::provider::FilePatchCandidate;
 use flowscope::remediation::verify::{PatchVerificationResult, VerificationStatus};
@@ -138,4 +148,114 @@ fn build_sarif_fixes_falls_back_to_line_one_when_snippet_not_found() {
     let region = &fixes[0]["artifactChanges"][0]["replacements"][0]["deletedRegion"];
     assert_eq!(region["startLine"], 1);
     assert_eq!(region["endLine"], 1);
+}
+
+/// Task 5 review, finding 1: `build_sarif_fixes` had zero production callers — nothing in
+/// `run_ai_fix` ever invoked it, so a user had no way to actually get SARIF fixes output. This
+/// drives the real binary end-to-end to confirm `fix --ai --non-interactive
+/// --export-patches-dir` now writes both the plain-text patch AND a
+/// `finding_NNN.fixes.sarif.json` file for a verified finding.
+#[test]
+fn cli_ai_fix_exports_patch_and_sarif_fixes_for_verified_finding() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let vuln_file = temp_dir.path().join("db.py");
+    fs::write(
+        &vuln_file,
+        "import sqlite3\n\ndef lookup_account(account_id):\n    query = f\"SELECT * FROM accounts WHERE name = '{account_id}'\"\n    return conn.execute(query).fetchall()\n",
+    )
+    .unwrap();
+    let export_dir = temp_dir.path().join("patches");
+
+    let outcome = run_raw(&[
+        "fix",
+        "--ai",
+        "--non-interactive",
+        "--export-patches-dir",
+        export_dir.to_str().unwrap(),
+        vuln_file.to_str().unwrap(),
+    ]);
+    assert_eq!(outcome.exit_code, 0, "stdout: {}", outcome.stdout);
+    assert!(
+        outcome.stdout.contains("VerifiedResolved"),
+        "expected the mock provider to resolve this CWE-089 fixture: {}",
+        outcome.stdout
+    );
+
+    let patch_path = export_dir.join("finding_000.patch");
+    let fixes_path = export_dir.join("finding_000.fixes.sarif.json");
+    assert!(
+        patch_path.exists(),
+        "expected the patch diff to be exported: {}",
+        outcome.stdout
+    );
+    assert!(
+        fixes_path.exists(),
+        "expected a SARIF fixes JSON file to be exported alongside it: {}",
+        outcome.stdout
+    );
+
+    let fixes_content = fs::read_to_string(&fixes_path).unwrap();
+    let fixes_json: serde_json::Value = serde_json::from_str(&fixes_content)
+        .unwrap_or_else(|e| panic!("exported SARIF fixes file was not valid JSON: {e}\n{fixes_content}"));
+    let fixes_array = fixes_json
+        .as_array()
+        .expect("exported SARIF fixes file should contain a JSON array");
+    assert_eq!(fixes_array.len(), 1);
+    assert!(
+        !fixes_array[0]["description"]["text"]
+            .as_str()
+            .unwrap_or_default()
+            .is_empty()
+    );
+    assert!(fixes_array[0]["artifactChanges"][0]["artifactLocation"]["uri"].is_string());
+}
+
+/// Task 5 review, finding 2: exporting was previously gated only on `--export-patches-dir` being
+/// set, with no check on `result.status` — a failed/unverified candidate's diff would be written
+/// to `finding_NNN.patch` looking exactly like a verified one. This confirms a finding the mock
+/// provider can't fix (its heuristic only covers the CWE-089 SQL-fstring shape, not CWE-078
+/// command injection) is reported as not resolved and is NOT exported.
+#[test]
+fn cli_ai_fix_does_not_export_unverified_patch() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let vuln_file = temp_dir.path().join("cmd_vuln.py");
+    fs::write(
+        &vuln_file,
+        "import os\n\ndef execute_user_query(query):\n    os.system(query)\n",
+    )
+    .unwrap();
+    let export_dir = temp_dir.path().join("patches");
+
+    let outcome = run_raw(&[
+        "fix",
+        "--ai",
+        "--non-interactive",
+        "--export-patches-dir",
+        export_dir.to_str().unwrap(),
+        vuln_file.to_str().unwrap(),
+    ]);
+    assert_eq!(outcome.exit_code, 0, "stdout: {}", outcome.stdout);
+    assert!(
+        outcome.stdout.contains("VerificationFailed"),
+        "expected the mock provider to fail to resolve this CWE-078 fixture: {}",
+        outcome.stdout
+    );
+    assert!(
+        outcome.stdout.contains("Skipping export"),
+        "expected a skip message for a non-resolved finding: {}",
+        outcome.stdout
+    );
+
+    let patch_path = export_dir.join("finding_000.patch");
+    let fixes_path = export_dir.join("finding_000.fixes.sarif.json");
+    assert!(
+        !patch_path.exists(),
+        "an unverified finding's patch must never be exported: {}",
+        outcome.stdout
+    );
+    assert!(
+        !fixes_path.exists(),
+        "an unverified finding's SARIF fixes must never be exported: {}",
+        outcome.stdout
+    );
 }
