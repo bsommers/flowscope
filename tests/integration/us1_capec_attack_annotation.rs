@@ -18,16 +18,23 @@ fn cwe_078_finding_annotated_with_capec_and_attack_in_sarif() {
         .expect("CWE-078 finding expected");
 
     let taxa = finding["taxa"].as_array().expect("taxa must be present");
-    assert_eq!(taxa.len(), 3);
+    assert_eq!(taxa.len(), 4);
 
-    assert_eq!(taxa[0]["id"], "CAPEC-88");
-    assert_eq!(taxa[0]["toolComponent"]["name"], "CAPEC");
+    assert_eq!(taxa[0]["id"], "CWE-078");
+    assert_eq!(taxa[0]["toolComponent"]["name"], "CWE");
+    assert_eq!(taxa[0]["toolComponent"]["index"], 0);
 
-    assert_eq!(taxa[1]["id"], "T1059");
-    assert_eq!(taxa[1]["toolComponent"]["name"], "ATT&CK");
+    assert_eq!(taxa[1]["id"], "CAPEC-88");
+    assert_eq!(taxa[1]["toolComponent"]["name"], "CAPEC");
+    assert_eq!(taxa[1]["toolComponent"]["index"], 1);
 
-    assert_eq!(taxa[2]["id"], "T1059.004");
+    assert_eq!(taxa[2]["id"], "T1059");
     assert_eq!(taxa[2]["toolComponent"]["name"], "ATT&CK");
+    assert_eq!(taxa[2]["toolComponent"]["index"], 2);
+
+    assert_eq!(taxa[3]["id"], "T1059.004");
+    assert_eq!(taxa[3]["toolComponent"]["name"], "ATT&CK");
+    assert_eq!(taxa[3]["toolComponent"]["index"], 2);
 }
 
 #[test]
@@ -42,13 +49,19 @@ fn cwe_089_finding_annotated_with_capec_and_attack_in_sarif() {
         .expect("CWE-089 finding expected");
 
     let taxa = finding["taxa"].as_array().expect("taxa must be present");
-    assert_eq!(taxa.len(), 2);
+    assert_eq!(taxa.len(), 3);
 
-    assert_eq!(taxa[0]["id"], "CAPEC-66");
-    assert_eq!(taxa[0]["toolComponent"]["name"], "CAPEC");
+    assert_eq!(taxa[0]["id"], "CWE-089");
+    assert_eq!(taxa[0]["toolComponent"]["name"], "CWE");
+    assert_eq!(taxa[0]["toolComponent"]["index"], 0);
 
-    assert_eq!(taxa[1]["id"], "T1190");
-    assert_eq!(taxa[1]["toolComponent"]["name"], "ATT&CK");
+    assert_eq!(taxa[1]["id"], "CAPEC-66");
+    assert_eq!(taxa[1]["toolComponent"]["name"], "CAPEC");
+    assert_eq!(taxa[1]["toolComponent"]["index"], 1);
+
+    assert_eq!(taxa[2]["id"], "T1190");
+    assert_eq!(taxa[2]["toolComponent"]["name"], "ATT&CK");
+    assert_eq!(taxa[2]["toolComponent"]["index"], 2);
 }
 
 #[test]

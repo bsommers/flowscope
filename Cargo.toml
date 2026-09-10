@@ -618,6 +618,6 @@ path = "tests/integration/us_pdf_report_generation.rs"
 name = "test_taxonomy_catalog"
 path = "tests/integration/test_taxonomy_catalog.rs"
 
-
-
-
+[[test]]
+name = "test_sarif_taxonomies"
+path = "tests/integration/test_sarif_taxonomies.rs"
