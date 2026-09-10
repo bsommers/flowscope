@@ -621,3 +621,8 @@ path = "tests/integration/test_taxonomy_catalog.rs"
 [[test]]
 name = "test_sarif_taxonomies"
 path = "tests/integration/test_sarif_taxonomies.rs"
+
+[[test]]
+name = "test_report_taxonomy_rendering"
+path = "tests/integration/test_report_taxonomy_rendering.rs"
+

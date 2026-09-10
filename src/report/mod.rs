@@ -15,9 +15,11 @@ pub use coverage::{
     CoverageMatrix, CweCoverageEntry, LanguageCoverage, build_coverage_matrix,
     render_coverage_html, render_coverage_json, render_coverage_markdown,
 };
-pub use crate::engine::model::{CoverageGapFinding, Finding, ScanError, ScanRun};
+pub use crate::engine::model::{CodeFlowStep, CoverageGapFinding, Finding, ScanError, ScanRun};
 pub use html::{render_html, render_html_from_sarif_json};
-pub use pdf::{PdfDocument, PdfPage, Rgb, render_pdf, render_pdf_from_sarif_json};
+pub use pdf::{
+    PdfDocument, PdfPage, Rgb, generate_pdf_report, render_pdf, render_pdf_from_sarif_json,
+};
 
 use std::path::{Path, PathBuf};
 

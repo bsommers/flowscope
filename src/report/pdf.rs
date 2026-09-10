@@ -356,6 +356,76 @@ fn draw_running_footer(page: &mut PdfPage, page_num: usize, total_pages: usize) 
     );
 }
 
+fn wrap_text(text: &str, max_chars: usize) -> Vec<String> {
+    if text.is_empty() {
+        return vec!["—".to_string()];
+    }
+    let mut lines = Vec::new();
+    let mut cur_line = String::new();
+    for word in text.split_whitespace() {
+        if cur_line.is_empty() {
+            cur_line.push_str(word);
+        } else if cur_line.len() + 1 + word.len() <= max_chars {
+            cur_line.push(' ');
+            cur_line.push_str(word);
+        } else {
+            lines.push(cur_line);
+            cur_line = word.to_string();
+        }
+    }
+    if !cur_line.is_empty() {
+        lines.push(cur_line);
+    }
+    if lines.is_empty() {
+        lines.push("—".to_string());
+    }
+    lines
+}
+
+fn draw_taxonomy_table_header(page: &mut PdfPage, y: f32) {
+    page.draw_rect(
+        40.0,
+        y,
+        page.width - 80.0,
+        20.0,
+        Some(Rgb::SLATE_100),
+        None,
+        0.0,
+    );
+    page.draw_text(
+        50.0,
+        y + 6.0,
+        "CWE Class",
+        Font::HelveticaBold,
+        8.0,
+        Rgb::SLATE_700,
+    );
+    page.draw_text(
+        180.0,
+        y + 6.0,
+        "Primary CAPEC Attack Pattern",
+        Font::HelveticaBold,
+        8.0,
+        Rgb::SLATE_700,
+    );
+    page.draw_text(
+        330.0,
+        y + 6.0,
+        "MITRE ATT&CK Techniques",
+        Font::HelveticaBold,
+        8.0,
+        Rgb::SLATE_700,
+    );
+    page.draw_text(
+        455.0,
+        y + 6.0,
+        "MITRE ATLAS Techniques",
+        Font::HelveticaBold,
+        8.0,
+        Rgb::SLATE_700,
+    );
+}
+
 /// Renders a completed `ScanRun` into a self-contained multi-page PDF document.
 pub fn render_pdf(run: &ScanRun, rules: &RuleSet, roots: &[PathBuf]) -> Vec<u8> {
     let mut doc = PdfDocument::new_a4();
@@ -804,9 +874,32 @@ pub fn render_pdf(run: &ScanRun, rules: &RuleSet, roots: &[PathBuf]) -> Vec<u8> 
         curr_y -= 25.0;
 
         for (idx, finding) in run.findings.iter().enumerate() {
+            let mut taxa_pills = Vec::new();
+            for m in rules.attack_mappings_for(&finding.cwe_id) {
+                if !m.capec_id.is_empty() {
+                    let pill = format!("[{}]", m.capec_id);
+                    if !taxa_pills.contains(&pill) {
+                        taxa_pills.push(pill);
+                    }
+                }
+                for att in &m.attack_technique_ids {
+                    let pill = format!("[{}]", att);
+                    if !taxa_pills.contains(&pill) {
+                        taxa_pills.push(pill);
+                    }
+                }
+                for atlas in &m.atlas_technique_ids {
+                    let pill = format!("[{}]", atlas);
+                    if !taxa_pills.contains(&pill) {
+                        taxa_pills.push(pill);
+                    }
+                }
+            }
+
+            let taxa_height = if taxa_pills.is_empty() { 0.0 } else { 18.0 };
             let trace_steps = &finding.code_flow;
             let trace_height = (trace_steps.len().max(1) as f32) * 16.0 + 20.0;
-            let card_height = 65.0 + trace_height;
+            let card_height = 65.0 + taxa_height + trace_height;
 
             // Page Break Check: Start new page if finding card does not fit
             if curr_y - card_height < 60.0 {
@@ -875,12 +968,51 @@ pub fn render_pdf(run: &ScanRun, rules: &RuleSet, roots: &[PathBuf]) -> Vec<u8> 
                 sev_color,
             );
 
+            let mut current_offset = 38.0;
+            if !taxa_pills.is_empty() {
+                let pill_y = curr_y - 40.0;
+                let mut pill_x = 50.0;
+                for pill in &taxa_pills {
+                    let pill_w = (pill.len() as f32) * 5.0 + 10.0;
+                    let (fill, stroke, text_color) = if pill.starts_with("[CAPEC") {
+                        (
+                            Some(Rgb::new(0.96, 0.93, 1.0)),
+                            Some(Rgb::PURPLE_600),
+                            Rgb::PURPLE_600,
+                        )
+                    } else if pill.starts_with("[AML") {
+                        (
+                            Some(Rgb::new(0.90, 0.98, 0.98)),
+                            Some(Rgb::new(0.08, 0.65, 0.65)),
+                            Rgb::new(0.05, 0.50, 0.50),
+                        )
+                    } else {
+                        (
+                            Some(Rgb::new(0.93, 0.96, 1.0)),
+                            Some(Rgb::BLUE_600),
+                            Rgb::BLUE_600,
+                        )
+                    };
+                    curr_page.draw_rect(pill_x, pill_y, pill_w, 13.0, fill, stroke, 0.5);
+                    curr_page.draw_text(
+                        pill_x + 4.0,
+                        pill_y + 3.5,
+                        pill,
+                        Font::CourierBold,
+                        7.5,
+                        text_color,
+                    );
+                    pill_x += pill_w + 6.0;
+                }
+                current_offset += 16.0;
+            }
+
             let sink_line = finding.code_flow.last().map(|s| s.line).unwrap_or(1);
 
             // Finding Details
             curr_page.draw_text(
                 50.0,
-                curr_y - 38.0,
+                curr_y - current_offset,
                 &format!(
                     "Location: {}:{} in function '{}'",
                     finding.file.display(),
@@ -893,7 +1025,7 @@ pub fn render_pdf(run: &ScanRun, rules: &RuleSet, roots: &[PathBuf]) -> Vec<u8> 
             );
             curr_page.draw_text(
                 50.0,
-                curr_y - 50.0,
+                curr_y - current_offset - 12.0,
                 &format!("Description: {}", finding.message),
                 Font::Helvetica,
                 8.5,
@@ -940,7 +1072,7 @@ pub fn render_pdf(run: &ScanRun, rules: &RuleSet, roots: &[PathBuf]) -> Vec<u8> 
     // ==========================================
     // FINAL PAGE: LANGUAGE COVERAGE & TAXONOMY
     // ==========================================
-    let p_last = doc.new_page();
+    let mut p_last = doc.new_page();
     let mut last_y = p_last.height - 55.0;
 
     p_last.draw_text(
@@ -1091,83 +1223,153 @@ pub fn render_pdf(run: &ScanRun, rules: &RuleSet, roots: &[PathBuf]) -> Vec<u8> 
     );
     last_y -= 25.0;
 
-    p_last.draw_rect(
-        40.0,
-        last_y,
-        p_last.width - 80.0,
-        20.0,
-        Some(Rgb::SLATE_100),
-        None,
-        0.0,
-    );
-    p_last.draw_text(
-        50.0,
-        last_y + 6.0,
-        "CWE Class",
-        Font::HelveticaBold,
-        8.5,
-        Rgb::SLATE_700,
-    );
-    p_last.draw_text(
-        180.0,
-        last_y + 6.0,
-        "Primary CAPEC Attack Pattern",
-        Font::HelveticaBold,
-        8.5,
-        Rgb::SLATE_700,
-    );
-    p_last.draw_text(
-        360.0,
-        last_y + 6.0,
-        "MITRE ATT&CK Techniques",
-        Font::HelveticaBold,
-        8.5,
-        Rgb::SLATE_700,
-    );
+    draw_taxonomy_table_header(p_last, last_y);
+    last_y -= 5.0;
 
-    for entry in coverage_matrix.cwe_entries.iter().take(10) {
-        last_y -= 22.0;
+    for entry in &coverage_matrix.cwe_entries {
+        let cwe_label = format!("{}: {}", entry.cwe_id, entry.name);
+        let cwe_lines = wrap_text(&cwe_label, 26);
+
+        let capec_text = if entry.capec_ids.is_empty() {
+            "CAPEC-General".to_string()
+        } else {
+            entry.capec_ids.join(", ")
+        };
+        let capec_lines = wrap_text(&capec_text, 30);
+
+        let attack_text = if entry.attack_techniques.is_empty() {
+            "—".to_string()
+        } else {
+            entry.attack_techniques.join(", ")
+        };
+        let attack_lines = wrap_text(&attack_text, 22);
+
+        let atlas_text = if entry.atlas_techniques.is_empty() {
+            "—".to_string()
+        } else {
+            entry.atlas_techniques.join(", ")
+        };
+        let atlas_lines = wrap_text(&atlas_text, 18);
+
+        let num_lines = cwe_lines
+            .len()
+            .max(capec_lines.len())
+            .max(attack_lines.len())
+            .max(atlas_lines.len())
+            .max(1);
+        let row_height = (num_lines as f32) * 11.0 + 8.0;
+
+        if last_y - row_height < 55.0 {
+            p_last = doc.new_page();
+            last_y = p_last.height - 55.0;
+            p_last.draw_text(
+                40.0,
+                last_y,
+                "MITRE ATT&CK & CAPEC TAXONOMY ALIGNMENT (Cont.)",
+                Font::HelveticaBold,
+                12.0,
+                Rgb::SLATE_900,
+            );
+            last_y -= 8.0;
+            p_last.draw_line(
+                40.0,
+                last_y,
+                p_last.width - 40.0,
+                last_y,
+                Rgb::SLATE_700,
+                1.0,
+            );
+            last_y -= 25.0;
+            draw_taxonomy_table_header(p_last, last_y);
+            last_y -= 5.0;
+        }
+
+        let row_top = last_y;
+        last_y -= row_height;
+
         p_last.draw_line(
             40.0,
-            last_y + 20.0,
+            last_y + 2.0,
             p_last.width - 40.0,
-            last_y + 20.0,
+            last_y + 2.0,
             Rgb::SLATE_200,
             0.5,
         );
-        p_last.draw_text(
-            50.0,
-            last_y + 5.0,
-            &format!("{}: {}", entry.cwe_id, entry.name),
-            Font::HelveticaBold,
-            8.0,
-            Rgb::SLATE_900,
-        );
-        let capec = entry
-            .capec_ids
-            .first()
-            .cloned()
-            .unwrap_or_else(|| "CAPEC-General".to_string());
-        p_last.draw_text(
-            180.0,
-            last_y + 5.0,
-            &capec,
-            Font::Helvetica,
-            8.0,
-            Rgb::SLATE_700,
-        );
-        let attack = entry.attack_techniques.join(", ");
-        p_last.draw_text(
-            360.0,
-            last_y + 5.0,
-            &attack,
-            Font::Courier,
-            8.0,
-            Rgb::BLUE_600,
-        );
+
+        for line_idx in 0..num_lines {
+            let text_y = row_top - 12.0 - (line_idx as f32) * 11.0;
+
+            if line_idx < cwe_lines.len() {
+                p_last.draw_text(
+                    50.0,
+                    text_y,
+                    &cwe_lines[line_idx],
+                    Font::HelveticaBold,
+                    7.5,
+                    Rgb::SLATE_900,
+                );
+            }
+            if line_idx < capec_lines.len() {
+                p_last.draw_text(
+                    180.0,
+                    text_y,
+                    &capec_lines[line_idx],
+                    Font::Helvetica,
+                    7.5,
+                    Rgb::SLATE_700,
+                );
+            }
+            if line_idx < attack_lines.len() {
+                p_last.draw_text(
+                    330.0,
+                    text_y,
+                    &attack_lines[line_idx],
+                    Font::Courier,
+                    7.5,
+                    Rgb::BLUE_600,
+                );
+            }
+            if line_idx < atlas_lines.len() {
+                let color = if atlas_lines[line_idx] == "—" {
+                    Rgb::SLATE_500
+                } else {
+                    Rgb::new(0.05, 0.55, 0.55)
+                };
+                p_last.draw_text(
+                    455.0,
+                    text_y,
+                    &atlas_lines[line_idx],
+                    Font::Courier,
+                    7.5,
+                    color,
+                );
+            }
+        }
     }
 
     doc.build()
+}
+
+/// Generates a binary PDF security assessment report from findings and rules.
+pub fn generate_pdf_report(
+    findings: &[Finding],
+    rules: &RuleSet,
+    target_display: &str,
+    _format: &str,
+) -> Result<Vec<u8>, String> {
+    let run = ScanRun {
+        tool_version: env!("CARGO_PKG_VERSION").to_string(),
+        findings: findings.to_vec(),
+        errors: Vec::new(),
+        coverage_gaps: Vec::new(),
+        git_provenance: None,
+    };
+    let roots = if target_display.is_empty() {
+        vec![]
+    } else {
+        vec![PathBuf::from(target_display)]
+    };
+    Ok(render_pdf(&run, rules, &roots))
 }
 
 /// Converts a raw SARIF v2.1.0 JSON string into a binary PDF document.
@@ -1337,6 +1539,9 @@ pub fn render_pdf_from_sarif_json(sarif_json: &str) -> Result<Vec<u8>, String> {
         ..Default::default()
     };
 
-    let rules = RuleSet::default();
+    let mut rules = RuleSet::default();
+    if let Ok(mappings) = crate::rules::loader::load_attack_mappings(Path::new("rules/mappings/mitre.json")) {
+        rules.attack_mappings = Some(mappings);
+    }
     Ok(render_pdf(&scan_run, &rules, &[]))
 }
