@@ -128,6 +128,224 @@ pub fn run_fix(
     ExitCode::from(0)
 }
 
+/// The `--ai` path (Task 5, Phase 13/Spec 021): runs the full remediation coordinator (Tasks
+/// 1-4) against real `Finding`s from `scan_paths`, rendering each verification result through
+/// `render_terminal_proposal` and either applying/exporting it non-interactively or handing it
+/// to the interactive wizard — never both without one of those two explicit confirmations. When
+/// `--export-patches-dir` is set, every `VerifiedResolved` finding's `.patch` diff AND a
+/// standalone SARIF v2.1.0 `fixes` JSON file (`finding_NNN.fixes.sarif.json`, via
+/// `interactive::export_verified_result`/`build_sarif_fixes`) are both written; a non-resolved
+/// finding is never exported through this path (see Task 5 review finding 2). Does not modify
+/// `run_fix` or its static-template remediation path above; entirely additive.
+#[allow(clippy::too_many_arguments)]
+pub fn run_ai_fix(
+    paths: Vec<PathBuf>,
+    sarif: Option<PathBuf>,
+    apply: bool,
+    finding_idx: Option<usize>,
+    provider_name: Option<String>,
+    model: Option<String>,
+    export_patches_dir: Option<PathBuf>,
+    non_interactive: bool,
+    default_rules_dir: &Path,
+    default_invariants_dir: &Path,
+) -> ExitCode {
+    // Scope cut (see Task 5 brief): the AI path needs a real `Finding` (with its `code_flow`) to
+    // build an `IsolatedFindingContext`. The existing `load_proposals_from_sarif` above
+    // reconstructs the older `RemediationProposal` shape via a fragile heuristic, not `Finding` —
+    // building a second reconstruction path is scope this task doesn't need.
+    if sarif.is_some() {
+        eprintln!(
+            "error: --ai with --sarif is not yet supported; run --ai against source paths directly"
+        );
+        return ExitCode::from(1);
+    }
+
+    let scan_target_paths = if paths.is_empty() {
+        vec![PathBuf::from(".")]
+    } else {
+        paths
+    };
+
+    let findings = match crate::remediation::context::scan_paths(
+        &scan_target_paths,
+        default_rules_dir,
+        default_invariants_dir,
+        None,
+    ) {
+        Ok(f) => f,
+        Err(e) => {
+            eprintln!("error: scan failed during AI fix analysis: {e}");
+            return ExitCode::from(1);
+        }
+    };
+
+    let selected_findings: Vec<_> = match finding_idx {
+        Some(idx) => {
+            if let Some(f) = findings.get(idx) {
+                vec![f.clone()]
+            } else {
+                eprintln!(
+                    "error: finding index {idx} out of range (total findings: {})",
+                    findings.len()
+                );
+                return ExitCode::from(1);
+            }
+        }
+        None => findings,
+    };
+
+    if selected_findings.is_empty() {
+        println!("No security findings requiring remediation were detected.");
+        return ExitCode::from(0);
+    }
+
+    let repo_root = match std::env::current_dir() {
+        Ok(d) => d,
+        Err(e) => {
+            eprintln!("error: failed to resolve current directory: {e}");
+            return ExitCode::from(1);
+        }
+    };
+
+    let export_dir =
+        export_patches_dir.clone().unwrap_or_else(|| PathBuf::from("flowscope-ai-patches"));
+
+    println!("Flowscope AI Remediation Coordinator");
+    println!(
+        "Found {} finding(s) to remediate:\n",
+        selected_findings.len()
+    );
+
+    let total = selected_findings.len();
+    let mut resolved_count = 0usize;
+    let mut failed_count = 0usize;
+    let mut applied_count = 0usize;
+    let mut exported_count = 0usize;
+
+    for (idx, finding) in selected_findings.iter().enumerate() {
+        // `create_provider` returns a fresh `Box<dyn LlmProvider>` each call, and
+        // `RemediationCoordinator` takes ownership of one — build a coordinator (and therefore a
+        // fresh provider instance) per finding, since each finding's remediation conversation is
+        // independent and there's no shared state a single provider instance needs to carry
+        // across findings.
+        let provider = match crate::remediation::provider::create_provider(
+            provider_name.as_deref().unwrap_or("mock"),
+            model.as_deref(),
+        ) {
+            Ok(p) => p,
+            Err(e) => {
+                eprintln!("error: {e}");
+                return ExitCode::from(1);
+            }
+        };
+        let coordinator = crate::remediation::verify::RemediationCoordinator::new(
+            provider,
+            default_rules_dir.to_path_buf(),
+            default_invariants_dir.to_path_buf(),
+        );
+
+        let result = match coordinator.coordinate_remediation(finding, &repo_root, 3) {
+            Ok(r) => r,
+            Err(e) => {
+                eprintln!("error: remediation failed for finding {idx}: {e}");
+                failed_count += 1;
+                continue;
+            }
+        };
+
+        if result.status == crate::remediation::verify::VerificationStatus::VerifiedResolved {
+            resolved_count += 1;
+        } else {
+            failed_count += 1;
+        }
+
+        let (file, line) = crate::remediation::interactive::finding_location(finding);
+        crate::remediation::interactive::render_terminal_proposal(
+            idx,
+            total,
+            &finding.cwe_id,
+            &file,
+            line,
+            &result,
+        );
+
+        if non_interactive {
+            if apply
+                && result.status == crate::remediation::verify::VerificationStatus::VerifiedResolved
+            {
+                match crate::remediation::interactive::write_patched_files(
+                    &repo_root,
+                    &result.patched_files,
+                ) {
+                    Ok(write_outcome) => {
+                        println!("{}", write_outcome.summary());
+                        // A write that changed no bytes is not an applied patch.
+                        if !write_outcome.written.is_empty() {
+                            applied_count += 1;
+                        }
+                    }
+                    Err(e) => eprintln!("error: failed to apply patch to disk: {e}"),
+                }
+            }
+            if export_patches_dir.is_some() {
+                if result.status == crate::remediation::verify::VerificationStatus::VerifiedResolved
+                {
+                    match crate::remediation::interactive::export_verified_result(
+                        &export_dir,
+                        idx,
+                        &result,
+                        &repo_root,
+                    ) {
+                        Ok((patch_path, fixes_path)) => {
+                            println!("Exported diff to {}", patch_path.display());
+                            println!("Exported SARIF fixes to {}", fixes_path.display());
+                            exported_count += 1;
+                        }
+                        Err(e) => eprintln!("error: failed to export patch: {e}"),
+                    }
+                } else {
+                    println!(
+                        "Skipping export for finding {idx}: not verified resolved (status: {:?}).",
+                        result.status
+                    );
+                }
+            }
+            println!();
+        } else {
+            let outcome = crate::remediation::interactive::run_wizard_prompt(
+                idx,
+                total,
+                finding,
+                result,
+                &repo_root,
+                &coordinator,
+                &export_dir,
+            );
+            if outcome.applied {
+                applied_count += 1;
+            }
+            if outcome.exported_to.is_some() {
+                exported_count += 1;
+            }
+            println!();
+            if outcome.quit {
+                println!(
+                    "Wizard quit: {} of {total} finding(s) left unreviewed.",
+                    total - (idx + 1)
+                );
+                break;
+            }
+        }
+    }
+
+    println!(
+        "Summary: {resolved_count} resolved, {failed_count} failed, {applied_count} applied to disk, {exported_count} exported (of {total} finding(s))."
+    );
+
+    ExitCode::from(0)
+}
+
 fn generate_proposals_from_scan(
     paths: &[PathBuf],
     default_rules_dir: &Path,

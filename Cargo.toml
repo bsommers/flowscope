@@ -8,6 +8,7 @@ license = "Apache-2.0"
 [dependencies]
 clap = { version = "4.6.6", features = ["derive"] }
 petgraph = "0.8.3"
+regex = "1"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.151"
 serde_yaml = "0.9.34"
@@ -17,6 +18,8 @@ tree-sitter-typescript = "0.23.2"
 tree-sitter-proto = "0.6.0"
 tree-sitter-python = "0.25.0"
 twox-hash = { version = "2.1.4", default-features = false, features = ["xxhash64"] }
+ureq = { version = "2.12.1", features = ["json"] }
+tempfile = "3.27.0"
 
 [[test]]
 name = "cwe_020"
@@ -569,5 +572,25 @@ path = "tests/integration/us2_typescript_taint_detection.rs"
 [[test]]
 name = "us3_polyglot_repository_scan"
 path = "tests/integration/us3_polyglot_repository_scan.rs"
+
+[[test]]
+name = "us1_ai_remediation_context"
+path = "tests/integration/us1_ai_remediation_context.rs"
+
+[[test]]
+name = "us2_ai_remediation_reverification"
+path = "tests/integration/us2_ai_remediation_reverification.rs"
+
+[[test]]
+name = "us3_ai_remediation_polyglot_patches"
+path = "tests/integration/us3_ai_remediation_polyglot_patches.rs"
+
+[[test]]
+name = "us4_ai_remediation_sarif_fixes"
+path = "tests/integration/us4_ai_remediation_sarif_fixes.rs"
+
+[[test]]
+name = "us5_ai_remediation_verification_correctness"
+path = "tests/integration/us5_ai_remediation_verification_correctness.rs"
 
 
