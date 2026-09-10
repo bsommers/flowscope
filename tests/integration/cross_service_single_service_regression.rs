@@ -48,7 +48,7 @@ fn three_package_chain_without_contract_still_matches_phase_4_exactly() {
     // Phase 4's package clause is present (roots.len() > 1) exactly as before - Phase 5 reuses
     // it unchanged (Service == Package Root for this increment) rather than adding a new clause.
     for location in locations {
-        let text = location["message"]["text"].as_str().unwrap();
+        let text = location["location"]["message"]["text"].as_str().unwrap();
         assert!(
             text.contains("package"),
             "expected Phase 4's package clause unchanged, got: {text}"

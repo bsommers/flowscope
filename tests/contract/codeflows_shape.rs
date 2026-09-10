@@ -29,6 +29,6 @@ fn code_flow_locations_have_the_documented_shape() {
 
     for step in locations {
         assert!(step["location"]["physicalLocation"]["region"]["startLine"].is_u64());
-        assert!(step["message"]["text"].is_string());
+        assert!(step["location"]["message"]["text"].is_string());
     }
 }

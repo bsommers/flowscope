@@ -96,6 +96,7 @@ pub fn to_sarif(run: &ScanRun, rules: &RuleSet, roots: &[PathBuf]) -> SarifDocum
                         artifact_location: ArtifactLocation { uri: file_uri },
                         region: Region { start_line: 1 },
                     },
+                    message: None,
                 }],
             }
         })
@@ -127,6 +128,7 @@ pub fn to_sarif(run: &ScanRun, rules: &RuleSet, roots: &[PathBuf]) -> SarifDocum
                     artifact_location: ArtifactLocation { uri: gap_uri },
                     region: Region { start_line: g.line },
                 },
+                message: None,
             }],
         }
     }));
@@ -209,22 +211,22 @@ fn finding_to_result(
                             start_line: step.line,
                         },
                     },
-                },
-                message: Message {
-                    text: if roots.len() > 1 && !is_git_scan {
-                        format!(
-                            "{} (in function '{}', file '{}', package '{}')",
-                            step.message,
-                            step.function,
-                            step.file.display(),
-                            package_label(&step.file, roots),
-                        )
-                    } else {
-                        format!(
-                            "{} (in function '{}', file '{}')",
-                            step.message, step.function, step_file_display,
-                        )
-                    },
+                    message: Some(Message {
+                        text: if roots.len() > 1 && !is_git_scan {
+                            format!(
+                                "{} (in function '{}', file '{}', package '{}')",
+                                step.message,
+                                step.function,
+                                step.file.display(),
+                                package_label(&step.file, roots),
+                            )
+                        } else {
+                            format!(
+                                "{} (in function '{}', file '{}')",
+                                step.message, step.function, step_file_display,
+                            )
+                        },
+                    }),
                 },
             }
         })
@@ -265,6 +267,7 @@ fn finding_to_result(
                     start_line: sink_line,
                 },
             },
+            message: None,
         }],
         taxa,
         code_flows: vec![CodeFlow {
@@ -289,7 +292,8 @@ fn code_flow_equals(a: &CodeFlow, b: &CodeFlow) -> bool {
                 != loc_b.location.physical_location.artifact_location.uri
                 || loc_a.location.physical_location.region.start_line
                     != loc_b.location.physical_location.region.start_line
-                || loc_a.message.text != loc_b.message.text
+                || loc_a.location.message.as_ref().map(|m| &m.text)
+                    != loc_b.location.message.as_ref().map(|m| &m.text)
             {
                 return false;
             }

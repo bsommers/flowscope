@@ -108,6 +108,8 @@ pub struct SarifResult {
 pub struct Location {
     #[serde(rename = "physicalLocation")]
     pub physical_location: PhysicalLocation,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub message: Option<Message>,
 }
 
 #[derive(Debug, Serialize, Clone)]
@@ -142,7 +144,6 @@ pub struct ThreadFlow {
 #[derive(Debug, Serialize)]
 pub struct ThreadFlowLocation {
     pub location: Location,
-    pub message: Message,
 }
 
 #[derive(Debug, Serialize)]

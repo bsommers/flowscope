@@ -45,7 +45,7 @@ fn from_import_call_produces_a_cross_file_finding() {
 
     let messages: Vec<&str> = locations
         .iter()
-        .map(|l| l["message"]["text"].as_str().unwrap())
+        .map(|l| l["location"]["message"]["text"].as_str().unwrap())
         .collect();
     assert!(
         messages

@@ -25,7 +25,7 @@ fn single_package_scan_matches_phase_3_exactly() {
             .as_array()
             .unwrap();
         for location in locations {
-            let text = location["message"]["text"].as_str().unwrap();
+            let text = location["location"]["message"]["text"].as_str().unwrap();
             assert!(
                 !text.contains("package"),
                 "unexpected package clause in: {text}"

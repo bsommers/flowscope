@@ -34,7 +34,7 @@ fn unsanitized_parameter_still_flags_through_composition() {
         .unwrap();
     assert!(
         code_flow.iter().any(|loc| {
-            loc["message"]["text"]
+            loc["location"]["message"]["text"]
                 .as_str()
                 .is_some_and(|m| m.contains("in function 'helper'"))
         }),
