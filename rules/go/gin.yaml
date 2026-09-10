@@ -1,0 +1,85 @@
+# Gin Web Framework Model Pack (specs/022-multilanguage-backend-golang)
+
+- cwe_id: CWE-089
+  kind: source
+  pattern:
+    call: c.Query
+  description: Gin Context URL query parameter
+
+- cwe_id: CWE-089
+  kind: source
+  pattern:
+    call: c.Param
+  description: Gin Context URL route parameter
+
+- cwe_id: CWE-089
+  kind: source
+  pattern:
+    call: c.PostForm
+  description: Gin Context POST form value
+
+- cwe_id: CWE-078
+  kind: source
+  pattern:
+    call: c.Query
+  description: Gin Context URL query parameter
+
+- cwe_id: CWE-078
+  kind: source
+  pattern:
+    call: c.Param
+  description: Gin Context URL route parameter
+
+- cwe_id: CWE-078
+  kind: source
+  pattern:
+    call: c.PostForm
+  description: Gin Context POST form value
+
+- cwe_id: CWE-022
+  kind: source
+  pattern:
+    call: c.Query
+  description: Gin Context URL query parameter
+
+- cwe_id: CWE-022
+  kind: source
+  pattern:
+    call: c.Param
+  description: Gin Context URL route parameter
+
+- cwe_id: CWE-022
+  kind: source
+  pattern:
+    call: c.PostForm
+  description: Gin Context POST form value
+
+- cwe_id: CWE-079
+  kind: source
+  pattern:
+    call: c.Query
+  description: Gin Context URL query parameter
+
+- cwe_id: CWE-079
+  kind: source
+  pattern:
+    call: c.Param
+  description: Gin Context URL route parameter
+
+- cwe_id: CWE-079
+  kind: source
+  pattern:
+    call: c.PostForm
+  description: Gin Context POST form value
+
+- cwe_id: CWE-601
+  kind: source
+  pattern:
+    call: c.Query
+  description: Gin Context URL query parameter
+
+- cwe_id: CWE-601
+  kind: source
+  pattern:
+    call: c.Param
+  description: Gin Context URL route parameter

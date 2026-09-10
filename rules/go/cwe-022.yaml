@@ -1,0 +1,73 @@
+# Go Path Traversal rules (specs/022-multilanguage-backend-golang)
+
+- cwe_id: CWE-022
+  kind: sink
+  pattern:
+    call: os.Open
+  description: os.Open opens named file
+
+- cwe_id: CWE-022
+  kind: sink
+  pattern:
+    call: os.OpenFile
+  description: os.OpenFile opens named file with flags
+
+- cwe_id: CWE-022
+  kind: sink
+  pattern:
+    call: os.ReadFile
+  description: os.ReadFile reads named file
+
+- cwe_id: CWE-022
+  kind: sink
+  pattern:
+    call: os.WriteFile
+  description: os.WriteFile writes named file
+
+- cwe_id: CWE-022
+  kind: sink
+  pattern:
+    call: os.Create
+  description: os.Create creates named file
+
+- cwe_id: CWE-022
+  kind: sink
+  pattern:
+    call: ioutil.ReadFile
+  description: ioutil.ReadFile reads named file
+
+- cwe_id: CWE-022
+  kind: sink
+  pattern:
+    call: ioutil.WriteFile
+  description: ioutil.WriteFile writes named file
+
+- cwe_id: CWE-022
+  kind: sink
+  pattern:
+    call: http.Dir
+  description: http.Dir uses string path as filesystem root
+
+- cwe_id: CWE-022
+  kind: sink
+  pattern:
+    call: os.Remove
+  description: os.Remove removes named file
+
+- cwe_id: CWE-022
+  kind: sink
+  pattern:
+    call: os.RemoveAll
+  description: os.RemoveAll removes path and children
+
+- cwe_id: CWE-022
+  kind: sanitizer
+  pattern:
+    call: filepath.Clean
+  description: filepath.Clean sanitizes path separators and dots
+
+- cwe_id: CWE-022
+  kind: sanitizer
+  pattern:
+    call: path.Clean
+  description: path.Clean sanitizes path separators and dots

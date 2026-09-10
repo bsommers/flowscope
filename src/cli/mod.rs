@@ -769,7 +769,7 @@ pub(crate) fn collect_python_files(paths: &[PathBuf]) -> Vec<PathBuf> {
 
 fn is_supported_source_file(path: &Path) -> bool {
     if let Some(ext) = path.extension().and_then(|e| e.to_str()) {
-        matches!(ext, "py" | "js" | "jsx" | "mjs" | "cjs" | "ts" | "tsx")
+        matches!(ext, "py" | "js" | "jsx" | "mjs" | "cjs" | "ts" | "tsx" | "go")
     } else {
         false
     }

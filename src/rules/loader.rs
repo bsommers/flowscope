@@ -153,10 +153,14 @@ pub fn discover_model_files(
     use std::collections::BTreeSet;
     let mut discovered = BTreeSet::new();
 
-    // 1. Check built-in rules/javascript directory
+    // 1. Check built-in rules/javascript and rules/go directories
     let js_builtin = std::path::PathBuf::from("rules/javascript");
     if js_builtin.is_dir() {
         collect_yaml_files_into(&js_builtin, &mut discovered);
+    }
+    let go_builtin = std::path::PathBuf::from("rules/go");
+    if go_builtin.is_dir() {
+        collect_yaml_files_into(&go_builtin, &mut discovered);
     }
 
     // 2. Check .flowscope/models in current working directory

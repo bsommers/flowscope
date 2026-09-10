@@ -1178,9 +1178,13 @@ fn check_sinks_in_expr(expr: &Expr, tainted: &Tainted, ctx: &mut Ctx) {
                                 })
                     })
                     .cloned();
+                let tainted_arg = if ctx.cwe_id == "CWE-089" {
+                    args.first().and_then(|a| eval_taint(a, tainted, ctx))
+                } else {
+                    args.iter().find_map(|a| eval_taint(a, tainted, ctx))
+                };
                 if let Some(sink) = matched_sink
-                    && let Some(arg0) = args.first()
-                    && let Some(tv) = eval_taint(arg0, tainted, ctx)
+                    && let Some(tv) = tainted_arg
                     && (ctx.cwe_id != "CWE-434"
                         || name != "open"
                         || is_cwe_434_upload_open(args, ctx.func_name, tainted, ctx))

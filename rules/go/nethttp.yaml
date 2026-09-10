@@ -1,0 +1,67 @@
+# Go net/http framework model pack (specs/022-multilanguage-backend-golang)
+
+- cwe_id: CWE-089
+  kind: source
+  pattern:
+    call: r.URL.Query.Get
+  description: net/http Request URL query parameter
+
+- cwe_id: CWE-089
+  kind: source
+  pattern:
+    call: r.FormValue
+  description: net/http Request FormValue parameter
+
+- cwe_id: CWE-089
+  kind: source
+  pattern:
+    call: r.PostFormValue
+  description: net/http Request PostFormValue parameter
+
+- cwe_id: CWE-078
+  kind: source
+  pattern:
+    call: r.URL.Query.Get
+  description: net/http Request URL query parameter
+
+- cwe_id: CWE-078
+  kind: source
+  pattern:
+    call: r.FormValue
+  description: net/http Request FormValue parameter
+
+- cwe_id: CWE-022
+  kind: source
+  pattern:
+    call: r.URL.Query.Get
+  description: net/http Request URL query parameter
+
+- cwe_id: CWE-022
+  kind: source
+  pattern:
+    call: r.FormValue
+  description: net/http Request FormValue parameter
+
+- cwe_id: CWE-079
+  kind: source
+  pattern:
+    call: r.URL.Query.Get
+  description: net/http Request URL query parameter
+
+- cwe_id: CWE-079
+  kind: source
+  pattern:
+    call: r.FormValue
+  description: net/http Request FormValue parameter
+
+- cwe_id: CWE-601
+  kind: source
+  pattern:
+    call: r.URL.Query.Get
+  description: net/http Request URL query parameter
+
+- cwe_id: CWE-601
+  kind: source
+  pattern:
+    call: r.FormValue
+  description: net/http Request FormValue parameter

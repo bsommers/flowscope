@@ -1,0 +1,70 @@
+# Chi / Fiber / Echo Model Packs (specs/022-multilanguage-backend-golang)
+
+# Chi URL parameters
+- cwe_id: CWE-089
+  kind: source
+  pattern:
+    call: chi.URLParam
+  description: Chi router URL parameter
+
+- cwe_id: CWE-078
+  kind: source
+  pattern:
+    call: chi.URLParam
+  description: Chi router URL parameter
+
+- cwe_id: CWE-022
+  kind: source
+  pattern:
+    call: chi.URLParam
+  description: Chi router URL parameter
+
+- cwe_id: CWE-079
+  kind: source
+  pattern:
+    call: chi.URLParam
+  description: Chi router URL parameter
+
+# Fiber sources
+- cwe_id: CWE-089
+  kind: source
+  pattern:
+    call: c.Params
+  description: Fiber Ctx URL parameter
+
+- cwe_id: CWE-078
+  kind: source
+  pattern:
+    call: c.Params
+  description: Fiber Ctx URL parameter
+
+- cwe_id: CWE-022
+  kind: source
+  pattern:
+    call: c.Params
+  description: Fiber Ctx URL parameter
+
+# Echo sources
+- cwe_id: CWE-089
+  kind: source
+  pattern:
+    call: c.QueryParam
+  description: Echo Context query parameter
+
+- cwe_id: CWE-078
+  kind: source
+  pattern:
+    call: c.QueryParam
+  description: Echo Context query parameter
+
+- cwe_id: CWE-022
+  kind: source
+  pattern:
+    call: c.QueryParam
+  description: Echo Context query parameter
+
+- cwe_id: CWE-079
+  kind: source
+  pattern:
+    call: c.QueryParam
+  description: Echo Context query parameter
