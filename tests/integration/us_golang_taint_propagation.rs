@@ -8,10 +8,8 @@ use std::fs;
 
 #[test]
 fn test_golang_cwe_089_sql_injection_vulnerable_and_safe() {
-    let temp_dir = std::env::temp_dir().join(format!(
-        "flowscope_test_go_sqli_{}",
-        std::process::id()
-    ));
+    let temp_dir =
+        std::env::temp_dir().join(format!("flowscope_test_go_sqli_{}", std::process::id()));
     let _ = fs::create_dir_all(&temp_dir);
 
     let go_code = r#"
@@ -49,10 +47,8 @@ func SafeSqlHandler(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 
 #[test]
 fn test_golang_cwe_078_command_injection() {
-    let temp_dir = std::env::temp_dir().join(format!(
-        "flowscope_test_go_cmdi_{}",
-        std::process::id()
-    ));
+    let temp_dir =
+        std::env::temp_dir().join(format!("flowscope_test_go_cmdi_{}", std::process::id()));
     let _ = fs::create_dir_all(&temp_dir);
 
     let go_code = r#"
@@ -81,10 +77,8 @@ func CommandHandler(c *gin.Context) {
 
 #[test]
 fn test_golang_cwe_022_path_traversal_and_sanitizer() {
-    let temp_dir = std::env::temp_dir().join(format!(
-        "flowscope_test_go_path_{}",
-        std::process::id()
-    ));
+    let temp_dir =
+        std::env::temp_dir().join(format!("flowscope_test_go_path_{}", std::process::id()));
     let _ = fs::create_dir_all(&temp_dir);
 
     let go_code = r#"

@@ -107,31 +107,41 @@
 - [x] **Polyglot Monorepo & Multi-Language Scanning**:
   - Unified multi-language repository scanning producing cross-language findings in SARIF, HTML dashboard, and coverage matrices.
 
+### Phase 13: AI Remediation Coordinator & Autonomous Patch Generation (`v0.3.5`)
+*Spec: [`specs/021-ai-assisted-code-remediation`](file:///home/bill/src/flowscope/specs/021-ai-assisted-code-remediation/spec.md)*
+- [x] **Isolated Sub-Graph Patch Generation**:
+  - Extract minimal source-to-sink context slices for external LLM coordinators across Python, JavaScript, and TypeScript.
+- [x] **Deterministic Re-Verification Loop & Auto-Retry**:
+  - Multi-round sandbox verification evaluating candidate patches, syntax gates, and proving vulnerability elimination before export.
+- [x] **Interactive CLI Wizard & SARIF v2.1.0 `result.fixes`**:
+  - Interactive terminal patch viewer and automated `.patch` / SARIF fix artifact generation.
+
+### Phase 11: Multi-Language Backend Frontend (Go) (`v0.3.5`)
+*Spec: [`docs/superpowers/specs/2026-09-10-golang-frontend-design.md`](file:///home/bill/src/flowscope/docs/superpowers/specs/2026-09-10-golang-frontend-design.md)*
+- [x] **Tree-Sitter Go Adapter (`src/ir/golang.rs`)**:
+  - AST-to-IR translation for `.go` source files (`tree-sitter-go` 0.25.0).
+  - Handles package declarations, import blocks with aliases, top-level functions, receiver methods, short variable declarations (`:=`), string formatting (`fmt.Sprintf`), binary ops, and comment suppressions.
+- [x] **Go Framework Route Synthesizers & Sources**:
+  - Standard library `net/http` (`http.HandleFunc`, `r.URL.Query().Get`, `r.FormValue`, `r.Body`, `w.Write`, `http.Redirect`).
+  - Web router & framework models: **Gin** (`c.Query`, `c.Param`, `c.PostForm`, `c.Redirect`), **Chi** (`chi.URLParam`), **Fiber** (`c.Params`, `c.Query`), **Echo** (`c.QueryParam`, `c.Param`).
+- [x] **Go Security Model Packs (`rules/go/`)**:
+  - Sinks and sanitizers for `CWE-089` (database/sql, GORM), `CWE-078` (os/exec), `CWE-022` (os.Open, os.ReadFile, filepath.Clean), `CWE-079` (html/template, unescaped writes), `CWE-601` (http.Redirect).
+- [x] **Polyglot Monorepo Scans & Coverage Matrix**:
+  - Unified multi-language scanning supporting mixed Python + TypeScript + Go repositories.
+  - Active Go support registered in `flowscope coverage` and reporting dashboards.
+
 ---
 
 ## 2. Active Feature Pipeline
-
-### Phase 11: Multi-Language Frontends (Go / Additional Languages)
-*Target: Upcoming Milestone*
-- [ ] **Go Frontend**:
-  - Tree-sitter parser using `tree-sitter-go`.
-  - Framework models for `net/http`, Gin, Fiber, Echo, and Chi.
-
-### Phase 13: AI Remediation Coordinator & Autonomous Patch Generation
-*Spec: [`specs/003-ai-remediation-coordinator`](file:///home/bill/src/flowscope/specs/003-ai-remediation-coordinator/spec.md)*
-- [ ] **Isolated Sub-Graph Patch Generation**:
-  - Extract minimal source-to-sink context slices for external LLM coordinators.
-- [ ] **Deterministic Re-Verification Loop**:
-  - Re-run Flowscope against generated patch candidates to mathematically prove vulnerability elimination before presenting to developers.
-
-### Phase 14: Comprehensive MITRE ATT&CK & CAPEC Taxonomy Expansion
-*Spec: [`specs/002-capec-attack-annotation`](file:///home/bill/src/flowscope/specs/002-capec-attack-annotation/spec.md)*
-- [ ] Complete mapping coverage across all CWE rules to CAPEC attack patterns and ATT&CK matrix techniques (`Enterprise` and `ATLAS` AI matrices).
 
 ### Multipage PDF Export for the Interactive HTML Dashboard
 *Extends: Phase 16/17's dashboard (`src/report/html.rs`, `specs/016-interactive-html-dashboard`, `specs/017-coverage-matrix-and-scanner-benchmarks`)*
 - [ ] **Dedicated multi-page PDF export** for the dashboard (Findings Explorer, Coverage Matrix, Benchmark Comparison tabs), beyond the existing single-page `@media print` browser styling — proper pagination across sections/long finding lists rather than relying on the browser's own print-to-PDF.
 - [ ] Needs a design decision before implementation: how to generate the PDF without compromising the project's zero-external-dependency, single-binary distribution model (e.g. a pure-Rust PDF renderer vs. shelling out to a headless browser, which would be a meaningful new runtime dependency this project has avoided so far).
+
+### Phase 14: Comprehensive MITRE ATT&CK & CAPEC Taxonomy Expansion
+*Spec: [`specs/002-capec-attack-annotation`](file:///home/bill/src/flowscope/specs/002-capec-attack-annotation/spec.md)*
+- [ ] Complete mapping coverage across all CWE rules to CAPEC attack patterns and ATT&CK matrix techniques (`Enterprise` and `ATLAS` AI matrices).
 
 
 

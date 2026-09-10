@@ -1,7 +1,7 @@
 //! Unit and integration tests for Go AST parsing and IR conversion (Phase 11 / Spec 022).
 
-use flowscope::ir::golang::parse_golang_file;
 use flowscope::ir::Stmt;
+use flowscope::ir::golang::parse_golang_file;
 use std::path::Path;
 
 #[test]
@@ -23,7 +23,8 @@ func HandleRequest(query string) string {
 }
 "#;
 
-    let source_file = parse_golang_file(Path::new("main.go"), go_code).expect("Go file should parse");
+    let source_file =
+        parse_golang_file(Path::new("main.go"), go_code).expect("Go file should parse");
     assert_eq!(source_file.imports.len(), 2);
     assert_eq!(source_file.imports[0].local_name, "fmt");
     assert_eq!(source_file.imports[1].local_name, "myexec");
@@ -36,7 +37,12 @@ func HandleRequest(query string) string {
     assert!(func.body.len() >= 3);
 
     // Verify comment suppressions
-    assert!(source_file.comment_suppressions.values().any(|rules| rules.contains(&"CWE-089".to_string())));
+    assert!(
+        source_file
+            .comment_suppressions
+            .values()
+            .any(|rules| rules.contains(&"CWE-089".to_string()))
+    );
 }
 
 #[test]
@@ -56,7 +62,8 @@ func (s *UserServer) GetUser(w http.ResponseWriter, r *http.Request) {
 }
 "#;
 
-    let source_file = parse_golang_file(Path::new("server.go"), go_code).expect("Go method should parse");
+    let source_file =
+        parse_golang_file(Path::new("server.go"), go_code).expect("Go method should parse");
     assert_eq!(source_file.functions.len(), 1);
     let func = &source_file.functions[0];
     assert_eq!(func.name, "GetUser");
@@ -78,15 +85,19 @@ func ValidateAndExecute(input string) string {
 }
 "#;
 
-    let source_file = parse_golang_file(Path::new("validate.go"), go_code).expect("Go control flow should parse");
+    let source_file =
+        parse_golang_file(Path::new("validate.go"), go_code).expect("Go control flow should parse");
     assert_eq!(source_file.functions.len(), 1);
     let func = &source_file.functions[0];
     assert_eq!(func.parameters, vec!["input"]);
-    
+
     // Check if statement
     let if_stmt = func.body.iter().find(|s| matches!(s, Stmt::If { .. }));
     assert!(if_stmt.is_some());
-    if let Some(Stmt::If { cond_identifiers, .. }) = if_stmt {
+    if let Some(Stmt::If {
+        cond_identifiers, ..
+    }) = if_stmt
+    {
         assert!(cond_identifiers.contains(&"input".to_string()));
     }
 }
