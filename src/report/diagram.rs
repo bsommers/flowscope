@@ -175,7 +175,9 @@ pub fn nodes_from_sarif(
         let line = loc["location"]["physicalLocation"]["region"]["startLine"]
             .as_u64()
             .unwrap_or(1);
-        let msg_text = loc["message"]["text"].as_str().unwrap_or_default();
+        let msg_text = loc["location"]["message"]["text"]
+            .as_str()
+            .unwrap_or_default();
 
         let (step_msg, func, pkg) = parse_sarif_step_message(msg_text);
         let location = if let Some(p) = pkg {

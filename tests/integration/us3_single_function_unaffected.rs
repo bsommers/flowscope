@@ -30,7 +30,7 @@ fn single_function_finding_has_one_function_across_every_step() {
 
     let messages: Vec<&str> = locations
         .iter()
-        .map(|l| l["message"]["text"].as_str().unwrap())
+        .map(|l| l["location"]["message"]["text"].as_str().unwrap())
         .collect();
     assert!(
         messages.iter().all(|m| m.contains("in function 'run'")),

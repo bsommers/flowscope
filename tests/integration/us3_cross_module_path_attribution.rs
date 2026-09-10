@@ -32,7 +32,7 @@ fn every_step_of_a_cross_package_finding_names_its_package() {
         .unwrap();
     let messages: Vec<&str> = locations
         .iter()
-        .map(|l| l["message"]["text"].as_str().unwrap())
+        .map(|l| l["location"]["message"]["text"].as_str().unwrap())
         .collect();
 
     assert!(
