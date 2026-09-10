@@ -1,7 +1,7 @@
 //! Integration tests for Go Framework Route Synthesizers (Phase 11 / Spec 022).
 
-use flowscope::ir::golang::parse_golang_file;
 use flowscope::ir::FrameworkType;
+use flowscope::ir::golang::parse_golang_file;
 use std::path::Path;
 
 #[test]
@@ -23,17 +23,28 @@ func NamedHandler(w http.ResponseWriter, r *http.Request) {
 "#;
 
     let source_file = parse_golang_file(Path::new("main.go"), go_code).expect("parses");
-    
+
     // Check named handler has GoNetHttp framework
-    let named = source_file.functions.iter().find(|f| f.name == "NamedHandler");
+    let named = source_file
+        .functions
+        .iter()
+        .find(|f| f.name == "NamedHandler");
     assert!(named.is_some());
-    assert_eq!(named.unwrap().route_info.as_ref().map(|r| r.framework), Some(FrameworkType::GoNetHttp));
+    assert_eq!(
+        named.unwrap().route_info.as_ref().map(|r| r.framework),
+        Some(FrameworkType::GoNetHttp)
+    );
 
     // Check inline route handler was extracted
     let inline_route = source_file.functions.iter().find(|f| {
-        f.route_info.as_ref().is_some_and(|r| r.path == "/api/v1/ping" && r.framework == FrameworkType::GoNetHttp)
+        f.route_info
+            .as_ref()
+            .is_some_and(|r| r.path == "/api/v1/ping" && r.framework == FrameworkType::GoNetHttp)
     });
-    assert!(inline_route.is_some(), "Expected extracted inline route for /api/v1/ping");
+    assert!(
+        inline_route.is_some(),
+        "Expected extracted inline route for /api/v1/ping"
+    );
 }
 
 #[test]
@@ -63,15 +74,30 @@ func HandleUser(c *gin.Context) {
     let source_file = parse_golang_file(Path::new("server.go"), go_code).expect("parses");
 
     // Check HandleUser
-    let handle_user = source_file.functions.iter().find(|f| f.name == "HandleUser");
+    let handle_user = source_file
+        .functions
+        .iter()
+        .find(|f| f.name == "HandleUser");
     assert!(handle_user.is_some());
-    assert_eq!(handle_user.unwrap().route_info.as_ref().map(|r| r.framework), Some(FrameworkType::GoGin));
+    assert_eq!(
+        handle_user
+            .unwrap()
+            .route_info
+            .as_ref()
+            .map(|r| r.framework),
+        Some(FrameworkType::GoGin)
+    );
 
     // Check inline GET /api/search
     let search_route = source_file.functions.iter().find(|f| {
-        f.route_info.as_ref().is_some_and(|r| r.path == "/api/search" && r.framework == FrameworkType::GoGin)
+        f.route_info
+            .as_ref()
+            .is_some_and(|r| r.path == "/api/search" && r.framework == FrameworkType::GoGin)
     });
-    assert!(search_route.is_some(), "Expected extracted Gin route for /api/search");
+    assert!(
+        search_route.is_some(),
+        "Expected extracted Gin route for /api/search"
+    );
 }
 
 #[test]
@@ -92,12 +118,33 @@ func EchoHandler(c echo.Context) error { return nil }
 
     let source_file = parse_golang_file(Path::new("routes.go"), go_code).expect("parses");
 
-    let chi = source_file.functions.iter().find(|f| f.name == "ChiHandler").unwrap();
-    assert_eq!(chi.route_info.as_ref().map(|r| r.framework), Some(FrameworkType::GoNetHttp));
+    let chi = source_file
+        .functions
+        .iter()
+        .find(|f| f.name == "ChiHandler")
+        .unwrap();
+    assert_eq!(
+        chi.route_info.as_ref().map(|r| r.framework),
+        Some(FrameworkType::GoNetHttp)
+    );
 
-    let fiber = source_file.functions.iter().find(|f| f.name == "FiberHandler").unwrap();
-    assert_eq!(fiber.route_info.as_ref().map(|r| r.framework), Some(FrameworkType::GoFiber));
+    let fiber = source_file
+        .functions
+        .iter()
+        .find(|f| f.name == "FiberHandler")
+        .unwrap();
+    assert_eq!(
+        fiber.route_info.as_ref().map(|r| r.framework),
+        Some(FrameworkType::GoFiber)
+    );
 
-    let echo = source_file.functions.iter().find(|f| f.name == "EchoHandler").unwrap();
-    assert_eq!(echo.route_info.as_ref().map(|r| r.framework), Some(FrameworkType::GoEcho));
+    let echo = source_file
+        .functions
+        .iter()
+        .find(|f| f.name == "EchoHandler")
+        .unwrap();
+    assert_eq!(
+        echo.route_info.as_ref().map(|r| r.framework),
+        Some(FrameworkType::GoEcho)
+    );
 }

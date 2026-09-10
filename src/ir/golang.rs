@@ -191,13 +191,13 @@ fn extract_receiver_type(node: Node, src: &[u8]) -> Option<String> {
     let rcv_node = node.child_by_field_name("receiver")?;
     let mut c = rcv_node.walk();
     for param in rcv_node.named_children(&mut c) {
-        if param.kind() == "parameter_declaration" {
-            if let Some(type_node) = param.child_by_field_name("type") {
-                let raw_type = text(type_node, src).trim();
-                let clean_type = raw_type.trim_start_matches('*').trim();
-                if !clean_type.is_empty() {
-                    return Some(clean_type.to_string());
-                }
+        if param.kind() == "parameter_declaration"
+            && let Some(type_node) = param.child_by_field_name("type")
+        {
+            let raw_type = text(type_node, src).trim();
+            let clean_type = raw_type.trim_start_matches('*').trim();
+            if !clean_type.is_empty() {
+                return Some(clean_type.to_string());
             }
         }
     }
@@ -281,38 +281,39 @@ fn parse_go_function(
     }
 
     // Infer framework from parameters if route_info is not already populated
-    if route_info.is_none() {
-        if let Some(params_node) = func_node.child_by_field_name("parameters") {
-            let param_text = text(params_node, src);
-            if param_text.contains("gin.Context") || param_text.contains("*gin.Context") {
-                route_info = Some(RouteInfo {
-                    framework: FrameworkType::GoGin,
-                    path: String::new(),
-                    methods: vec!["ALL".to_string()],
-                    dependencies: Vec::new(),
-                });
-            } else if param_text.contains("fiber.Ctx") || param_text.contains("*fiber.Ctx") {
-                route_info = Some(RouteInfo {
-                    framework: FrameworkType::GoFiber,
-                    path: String::new(),
-                    methods: vec!["ALL".to_string()],
-                    dependencies: Vec::new(),
-                });
-            } else if param_text.contains("echo.Context") {
-                route_info = Some(RouteInfo {
-                    framework: FrameworkType::GoEcho,
-                    path: String::new(),
-                    methods: vec!["ALL".to_string()],
-                    dependencies: Vec::new(),
-                });
-            } else if param_text.contains("http.ResponseWriter") && param_text.contains("*http.Request") {
-                route_info = Some(RouteInfo {
-                    framework: FrameworkType::GoNetHttp,
-                    path: String::new(),
-                    methods: vec!["ALL".to_string()],
-                    dependencies: Vec::new(),
-                });
-            }
+    if route_info.is_none()
+        && let Some(params_node) = func_node.child_by_field_name("parameters")
+    {
+        let param_text = text(params_node, src);
+        if param_text.contains("gin.Context") || param_text.contains("*gin.Context") {
+            route_info = Some(RouteInfo {
+                framework: FrameworkType::GoGin,
+                path: String::new(),
+                methods: vec!["ALL".to_string()],
+                dependencies: Vec::new(),
+            });
+        } else if param_text.contains("fiber.Ctx") || param_text.contains("*fiber.Ctx") {
+            route_info = Some(RouteInfo {
+                framework: FrameworkType::GoFiber,
+                path: String::new(),
+                methods: vec!["ALL".to_string()],
+                dependencies: Vec::new(),
+            });
+        } else if param_text.contains("echo.Context") {
+            route_info = Some(RouteInfo {
+                framework: FrameworkType::GoEcho,
+                path: String::new(),
+                methods: vec!["ALL".to_string()],
+                dependencies: Vec::new(),
+            });
+        } else if param_text.contains("http.ResponseWriter") && param_text.contains("*http.Request")
+        {
+            route_info = Some(RouteInfo {
+                framework: FrameworkType::GoNetHttp,
+                path: String::new(),
+                methods: vec!["ALL".to_string()],
+                dependencies: Vec::new(),
+            });
         }
     }
 
@@ -359,10 +360,7 @@ fn parse_go_var_spec(spec: Node, src: &[u8], out: &mut Vec<Stmt>) {
     }
 
     for (i, name) in names.into_iter().enumerate() {
-        let val = values
-            .get(i)
-            .cloned()
-            .unwrap_or_else(|| Expr::Other { line: ln });
+        let val = values.get(i).cloned().unwrap_or(Expr::Other { line: ln });
         out.push(Stmt::Assign {
             target: name,
             value: val,
@@ -414,7 +412,7 @@ fn parse_go_stmt(node: Node, src: &[u8], out: &mut Vec<Stmt>) {
                     let val = right_exprs
                         .get(i)
                         .cloned()
-                        .unwrap_or_else(|| Expr::Other { line: ln });
+                        .unwrap_or(Expr::Other { line: ln });
                     out.push(Stmt::Assign {
                         target: name,
                         value: val,
@@ -455,7 +453,7 @@ fn parse_go_stmt(node: Node, src: &[u8], out: &mut Vec<Stmt>) {
                     let val = right_exprs
                         .get(i)
                         .cloned()
-                        .unwrap_or_else(|| Expr::Other { line: ln });
+                        .unwrap_or(Expr::Other { line: ln });
                     out.push(Stmt::Assign {
                         target: name,
                         value: val,
@@ -475,14 +473,15 @@ fn parse_go_stmt(node: Node, src: &[u8], out: &mut Vec<Stmt>) {
         "inc_statement" | "dec_statement" => {
             if let Some(operand) = node.named_child(0) {
                 let name = text(operand, src).to_string();
-                let op = if node.kind() == "inc_statement" { "+" } else { "-" };
+                let op = if node.kind() == "inc_statement" {
+                    "+"
+                } else {
+                    "-"
+                };
                 out.push(Stmt::Assign {
                     target: name.clone(),
                     value: Expr::BinOp {
-                        left: Box::new(Expr::Name {
-                            name,
-                            line: ln,
-                        }),
+                        left: Box::new(Expr::Name { name, line: ln }),
                         op: op.to_string(),
                         right: Box::new(Expr::Literal {
                             line: ln,
@@ -651,29 +650,28 @@ pub fn parse_go_expr(node: Node, src: &[u8]) -> Expr {
             let callee_text = callee_node.map(|c| text(c, src)).unwrap_or("");
 
             // Unpack byte/string type conversions e.g. `[]byte(s)` or `string(b)`
-            if callee_text == "[]byte" || callee_text == "string" {
-                if let Some(args_node) = node.child_by_field_name("arguments") {
-                    if let Some(first_arg) = args_node.named_child(0) {
-                        return parse_go_expr(first_arg, src);
-                    }
-                }
+            if (callee_text == "[]byte" || callee_text == "string")
+                && let Some(args_node) = node.child_by_field_name("arguments")
+                && let Some(first_arg) = args_node.named_child(0)
+            {
+                return parse_go_expr(first_arg, src);
             }
 
             // Convert `fmt.Sprintf(format, arg1, arg2)` to `Expr::FString`
-            if callee_text == "fmt.Sprintf" || callee_text == "Sprintf" {
-                if let Some(args_node) = node.child_by_field_name("arguments") {
-                    let mut parts = Vec::new();
-                    let mut c = args_node.walk();
-                    let named_args: Vec<_> = args_node.named_children(&mut c).collect();
-                    if let Some(fmt_str) = named_args.first() {
-                        let fmt_text = text(*fmt_str, src).trim_matches(|ch| ch == '"' || ch == '`');
-                        parts.push(FStringPart::Literal(fmt_text.to_string()));
-                    }
-                    for arg in named_args.iter().skip(1) {
-                        parts.push(FStringPart::Interpolation(parse_go_expr(*arg, src)));
-                    }
-                    return Expr::FString { parts, line: ln };
+            if (callee_text == "fmt.Sprintf" || callee_text == "Sprintf")
+                && let Some(args_node) = node.child_by_field_name("arguments")
+            {
+                let mut parts = Vec::new();
+                let mut c = args_node.walk();
+                let named_args: Vec<_> = args_node.named_children(&mut c).collect();
+                if let Some(fmt_str) = named_args.first() {
+                    let fmt_text = text(*fmt_str, src).trim_matches(|ch| ch == '"' || ch == '`');
+                    parts.push(FStringPart::Literal(fmt_text.to_string()));
                 }
+                for arg in named_args.iter().skip(1) {
+                    parts.push(FStringPart::Interpolation(parse_go_expr(*arg, src)));
+                }
+                return Expr::FString { parts, line: ln };
             }
 
             let target = match callee_node {
@@ -811,10 +809,10 @@ fn parse_go_call_target(node: Node, src: &[u8]) -> CallTarget {
 }
 
 fn extract_inline_routes_and_closures(node: Node, src: &[u8], functions: &mut Vec<FunctionIr>) {
-    if node.kind() == "call_expression" {
-        if let Some(route_fn) = try_extract_route_call(node, src) {
-            functions.push(route_fn);
-        }
+    if node.kind() == "call_expression"
+        && let Some(route_fn) = try_extract_route_call(node, src)
+    {
+        functions.push(route_fn);
     }
     let mut c = node.walk();
     for child in node.named_children(&mut c) {
@@ -899,4 +897,3 @@ fn try_extract_route_call(call_node: Node, src: &[u8]) -> Option<FunctionIr> {
         Vec::new(),
     ))
 }
-
