@@ -8,7 +8,7 @@
 
 ## 1. Vision & Strategic Rationale
 
-Flowscope has established sub-second interprocedural taint analysis across functions, files, modules, and microservice boundaries ([`specs/001-single-function-taint`](file:///home/bill/src/flowscope/specs/001-single-function-taint/spec.md) through [`specs/015-developer-tooling-and-git-integration`](file:///home/bill/src/flowscope/specs/015-developer-tooling-and-git-integration/spec.md)).
+Flowscope has established sub-second interprocedural taint analysis across functions, files, modules, and microservice boundaries ([`specs/001-single-function-taint`](specs/001-single-function-taint/spec.md) through [`specs/015-developer-tooling-and-git-integration`](specs/015-developer-tooling-and-git-integration/spec.md)).
 
 To expand Flowscope into enterprise-grade production environments while retaining its **21 ms** execution speed and deterministic SARIF v2.1.0 output, the roadmap is organized into domain tracks:
 1. **Domain Focus (Non-Taint & Policy Invariant Detection)**: Detecting authorization/authentication omissions (`CWE-862`, `CWE-287`) and missing security controls (`CWE-352`, `CWE-798`) via Control-Dependence Graphs (CDG) and declarative invariant rules.
@@ -52,15 +52,15 @@ To expand Flowscope into enterprise-grade production environments while retainin
 
 ### Completed Milestones
 
-- **Phase 6: Core Web Frameworks (FastAPI & Django) + Guard Invariants** ([`specs/011-framework-models-and-guard-invariants`](file:///home/bill/src/flowscope/specs/011-framework-models-and-guard-invariants/spec.md))
+- **Phase 6: Core Web Frameworks (FastAPI & Django) + Guard Invariants** ([`specs/011-framework-models-and-guard-invariants`](specs/011-framework-models-and-guard-invariants/spec.md))
   - *Delivered*: FastAPI request models (`Query`, `Path`, `Body`, `Header`), Django view parameters, Django raw SQL sinks (`RawSQL`, `extra()`, `raw()`, `mark_safe`), and Missing Authorization guard checking (`CWE-862`).
-- **Phase 7: Async Task Queues (Celery, RQ) + CSRF / Secret Invariants** ([`specs/012-state-and-csrf-invariants`](file:///home/bill/src/flowscope/specs/012-state-and-csrf-invariants/spec.md), [`specs/013-task-queues-and-async-workers`](file:///home/bill/src/flowscope/specs/013-task-queues-and-async-workers/spec.md))
+- **Phase 7: Async Task Queues (Celery, RQ) + CSRF / Secret Invariants** ([`specs/012-state-and-csrf-invariants`](specs/012-state-and-csrf-invariants/spec.md), [`specs/013-task-queues-and-async-workers`](specs/013-task-queues-and-async-workers/spec.md))
   - *Delivered*: CSRF exemption detection (`CWE-352`), Hardcoded credentials detection (`CWE-798`), Celery (`.delay()`, `.apply_async()`) and RQ (`.enqueue()`) taint forwarding from web producers to worker consumers.
-- **Phase 8: Declarative Framework Contract Schema v1** ([`specs/014-declarative-framework-schema`](file:///home/bill/src/flowscope/specs/014-declarative-framework-schema/spec.md))
+- **Phase 8: Declarative Framework Contract Schema v1** ([`specs/014-declarative-framework-schema`](specs/014-declarative-framework-schema/spec.md))
   - *Delivered*: YAML schema definition, dynamic loading via `--models-dir` and `--model`, and CLI subcommands: `flowscope model validate` and `flowscope model list`.
-- **Phase 9: Developer Tooling & Git / CI Integration** ([`specs/015-developer-tooling-and-git-integration`](file:///home/bill/src/flowscope/specs/015-developer-tooling-and-git-integration/spec.md))
-  - *Delivered*: Native pre-commit hook ([`.pre-commit-hooks.yaml`](file:///home/bill/src/flowscope/.pre-commit-hooks.yaml)), GitHub Actions workflow ([`action.yml`](file:///home/bill/src/flowscope/action.yml)), project scaffolding (`flowscope init`), auto-remediation CLI (`flowscope fix`), and `--fail-on-findings` CI exit codes.
-- **Wave 1 & Wave 2 Precision Engine (`v0.3.1`)** ([`docs/improvement_plan_001.md`](file:///home/bill/src/flowscope/docs/improvement_plan_001.md), [`docs/improvement_plan_002.md`](file:///home/bill/src/flowscope/docs/improvement_plan_002.md))
+- **Phase 9: Developer Tooling & Git / CI Integration** ([`specs/015-developer-tooling-and-git-integration`](specs/015-developer-tooling-and-git-integration/spec.md))
+  - *Delivered*: Native pre-commit hook ([`.pre-commit-hooks.yaml`](.pre-commit-hooks.yaml)), GitHub Actions workflow ([`action.yml`](action.yml)), project scaffolding (`flowscope init`), auto-remediation CLI (`flowscope fix`), and `--fail-on-findings` CI exit codes.
+- **Wave 1 & Wave 2 Precision Engine (`v0.3.1`)** ([`docs/improvement_plan_001.md`](docs/improvement_plan_001.md), [`docs/improvement_plan_002.md`](docs/improvement_plan_002.md))
   - *Delivered*: Scalar type neutralization (`int`, `float`, `bool`, `uuid.UUID`), branch assertion guards (`assert x.isalnum()`), class inheritance MRO mixin walking (`PermissionRequiredMixin`), and SARIF sink result aggregation.
 
 ---

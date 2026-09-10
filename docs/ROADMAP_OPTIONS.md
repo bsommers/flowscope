@@ -11,7 +11,7 @@
 ### Option 1: Precision Engine Wave 3 [COMPLETED in v0.3.3]
 *Focus: Pushing False Positives down via field-sensitivity, baseline SARIF suppression, and inline comment ignores.*
 - **[COMPLETED] Field-Sensitive & Key-Sensitive Taint Tracking**:
-  - Model granular dictionary keys and subscript expressions (`data["user_input"]` vs `data["safe_table"]`) in [`src/ir/mod.rs`](file:///home/bill/src/flowscope/src/ir/mod.rs) and [`src/engine/propagate.rs`](file:///home/bill/src/flowscope/src/engine/propagate.rs) to eliminate container over-tainting.
+  - Model granular dictionary keys and subscript expressions (`data["user_input"]` vs `data["safe_table"]`) in [`src/ir/mod.rs`](src/ir/mod.rs) and [`src/engine/propagate.rs`](src/engine/propagate.rs) to eliminate container over-tainting.
 - **[COMPLETED] Context-Sensitive Summary Specialization**:
   - Specialize function summaries dynamically when callers pass literal flags (e.g., `format_payload(val, sanitize=True)`).
 - **[COMPLETED] CI Baseline Suppression Mode (`flowscope scan --baseline <sarif_file>`)**:
@@ -47,12 +47,12 @@
 ---
 
 ### Option 4: Phase 13 — AI Remediation Coordinator & Autonomous Patch Generation
-*Spec: [`specs/003-ai-remediation-coordinator`](file:///home/bill/src/flowscope/specs/003-ai-remediation-coordinator/spec.md)*
+*Spec: [`specs/003-ai-remediation-coordinator`](specs/003-ai-remediation-coordinator/spec.md)*
 - Extract isolated source-to-sink AST/CFG context slices from SARIF findings.
 - Implement the deterministic re-verification loop that validates auto-generated patches by re-scanning with Flowscope to mathematically prove the vulnerability is neutralized before proposing diffs to developers.
 
 ---
 
 ### Option 5: Phase 14 — Comprehensive MITRE ATT&CK & CAPEC Taxonomy Expansion
-*Spec: [`specs/002-capec-attack-annotation`](file:///home/bill/src/flowscope/specs/002-capec-attack-annotation/spec.md)*
+*Spec: [`specs/002-capec-attack-annotation`](specs/002-capec-attack-annotation/spec.md)*
 - Complete mapping coverage across all CWE rules to CAPEC attack patterns and ATT&CK matrix techniques (`Enterprise` and `ATLAS` AI matrices).

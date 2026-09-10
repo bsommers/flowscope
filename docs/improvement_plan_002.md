@@ -9,7 +9,7 @@
 
 ## 1. Executive Summary & Benchmark Context
 
-In the comprehensive Synth benchmark suite ([`docs/BENCHMARK_REPORT.md`](file:///home/bill/src/flowscope/docs/BENCHMARK_REPORT.md)), Flowscope demonstrated the highest overall recall (0.6000) and was the **only static analyzer** capable of emitting 100% complete SARIF v2.1.0 `codeFlows` across interprocedural and cross-file boundaries.
+In the comprehensive Synth benchmark suite ([`docs/BENCHMARK_REPORT.md`](docs/BENCHMARK_REPORT.md)), Flowscope demonstrated the highest overall recall (0.6000) and was the **only static analyzer** capable of emitting 100% complete SARIF v2.1.0 `codeFlows` across interprocedural and cross-file boundaries.
 
 The false positive breakdown and root causes were identified as:
 
@@ -59,7 +59,7 @@ Group multiple trace candidates to the same sink location into a single SARIF `r
 }
 ```
 
-* **Impact**: Implemented in [`src/sarif/serialize.rs`](file:///home/bill/src/flowscope/src/sarif/serialize.rs) and verified in [`tests/integration/us1_scalar_neutralization_and_sink_aggregation.rs`](file:///home/bill/src/flowscope/tests/integration/us1_scalar_neutralization_and_sink_aggregation.rs).
+* **Impact**: Implemented in [`src/sarif/serialize.rs`](src/sarif/serialize.rs) and verified in [`tests/integration/us1_scalar_neutralization_and_sink_aggregation.rs`](tests/integration/us1_scalar_neutralization_and_sink_aggregation.rs).
 
 ---
 
@@ -84,10 +84,10 @@ Flowscope previously propagated taint without checking if values were validated 
 
 #### Implemented Solution: Scalar Neutralization & Guard Pruning
 1. **Scalar Neutralization**:
-   - Strongly-typed non-string expressions (`int`, `float`, `bool`, `uuid.UUID`) automatically neutralize injection taint in [`src/engine/propagate.rs`](file:///home/bill/src/flowscope/src/engine/propagate.rs).
+   - Strongly-typed non-string expressions (`int`, `float`, `bool`, `uuid.UUID`) automatically neutralize injection taint in [`src/engine/propagate.rs`](src/engine/propagate.rs).
 2. **Control-Flow Guard Pruning (Path Sensitivity)**:
-   - Recognize defensive branching constructs (`assert x.isalnum()`, `if not path.startswith(...)`) in [`src/ir/parser.rs`](file:///home/bill/src/flowscope/src/ir/parser.rs) and prune taint along safe execution branches.
-   - Verified in [`tests/integration/us2_branch_guards_assertions_and_class_mixins.rs`](file:///home/bill/src/flowscope/tests/integration/us2_branch_guards_assertions_and_class_mixins.rs).
+   - Recognize defensive branching constructs (`assert x.isalnum()`, `if not path.startswith(...)`) in [`src/ir/parser.rs`](src/ir/parser.rs) and prune taint along safe execution branches.
+   - Verified in [`tests/integration/us2_branch_guards_assertions_and_class_mixins.rs`](tests/integration/us2_branch_guards_assertions_and_class_mixins.rs).
 
 ---
 

@@ -19,7 +19,7 @@ This plan details the architectural enhancements required to systematically redu
 ### 2.1. Path-Sensitive Guard & Predicate Recognition *(Status: Shipped in v0.3.1)*
 
 #### Problem
-Flowscope's propagation previously cleared taint only when a variable passed through an explicit sanitizer function (e.g., [`html.escape`](file:///home/bill/src/flowscope/src/cli/fix.rs), [`shlex.quote`](file:///home/bill/src/flowscope/src/cli/fix.rs), `os.path.basename`). However, developers frequently validate input using inline boolean branch guards, assertions, or membership tests before passing values into sinks.
+Flowscope's propagation previously cleared taint only when a variable passed through an explicit sanitizer function (e.g., [`html.escape`](src/cli/fix.rs), [`shlex.quote`](src/cli/fix.rs), `os.path.basename`). However, developers frequently validate input using inline boolean branch guards, assertions, or membership tests before passing values into sinks.
 
 ```python
 # Prevent false positive on CWE-022 (Path Traversal) via validation guard:
@@ -30,10 +30,10 @@ def retrieve_user_file(filename):
 
 #### Implemented Solution
 1. **Branch Predicate & Assertion Evaluation in CFG**:
-   - In [`src/ir/parser.rs`](file:///home/bill/src/flowscope/src/ir/parser.rs) and [`src/engine/propagate.rs`](file:///home/bill/src/flowscope/src/engine/propagate.rs), inspect conditional branch instructions and assertions (`assert x.isalnum()`, `if not path.startswith(...)`).
+   - In [`src/ir/parser.rs`](src/ir/parser.rs) and [`src/engine/propagate.rs`](src/engine/propagate.rs), inspect conditional branch instructions and assertions (`assert x.isalnum()`, `if not path.startswith(...)`).
 2. **Path-Specific Taint Neutralization**:
    - When an assertion or branch guard validates a variable against injection patterns, taint is pruned along that control-flow path.
-   - Verified in [`tests/integration/us2_branch_guards_assertions_and_class_mixins.rs`](file:///home/bill/src/flowscope/tests/integration/us2_branch_guards_assertions_and_class_mixins.rs).
+   - Verified in [`tests/integration/us2_branch_guards_assertions_and_class_mixins.rs`](tests/integration/us2_branch_guards_assertions_and_class_mixins.rs).
 
 ---
 
@@ -44,12 +44,12 @@ Taint was previously tracked uniformly across variable assignments. Scalar non-s
 
 #### Implemented Solution
 1. **Type-Based Payload Incompatibility**:
-   - Strongly-typed scalar expressions (`int(x)`, `float(x)`, `bool(x)`, `uuid.UUID(x)`) automatically neutralize taint in [`src/engine/propagate.rs`](file:///home/bill/src/flowscope/src/engine/propagate.rs) for:
+   - Strongly-typed scalar expressions (`int(x)`, `float(x)`, `bool(x)`, `uuid.UUID(x)`) automatically neutralize taint in [`src/engine/propagate.rs`](src/engine/propagate.rs) for:
      - `CWE-089` (SQL Injection)
      - `CWE-078` (OS Command Injection)
      - `CWE-079` (Cross-Site Scripting)
      - `CWE-022` (Path Traversal)
-   - Verified in [`tests/integration/us1_scalar_neutralization_and_sink_aggregation.rs`](file:///home/bill/src/flowscope/tests/integration/us1_scalar_neutralization_and_sink_aggregation.rs).
+   - Verified in [`tests/integration/us1_scalar_neutralization_and_sink_aggregation.rs`](tests/integration/us1_scalar_neutralization_and_sink_aggregation.rs).
 
 ---
 
@@ -70,7 +70,7 @@ cursor.execute("SELECT * FROM " + data["safe_table"])
 
 #### Proposed Enhancement
 1. **Access-Path Representation in IR**:
-   - Extend [`src/ir/model.rs`](file:///home/bill/src/flowscope/src/ir/model.rs) to track structured access paths (`var.attr`, `var["key"]`).
+   - Extend [`src/ir/model.rs`](src/ir/model.rs) to track structured access paths (`var.attr`, `var["key"]`).
 2. **Granular Map & Property Taint States**:
    - Maintain taint state per key/attribute. Only mark the whole collection tainted if keys are dynamically indexed with untrusted expressions (`dict[untrusted_key]`).
 
@@ -108,8 +108,8 @@ class UserDeleteView(PermissionRequiredMixin, View):
 
 #### Implemented Solution
 1. **Method Resolution Order (MRO) Inheritance Walking**:
-   - In [`src/engine/invariants.rs`](file:///home/bill/src/flowscope/src/engine/invariants.rs), inspect class inheritance hierarchies for security mixins (`PermissionRequiredMixin`, `LoginRequiredMixin`).
-   - Verified in [`tests/integration/us2_branch_guards_assertions_and_class_mixins.rs`](file:///home/bill/src/flowscope/tests/integration/us2_branch_guards_assertions_and_class_mixins.rs).
+   - In [`src/engine/invariants.rs`](src/engine/invariants.rs), inspect class inheritance hierarchies for security mixins (`PermissionRequiredMixin`, `LoginRequiredMixin`).
+   - Verified in [`tests/integration/us2_branch_guards_assertions_and_class_mixins.rs`](tests/integration/us2_branch_guards_assertions_and_class_mixins.rs).
 
 ---
 
@@ -128,10 +128,10 @@ class UserDeleteView(PermissionRequiredMixin, View):
 
 | Phase | Feature | Component | Shipped Status |
 | :--- | :--- | :--- | :---: |
-| **Wave 1** | Type-Informed Taint Neutralization (`int`, `float`, `bool`) | [`src/engine/propagate.rs`](file:///home/bill/src/flowscope/src/engine/propagate.rs) | ✅ **Shipped (v0.3.1)** |
-| **Wave 1** | SARIF Result Deduplication & Sink Aggregation | [`src/sarif/serialize.rs`](file:///home/bill/src/flowscope/src/sarif/serialize.rs) | ✅ **Shipped (v0.3.1)** |
-| **Wave 2** | Branch Guard & Predicate Recognition (`assert x.isalnum()`) | [`src/ir/parser.rs`](file:///home/bill/src/flowscope/src/ir/parser.rs), [`src/engine/propagate.rs`](file:///home/bill/src/flowscope/src/engine/propagate.rs) | ✅ **Shipped (v0.3.1)** |
-| **Wave 2** | Class Hierarchy & Mixin Resolution (MRO) | [`src/engine/invariants.rs`](file:///home/bill/src/flowscope/src/engine/invariants.rs) | ✅ **Shipped (v0.3.1)** |
-| **Wave 3** | Field-Sensitive Taint Tracking (`dict["key"]`, `obj.attr`) | [`src/ir/model.rs`](file:///home/bill/src/flowscope/src/ir/model.rs), [`src/engine/propagate.rs`](file:///home/bill/src/flowscope/src/engine/propagate.rs) | ⏳ Active Backlog |
-| **Wave 3** | Summary Specialization for Constant Flags | [`src/engine/summary.rs`](file:///home/bill/src/flowscope/src/engine/summary.rs) | ⏳ Active Backlog |
-| **Wave 3** | Baseline Suppression Mode (`--baseline`) | [`src/cli/scan.rs`](file:///home/bill/src/flowscope/src/cli/scan.rs) | ⏳ Active Backlog |
+| **Wave 1** | Type-Informed Taint Neutralization (`int`, `float`, `bool`) | [`src/engine/propagate.rs`](src/engine/propagate.rs) | ✅ **Shipped (v0.3.1)** |
+| **Wave 1** | SARIF Result Deduplication & Sink Aggregation | [`src/sarif/serialize.rs`](src/sarif/serialize.rs) | ✅ **Shipped (v0.3.1)** |
+| **Wave 2** | Branch Guard & Predicate Recognition (`assert x.isalnum()`) | [`src/ir/parser.rs`](src/ir/parser.rs), [`src/engine/propagate.rs`](src/engine/propagate.rs) | ✅ **Shipped (v0.3.1)** |
+| **Wave 2** | Class Hierarchy & Mixin Resolution (MRO) | [`src/engine/invariants.rs`](src/engine/invariants.rs) | ✅ **Shipped (v0.3.1)** |
+| **Wave 3** | Field-Sensitive Taint Tracking (`dict["key"]`, `obj.attr`) | [`src/ir/model.rs`](src/ir/model.rs), [`src/engine/propagate.rs`](src/engine/propagate.rs) | ⏳ Active Backlog |
+| **Wave 3** | Summary Specialization for Constant Flags | [`src/engine/summary.rs`](src/engine/summary.rs) | ⏳ Active Backlog |
+| **Wave 3** | Baseline Suppression Mode (`--baseline`) | [`src/cli/scan.rs`](src/cli/scan.rs) | ⏳ Active Backlog |
