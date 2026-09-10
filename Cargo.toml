@@ -19,8 +19,6 @@ tree-sitter-proto = "0.6.0"
 tree-sitter-python = "0.25.0"
 twox-hash = { version = "2.1.4", default-features = false, features = ["xxhash64"] }
 ureq = { version = "2.12.1", features = ["json"] }
-
-[dev-dependencies]
 tempfile = "3.27.0"
 
 [[test]]
@@ -578,5 +576,9 @@ path = "tests/integration/us3_polyglot_repository_scan.rs"
 [[test]]
 name = "us1_ai_remediation_context"
 path = "tests/integration/us1_ai_remediation_context.rs"
+
+[[test]]
+name = "us2_ai_remediation_reverification"
+path = "tests/integration/us2_ai_remediation_reverification.rs"
 
 

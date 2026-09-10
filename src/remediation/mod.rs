@@ -4,3 +4,4 @@
 //! scanner in-memory, and surfaces the result through an interactive CLI wizard.
 pub mod context;
 pub mod provider;
+pub mod verify;
