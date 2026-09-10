@@ -35,6 +35,7 @@ def handle_request(user_input):
         &[temp_dir.path().to_path_buf()],
         &rules_dir(),
         &invariants_dir(),
+        None,
     )
     .expect("scan_paths should succeed");
 

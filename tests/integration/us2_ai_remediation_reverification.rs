@@ -41,8 +41,13 @@ fn test_remediation_reverification_pass() {
     let rules_dir = rules_dir();
     let invariants_dir = invariants_dir();
 
-    let findings =
-        scan_paths(std::slice::from_ref(&file_path), &rules_dir, &invariants_dir).unwrap();
+    let findings = scan_paths(
+        std::slice::from_ref(&file_path),
+        &rules_dir,
+        &invariants_dir,
+        None,
+    )
+    .unwrap();
     assert_eq!(findings.len(), 1);
     assert_eq!(findings[0].cwe_id, "CWE-089");
 

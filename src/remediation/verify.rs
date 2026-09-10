@@ -50,6 +50,13 @@ impl RemediationCoordinator {
         let mut conversation_history: Vec<ConversationMessage> = Vec::new();
         let mut last_patched_files: HashMap<PathBuf, String> = HashMap::new();
         let mut last_explanation = String::new();
+        // Tracks whether any provider-proposed patch, across every attempt, ever matched one of
+        // `context.target_files` and was actually applied. If this stays `false` all the way
+        // through, every attempt's patch(es) silently no-op'd against the wrong file path — a
+        // diagnosable condition worth surfacing distinctly in the final failure reason, since
+        // otherwise it looks identical to "the LLM's fix just didn't work."
+        let mut any_patch_ever_applied = false;
+        let mut last_unmatched_patch_files: Vec<PathBuf> = Vec::new();
 
         for attempt in 1..=max_attempts {
             let request = RemediationPromptRequest {
@@ -70,11 +77,35 @@ impl RemediationCoordinator {
                     .map_err(|e| format!("failed to read {}: {e}", full_path.display()))?;
                 in_memory_files.insert(target_file.clone(), content);
             }
+            // A patch whose `file` doesn't match any entry in `context.target_files` (e.g. a
+            // provider returning a relative path when the finding's file is absolute, or vice
+            // versa) must not silently no-op: without a diagnostic, the loop would burn every
+            // remaining attempt and report `VerificationFailed` with no hint that the real
+            // problem is a path mismatch rather than an ineffective fix.
+            let mut unmatched_patch_files: Vec<PathBuf> = Vec::new();
             for patch in &response.patches {
                 if let Some(buf) = in_memory_files.get_mut(&patch.file) {
                     *buf = buf.replace(&patch.original_snippet, &patch.replacement_snippet);
+                    any_patch_ever_applied = true;
+                } else {
+                    unmatched_patch_files.push(patch.file.clone());
                 }
             }
+            if !unmatched_patch_files.is_empty() {
+                conversation_history.push(ConversationMessage {
+                    role: "user".to_string(),
+                    content: format!(
+                        "Attempt {attempt}: patch targeted {} but expected one of {:?} — patch ignored.",
+                        unmatched_patch_files
+                            .iter()
+                            .map(|p| p.display().to_string())
+                            .collect::<Vec<_>>()
+                            .join(", "),
+                        context.target_files
+                    ),
+                });
+            }
+            last_unmatched_patch_files = unmatched_patch_files;
             last_patched_files = in_memory_files.clone();
 
             // SAFETY: write the candidate into a brand-new temp directory,
@@ -98,7 +129,18 @@ impl RemediationCoordinator {
                 sandbox_paths.push(sandboxed_file);
             }
 
-            match scan_paths(&sandbox_paths, &self.rules_dir, &self.invariants_dir) {
+            // Re-verification's own summary-cache writes must land inside this same disposable
+            // `temp_sandbox` (cleaned up when it's dropped at the end of this loop iteration),
+            // never the default `.flowscope/` cache dir under the real process CWD — otherwise
+            // analysis summaries derived from an unverified, LLM-proposed candidate would persist
+            // to a durable, non-sandboxed location, violating this plan's "0 filesystem leakage"
+            // constraint even though no source file is touched.
+            match scan_paths(
+                &sandbox_paths,
+                &self.rules_dir,
+                &self.invariants_dir,
+                Some(temp_sandbox.path()),
+            ) {
                 Ok(new_findings) => {
                     let still_present = new_findings.iter().any(|f| f.cwe_id == finding.cwe_id);
                     if !still_present {
@@ -127,13 +169,32 @@ impl RemediationCoordinator {
             }
         }
 
+        // If not one single provider-proposed patch, across every attempt, ever matched a real
+        // target file, the loop's failure isn't "the fix didn't work" — it's "no fix was ever
+        // actually applied." Surface that distinctly rather than reporting an indistinguishable
+        // generic failure.
+        let reason = if !any_patch_ever_applied && !last_unmatched_patch_files.is_empty() {
+            format!(
+                "Failed to eliminate {} after {max_attempts} attempts: no provider-proposed \
+                 patch ever matched a target file (last attempt targeted {} but expected one \
+                 of {:?})",
+                finding.cwe_id,
+                last_unmatched_patch_files
+                    .iter()
+                    .map(|p| p.display().to_string())
+                    .collect::<Vec<_>>()
+                    .join(", "),
+                context.target_files
+            )
+        } else {
+            format!(
+                "Failed to eliminate {} after {max_attempts} attempts",
+                finding.cwe_id
+            )
+        };
+
         Ok(PatchVerificationResult {
-            status: VerificationStatus::VerificationFailed {
-                reason: format!(
-                    "Failed to eliminate {} after {max_attempts} attempts",
-                    finding.cwe_id
-                ),
-            },
+            status: VerificationStatus::VerificationFailed { reason },
             attempts: max_attempts,
             explanation: last_explanation,
             candidate_diff: generate_diff(&context.target_files, &last_patched_files),

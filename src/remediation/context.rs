@@ -137,10 +137,18 @@ pub fn extract_finding_context(
 /// fix-specific `RemediationProposal` conversion), extracted here so this task's test and
 /// later tasks' in-memory re-verification can both reuse it. `pub` (not `pub(crate)`) because
 /// integration tests live in a separate crate that only sees the `flowscope` lib's public API.
+///
+/// `cache_dir`: `None` preserves the original behavior (`summary::default_cache_dir()`, i.e.
+/// `.flowscope/` under the process's current working directory). `Some(dir)` writes/reads the
+/// function-summary cache at `dir` instead — Task 3's `RemediationCoordinator` passes its own
+/// temp sandbox directory here so that re-verifying an unverified, LLM-proposed candidate never
+/// persists analysis summaries derived from it to a durable, non-sandboxed location (this
+/// plan's "0 filesystem leakage" constraint covers cache writes too, not just source writes).
 pub fn scan_paths(
     paths: &[PathBuf],
     rules_dir: &Path,
     invariants_dir: &Path,
+    cache_dir: Option<&Path>,
 ) -> Result<Vec<Finding>, String> {
     let mut rule_set = crate::rules::loader::load_rules(rules_dir).map_err(|e| e.to_string())?;
 
@@ -172,12 +180,19 @@ pub fn scan_paths(
     }
 
     let naming_env = crate::engine::naming::build(&source_files, &package_roots);
-    let cache_dir = crate::engine::summary::default_cache_dir();
+    let owned_default_cache_dir;
+    let effective_cache_dir: &Path = match cache_dir {
+        Some(dir) => dir,
+        None => {
+            owned_default_cache_dir = crate::engine::summary::default_cache_dir();
+            &owned_default_cache_dir
+        }
+    };
     let computation = crate::engine::summary::compute_summaries_with_budget(
         &source_files,
         &naming_env,
         &rule_set,
-        &cache_dir,
+        effective_cache_dir,
         crate::engine::summary::DEFAULT_WORK_BUDGET,
         None,
     );
