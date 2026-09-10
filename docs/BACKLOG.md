@@ -128,5 +128,10 @@
 *Spec: [`specs/002-capec-attack-annotation`](file:///home/bill/src/flowscope/specs/002-capec-attack-annotation/spec.md)*
 - [ ] Complete mapping coverage across all CWE rules to CAPEC attack patterns and ATT&CK matrix techniques (`Enterprise` and `ATLAS` AI matrices).
 
+### Multipage PDF Export for the Interactive HTML Dashboard
+*Extends: Phase 16/17's dashboard (`src/report/html.rs`, `specs/016-interactive-html-dashboard`, `specs/017-coverage-matrix-and-scanner-benchmarks`)*
+- [ ] **Dedicated multi-page PDF export** for the dashboard (Findings Explorer, Coverage Matrix, Benchmark Comparison tabs), beyond the existing single-page `@media print` browser styling — proper pagination across sections/long finding lists rather than relying on the browser's own print-to-PDF.
+- [ ] Needs a design decision before implementation: how to generate the PDF without compromising the project's zero-external-dependency, single-binary distribution model (e.g. a pure-Rust PDF renderer vs. shelling out to a headless browser, which would be a meaningful new runtime dependency this project has avoided so far).
+
 
 
