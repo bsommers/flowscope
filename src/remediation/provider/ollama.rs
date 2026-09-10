@@ -2,7 +2,10 @@
 //! Ollama server is running in the test environment) — it only needs to compile cleanly and
 //! return a sensible `Err` when the request fails. Unlike the cloud providers, Ollama needs no
 //! API key; `OLLAMA_HOST` is optional and defaults to `http://localhost:11434`.
-use super::{LlmPatchResponse, LlmProvider, RemediationPromptRequest};
+use super::{
+    LlmPatchResponse, LlmProvider, RemediationPromptRequest, redact_secrets,
+    unparsed_response_error,
+};
 
 pub struct OllamaProvider {
     pub model: String,
@@ -31,15 +34,19 @@ impl LlmProvider for OllamaProvider {
         let res: serde_json::Value = ureq::post(&url)
             .set("content-type", "application/json")
             .send_json(body)
-            .map_err(|e| format!("Ollama request failed (is Ollama running at {}?): {e}", self.host))?
+            // Ollama is unauthenticated, so there is no credential to strip today — routing
+            // through `redact_secrets` anyway keeps every provider's error formatting uniform,
+            // so adding auth here later can't reintroduce Gemini's leak by omission.
+            .map_err(|e| {
+                redact_secrets(
+                    format!("Ollama request failed (is Ollama running at {}?): {e}", self.host),
+                    &[],
+                )
+            })?
             .into_json()
-            .map_err(|e| format!("Failed to parse response: {e}"))?;
+            .map_err(|e| redact_secrets(format!("Failed to parse response: {e}"), &[]))?;
 
         let text = res["response"].as_str().unwrap_or_default().to_string();
-        Ok(LlmPatchResponse {
-            explanation: "Ollama generated patch".to_string(),
-            patches: vec![],
-            raw_response: text,
-        })
+        Err(unparsed_response_error("ollama", &text))
     }
 }

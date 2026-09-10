@@ -103,15 +103,56 @@ pub fn export_verified_result(
 /// typed an explicit `y` in the interactive wizard — never unconditionally. That invariant is
 /// enforced by the callers (`run_wizard_prompt` below, and `run_ai_fix` in `src/cli/fix.rs`),
 /// not by this function itself.
+///
+/// Files whose new content is byte-identical to what's already on disk are SKIPPED entirely —
+/// not rewritten, so their mtime is untouched — and reported in `unchanged` rather than
+/// `written`. Calling such a no-op "applied" would tell the user their file was patched when
+/// nothing about it changed.
 pub fn write_patched_files(
     repo_root: &Path,
     patched_files: &HashMap<PathBuf, String>,
-) -> std::io::Result<()> {
+) -> std::io::Result<WriteOutcome> {
+    let mut outcome = WriteOutcome::default();
     for (target_file, content) in patched_files {
         let full_path = repo_root.join(target_file);
+        if std::fs::read_to_string(&full_path).is_ok_and(|existing| existing == *content) {
+            outcome.unchanged.push(full_path);
+            continue;
+        }
         std::fs::write(&full_path, content)?;
+        outcome.written.push(full_path);
     }
-    Ok(())
+    // `HashMap` iteration order is arbitrary; sort so reporting is deterministic.
+    outcome.written.sort();
+    outcome.unchanged.sort();
+    Ok(outcome)
+}
+
+/// What `write_patched_files` actually did, so callers can report "applied" only for files whose
+/// bytes really changed.
+#[derive(Debug, Default)]
+pub struct WriteOutcome {
+    /// Files whose content differed from disk and were rewritten.
+    pub written: Vec<PathBuf>,
+    /// Files already byte-identical to the patched content; left untouched.
+    pub unchanged: Vec<PathBuf>,
+}
+
+impl WriteOutcome {
+    /// A one-line, honest summary of what happened, for the terminal.
+    pub fn summary(&self) -> String {
+        match (self.written.len(), self.unchanged.len()) {
+            (0, 0) => "No files to write.".to_string(),
+            (0, n) => format!(
+                "No changes needed: {n} file(s) on disk already match the patched content."
+            ),
+            (w, 0) => format!("Applied patch to {w} file(s) on disk."),
+            (w, n) => format!(
+                "Applied patch to {w} file(s) on disk; {n} file(s) already matched and were left \
+                 untouched."
+            ),
+        }
+    }
 }
 
 /// Where a finding's sink lives, for display purposes: the last `code_flow` step if there is
@@ -181,9 +222,10 @@ pub fn run_wizard_prompt(
             "y" => {
                 if result.status == VerificationStatus::VerifiedResolved {
                     match write_patched_files(repo_root, &result.patched_files) {
-                        Ok(()) => {
-                            println!("Applied patch to disk.");
-                            outcome.applied = true;
+                        Ok(write_outcome) => {
+                            println!("{}", write_outcome.summary());
+                            // Only a real byte change counts as "applied".
+                            outcome.applied = !write_outcome.written.is_empty();
                         }
                         Err(e) => eprintln!("error: failed to apply patch: {e}"),
                     }

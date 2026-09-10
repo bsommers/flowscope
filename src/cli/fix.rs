@@ -278,9 +278,12 @@ pub fn run_ai_fix(
                     &repo_root,
                     &result.patched_files,
                 ) {
-                    Ok(()) => {
-                        println!("Applied patch to disk.");
-                        applied_count += 1;
+                    Ok(write_outcome) => {
+                        println!("{}", write_outcome.summary());
+                        // A write that changed no bytes is not an applied patch.
+                        if !write_outcome.written.is_empty() {
+                            applied_count += 1;
+                        }
                     }
                     Err(e) => eprintln!("error: failed to apply patch to disk: {e}"),
                 }

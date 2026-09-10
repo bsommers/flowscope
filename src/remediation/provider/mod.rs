@@ -45,6 +45,46 @@ pub trait LlmProvider: Send + Sync {
     fn generate_patch(&self, request: &RemediationPromptRequest) -> Result<LlmPatchResponse, String>;
 }
 
+/// Strips every entry of `secrets` out of `message`, replacing it with `[REDACTED]`.
+///
+/// Defense in depth for the one place a credential can realistically escape this module:
+/// `ureq` 2.x's `Error::Display` includes the full request URL for BOTH its `Status` and
+/// `Transport` variants, so a provider that puts its key anywhere in the URL leaks it verbatim
+/// through `generate_patch`'s `Result<_, String>`, out through `coordinate_remediation`, and
+/// into the `eprintln!` call sites in `cli::fix` / `remediation::interactive` — i.e. into
+/// stderr and CI logs on any 401/429/network failure. Every provider routes its HTTP error
+/// formatting through here so a future provider making that mistake fails safe instead of
+/// silently repeating the leak.
+///
+/// Secrets shorter than 8 characters are ignored: an empty or placeholder value would otherwise
+/// match everywhere and shred the message without protecting anything.
+pub(crate) fn redact_secrets(message: String, secrets: &[&str]) -> String {
+    let mut out = message;
+    for secret in secrets {
+        if secret.len() >= 8 {
+            out = out.replace(secret, "[REDACTED]");
+        }
+    }
+    out
+}
+
+/// The shared "this provider can't turn model output into a patch yet" error.
+///
+/// All four network-backed providers capture the model's raw text but have no per-vendor
+/// response parser, so they can never produce a `FilePatchCandidate`. Returning
+/// `Ok(LlmPatchResponse { patches: vec![], .. })` made that indistinguishable from "the model
+/// declined to propose a fix" and burned every retry (and every billed API call) before
+/// reporting a generic failure. Failing fast with an actionable message is honest about a
+/// documented CLI flag that isn't finished, and costs the user exactly one API call.
+pub(crate) fn unparsed_response_error(provider: &str, raw_response: &str) -> String {
+    format!(
+        "provider '{provider}' does not yet parse patches from model output; raw response was \
+         captured ({} chars) but not converted to a patch — use --provider mock for automated \
+         verification",
+        raw_response.len()
+    )
+}
+
 pub fn create_provider(name: &str, model: Option<&str>) -> Result<Box<dyn LlmProvider>, String> {
     match name.to_lowercase().as_str() {
         "mock" | "offline" => Ok(Box::new(mock::MockProvider::new())),
