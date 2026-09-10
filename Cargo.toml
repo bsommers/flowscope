@@ -581,4 +581,8 @@ path = "tests/integration/us1_ai_remediation_context.rs"
 name = "us2_ai_remediation_reverification"
 path = "tests/integration/us2_ai_remediation_reverification.rs"
 
+[[test]]
+name = "us3_ai_remediation_polyglot_patches"
+path = "tests/integration/us3_ai_remediation_polyglot_patches.rs"
+
 
