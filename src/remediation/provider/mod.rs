@@ -2,15 +2,15 @@
 //! by an offline deterministic `MockProvider` (used by this plan's own tests — no real LLM calls
 //! in CI) and by thin HTTP clients for Anthropic, OpenAI, Gemini, and Ollama. `create_provider`
 //! is the single entry point later tasks use to pick an implementation by name.
-use std::path::PathBuf;
-use serde::{Deserialize, Serialize};
 use crate::remediation::context::IsolatedFindingContext;
+use serde::{Deserialize, Serialize};
+use std::path::PathBuf;
 
-pub mod mock;
 pub mod anthropic;
-pub mod openai;
 pub mod gemini;
+pub mod mock;
 pub mod ollama;
+pub mod openai;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ConversationMessage {
@@ -42,7 +42,10 @@ pub struct LlmPatchResponse {
 
 pub trait LlmProvider: Send + Sync {
     fn name(&self) -> &str;
-    fn generate_patch(&self, request: &RemediationPromptRequest) -> Result<LlmPatchResponse, String>;
+    fn generate_patch(
+        &self,
+        request: &RemediationPromptRequest,
+    ) -> Result<LlmPatchResponse, String>;
 }
 
 /// Strips every entry of `secrets` out of `message`, replacing it with `[REDACTED]`.

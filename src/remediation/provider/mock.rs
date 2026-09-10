@@ -12,11 +12,15 @@ pub struct MockProvider {
 
 impl MockProvider {
     pub fn new() -> Self {
-        Self { custom_responses: std::sync::Mutex::new(Vec::new()) }
+        Self {
+            custom_responses: std::sync::Mutex::new(Vec::new()),
+        }
     }
 
     pub fn with_responses(responses: Vec<LlmPatchResponse>) -> Self {
-        Self { custom_responses: std::sync::Mutex::new(responses) }
+        Self {
+            custom_responses: std::sync::Mutex::new(responses),
+        }
     }
 }
 
@@ -27,9 +31,14 @@ impl Default for MockProvider {
 }
 
 impl LlmProvider for MockProvider {
-    fn name(&self) -> &str { "mock" }
+    fn name(&self) -> &str {
+        "mock"
+    }
 
-    fn generate_patch(&self, request: &RemediationPromptRequest) -> Result<LlmPatchResponse, String> {
+    fn generate_patch(
+        &self,
+        request: &RemediationPromptRequest,
+    ) -> Result<LlmPatchResponse, String> {
         {
             let mut responses = self.custom_responses.lock().unwrap();
             if !responses.is_empty() {
@@ -37,8 +46,18 @@ impl LlmProvider for MockProvider {
             }
         }
 
-        let target_file = request.context.target_files.first().cloned().unwrap_or_default();
-        let snippet = request.context.code_snippets.first().map(|s| s.content.clone()).unwrap_or_default();
+        let target_file = request
+            .context
+            .target_files
+            .first()
+            .cloned()
+            .unwrap_or_default();
+        let snippet = request
+            .context
+            .code_snippets
+            .first()
+            .map(|s| s.content.clone())
+            .unwrap_or_default();
 
         if let Some((orig, repl)) = parameterize_sql_fstring(&snippet) {
             return Ok(LlmPatchResponse {

@@ -5,6 +5,7 @@ pub mod coverage;
 pub mod diagram;
 pub mod escape;
 pub mod html;
+pub mod pdf;
 
 pub use compare::{
     BenchmarkSuite, DepthResilienceEntry, ScannerBenchmarkEntry, get_benchmark_suite,
@@ -15,6 +16,7 @@ pub use coverage::{
     render_coverage_html, render_coverage_json, render_coverage_markdown,
 };
 pub use html::{render_html, render_html_from_sarif_json};
+pub use pdf::{PdfDocument, PdfPage, Rgb, render_pdf, render_pdf_from_sarif_json};
 
 use std::path::PathBuf;
 

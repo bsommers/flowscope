@@ -139,7 +139,11 @@ fn cross_file_finding_with_no_proposed_patch_is_never_verified_resolved() {
     // ...and the real files must be exactly as they were.
     assert_eq!(fs::read_to_string(&entry_path).unwrap(), ENTRY_SOURCE);
     assert_eq!(fs::read_to_string(&lib_path).unwrap(), LIB_SOURCE);
-    assert!(fs::read_to_string(&lib_path).unwrap().contains("os.system(cmd)"));
+    assert!(
+        fs::read_to_string(&lib_path)
+            .unwrap()
+            .contains("os.system(cmd)")
+    );
 }
 
 /// Critical 1(b) in isolation, on a single-file fixture the sandbox DOES reproduce: the provider
@@ -271,7 +275,8 @@ fn patch_that_introduces_new_vulnerabilities_is_not_verified() {
     let finding = &findings[0];
     assert_eq!(finding.cwe_id, "CWE-089");
 
-    let regressing = |file: &PathBuf| LlmPatchResponse {
+    let regressing = |file: &PathBuf| {
+        LlmPatchResponse {
         explanation: "Trades one CWE for two others".to_string(),
         patches: vec![
             FilePatchCandidate {
@@ -291,6 +296,7 @@ fn patch_that_introduces_new_vulnerabilities_is_not_verified() {
             },
         ],
         raw_response: String::new(),
+    }
     };
     let provider = Box::new(MockProvider::with_responses(vec![
         regressing(&finding.file),
@@ -386,7 +392,11 @@ fn write_patched_files_skips_identical_content() {
     all_same.insert(same.clone(), "print('hello')\n".to_string());
     let outcome = write_patched_files(temp_dir.path(), &all_same).unwrap();
     assert!(outcome.written.is_empty());
-    assert!(outcome.summary().contains("No changes needed"), "{}", outcome.summary());
+    assert!(
+        outcome.summary().contains("No changes needed"),
+        "{}",
+        outcome.summary()
+    );
 }
 
 /// `--ai` with `--sarif` is rejected up front (the AI path needs a real `Finding` with its
@@ -412,7 +422,9 @@ fn cli_ai_fix_rejects_sarif_input() {
         outcome.stdout, outcome.stderr
     );
     assert!(
-        outcome.stderr.contains("--ai with --sarif is not yet supported"),
+        outcome
+            .stderr
+            .contains("--ai with --sarif is not yet supported"),
         "expected an explanatory error on stderr, got: {}",
         outcome.stderr
     );

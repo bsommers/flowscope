@@ -21,10 +21,23 @@ impl AnthropicProvider {
 }
 
 impl LlmProvider for AnthropicProvider {
-    fn name(&self) -> &str { "anthropic" }
-    fn generate_patch(&self, request: &RemediationPromptRequest) -> Result<LlmPatchResponse, String> {
-        let key = self.api_key.as_ref().ok_or("ANTHROPIC_API_KEY environment variable not set")?;
-        let prompt = format!("Fix finding {} in {}: {}", request.context.cwe_id, request.context.target_files[0].display(), request.context.message);
+    fn name(&self) -> &str {
+        "anthropic"
+    }
+    fn generate_patch(
+        &self,
+        request: &RemediationPromptRequest,
+    ) -> Result<LlmPatchResponse, String> {
+        let key = self
+            .api_key
+            .as_ref()
+            .ok_or("ANTHROPIC_API_KEY environment variable not set")?;
+        let prompt = format!(
+            "Fix finding {} in {}: {}",
+            request.context.cwe_id,
+            request.context.target_files[0].display(),
+            request.context.message
+        );
         let body = serde_json::json!({
             "model": self.model,
             "max_tokens": 2048,
@@ -39,7 +52,10 @@ impl LlmProvider for AnthropicProvider {
             .into_json()
             .map_err(|e| redact_secrets(format!("Failed to parse response: {e}"), &[key]))?;
 
-        let text = res["content"][0]["text"].as_str().unwrap_or_default().to_string();
+        let text = res["content"][0]["text"]
+            .as_str()
+            .unwrap_or_default()
+            .to_string();
         Err(unparsed_response_error("anthropic", &text))
     }
 }

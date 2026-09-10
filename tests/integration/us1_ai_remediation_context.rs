@@ -50,5 +50,9 @@ def handle_request(user_input):
     assert_eq!(context.cwe_id, "CWE-089");
     assert_eq!(context.language, "python");
     assert!(!context.trace_steps.is_empty());
-    assert!(context.code_snippets[0].content.contains("SELECT * FROM users"));
+    assert!(
+        context.code_snippets[0]
+            .content
+            .contains("SELECT * FROM users")
+    );
 }

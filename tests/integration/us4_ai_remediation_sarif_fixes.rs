@@ -42,8 +42,7 @@ fn build_sarif_fixes_matches_design_spec_shape() {
     // The snippet spans lines 4-5 of ORIGINAL_SOURCE (1-indexed): the assignment and the
     // return statement immediately below it.
     let original_snippet = "    query = f\"SELECT * FROM users WHERE id = '{user_id}'\"\n    return db.cursor().execute(query).fetchall()";
-    let replacement_snippet =
-        "    query = \"SELECT * FROM users WHERE id = ?\"\n    return db.cursor().execute(query, (user_id,)).fetchall()\n";
+    let replacement_snippet = "    query = \"SELECT * FROM users WHERE id = ?\"\n    return db.cursor().execute(query, (user_id,)).fetchall()\n";
 
     let patch = FilePatchCandidate {
         file: file_path.clone(),
@@ -53,7 +52,10 @@ fn build_sarif_fixes_matches_design_spec_shape() {
     };
 
     let mut patched_files = HashMap::new();
-    patched_files.insert(file_path.clone(), "patched content not used by this test".to_string());
+    patched_files.insert(
+        file_path.clone(),
+        "patched content not used by this test".to_string(),
+    );
 
     let result = PatchVerificationResult {
         status: VerificationStatus::VerifiedResolved,
@@ -81,8 +83,7 @@ fn build_sarif_fixes_matches_design_spec_shape() {
     let artifact_change = &artifact_changes[0];
 
     assert_eq!(
-        artifact_change["artifactLocation"]["uri"],
-        "routes/users.py",
+        artifact_change["artifactLocation"]["uri"], "routes/users.py",
         "uri should be made relative to repo_root"
     );
 
@@ -195,8 +196,9 @@ fn cli_ai_fix_exports_patch_and_sarif_fixes_for_verified_finding() {
     );
 
     let fixes_content = fs::read_to_string(&fixes_path).unwrap();
-    let fixes_json: serde_json::Value = serde_json::from_str(&fixes_content)
-        .unwrap_or_else(|e| panic!("exported SARIF fixes file was not valid JSON: {e}\n{fixes_content}"));
+    let fixes_json: serde_json::Value = serde_json::from_str(&fixes_content).unwrap_or_else(|e| {
+        panic!("exported SARIF fixes file was not valid JSON: {e}\n{fixes_content}")
+    });
     let fixes_array = fixes_json
         .as_array()
         .expect("exported SARIF fixes file should contain a JSON array");

@@ -130,18 +130,22 @@
   - Unified multi-language scanning supporting mixed Python + TypeScript + Go repositories.
   - Active Go support registered in `flowscope coverage` and reporting dashboards.
 
+### Phase 21: Pure-Rust Multi-Page PDF Security Report Generator (`v0.3.5`)
+*Spec: [`docs/superpowers/specs/2026-09-10-multipage-pdf-dashboard-design.md`](file:///home/bill/src/flowscope/docs/superpowers/specs/2026-09-10-multipage-pdf-dashboard-design.md)*
+- [x] **Zero-External-Dependency PDF 1.4 Vector Engine (`src/report/pdf.rs`)**:
+  - Standalone pure-Rust PDF builder implementing standard Type 1 fonts (`Helvetica`, `Helvetica-Bold`, `Courier`, `Courier-Bold`), vector shapes, card layouts, and cross-reference table/trailer generation.
+  - Automatic dynamic pagination with running header/footer tracking (`Page X of Y`).
+- [x] **3-Tier Comprehensive Security Report Layout**:
+  - **Tier 1 (Executive Summary & KPIs)**: Dark brand header, target scope card, 4-card metric grid (Criticals, Warnings, Classes, Multi-hop Traces), and empirical multi-scanner benchmark lead metrics.
+  - **Tier 2 (Paginated Findings Explorer)**: Finding cards with severity badges, source locations, descriptions, and step-by-step boxed taint dataflow provenance traces (`SOURCE -> PROPAGATE -> SINK`).
+  - **Tier 3 (Coverage & MITRE Taxonomy Reference)**: Multi-language security support matrix and CWE-to-CAPEC/ATT&CK mapping tables.
+- [x] **CLI & SARIF Ingestion (`flowscope scan --format pdf` & `flowscope report <sarif> --format pdf`)**:
+  - Seamless generation directly from live scans or conversion from existing SARIF v2.1.0 output files to stdout or `-o <file.pdf>`.
+
 ---
 
 ## 2. Active Feature Pipeline
 
-### Multipage PDF Export for the Interactive HTML Dashboard
-*Extends: Phase 16/17's dashboard (`src/report/html.rs`, `specs/016-interactive-html-dashboard`, `specs/017-coverage-matrix-and-scanner-benchmarks`)*
-- [ ] **Dedicated multi-page PDF export** for the dashboard (Findings Explorer, Coverage Matrix, Benchmark Comparison tabs), beyond the existing single-page `@media print` browser styling — proper pagination across sections/long finding lists rather than relying on the browser's own print-to-PDF.
-- [ ] Needs a design decision before implementation: how to generate the PDF without compromising the project's zero-external-dependency, single-binary distribution model (e.g. a pure-Rust PDF renderer vs. shelling out to a headless browser, which would be a meaningful new runtime dependency this project has avoided so far).
-
 ### Phase 14: Comprehensive MITRE ATT&CK & CAPEC Taxonomy Expansion
 *Spec: [`specs/002-capec-attack-annotation`](file:///home/bill/src/flowscope/specs/002-capec-attack-annotation/spec.md)*
 - [ ] Complete mapping coverage across all CWE rules to CAPEC attack patterns and ATT&CK matrix techniques (`Enterprise` and `ATLAS` AI matrices).
-
-
-
