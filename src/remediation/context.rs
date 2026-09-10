@@ -53,6 +53,7 @@ pub(crate) fn detect_language(file: &Path) -> String {
     match file.extension().and_then(|e| e.to_str()) {
         Some("ts") | Some("tsx") => "typescript",
         Some("js") | Some("jsx") | Some("mjs") | Some("cjs") => "javascript",
+        Some("go") => "go",
         _ => "python",
     }
     .to_string()
