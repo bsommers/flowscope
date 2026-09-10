@@ -104,14 +104,36 @@ pub fn run() -> ExitCode {
             sarif,
             apply,
             finding,
-        } => fix::run_fix(
-            paths,
-            sarif,
-            apply,
-            finding,
-            &default_rules_dir(),
-            &default_invariants_dir(),
-        ),
+            ai,
+            provider,
+            model,
+            export_patches_dir,
+            non_interactive,
+        } => {
+            if ai {
+                fix::run_ai_fix(
+                    paths,
+                    sarif,
+                    apply,
+                    finding,
+                    provider,
+                    model,
+                    export_patches_dir,
+                    non_interactive,
+                    &default_rules_dir(),
+                    &default_invariants_dir(),
+                )
+            } else {
+                fix::run_fix(
+                    paths,
+                    sarif,
+                    apply,
+                    finding,
+                    &default_rules_dir(),
+                    &default_invariants_dir(),
+                )
+            }
+        }
         Command::Model { command } => match command {
             ModelCommand::Validate { paths } => model::run_model_validate(paths),
             ModelCommand::List {

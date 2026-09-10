@@ -76,6 +76,21 @@ pub enum Command {
         /// Optional zero-based index of a specific finding to fix.
         #[arg(long)]
         finding: Option<usize>,
+        /// Use an AI provider to generate and verify remediation patches.
+        #[arg(long, default_value_t = false)]
+        ai: bool,
+        /// LLM provider to use with --ai (mock, anthropic, openai, gemini, ollama). Defaults to "mock".
+        #[arg(long)]
+        provider: Option<String>,
+        /// Model name override for the selected --provider.
+        #[arg(long)]
+        model: Option<String>,
+        /// Directory to export verified patch files into, instead of (or in addition to) applying them.
+        #[arg(long = "export-patches-dir")]
+        export_patches_dir: Option<PathBuf>,
+        /// Skip the interactive wizard; only apply (with --apply) or export (with --export-patches-dir).
+        #[arg(long, default_value_t = false)]
+        non_interactive: bool,
     },
     /// Inspect or validate declarative framework model packs (Phase 8).
     Model {
