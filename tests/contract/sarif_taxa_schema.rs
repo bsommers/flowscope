@@ -72,10 +72,13 @@ fn sarif_output_contains_valid_taxonomy_declarations_and_result_taxa() {
         let tc_name = tc["name"]
             .as_str()
             .expect("toolComponent.name must be string");
-        assert!(tc_name == "CAPEC" || tc_name == "ATT&CK");
+        assert!(tc_name == "CAPEC" || tc_name == "ATT&CK" || tc_name == "CWE" || tc_name == "ATLAS");
     }
 
     // Verify exact expected taxa for CWE-078
+    let cwe_ref = taxa.iter().find(|t| t["toolComponent"]["name"] == "CWE");
+    assert_eq!(cwe_ref.unwrap()["id"], "CWE-078");
+
     let capec_ref = taxa.iter().find(|t| t["toolComponent"]["name"] == "CAPEC");
     assert_eq!(capec_ref.unwrap()["id"], "CAPEC-88");
 

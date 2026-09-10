@@ -65,8 +65,21 @@ pub struct ToolComponentReference {
 #[derive(Debug, Serialize, Clone, PartialEq, Eq)]
 pub struct ReportingDescriptorReference {
     pub id: String,
-    #[serde(rename = "toolComponent")]
-    pub tool_component: ToolComponentReference,
+    #[serde(rename = "toolComponent", skip_serializing_if = "Option::is_none")]
+    pub tool_component: Option<ToolComponentReference>,
+}
+
+#[derive(Debug, Serialize, Clone, PartialEq, Eq)]
+pub struct ReportingDescriptorRelationship {
+    pub target: ReportingDescriptorReference,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub kinds: Vec<String>,
+}
+
+#[derive(Debug, Serialize, Clone, PartialEq, Eq)]
+pub struct ReportingDescriptorProperties {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<String>,
 }
 
 #[derive(Debug, Serialize, Clone, PartialEq, Eq)]
@@ -78,15 +91,19 @@ pub struct Taxonomy {
     pub guid: Option<String>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, Clone, PartialEq, Eq)]
 pub struct ReportingDescriptor {
     pub id: String,
     pub name: String,
     #[serde(rename = "shortDescription")]
     pub short_description: Message,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub relationships: Option<Vec<ReportingDescriptorRelationship>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub properties: Option<ReportingDescriptorProperties>,
 }
 
-#[derive(Debug, Serialize, Clone)]
+#[derive(Debug, Serialize, Clone, PartialEq, Eq)]
 pub struct Message {
     pub text: String,
 }

@@ -15,14 +15,29 @@ pub use coverage::{
     CoverageMatrix, CweCoverageEntry, LanguageCoverage, build_coverage_matrix,
     render_coverage_html, render_coverage_json, render_coverage_markdown,
 };
+pub use crate::engine::model::{CoverageGapFinding, Finding, ScanError, ScanRun};
 pub use html::{render_html, render_html_from_sarif_json};
 pub use pdf::{PdfDocument, PdfPage, Rgb, render_pdf, render_pdf_from_sarif_json};
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
-use crate::engine::model::{CoverageGapFinding, Finding, ScanError, ScanRun};
 use crate::rules::RuleSet;
 use escape::escape_markdown;
+
+/// Converts findings and rules into a SARIF v2.1.0 `serde_json::Value` document.
+pub fn findings_to_sarif(
+    findings: &[Finding],
+    rules: &RuleSet,
+    root: &Path,
+) -> serde_json::Value {
+    let run = ScanRun {
+        tool_version: env!("CARGO_PKG_VERSION").to_string(),
+        findings: findings.to_vec(),
+        ..Default::default()
+    };
+    let doc = crate::sarif::to_sarif(&run, rules, &[root.to_path_buf()]);
+    serde_json::to_value(&doc).unwrap_or(serde_json::Value::Null)
+}
 
 /// Returns the standard CWE name for known CWE IDs, or a fallback.
 pub fn cwe_name(cwe_id: &str) -> &'static str {
