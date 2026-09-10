@@ -17,6 +17,10 @@ tree-sitter-typescript = "0.23.2"
 tree-sitter-proto = "0.6.0"
 tree-sitter-python = "0.25.0"
 twox-hash = { version = "2.1.4", default-features = false, features = ["xxhash64"] }
+ureq = { version = "2.12.1", features = ["json"] }
+
+[dev-dependencies]
+tempfile = "3.27.0"
 
 [[test]]
 name = "cwe_020"
@@ -569,5 +573,9 @@ path = "tests/integration/us2_typescript_taint_detection.rs"
 [[test]]
 name = "us3_polyglot_repository_scan"
 path = "tests/integration/us3_polyglot_repository_scan.rs"
+
+[[test]]
+name = "us1_ai_remediation_context"
+path = "tests/integration/us1_ai_remediation_context.rs"
 
 
