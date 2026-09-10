@@ -1,0 +1,37 @@
+# Invariant rule: Improper Authentication (specs/011, Phase 14)
+# id: python/cwe-287-missing-auth
+# title: Improper Authentication
+# severity: Error
+# message: Endpoint or sensitive handler is missing required authentication guard.
+
+- id: "python/cwe-287-missing-auth"
+  title: "Improper Authentication"
+  severity: "Error"
+  message: "Endpoint or sensitive handler is missing required authentication guard."
+  cwe_id: "CWE-287"
+  description: "Endpoint or sensitive handler is missing required authentication guard."
+  target_action:
+    call: "authenticate"
+  required_guards:
+    - decorator: "login_required"
+    - decorator: "permission_required"
+    - decorator: "staff_member_required"
+    - dependency: "Depends"
+    - call: "request.user.is_authenticated"
+    - call: "user.is_authenticated"
+
+- id: "python/cwe-287-missing-auth"
+  title: "Improper Authentication"
+  severity: "Error"
+  message: "Endpoint or sensitive handler is missing required authentication guard."
+  cwe_id: "CWE-287"
+  description: "Endpoint or sensitive handler is missing required authentication guard."
+  target_action:
+    call: "login"
+  required_guards:
+    - decorator: "login_required"
+    - decorator: "permission_required"
+    - decorator: "staff_member_required"
+    - dependency: "Depends"
+    - call: "request.user.is_authenticated"
+    - call: "user.is_authenticated"

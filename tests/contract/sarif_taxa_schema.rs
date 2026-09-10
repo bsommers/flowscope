@@ -21,19 +21,21 @@ fn sarif_output_contains_valid_taxonomy_declarations_and_result_taxa() {
     let supported = driver["supportedTaxonomies"]
         .as_array()
         .expect("supportedTaxonomies should be an array");
-    assert_eq!(supported.len(), 2);
+    assert_eq!(supported.len(), 4);
     let names: Vec<&str> = supported
         .iter()
         .map(|t| t["name"].as_str().expect("taxonomy name should be string"))
         .collect();
     assert!(names.contains(&"CAPEC"));
     assert!(names.contains(&"ATT&CK"));
+    assert!(names.contains(&"CWE"));
+    assert!(names.contains(&"ATLAS"));
 
     // 2. taxonomies
     let taxonomies = run["taxonomies"]
         .as_array()
         .expect("taxonomies should be an array");
-    assert_eq!(taxonomies.len(), 2);
+    assert_eq!(taxonomies.len(), 4);
     let capec_tax = taxonomies
         .iter()
         .find(|t| t["name"] == "CAPEC")
