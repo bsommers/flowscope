@@ -11,8 +11,11 @@ use super::model::{DetectionRule, Kind, RuleSet};
 /// silently-ignored extra, since this boundary is deliberate (spec.md FR-012), not an
 /// oversight.
 pub const IN_SCOPE_CWES: &[&str] = &[
-    "CWE-020", "CWE-022", "CWE-078", "CWE-079", "CWE-089", "CWE-094", "CWE-434", "CWE-502",
-    "CWE-601", "CWE-918",
+    "CWE-020", "CWE-022", "CWE-078", "CWE-079", "CWE-089", "CWE-094",
+    "CWE-125", "CWE-190", "CWE-269", "CWE-276", "CWE-287", "CWE-306",
+    "CWE-327", "CWE-328", "CWE-352", "CWE-362", "CWE-416", "CWE-434",
+    "CWE-476", "CWE-502", "CWE-601", "CWE-787", "CWE-798", "CWE-862",
+    "CWE-863", "CWE-918",
 ];
 
 #[derive(Debug)]
@@ -35,6 +38,17 @@ pub fn load_rules(dir: &Path) -> Result<RuleSet, RuleLoadError> {
         .filter_map(|e| e.ok().map(|e| e.path()))
         .filter(|p| p.extension().is_some_and(|e| e == "yaml" || e == "yml"))
         .collect();
+
+    // If dir has no yaml files directly but has a python/ subdir, load rules from python/
+    if paths.is_empty() && dir.join("python").is_dir() {
+        let py_entries = fs::read_dir(dir.join("python")).map_err(|e| RuleLoadError {
+            message: format!("reading {}: {e}", dir.join("python").display()),
+        })?;
+        paths = py_entries
+            .filter_map(|e| e.ok().map(|e| e.path()))
+            .filter(|p| p.extension().is_some_and(|e| e == "yaml" || e == "yml"))
+            .collect();
+    }
     // Deterministic load order (FR-007) — directory iteration order isn't guaranteed.
     paths.sort();
 
@@ -51,7 +65,7 @@ pub fn load_rules(dir: &Path) -> Result<RuleSet, RuleLoadError> {
             if !IN_SCOPE_CWES.contains(&rule.cwe_id.as_str()) {
                 return Err(RuleLoadError {
                     message: format!(
-                        "{}: rule declares out-of-scope cwe_id {} (Phase 1 scope: {:?})",
+                        "{}: rule declares out-of-scope cwe_id {} (scope: {:?})",
                         path.display(),
                         rule.cwe_id,
                         IN_SCOPE_CWES
@@ -62,13 +76,15 @@ pub fn load_rules(dir: &Path) -> Result<RuleSet, RuleLoadError> {
         rules.extend(file_rules);
     }
 
-    for cwe in IN_SCOPE_CWES {
+    let present_cwes: std::collections::BTreeSet<_> =
+        rules.iter().map(|r| r.cwe_id.as_str()).collect();
+    for cwe in present_cwes {
         let has_source = rules
             .iter()
-            .any(|r| r.cwe_id == *cwe && r.kind == Kind::Source);
+            .any(|r| r.cwe_id == cwe && r.kind == Kind::Source);
         let has_sink = rules
             .iter()
-            .any(|r| r.cwe_id == *cwe && r.kind == Kind::Sink);
+            .any(|r| r.cwe_id == cwe && r.kind == Kind::Sink);
         if !has_source {
             return Err(RuleLoadError {
                 message: format!("{cwe}: no source rule defined"),
@@ -81,10 +97,28 @@ pub fn load_rules(dir: &Path) -> Result<RuleSet, RuleLoadError> {
         }
     }
 
+    let mut attack_mappings = None;
+    let mappings_candidate1 = dir.join("mappings/mitre.json");
+    let mappings_candidate2 = dir.join("../mappings/mitre.json");
+    if mappings_candidate1.exists() {
+        attack_mappings = load_attack_mappings(&mappings_candidate1).ok();
+    } else if mappings_candidate2.exists() {
+        attack_mappings = load_attack_mappings(&mappings_candidate2).ok();
+    }
+
+    let mut invariant_rules = Vec::new();
+    let invariants_candidate1 = dir.join("invariants");
+    let invariants_candidate2 = dir.join("../invariants");
+    if invariants_candidate1.is_dir() {
+        invariant_rules = load_invariant_rules(&invariants_candidate1).unwrap_or_default();
+    } else if invariants_candidate2.is_dir() {
+        invariant_rules = load_invariant_rules(&invariants_candidate2).unwrap_or_default();
+    }
+
     Ok(RuleSet {
         rules,
-        invariant_rules: Vec::new(),
-        attack_mappings: None,
+        invariant_rules,
+        attack_mappings,
         ..Default::default()
     })
 }

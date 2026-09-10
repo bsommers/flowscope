@@ -1,17 +1,33 @@
 {
-  "version": "mitre-capec-3.9-attack-v14",
+  "version": "mitre-capec-3.9-attack-v14-atlas-4.0",
   "taxonomies": [
+    {
+      "name": "CWE",
+      "version": "4.13",
+      "organization": "MITRE",
+      "guid": "c0e86b24-42f4-41d3-9821-6b94e019b881",
+      "informationUri": "https://cwe.mitre.org/data/definitions/"
+    },
     {
       "name": "CAPEC",
       "version": "3.9",
       "organization": "MITRE",
-      "guid": "a405527a-8f83-4a1e-8488-ea187c336592"
+      "guid": "747285a8-c2b6-455b-8d19-4a47bc3c0250",
+      "informationUri": "https://capec.mitre.org/data/definitions/"
     },
     {
       "name": "ATT&CK",
       "version": "v14",
       "organization": "MITRE",
-      "guid": "443c7b74-2790-4823-95fa-b677114dc89e"
+      "guid": "3d640248-2e06-4b68-b7a4-8ec5e7f12e2e",
+      "informationUri": "https://attack.mitre.org/techniques/"
+    },
+    {
+      "name": "ATLAS",
+      "version": "v4.0",
+      "organization": "MITRE",
+      "guid": "9b87f431-7e82-411a-b62a-89a1843bcf20",
+      "informationUri": "https://atlas.mitre.org/techniques/"
     }
   ],
   "mappings": [
@@ -19,91 +35,183 @@
       "cwe_id": "CWE-020",
       "capec_id": "CAPEC-153",
       "capec_name": "Input Data Manipulation",
-      "attack_technique_ids": ["T1190"]
+      "attack_technique_ids": ["T1190"],
+      "atlas_technique_ids": []
     },
     {
       "cwe_id": "CWE-022",
       "capec_id": "CAPEC-126",
       "capec_name": "Path Traversal",
-      "attack_technique_ids": ["T1083", "T1005"]
+      "attack_technique_ids": ["T1083", "T1005"],
+      "atlas_technique_ids": []
     },
     {
       "cwe_id": "CWE-078",
       "capec_id": "CAPEC-88",
       "capec_name": "OS Command Injection",
-      "attack_technique_ids": ["T1059", "T1059.004"]
+      "attack_technique_ids": ["T1059", "T1059.004"],
+      "atlas_technique_ids": []
     },
     {
       "cwe_id": "CWE-079",
       "capec_id": "CAPEC-63",
       "capec_name": "Cross-Site Scripting (XSS)",
-      "attack_technique_ids": ["T1189", "T1059.007"]
+      "attack_technique_ids": ["T1189", "T1059.007"],
+      "atlas_technique_ids": []
     },
     {
       "cwe_id": "CWE-089",
       "capec_id": "CAPEC-66",
       "capec_name": "SQL Injection",
-      "attack_technique_ids": ["T1190"]
+      "attack_technique_ids": ["T1190"],
+      "atlas_technique_ids": []
     },
     {
       "cwe_id": "CWE-094",
       "capec_id": "CAPEC-242",
       "capec_name": "Code Injection",
-      "attack_technique_ids": ["T1059"]
+      "attack_technique_ids": ["T1059"],
+      "atlas_technique_ids": ["AML.T0051"]
     },
     {
-      "cwe_id": "CWE-434",
-      "capec_id": "CAPEC-650",
-      "capec_name": "Upload of Unintended Files",
-      "attack_technique_ids": ["T1190", "T1059"]
+      "cwe_id": "CWE-125",
+      "capec_id": "CAPEC-540",
+      "capec_name": "Overread Buffers",
+      "attack_technique_ids": ["T1203"],
+      "atlas_technique_ids": []
     },
     {
-      "cwe_id": "CWE-502",
-      "capec_id": "CAPEC-586",
-      "capec_name": "Object Injection",
-      "attack_technique_ids": ["T1059"]
+      "cwe_id": "CWE-190",
+      "capec_id": "CAPEC-92",
+      "capec_name": "Forced Integer Overflow",
+      "attack_technique_ids": ["T1203"],
+      "atlas_technique_ids": []
     },
     {
-      "cwe_id": "CWE-918",
-      "capec_id": "CAPEC-664",
-      "capec_name": "Server-Side Request Forgery",
-      "attack_technique_ids": ["T1190"]
+      "cwe_id": "CWE-269",
+      "capec_id": "CAPEC-233",
+      "capec_name": "Privilege Escalation",
+      "attack_technique_ids": ["T1068"],
+      "atlas_technique_ids": []
     },
     {
-      "cwe_id": "CWE-862",
-      "capec_id": "CAPEC-180",
-      "capec_name": "Exploitation of Authentication/Authorization Weakness",
-      "attack_technique_ids": ["T1078"]
+      "cwe_id": "CWE-276",
+      "capec_id": "CAPEC-122",
+      "capec_name": "Privilege Abuse",
+      "attack_technique_ids": ["T1222"],
+      "atlas_technique_ids": []
     },
     {
       "cwe_id": "CWE-287",
       "capec_id": "CAPEC-115",
       "capec_name": "Authentication Bypass",
-      "attack_technique_ids": ["T1078"]
+      "attack_technique_ids": ["T1078", "T1110"],
+      "atlas_technique_ids": []
+    },
+    {
+      "cwe_id": "CWE-306",
+      "capec_id": "CAPEC-115",
+      "capec_name": "Authentication Bypass",
+      "attack_technique_ids": ["T1190"],
+      "atlas_technique_ids": []
+    },
+    {
+      "cwe_id": "CWE-327",
+      "capec_id": "CAPEC-97",
+      "capec_name": "Cryptanalysis",
+      "attack_technique_ids": ["T1557", "T1110"],
+      "atlas_technique_ids": []
+    },
+    {
+      "cwe_id": "CWE-328",
+      "capec_id": "CAPEC-97",
+      "capec_name": "Cryptanalysis",
+      "attack_technique_ids": ["T1110.002"],
+      "atlas_technique_ids": []
     },
     {
       "cwe_id": "CWE-352",
       "capec_id": "CAPEC-62",
       "capec_name": "Cross Site Request Forgery",
-      "attack_technique_ids": ["T1204", "T1189"]
+      "attack_technique_ids": ["T1204", "T1189"],
+      "atlas_technique_ids": []
     },
     {
-      "cwe_id": "CWE-798",
-      "capec_id": "CAPEC-191",
-      "capec_name": "Read Sensitive Strings Through An Insecure Mechanism",
-      "attack_technique_ids": ["T1552", "T1078"]
+      "cwe_id": "CWE-362",
+      "capec_id": "CAPEC-26",
+      "capec_name": "Leveraging Race Conditions",
+      "attack_technique_ids": ["T1068"],
+      "atlas_technique_ids": []
+    },
+    {
+      "cwe_id": "CWE-416",
+      "capec_id": "CAPEC-100",
+      "capec_name": "Overflow Buffers",
+      "attack_technique_ids": ["T1203"],
+      "atlas_technique_ids": []
+    },
+    {
+      "cwe_id": "CWE-434",
+      "capec_id": "CAPEC-650",
+      "capec_name": "Upload of Unintended Files",
+      "attack_technique_ids": ["T1190", "T1505.003"],
+      "atlas_technique_ids": []
+    },
+    {
+      "cwe_id": "CWE-476",
+      "capec_id": "CAPEC-130",
+      "capec_name": "Excessive Allocation",
+      "attack_technique_ids": ["T1499"],
+      "atlas_technique_ids": []
+    },
+    {
+      "cwe_id": "CWE-502",
+      "capec_id": "CAPEC-586",
+      "capec_name": "Object Injection",
+      "attack_technique_ids": ["T1059", "T1190"],
+      "atlas_technique_ids": ["AML.T0010"]
     },
     {
       "cwe_id": "CWE-601",
       "capec_id": "CAPEC-383",
       "capec_name": "Client-side URL Redirect",
-      "attack_technique_ids": ["T1204"]
+      "attack_technique_ids": ["T1204", "T1566.002"],
+      "atlas_technique_ids": []
     },
     {
-      "cwe_id": "CWE-327",
-      "capec_id": "CAPEC-459",
-      "capec_name": "Using a Broken Cryptographic Algorithm",
-      "attack_technique_ids": ["T1557", "T1110"]
+      "cwe_id": "CWE-787",
+      "capec_id": "CAPEC-100",
+      "capec_name": "Overflow Buffers",
+      "attack_technique_ids": ["T1203"],
+      "atlas_technique_ids": []
+    },
+    {
+      "cwe_id": "CWE-798",
+      "capec_id": "CAPEC-191",
+      "capec_name": "Read Sensitive Strings Through An Insecure Mechanism",
+      "attack_technique_ids": ["T1552", "T1078"],
+      "atlas_technique_ids": []
+    },
+    {
+      "cwe_id": "CWE-862",
+      "capec_id": "CAPEC-180",
+      "capec_name": "Exploitation of Authentication/Authorization Weakness",
+      "attack_technique_ids": ["T1078", "T1068"],
+      "atlas_technique_ids": []
+    },
+    {
+      "cwe_id": "CWE-863",
+      "capec_id": "CAPEC-180",
+      "capec_name": "Exploitation of Authentication/Authorization Weakness",
+      "attack_technique_ids": ["T1068"],
+      "atlas_technique_ids": []
+    },
+    {
+      "cwe_id": "CWE-918",
+      "capec_id": "CAPEC-664",
+      "capec_name": "Server-Side Request Forgery",
+      "attack_technique_ids": ["T1190", "T1557"],
+      "atlas_technique_ids": []
     }
   ]
 }

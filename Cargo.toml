@@ -614,6 +614,10 @@ path = "tests/integration/us_golang_polyglot.rs"
 name = "us_pdf_report_generation"
 path = "tests/integration/us_pdf_report_generation.rs"
 
+[[test]]
+name = "test_taxonomy_catalog"
+path = "tests/integration/test_taxonomy_catalog.rs"
+
 
 
 

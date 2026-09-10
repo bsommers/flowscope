@@ -350,12 +350,14 @@ mod tests {
                         version: "3.9".to_string(),
                         organization: "MITRE".to_string(),
                         guid: Some("a405527a-8f83-4a1e-8488-ea187c336592".to_string()),
+                        information_uri: None,
                     },
                     TaxonomyDefinition {
                         name: "ATT&CK".to_string(),
                         version: "v14".to_string(),
                         organization: "MITRE".to_string(),
                         guid: Some("443c7b74-2790-4823-95fa-b677114dc89e".to_string()),
+                        information_uri: None,
                     },
                 ],
                 mappings: vec![CweAttackMapping {
@@ -363,6 +365,7 @@ mod tests {
                     capec_id: "CAPEC-88".to_string(),
                     capec_name: "OS Command Injection".to_string(),
                     attack_technique_ids: vec!["T1059".to_string(), "T1059.004".to_string()],
+                    atlas_technique_ids: vec![],
                 }],
             }),
             ..Default::default()
