@@ -212,6 +212,7 @@ version = "0.3.5"
 dependencies = [
  "clap",
  "petgraph",
+ "regex",
  "serde",
  "serde_json",
  "serde_yaml",
