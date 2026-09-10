@@ -50,6 +50,8 @@ pub fn parse_golang_file(path: &Path, source: &str) -> Result<SourceFile, ParseE
         );
     }
 
+    extract_inline_routes_and_closures(root, src, &mut functions);
+
     Ok(SourceFile {
         path: PathBuf::from(path),
         functions,
@@ -807,3 +809,94 @@ fn parse_go_call_target(node: Node, src: &[u8]) -> CallTarget {
         }
     }
 }
+
+fn extract_inline_routes_and_closures(node: Node, src: &[u8], functions: &mut Vec<FunctionIr>) {
+    if node.kind() == "call_expression" {
+        if let Some(route_fn) = try_extract_route_call(node, src) {
+            functions.push(route_fn);
+        }
+    }
+    let mut c = node.walk();
+    for child in node.named_children(&mut c) {
+        extract_inline_routes_and_closures(child, src, functions);
+    }
+}
+
+fn try_extract_route_call(call_node: Node, src: &[u8]) -> Option<FunctionIr> {
+    let callee = call_node.child_by_field_name("function")?;
+    let callee_text = text(callee, src);
+
+    let (framework_guess, method) = if callee_text.ends_with(".HandleFunc")
+        || callee_text.ends_with(".Handle")
+        || callee_text == "http.HandleFunc"
+        || callee_text == "http.Handle"
+    {
+        (FrameworkType::GoNetHttp, "ALL".to_string())
+    } else if callee_text.ends_with(".GET") || callee_text.ends_with(".Get") {
+        (FrameworkType::GoNetHttp, "GET".to_string())
+    } else if callee_text.ends_with(".POST") || callee_text.ends_with(".Post") {
+        (FrameworkType::GoNetHttp, "POST".to_string())
+    } else if callee_text.ends_with(".PUT") || callee_text.ends_with(".Put") {
+        (FrameworkType::GoNetHttp, "PUT".to_string())
+    } else if callee_text.ends_with(".DELETE") || callee_text.ends_with(".Delete") {
+        (FrameworkType::GoNetHttp, "DELETE".to_string())
+    } else if callee_text.ends_with(".PATCH") || callee_text.ends_with(".Patch") {
+        (FrameworkType::GoNetHttp, "PATCH".to_string())
+    } else {
+        return None;
+    };
+
+    let args_node = call_node.child_by_field_name("arguments")?;
+    let mut path_str = String::new();
+    let mut func_literal_node = None;
+
+    let mut c = args_node.walk();
+    for arg in args_node.named_children(&mut c) {
+        if arg.kind() == "interpreted_string_literal" || arg.kind() == "raw_string_literal" {
+            path_str = text(arg, src)
+                .trim_matches(|ch| ch == '"' || ch == '`')
+                .to_string();
+        } else if arg.kind() == "func_literal" {
+            func_literal_node = Some(arg);
+        }
+    }
+
+    let func_lit = func_literal_node?;
+    let path_suffix = if path_str.is_empty() {
+        "handler".to_string()
+    } else {
+        path_str.trim_start_matches('/').replace('/', "_")
+    };
+    let synthesized_name = format!("go_route_{}_{}", method.to_lowercase(), path_suffix);
+
+    let mut fw = framework_guess;
+    if let Some(params_node) = func_lit.child_by_field_name("parameters") {
+        let param_text = text(params_node, src);
+        if param_text.contains("gin.Context") || param_text.contains("*gin.Context") {
+            fw = FrameworkType::GoGin;
+        } else if param_text.contains("fiber.Ctx") || param_text.contains("*fiber.Ctx") {
+            fw = FrameworkType::GoFiber;
+        } else if param_text.contains("echo.Context") {
+            fw = FrameworkType::GoEcho;
+        } else if param_text.contains("http.ResponseWriter") || param_text.contains("*http.Request")
+        {
+            fw = FrameworkType::GoNetHttp;
+        }
+    }
+
+    let route_info = Some(RouteInfo {
+        framework: fw,
+        path: path_str,
+        methods: vec![method],
+        dependencies: Vec::new(),
+    });
+
+    Some(parse_go_function(
+        func_lit,
+        src,
+        synthesized_name,
+        route_info,
+        Vec::new(),
+    ))
+}
+
