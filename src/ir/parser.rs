@@ -30,6 +30,9 @@ pub fn parse_file(path: &Path, source: &str) -> Result<SourceFile, ParseError> {
             "ts" | "tsx" => {
                 return crate::ir::javascript::parse_javascript_file(path, source, true);
             }
+            "go" => {
+                return crate::ir::golang::parse_golang_file(path, source);
+            }
             _ => {}
         }
     }
