@@ -6,14 +6,14 @@
 //! (`scan_paths`) against the sandboxed copy. The finding is declared resolved only if it no
 //! longer reproduces in the re-scan. On failure, a description of the failure is fed back into
 //! the conversation history and the provider is asked again, up to `max_attempts` times.
-use std::collections::HashMap;
-use std::fs;
-use std::path::{Path, PathBuf};
 use crate::engine::model::Finding;
 use crate::remediation::context::{extract_finding_context, scan_paths};
 use crate::remediation::provider::{
     ConversationMessage, FilePatchCandidate, LlmProvider, RemediationPromptRequest,
 };
+use std::collections::HashMap;
+use std::fs;
+use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum VerificationStatus {
@@ -42,8 +42,16 @@ pub struct RemediationCoordinator {
 }
 
 impl RemediationCoordinator {
-    pub fn new(provider: Box<dyn LlmProvider>, rules_dir: PathBuf, invariants_dir: PathBuf) -> Self {
-        Self { provider, rules_dir, invariants_dir }
+    pub fn new(
+        provider: Box<dyn LlmProvider>,
+        rules_dir: PathBuf,
+        invariants_dir: PathBuf,
+    ) -> Self {
+        Self {
+            provider,
+            rules_dir,
+            invariants_dir,
+        }
     }
 
     pub fn coordinate_remediation(
@@ -363,7 +371,10 @@ fn write_sandbox(
             continue;
         };
         let file_name = target_file.file_name().ok_or_else(|| {
-            format!("target file has no file name component: {}", target_file.display())
+            format!(
+                "target file has no file name component: {}",
+                target_file.display()
+            )
         })?;
         let sandboxed_file = sandbox.path().join(file_name);
         if sandbox_paths.contains(&sandboxed_file) {
@@ -399,7 +410,11 @@ fn generate_diff(target_files: &[PathBuf], patched: &HashMap<PathBuf, String>) -
     let mut diff = String::new();
     for file in target_files {
         if let Some(new_content) = patched.get(file) {
-            diff.push_str(&format!("--- a/{}\n+++ b/{}\n", file.display(), file.display()));
+            diff.push_str(&format!(
+                "--- a/{}\n+++ b/{}\n",
+                file.display(),
+                file.display()
+            ));
             diff.push_str(&format!("@@ modified lines @@\n{}\n", new_content));
         }
     }

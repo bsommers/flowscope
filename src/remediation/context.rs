@@ -205,11 +205,9 @@ pub fn scan_paths(
     let package_roots = crate::cli::compute_package_roots(paths);
     let custom_dirs: Vec<PathBuf> = Vec::new();
     let model_files: Vec<PathBuf> = Vec::new();
-    if let Ok(models) = crate::rules::loader::discover_and_load_models(
-        &package_roots,
-        &custom_dirs,
-        &model_files,
-    ) {
+    if let Ok(models) =
+        crate::rules::loader::discover_and_load_models(&package_roots, &custom_dirs, &model_files)
+    {
         crate::rules::loader::merge_models_into_ruleset(&mut rule_set, models);
     }
 

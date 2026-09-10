@@ -16,15 +16,26 @@ impl OllamaProvider {
     pub fn new(model: Option<&str>) -> Self {
         Self {
             model: model.unwrap_or("llama3").to_string(),
-            host: std::env::var("OLLAMA_HOST").unwrap_or_else(|_| "http://localhost:11434".to_string()),
+            host: std::env::var("OLLAMA_HOST")
+                .unwrap_or_else(|_| "http://localhost:11434".to_string()),
         }
     }
 }
 
 impl LlmProvider for OllamaProvider {
-    fn name(&self) -> &str { "ollama" }
-    fn generate_patch(&self, request: &RemediationPromptRequest) -> Result<LlmPatchResponse, String> {
-        let prompt = format!("Fix finding {} in {}: {}", request.context.cwe_id, request.context.target_files[0].display(), request.context.message);
+    fn name(&self) -> &str {
+        "ollama"
+    }
+    fn generate_patch(
+        &self,
+        request: &RemediationPromptRequest,
+    ) -> Result<LlmPatchResponse, String> {
+        let prompt = format!(
+            "Fix finding {} in {}: {}",
+            request.context.cwe_id,
+            request.context.target_files[0].display(),
+            request.context.message
+        );
         let body = serde_json::json!({
             "model": self.model,
             "prompt": prompt,

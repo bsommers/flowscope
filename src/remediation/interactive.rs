@@ -41,7 +41,10 @@ pub fn render_terminal_proposal(
         line
     );
     println!("================================================================================");
-    println!("Status:      {:?} (Attempt {}/3)", result.status, result.attempts);
+    println!(
+        "Status:      {:?} (Attempt {}/3)",
+        result.status, result.attempts
+    );
     println!("Explanation: {}", result.explanation);
     println!();
     println!("Proposed Diff:\n{}", result.candidate_diff);
@@ -143,9 +146,9 @@ impl WriteOutcome {
     pub fn summary(&self) -> String {
         match (self.written.len(), self.unchanged.len()) {
             (0, 0) => "No files to write.".to_string(),
-            (0, n) => format!(
-                "No changes needed: {n} file(s) on disk already match the patched content."
-            ),
+            (0, n) => {
+                format!("No changes needed: {n} file(s) on disk already match the patched content.")
+            }
             (w, 0) => format!("Applied patch to {w} file(s) on disk."),
             (w, n) => format!(
                 "Applied patch to {w} file(s) on disk; {n} file(s) already matched and were left \

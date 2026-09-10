@@ -470,14 +470,25 @@ fn run_scan(
         active_findings_count = scan_run.findings.len();
     }
 
-    let output_str = if format == "markdown" {
-        report::render_markdown(&scan_run, &rule_set, &package_roots)
+    let (output_bytes, is_binary) = if format == "pdf" {
+        (
+            report::render_pdf(&scan_run, &rule_set, &package_roots),
+            true,
+        )
+    } else if format == "markdown" {
+        (
+            report::render_markdown(&scan_run, &rule_set, &package_roots).into_bytes(),
+            false,
+        )
     } else if format == "html" {
-        report::render_html(&scan_run, &rule_set, &package_roots)
+        (
+            report::render_html(&scan_run, &rule_set, &package_roots).into_bytes(),
+            false,
+        )
     } else if format == "sarif" {
         let doc = sarif::to_sarif(&scan_run, &rule_set, &package_roots);
         match sarif::to_json_string(&doc) {
-            Ok(j) => j,
+            Ok(j) => (j.into_bytes(), false),
             Err(e) => {
                 eprintln!("error: failed to serialize SARIF output: {e}");
                 return ExitCode::from(2);
@@ -485,23 +496,32 @@ fn run_scan(
         }
     } else {
         eprintln!(
-            "error: unsupported output format: {format} (expected 'sarif', 'markdown', or 'html')"
+            "error: unsupported output format: {format} (expected 'sarif', 'markdown', 'html', or 'pdf')"
         );
         return ExitCode::from(2);
     };
 
     match output {
         Some(path) => {
-            if let Err(e) = fs::write(&path, &output_str) {
+            if let Err(e) = fs::write(&path, &output_bytes) {
                 eprintln!("error: failed to write {}: {e}", path.display());
                 return ExitCode::from(2);
             }
         }
         None => {
-            if format == "markdown" || format == "html" {
-                print!("{output_str}");
+            if is_binary {
+                use std::io::Write;
+                if let Err(e) = std::io::stdout().write_all(&output_bytes) {
+                    eprintln!("error: failed to write PDF to stdout: {e}");
+                    return ExitCode::from(2);
+                }
             } else {
-                println!("{output_str}");
+                let output_str = String::from_utf8_lossy(&output_bytes);
+                if format == "markdown" || format == "html" {
+                    print!("{output_str}");
+                } else {
+                    println!("{output_str}");
+                }
             }
         }
     }
@@ -572,9 +592,17 @@ fn run_report(sarif_path: &Path, format: &str, output: Option<PathBuf>) -> ExitC
         }
     };
 
-    let output_str = if format == "html" {
+    let (output_bytes, is_binary) = if format == "pdf" {
+        match report::render_pdf_from_sarif_json(&content) {
+            Ok(bytes) => (bytes, true),
+            Err(e) => {
+                eprintln!("error: failed to render PDF report: {e}");
+                return ExitCode::from(1);
+            }
+        }
+    } else if format == "html" {
         match report::render_html_from_sarif_json(&content) {
-            Ok(h) => h,
+            Ok(h) => (h.into_bytes(), false),
             Err(e) => {
                 eprintln!("error: failed to render HTML dashboard: {e}");
                 return ExitCode::from(1);
@@ -606,7 +634,7 @@ fn run_report(sarif_path: &Path, format: &str, output: Option<PathBuf>) -> ExitC
                 } else {
                     md.push_str("No findings reported.\n\n");
                 }
-                md
+                (md.into_bytes(), false)
             }
             Err(e) => {
                 eprintln!("error: failed to parse SARIF: {e}");
@@ -614,19 +642,30 @@ fn run_report(sarif_path: &Path, format: &str, output: Option<PathBuf>) -> ExitC
             }
         }
     } else {
-        eprintln!("error: unsupported report format: {format} (expected 'html' or 'markdown')");
+        eprintln!(
+            "error: unsupported report format: {format} (expected 'pdf', 'html', or 'markdown')"
+        );
         return ExitCode::from(2);
     };
 
     match output {
         Some(path) => {
-            if let Err(e) = fs::write(&path, &output_str) {
+            if let Err(e) = fs::write(&path, &output_bytes) {
                 eprintln!("error: failed to write {}: {e}", path.display());
                 return ExitCode::from(2);
             }
         }
         None => {
-            print!("{output_str}");
+            if is_binary {
+                use std::io::Write;
+                if let Err(e) = std::io::stdout().write_all(&output_bytes) {
+                    eprintln!("error: failed to write PDF to stdout: {e}");
+                    return ExitCode::from(2);
+                }
+            } else {
+                let output_str = String::from_utf8_lossy(&output_bytes);
+                print!("{output_str}");
+            }
         }
     }
     ExitCode::from(0)
@@ -769,7 +808,10 @@ pub(crate) fn collect_python_files(paths: &[PathBuf]) -> Vec<PathBuf> {
 
 fn is_supported_source_file(path: &Path) -> bool {
     if let Some(ext) = path.extension().and_then(|e| e.to_str()) {
-        matches!(ext, "py" | "js" | "jsx" | "mjs" | "cjs" | "ts" | "tsx" | "go")
+        matches!(
+            ext,
+            "py" | "js" | "jsx" | "mjs" | "cjs" | "ts" | "tsx" | "go"
+        )
     } else {
         false
     }

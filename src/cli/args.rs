@@ -24,9 +24,9 @@ pub enum Command {
         #[arg(required = true)]
         paths: Vec<PathBuf>,
         /// Write the SARIF document to this file instead of stdout.
-        #[arg(long)]
+        #[arg(long, short = 'o')]
         output: Option<PathBuf>,
-        /// Output format: "sarif" (the default), "markdown", or "html".
+        /// Output format: "sarif" (the default), "markdown", "html", or "pdf".
         #[arg(long, default_value = "sarif")]
         format: String,
         /// An OpenAPI contract file linking a cross-service call to its handler (Phase 5,
@@ -109,16 +109,16 @@ pub enum Command {
         #[arg(long, default_value = "mermaid")]
         format: String,
     },
-    /// Convert or render a previously-produced SARIF file into an HTML dashboard or Markdown report (Phase 16).
+    /// Convert or render a previously-produced SARIF file into an HTML dashboard, Markdown report, or PDF report.
     Report {
         /// Path to a previously-produced SARIF file.
         #[arg(required = true)]
         sarif: PathBuf,
-        /// Output format: "html" (the default) or "markdown".
+        /// Output format: "html" (the default), "markdown", or "pdf".
         #[arg(long, default_value = "html")]
         format: String,
         /// Write the rendered report to this file instead of stdout.
-        #[arg(long)]
+        #[arg(long, short = 'o')]
         output: Option<PathBuf>,
     },
     /// Generate a comprehensive vulnerability and attack vector coverage matrix (Phase 17).
@@ -136,7 +136,7 @@ pub enum Command {
         #[arg(long, default_value = "html")]
         format: String,
         /// Write the rendered report to this file instead of stdout.
-        #[arg(long)]
+        #[arg(long, short = 'o')]
         output: Option<PathBuf>,
     },
     /// Generate a multi-scanner comparative benchmark report with embedded charts (Phase 17).
@@ -145,7 +145,7 @@ pub enum Command {
         #[arg(long, default_value = "html")]
         format: String,
         /// Write the rendered report to this file instead of stdout.
-        #[arg(long)]
+        #[arg(long, short = 'o')]
         output: Option<PathBuf>,
     },
 }

@@ -208,8 +208,9 @@ pub fn run_ai_fix(
         }
     };
 
-    let export_dir =
-        export_patches_dir.clone().unwrap_or_else(|| PathBuf::from("flowscope-ai-patches"));
+    let export_dir = export_patches_dir
+        .clone()
+        .unwrap_or_else(|| PathBuf::from("flowscope-ai-patches"));
 
     println!("Flowscope AI Remediation Coordinator");
     println!(

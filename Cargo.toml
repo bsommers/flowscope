@@ -610,5 +610,10 @@ path = "tests/integration/us_golang_taint_propagation.rs"
 name = "us_golang_polyglot"
 path = "tests/integration/us_golang_polyglot.rs"
 
+[[test]]
+name = "us_pdf_report_generation"
+path = "tests/integration/us_pdf_report_generation.rs"
+
+
 
 
