@@ -418,6 +418,15 @@ fn get_taxa_badges(cwe_id: &str, rules: &RuleSet) -> Vec<String> {
                 escape_html(att)
             ));
         }
+
+        for atlas in &mapping.atlas_technique_ids {
+            let clean_id = atlas.trim().trim_start_matches("ATLAS-");
+            tags.push(format!(
+                "<a href=\"https://atlas.mitre.org/techniques/{}/\" target=\"_blank\" class=\"taxa-badge atlas-badge\">ATLAS: {}</a>",
+                clean_id,
+                escape_html(atlas)
+            ));
+        }
     }
 
     tags
@@ -435,7 +444,7 @@ fn render_taxonomy_matrix(
 
     out.push_str("    <section class=\"taxonomy-section\">\n");
     out.push_str(
-        "      <h2 class=\"section-title\">🛡️ MITRE ATT&CK & CAPEC Taxonomy Matrix</h2>\n",
+        "      <h2 class=\"section-title\">🛡️ MITRE ATT&CK, CAPEC & ATLAS Taxonomy Matrix</h2>\n",
     );
     out.push_str("      <div class=\"table-card\">\n");
     out.push_str("        <table class=\"taxonomy-table\">\n");
@@ -445,6 +454,7 @@ fn render_taxonomy_matrix(
     out.push_str("              <th>Findings</th>\n");
     out.push_str("              <th>CAPEC Attack Patterns</th>\n");
     out.push_str("              <th>MITRE ATT&CK Techniques</th>\n");
+    out.push_str("              <th>MITRE ATLAS Techniques</th>\n");
     out.push_str("            </tr>\n");
     out.push_str("          </thead>\n");
     out.push_str("          <tbody>\n");
@@ -473,8 +483,10 @@ fn render_taxonomy_matrix(
         // CAPEC
         out.push_str("              <td>\n");
         if !mapping.capec_id.is_empty() {
+            let capec_clean = mapping.capec_id.trim_start_matches("CAPEC-");
             out.push_str(&format!(
-                "                <span class=\"taxa-badge capec-badge\">{} ({})</span>\n",
+                "                <a href=\"https://capec.mitre.org/data/definitions/{}.html\" target=\"_blank\" class=\"taxa-badge capec-badge\">{} ({})</a>\n",
+                capec_clean,
                 escape_html(&mapping.capec_id),
                 escape_html(&mapping.capec_name)
             ));
@@ -484,8 +496,22 @@ fn render_taxonomy_matrix(
         // ATT&CK
         out.push_str("              <td>\n");
         for a in &mapping.attack_technique_ids {
+            let url_id = a.replace('.', "/");
             out.push_str(&format!(
-                "                <span class=\"taxa-badge attack-badge\">{}</span>\n",
+                "                <a href=\"https://attack.mitre.org/techniques/{}/\" target=\"_blank\" class=\"taxa-badge attack-badge\">{}</a>\n",
+                url_id,
+                escape_html(a)
+            ));
+        }
+        out.push_str("              </td>\n");
+
+        // ATLAS
+        out.push_str("              <td>\n");
+        for a in &mapping.atlas_technique_ids {
+            let clean_id = a.trim().trim_start_matches("ATLAS-");
+            out.push_str(&format!(
+                "                <a href=\"https://atlas.mitre.org/techniques/{}/\" target=\"_blank\" class=\"taxa-badge atlas-badge\">{}</a>\n",
+                clean_id,
                 escape_html(a)
             ));
         }
@@ -651,7 +677,10 @@ pub fn render_html_from_sarif_json(sarif_json: &str) -> Result<String, String> {
         git_provenance,
     };
 
-    let rules = RuleSet::default();
+    let mut rules = RuleSet::default();
+    if let Ok(mappings) = crate::rules::loader::load_attack_mappings(Path::new("rules/mappings/mitre.json")) {
+        rules.attack_mappings = Some(mappings);
+    }
     Ok(render_html(&scan_run, &rules, &[]))
 }
 
@@ -669,6 +698,7 @@ const EMBEDDED_CSS: &str = r#"
   --accent-red: #f85149;
   --accent-amber: #d29922;
   --accent-purple: #bc8cff;
+  --accent-cyan: #2dd4bf;
   --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
   --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
   --radius: 8px;
@@ -899,6 +929,7 @@ code {
 
 .capec-badge { background: rgba(188, 140, 255, 0.15); color: var(--accent-purple); border: 1px solid var(--accent-purple); }
 .attack-badge { background: rgba(63, 185, 80, 0.15); color: var(--accent-green); border: 1px solid var(--accent-green); }
+.atlas-badge { background: rgba(45, 212, 191, 0.15); color: #2dd4bf; border: 1px solid #2dd4bf; }
 
 .message-box {
   background: var(--bg-tertiary);
@@ -1117,6 +1148,12 @@ code {
   background-color: rgba(210, 153, 34, 0.15);
   color: var(--accent-amber);
   border: 1px solid rgba(210, 153, 34, 0.3);
+}
+
+.tax-pill.atlas {
+  background-color: rgba(45, 212, 191, 0.15);
+  color: #2dd4bf;
+  border: 1px solid rgba(45, 212, 191, 0.3);
 }
 
 .charts-grid {

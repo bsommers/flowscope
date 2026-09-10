@@ -23,6 +23,8 @@ pub struct CweCoverageEntry {
     pub capec_ids: Vec<String>,
     pub capec_names: Vec<String>,
     pub attack_techniques: Vec<String>,
+    #[serde(default)]
+    pub atlas_techniques: Vec<String>,
     pub language_support: BTreeMap<String, String>,
 }
 
@@ -51,6 +53,8 @@ pub struct CoverageMatrix {
     pub total_sanitizers: usize,
     pub total_invariants: usize,
     pub total_attack_techniques: usize,
+    #[serde(default)]
+    pub total_atlas_techniques: usize,
     pub languages: Vec<LanguageCoverage>,
     pub cwe_entries: Vec<CweCoverageEntry>,
 }
@@ -88,6 +92,7 @@ pub fn build_coverage_matrix(rules: &RuleSet) -> CoverageMatrix {
 
     let mut cwe_entries = Vec::new();
     let mut all_attack_techs = BTreeSet::new();
+    let mut all_atlas_techs = BTreeSet::new();
     let mut total_sources = 0;
     let mut total_sinks = 0;
     let mut total_sanitizers = 0;
@@ -122,6 +127,7 @@ pub fn build_coverage_matrix(rules: &RuleSet) -> CoverageMatrix {
         let mut capec_ids = Vec::new();
         let mut capec_names = Vec::new();
         let mut attack_techniques = Vec::new();
+        let mut atlas_techniques = Vec::new();
 
         if let Some(ref mappings) = rules.attack_mappings {
             for m in &mappings.mappings {
@@ -136,6 +142,12 @@ pub fn build_coverage_matrix(rules: &RuleSet) -> CoverageMatrix {
                         if !attack_techniques.contains(tech) {
                             attack_techniques.push(tech.clone());
                             all_attack_techs.insert(tech.clone());
+                        }
+                    }
+                    for tech in &m.atlas_technique_ids {
+                        if !atlas_techniques.contains(tech) {
+                            atlas_techniques.push(tech.clone());
+                            all_atlas_techs.insert(tech.clone());
                         }
                     }
                 }
@@ -180,6 +192,7 @@ pub fn build_coverage_matrix(rules: &RuleSet) -> CoverageMatrix {
             capec_ids,
             capec_names,
             attack_techniques,
+            atlas_techniques,
             language_support,
         });
     }
@@ -264,6 +277,7 @@ pub fn build_coverage_matrix(rules: &RuleSet) -> CoverageMatrix {
         total_sanitizers,
         total_invariants,
         total_attack_techniques: all_attack_techs.len(),
+        total_atlas_techniques: all_atlas_techs.len(),
         languages,
         cwe_entries,
     }
@@ -306,6 +320,14 @@ pub fn render_coverage_body_html(matrix: &CoverageMatrix) -> String {
          <div class=\"kpi-subtitle\">Mapped to official CAPEC patterns</div>\n\
        </div>\n",
         matrix.total_attack_techniques
+    ));
+    out.push_str(&format!(
+        "      <div class=\"kpi-card atlas\">\n\
+         <div class=\"kpi-title\">MITRE ATLAS Alignment</div>\n\
+         <div class=\"kpi-value\">{} <span class=\"sub-val\">Techniques</span></div>\n\
+         <div class=\"kpi-subtitle\">Adversarial ML & AI Threat Vectors</div>\n\
+       </div>\n",
+        matrix.total_atlas_techniques
     ));
     out.push_str("    </section>\n\n");
 
@@ -377,8 +399,8 @@ pub fn render_coverage_body_html(matrix: &CoverageMatrix) -> String {
     out.push_str("      <div class=\"search-bar-row\">\n");
     out.push_str("        <input type=\"text\" id=\"catalogSearch\" class=\"search-input\" placeholder=\"🔍 Filter by CWE ID, name, or MITRE ATT&CK technique (e.g. T1190, SQL Injection)...\" onkeyup=\"filterCatalog()\">\n");
     out.push_str("      </div>\n");
-    out.push_str("      <table class=\"catalog-table\" id=\"catalogTable\">\n");
-    out.push_str("        <thead>\n          <tr>\n            <th>CWE ID</th>\n            <th>Vulnerability Name</th>\n            <th>Sources</th>\n            <th>Sinks</th>\n            <th>Sanitizers</th>\n            <th>Invariants</th>\n            <th>CAPEC Pattern</th>\n            <th>MITRE ATT&CK</th>\n          </tr>\n        </thead>\n        <tbody>\n");
+    out.push_str("      <table class=\"catalog-table\" id=\"catalogTable\">\n\
+        <thead>\n          <tr>\n            <th>CWE ID</th>\n            <th>Vulnerability Name</th>\n            <th>Sources</th>\n            <th>Sinks</th>\n            <th>Sanitizers</th>\n            <th>Invariants</th>\n            <th>CAPEC Pattern</th>\n            <th>MITRE ATT&CK</th>\n            <th>MITRE ATLAS</th>\n          </tr>\n        </thead>\n        <tbody>\n");
 
     for entry in &matrix.cwe_entries {
         let capec_str = if entry.capec_ids.is_empty() {
@@ -396,6 +418,16 @@ pub fn render_coverage_body_html(matrix: &CoverageMatrix) -> String {
                 .collect::<Vec<_>>()
                 .join(" ")
         };
+        let atlas_str = if entry.atlas_techniques.is_empty() {
+            "—".to_string()
+        } else {
+            entry
+                .atlas_techniques
+                .iter()
+                .map(|t| format!("<span class=\"tax-pill atlas\">{}</span>", escape_html(t)))
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
 
         out.push_str(&format!(
             "          <tr class=\"catalog-row\">\n\
@@ -407,6 +439,7 @@ pub fn render_coverage_body_html(matrix: &CoverageMatrix) -> String {
              <td class=\"num-col\">{}</td>\n\
              <td><span class=\"tax-pill capec\">{}</span></td>\n\
              <td>{}</td>\n\
+             <td>{}</td>\n\
            </tr>\n",
             escape_html(&entry.cwe_id),
             escape_html(&entry.name),
@@ -415,7 +448,8 @@ pub fn render_coverage_body_html(matrix: &CoverageMatrix) -> String {
             entry.sanitizers_count,
             entry.invariants_count,
             escape_html(&capec_str),
-            attack_str
+            attack_str,
+            atlas_str
         ));
     }
 
@@ -481,8 +515,15 @@ pub fn render_coverage_markdown(matrix: &CoverageMatrix) -> String {
         matrix.tool_version
     ));
     out.push_str(&format!(
-        "**Summary**: {} CWEs | {} Detection Rules ({} Sources, {} Sinks, {} Sanitizers, {} Invariants) | {} MITRE ATT&CK Techniques\n\n",
-        matrix.total_cwes, matrix.total_rules, matrix.total_sources, matrix.total_sinks, matrix.total_sanitizers, matrix.total_invariants, matrix.total_attack_techniques
+        "**Summary**: {} CWEs | {} Detection Rules ({} Sources, {} Sinks, {} Sanitizers, {} Invariants) | {} MITRE ATT&CK Techniques | {} MITRE ATLAS Techniques\n\n",
+        matrix.total_cwes,
+        matrix.total_rules,
+        matrix.total_sources,
+        matrix.total_sinks,
+        matrix.total_sanitizers,
+        matrix.total_invariants,
+        matrix.total_attack_techniques,
+        matrix.total_atlas_techniques
     ));
 
     out.push_str("## 1. Supported Languages & Engine Capabilities\n\n");
@@ -499,8 +540,8 @@ pub fn render_coverage_markdown(matrix: &CoverageMatrix) -> String {
     out.push('\n');
 
     out.push_str("## 2. Vulnerability Coverage & MITRE Taxonomies\n\n");
-    out.push_str("| CWE ID | Vulnerability Name | Sources | Sinks | Sanitizers | Invariants | Max Depth | CAPEC | ATT&CK |\n");
-    out.push_str("| :--- | :--- | :---: | :---: | :---: | :---: | :--- | :--- | :--- |\n");
+    out.push_str("| CWE ID | Vulnerability Name | Sources | Sinks | Sanitizers | Invariants | Max Depth | CAPEC | ATT&CK | ATLAS |\n");
+    out.push_str("| :--- | :--- | :---: | :---: | :---: | :---: | :--- | :--- | :--- | :--- |\n");
     for entry in &matrix.cwe_entries {
         let capec = if entry.capec_ids.is_empty() {
             "—".to_string()
@@ -512,8 +553,13 @@ pub fn render_coverage_markdown(matrix: &CoverageMatrix) -> String {
         } else {
             entry.attack_techniques.join(", ")
         };
+        let atlas = if entry.atlas_techniques.is_empty() {
+            "—".to_string()
+        } else {
+            entry.atlas_techniques.join(", ")
+        };
         out.push_str(&format!(
-            "| **{}** | {} | {} | {} | {} | {} | {} | {} | {} |\n",
+            "| **{}** | {} | {} | {} | {} | {} | {} | {} | {} | {} |\n",
             entry.cwe_id,
             entry.name,
             entry.sources_count,
@@ -522,7 +568,8 @@ pub fn render_coverage_markdown(matrix: &CoverageMatrix) -> String {
             entry.invariants_count,
             entry.max_depth,
             capec,
-            attack
+            attack,
+            atlas
         ));
     }
     out.push('\n');
@@ -549,6 +596,7 @@ const COVERAGE_CSS: &str = r#"
   --accent-red: #f85149;
   --accent-amber: #d29922;
   --accent-purple: #bc8cff;
+  --accent-cyan: #2dd4bf;
   --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
   --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
   --radius: 8px;
@@ -630,6 +678,7 @@ code {
 .kpi-card.info { border-left: 4px solid var(--accent-blue); }
 .kpi-card.accent { border-left: 4px solid var(--accent-purple); }
 .kpi-card.warning { border-left: 4px solid var(--accent-amber); }
+.kpi-card.atlas { border-left: 4px solid var(--accent-cyan); }
 
 .kpi-title {
   font-size: 13px;
@@ -806,6 +855,12 @@ code {
   background-color: rgba(210, 153, 34, 0.15);
   color: var(--accent-amber);
   border: 1px solid rgba(210, 153, 34, 0.3);
+}
+
+.tax-pill.atlas {
+  background-color: rgba(45, 212, 191, 0.15);
+  color: #2dd4bf;
+  border: 1px solid rgba(45, 212, 191, 0.3);
 }
 
 @media print {
