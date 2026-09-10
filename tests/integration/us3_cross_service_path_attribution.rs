@@ -56,7 +56,7 @@ fn every_step_of_a_cross_service_finding_names_its_service() {
         .unwrap();
     let messages: Vec<&str> = locations
         .iter()
-        .map(|l| l["message"]["text"].as_str().unwrap())
+        .map(|l| l["location"]["message"]["text"].as_str().unwrap())
         .collect();
 
     assert!(

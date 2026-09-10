@@ -27,7 +27,7 @@ fn multi_hop_finding_path_is_strictly_ordered_across_all_three_functions() {
         .unwrap();
     let messages: Vec<&str> = locations
         .iter()
-        .map(|l| l["message"]["text"].as_str().unwrap())
+        .map(|l| l["location"]["message"]["text"].as_str().unwrap())
         .collect();
 
     assert!(

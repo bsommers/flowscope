@@ -38,7 +38,7 @@ fn every_step_of_a_cross_file_finding_names_both_file_and_function() {
         let uri = loc["location"]["physicalLocation"]["artifactLocation"]["uri"]
             .as_str()
             .unwrap();
-        let message = loc["message"]["text"].as_str().unwrap();
+        let message = loc["location"]["message"]["text"].as_str().unwrap();
         assert!(
             expected_files.iter().any(|f| uri.ends_with(f)),
             "step uri {uri} did not name one of the expected files"

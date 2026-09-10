@@ -46,7 +46,7 @@ fn every_in_scope_cwe_composes_a_real_cross_function_path() {
             .unwrap();
         let messages: Vec<&str> = locations
             .iter()
-            .map(|l| l["message"]["text"].as_str().unwrap())
+            .map(|l| l["location"]["message"]["text"].as_str().unwrap())
             .collect();
 
         // A real cross-function path names more than one distinct function across its steps —
@@ -86,7 +86,7 @@ fn cwe_079_return_value_sink_does_not_compose_across_a_forwarding_caller() {
         .unwrap();
     assert!(
         code_flow.iter().any(|loc| {
-            loc["message"]["text"]
+            loc["location"]["message"]["text"]
                 .as_str()
                 .is_some_and(|m| m.contains("in function '_build_greeting_html'"))
         }),

@@ -20,7 +20,7 @@ fn single_root_invocation_has_no_package_clause_in_the_message() {
             .as_array()
             .unwrap();
         for location in locations {
-            let text = location["message"]["text"].as_str().unwrap();
+            let text = location["location"]["message"]["text"].as_str().unwrap();
             assert!(
                 !text.contains("package"),
                 "a single-root scan must produce byte-identical message text to Phase 3 (no \
@@ -59,7 +59,7 @@ fn a_same_package_finding_within_a_multi_root_scan_reports_one_consistent_packag
         .unwrap();
     let messages: Vec<&str> = locations
         .iter()
-        .map(|l| l["message"]["text"].as_str().unwrap())
+        .map(|l| l["location"]["message"]["text"].as_str().unwrap())
         .collect();
     assert!(
         messages.iter().all(|m| m.contains("sink")),

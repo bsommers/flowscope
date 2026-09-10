@@ -59,7 +59,7 @@ fn a_same_service_finding_within_a_multi_service_scan_reports_one_consistent_ser
         .unwrap();
     let messages: Vec<&str> = locations
         .iter()
-        .map(|l| l["message"]["text"].as_str().unwrap())
+        .map(|l| l["location"]["message"]["text"].as_str().unwrap())
         .collect();
     assert!(
         messages.iter().all(|m| m.contains("shipping_service")),

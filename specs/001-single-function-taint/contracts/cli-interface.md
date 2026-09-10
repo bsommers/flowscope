@@ -71,9 +71,9 @@ since the run still produced a valid, partial result (SC-005).
               "threadFlows": [
                 {
                   "locations": [
-                    { "location": { "physicalLocation": { "region": { "startLine": 2 } } }, "message": { "text": "source: parameter 'host'" } },
-                    { "location": { "physicalLocation": { "region": { "startLine": 3 } } }, "message": { "text": "propagator: string concatenation into 'cmd'" } },
-                    { "location": { "physicalLocation": { "region": { "startLine": 4 } } }, "message": { "text": "sink: os.system(cmd)" } }
+                    { "location": { "physicalLocation": { "region": { "startLine": 2 } }, "message": { "text": "source: parameter 'host'" } } },
+                    { "location": { "physicalLocation": { "region": { "startLine": 3 } }, "message": { "text": "propagator: string concatenation into 'cmd'" } } },
+                    { "location": { "physicalLocation": { "region": { "startLine": 4 } }, "message": { "text": "sink: os.system(cmd)" } } }
                   ]
                 }
               ]

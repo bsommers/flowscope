@@ -36,7 +36,7 @@ fn three_function_chain_produces_one_finding_spanning_all_three() {
         .unwrap();
     let messages: Vec<&str> = locations
         .iter()
-        .map(|l| l["message"]["text"].as_str().unwrap())
+        .map(|l| l["location"]["message"]["text"].as_str().unwrap())
         .collect();
 
     for function in ["entry", "forward", "run_sink"] {
