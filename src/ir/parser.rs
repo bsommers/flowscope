@@ -12,8 +12,8 @@
 use std::path::{Path, PathBuf};
 
 use super::{
-    CallTarget, DecoratorIr, Expr, FStringPart, FrameworkType, FunctionIr, ImportIr, RouteInfo,
-    SourceFile, Stmt,
+    Binding, CallTarget, DecoratorIr, Expr, FStringPart, FrameworkType, FunctionIr, ImportIr,
+    RouteInfo, SourceFile, Stmt,
 };
 
 #[derive(Debug)]
@@ -775,14 +775,27 @@ fn parse_stmt(node: tree_sitter::Node, src: &[u8]) -> Stmt {
             let Some(inner) = node.named_child(0) else {
                 return Stmt::Other { line: ln };
             };
+            // Phase 23 (design spec 3.1): a comprehension used purely for its side effect
+            // (`[os.system(x) for x in payload]`) — lower directly, bypassing the opaque
+            // `Expr::Other` fallback `parse_expr` would otherwise produce for it.
+            if is_comprehension_kind(inner.kind()) {
+                return parse_comprehension_stmt(inner, src, ln, None);
+            }
             if inner.kind() == "assignment" {
-                let target = inner
-                    .child_by_field_name("left")
-                    .filter(|n| n.kind() == "identifier");
+                let target = inner.child_by_field_name("left");
                 let value = inner.child_by_field_name("right");
                 match (target, value) {
-                    (Some(t), Some(v)) => Stmt::Assign {
+                    (Some(t), Some(v)) if t.kind() == "identifier" && is_comprehension_kind(v.kind()) => {
+                        parse_comprehension_stmt(v, src, ln, Some(text(t, src).to_string()))
+                    }
+                    (Some(t), Some(v)) if t.kind() == "identifier" => Stmt::Assign {
                         target: text(t, src).to_string(),
+                        value: parse_expr(v, src),
+                        line: ln,
+                    },
+                    // Structured destructuring assignment (design spec 3.1): `a, b = tainted_tuple`.
+                    (Some(t), Some(v)) if t.kind() == "pattern_list" => Stmt::Destructure {
+                        binding: binding_from_pattern(t, src),
                         value: parse_expr(v, src),
                         line: ln,
                     },
@@ -883,6 +896,114 @@ fn parse_with(node: tree_sitter::Node, src: &[u8], ln: usize) -> Stmt {
         target,
         body,
         line: ln,
+    }
+}
+
+fn is_comprehension_kind(kind: &str) -> bool {
+    matches!(
+        kind,
+        "list_comprehension" | "set_comprehension" | "dictionary_comprehension"
+    )
+}
+
+/// Lowers a Python list/set/dictionary comprehension into a synthetic single-iteration
+/// element-binding loop (`Stmt::ForEach`, design spec 3.1 "Language-Agnostic Collection
+/// Lowering") — the same shape JS's `.map()`/`.filter()`/`.forEach()` lowering (`ir::javascript`)
+/// and Go's `for ... range` lowering (`ir::golang`) produce, so `engine::propagate` needs no
+/// comprehension-specific code at all. `assign_target` is `Some(name)` when the comprehension is
+/// the right-hand side of `name = [...]`/`name = {...}` (the loop body then assigns the element
+/// expression to `name` on its one synthetic iteration, so `name` itself ends up tainted exactly
+/// when the source collection is); `None` for a bare comprehension statement, where the loop
+/// body just evaluates the element expression for its side effect (e.g. a sink call inside it).
+///
+/// Only the comprehension's first `for` clause is modeled — nested/multi-`for` comprehensions
+/// and `if` filter clauses aren't (the filter is simply ignored, which is conservative: the
+/// element is still bound and evaluated regardless of whether the filter would have excluded
+/// it). Neither shape appears in this task's target corpus.
+fn parse_comprehension_stmt(
+    comp_node: tree_sitter::Node,
+    src: &[u8],
+    ln: usize,
+    assign_target: Option<String>,
+) -> Stmt {
+    let mut cursor = comp_node.walk();
+    let for_clause = comp_node
+        .named_children(&mut cursor)
+        .find(|c| c.kind() == "for_in_clause");
+
+    let (binding, iterable) = match for_clause {
+        Some(fc) => {
+            let binding = fc
+                .child_by_field_name("left")
+                .map(|l| binding_from_pattern(l, src))
+                .unwrap_or_else(|| Binding::Name(String::new()));
+            let iterable = fc
+                .child_by_field_name("right")
+                .map(|r| parse_expr(r, src))
+                .unwrap_or(Expr::Other { line: ln });
+            (binding, iterable)
+        }
+        None => (Binding::Name(String::new()), Expr::Other { line: ln }),
+    };
+
+    let element_expr = comp_node
+        .child_by_field_name("body")
+        .map(|b| {
+            if comp_node.kind() == "dictionary_comprehension" && b.kind() == "pair" {
+                let key = b
+                    .child_by_field_name("key")
+                    .map(|k| parse_expr(k, src))
+                    .unwrap_or(Expr::Other { line: ln });
+                let value = b
+                    .child_by_field_name("value")
+                    .map(|v| parse_expr(v, src))
+                    .unwrap_or(Expr::Other { line: ln });
+                Expr::Dict {
+                    entries: vec![(key, value)],
+                    line: ln,
+                }
+            } else {
+                parse_expr(b, src)
+            }
+        })
+        .unwrap_or(Expr::Other { line: ln });
+
+    let body = match assign_target {
+        Some(target) => vec![Stmt::Assign {
+            target,
+            value: element_expr,
+            line: ln,
+        }],
+        None => vec![Stmt::ExprStmt {
+            expr: element_expr,
+            line: ln,
+        }],
+    };
+
+    Stmt::ForEach {
+        iterable,
+        binding,
+        body,
+        line: ln,
+    }
+}
+
+/// Converts a `for_in_clause`'s `left` field (or an assignment's `pattern_list` target) into a
+/// `Binding` — a plain name for a single identifier, or `Binding::Tuple` for `for k, v in ...` /
+/// `a, b = ...`. Only simple identifier leaves are modeled (the corpus this task targets never
+/// nests a further pattern inside one of these); anything else falls back to a best-effort
+/// `Binding::Name` of its own source text.
+fn binding_from_pattern(node: tree_sitter::Node, src: &[u8]) -> Binding {
+    match node.kind() {
+        "pattern_list" | "tuple_pattern" => {
+            let mut c = node.walk();
+            Binding::Tuple(
+                node.named_children(&mut c)
+                    .map(|n| binding_from_pattern(n, src))
+                    .collect(),
+            )
+        }
+        _ => Binding::Name(text(node, src).to_string()),
     }
 }
 

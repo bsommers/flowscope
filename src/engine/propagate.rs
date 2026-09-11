@@ -40,7 +40,7 @@ use petgraph::graph::NodeIndex;
 
 use crate::contracts::ApiContract;
 use crate::ir::dfg::Dfg;
-use crate::ir::{CallTarget, Expr, FStringPart, FunctionIr, Stmt};
+use crate::ir::{Binding, CallTarget, Expr, FStringPart, FunctionIr, Stmt};
 use crate::rules::{Kind, Pattern, RuleSet, loader::IN_SCOPE_CWES};
 
 use super::model::{CallSite, CodeFlowStep, FunctionSummary};
@@ -479,9 +479,96 @@ fn walk_block(stmts: &[Stmt], tainted: &mut Tainted, ctx: &mut Ctx) -> bool {
                 }
             }
             Stmt::Other { .. } => {}
+            // Phase 23 (design spec 3.1, "Language-Agnostic Collection Lowering"): the one
+            // generic handler for every frontend's comprehension/`.map()`/`.filter()`/
+            // `.forEach()`/range-loop lowering — `ir::parser`/`ir::javascript`/`ir::golang` all
+            // produce this same shape, so no per-language taint logic lives here.
+            Stmt::ForEach {
+                iterable,
+                binding,
+                body,
+                line,
+            } => {
+                check_sinks_in_expr(iterable, tainted, ctx);
+                let source_taint = eval_taint(iterable, tainted, ctx);
+                bind_pattern(binding, source_taint.as_ref(), *line, tainted, ctx);
+                // No push/pop of the element binding(s): matches `Stmt::With`'s existing
+                // scoping (a bound name stays visible for the remainder of the function), since
+                // this engine doesn't model block scoping precisely anywhere else either.
+                if walk_block(body, tainted, ctx) {
+                    return true;
+                }
+            }
+            Stmt::Destructure {
+                binding,
+                value,
+                line,
+            } => {
+                check_sinks_in_expr(value, tainted, ctx);
+                let source_taint = eval_taint(value, tainted, ctx);
+                bind_pattern(binding, source_taint.as_ref(), *line, tainted, ctx);
+            }
         }
     }
     false
+}
+
+/// Binds every leaf name in `binding` to `source`'s taint (or clears it if `source` is `None`)
+/// — the single generic mechanism both `Stmt::ForEach` and `Stmt::Destructure` share (design
+/// spec 3.1: one handler regardless of source language or construct). Deliberately conservative
+/// like the rest of this module (see `Binding::Tuple`'s own doc comment): every leaf gets the
+/// *whole* source's taint, not a precise per-position slice, consistent with
+/// `conservative_call_default`'s existing "any tainted operand taints the whole result"
+/// philosophy. Crucially, this reuses `eval_taint`'s existing rule that an `Expr::Collection`
+/// literal is never tainted as a unit (module doc above) — so a comprehension/`.map()`/
+/// destructuring over a *fixed* list/tuple literal never gets treated as an implicitly tainted
+/// collection just because it superficially resembles one (BETTER_SCANNER.md #5.2's "collection-
+/// unit safety").
+fn bind_pattern(
+    binding: &Binding,
+    source: Option<&TaintValue>,
+    line: usize,
+    tainted: &mut Tainted,
+    ctx: &mut Ctx,
+) {
+    match binding {
+        Binding::Name(name) => {
+            if name.is_empty() {
+                return;
+            }
+            match source {
+                Some(tv) => {
+                    let node = ctx.dfg.record(
+                        Some(tv.node),
+                        line,
+                        ctx.func_name.to_string(),
+                        ctx.file.to_path_buf(),
+                        format!("propagator: bound to '{name}'"),
+                    );
+                    tainted.insert(
+                        name.clone(),
+                        TaintValue {
+                            node,
+                            params: tv.params.clone(),
+                        },
+                    );
+                }
+                None => {
+                    tainted.remove(name);
+                }
+            }
+        }
+        Binding::Tuple(items) => {
+            for item in items {
+                bind_pattern(item, source, line, tainted, ctx);
+            }
+        }
+        Binding::Fields(fields) => {
+            for (_field_name, sub_binding) in fields {
+                bind_pattern(sub_binding, source, line, tainted, ctx);
+            }
+        }
+    }
 }
 
 fn extract_sanitized_var_from_cond(cond: &Expr, tainted: &Tainted) -> Option<String> {

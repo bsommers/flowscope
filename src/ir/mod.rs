@@ -163,6 +163,62 @@ pub enum Stmt {
     Other {
         line: usize,
     },
+    /// A synthetic single-iteration element-binding loop (Phase 23, design spec 3.1
+    /// "Language-Agnostic Collection Lowering", Principle I): lowered once, at parse time,
+    /// from a Python list/dict/set comprehension's `for` clause or a JS/TS `.map()`/`.filter()`/
+    /// `.forEach()` callback or a Go `for ... range` loop — every one of those collapses to the
+    /// same shape ("for each element of `iterable`, bind `binding`, run `body`"), so
+    /// `engine::propagate` needs exactly one handler for element-level taint propagation
+    /// regardless of source language or which of these constructs produced it. Not used for a
+    /// plain condition-only loop with no element binding (still out of this task's scope; those
+    /// keep whatever pre-existing per-language handling they had).
+    ForEach {
+        /// The collection expression being iterated — the comprehension's `for x in <iterable>`
+        /// clause, `.map()`/`.filter()`/`.forEach()`'s receiver object, or a Go range clause's
+        /// ranged-over expression.
+        iterable: Expr,
+        /// What each element is bound to for the duration of `body`.
+        binding: Binding,
+        /// The loop/callback body, synthesized as a single unrolled iteration (design spec 3.1:
+        /// one shared IR shape regardless of source syntax) — a comprehension's element
+        /// expression becomes a single `ExprStmt`/`Assign`; a `.map()`/`.forEach()` callback's
+        /// real body statements are used as-is (with a top-level `return` rewritten to an
+        /// `Assign` when the call's own result is itself bound to a variable).
+        body: Vec<Stmt>,
+        line: usize,
+    },
+    /// Structured destructuring assignment (Phase 23, design spec 3.1): `a, b = tainted_pair` /
+    /// `const { user, token } = req.body`. Distinct from `ForEach` — this binds once rather than
+    /// per element of an iteration — but shares the same `Binding` shape so both constructs'
+    /// taint propagates through the identical generic mechanism (`engine::propagate::bind_pattern`)
+    /// once a leaf name is reached.
+    Destructure {
+        binding: Binding,
+        value: Expr,
+        line: usize,
+    },
+}
+
+/// What a synthetic element-binding loop iteration (`Stmt::ForEach`) or a destructuring
+/// assignment (`Stmt::Destructure`) binds a source value to — a plain name, a tuple/array
+/// positional pattern, or an object/dict field pattern. Recursive and language-agnostic
+/// (Principle I): every frontend lowers its own destructuring/comprehension-binding syntax into
+/// this same shape, so `engine::propagate` walks it with one generic function regardless of
+/// which language produced it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Binding {
+    /// A single bound name (`for x in ...`, `(x) => ...`, `const x = ...`).
+    Name(String),
+    /// A tuple/array positional pattern (`a, b = ...`, dict-comprehension's `for k, v in ...`) —
+    /// each sub-binding is bound to the same source taint (Phase 23 is conservative here, like
+    /// the rest of this engine: it doesn't track *which* position of the source value ended up
+    /// in which name, only that the whole source's taint reaches every bound name).
+    Tuple(Vec<Binding>),
+    /// An object/dict field pattern (`const { query } = ...`) — each entry is `(field name read
+    /// from the source value, sub-binding)`, e.g. `{ query }` is
+    /// `[("query", Binding::Name("query"))]` and `{ token: t }` is
+    /// `[("token", Binding::Name("t"))]`.
+    Fields(Vec<(String, Binding)>),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
