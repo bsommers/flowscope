@@ -13,7 +13,7 @@
 
 # Flowscope: Sub-Second Interprocedural SAST Engine
 
-[![Version](https://img.shields.io/badge/version-v0.3.5-blue.svg)](Cargo.toml)
+[![Version](https://img.shields.io/badge/version-v0.4.0-blue.svg)](Cargo.toml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 [![Scan Latency](https://img.shields.io/badge/Scan%20Latency-~21ms-brightgreen.svg)](docs/BENCHMARK_REPORT.md)
 [![Precision](https://img.shields.io/badge/Precision-87.9%25-brightgreen.svg)](docs/BENCHMARK_REPORT.md)
@@ -129,24 +129,44 @@ flowscope report results.sarif --format html --output dashboard.html
 
 ---
 
+## 📦 Installation
+
+### One-Line Universal Install (Linux & macOS)
+```bash
+curl -sSL https://raw.githubusercontent.com/bsommers/flowscope/master/scripts/install.sh | sh
+```
+
+### Homebrew (macOS & Linux)
+```bash
+brew install nonontic/tap/flowscope
+```
+
+### Cargo (Crates.io or Git)
+```bash
+cargo install --git https://github.com/bsommers/flowscope.git
+```
+
+---
+
 ## 📚 Documentation & Sitemap
 
 | Document | Description |
 | :--- | :--- |
-| 📖 **[`docs/CLI_REFERENCE.md`](file:///home/bill/src/flowscope/docs/CLI_REFERENCE.md)** | **Complete CLI Reference Manual** — All subcommands (`scan`, `report`, `coverage`, `init`, `fix`, `model`, `diagram`), arguments, and flags. |
-| 🔄 **[`docs/INTEGRATIONS.md`](file:///home/bill/src/flowscope/docs/INTEGRATIONS.md)** | **CI/CD & Developer Workflows** — Pre-commit hooks, GitHub Actions, baseline CI gating, and comment suppressions. |
-| 📊 **[`docs/BENCHMARK_REPORT.md`](file:///home/bill/src/flowscope/docs/BENCHMARK_REPORT.md)** | **Benchmark Matrix** — Detailed performance & accuracy scores vs CodeQL, Semgrep, Bearer, Bandit, gosec, flawfinder. |
-| 🔬 **[`docs/SCANNER_COMPARISON.md`](file:///home/bill/src/flowscope/docs/SCANNER_COMPARISON.md)** | **Competitive & Architectural Comparison** — Deep dive into taint analysis depth and trade-offs. |
-| 📑 **[`docs/competitive_analysis_and_dashboard_design.md`](file:///home/bill/src/flowscope/docs/competitive_analysis_and_dashboard_design.md)** | **Strategic Market Positioning & Dashboard Spec** — Commercial SAST analysis and UI architecture. |
-| 🗺️ **[`docs/BACKLOG.md`](file:///home/bill/src/flowscope/docs/BACKLOG.md)** | **Project Roadmap & Pipeline** — Completed milestones and upcoming feature roadmap. |
-| 📐 **[`specs/`](file:///home/bill/src/flowscope/specs)** | **Engineering Specifications** — Formal specifications for all 17 architecture phases. |
+| 📖 **[`docs/CLI_REFERENCE.md`](docs/CLI_REFERENCE.md)** | **Complete CLI Reference Manual** — All subcommands (`scan`, `report`, `coverage`, `init`, `fix`, `model`, `diagram`), arguments, and flags. |
+| 🔄 **[`docs/INTEGRATIONS.md`](docs/INTEGRATIONS.md)** | **CI/CD & Developer Workflows** — Pre-commit hooks, GitHub Actions, baseline CI gating, and comment suppressions. |
+| 📊 **[`docs/BENCHMARK_REPORT.md`](docs/BENCHMARK_REPORT.md)** | **Benchmark Matrix** — Detailed performance & accuracy scores vs CodeQL, Semgrep, Bearer, Bandit, gosec, flawfinder. |
+| 🔬 **[`docs/SCANNER_COMPARISON.md`](docs/SCANNER_COMPARISON.md)** | **Competitive & Architectural Comparison** — Deep dive into taint analysis depth and trade-offs. |
+| 📑 **[`docs/competitive_analysis_and_dashboard_design.md`](docs/competitive_analysis_and_dashboard_design.md)** | **Strategic Market Positioning & Dashboard Spec** — Commercial SAST analysis and UI architecture. |
+| 🗺️ **[`docs/BACKLOG.md`](docs/BACKLOG.md)** | **Project Roadmap & Pipeline** — Completed milestones and upcoming feature roadmap. |
+| 📋 **[`docs/CHANGELOG.md`](docs/CHANGELOG.md)** | **Release Changelog** — Comprehensive version history and shipped capabilities. |
+| 📐 **[`specs/`](specs)** | **Engineering Specifications** — Formal specifications for all architecture phases. |
 
 ---
 
 ## 🧪 Development & Testing
 
 ```bash
-# Run full unit, integration, and contract test suite (86 suites / 130+ tests)
+# Run full unit, integration, and contract test suite (87 suites / 140+ tests)
 cargo test
 
 # Run linter checks with zero warnings policy
@@ -160,4 +180,5 @@ cargo fmt --check
 
 ## 📄 License
 
-Flowscope is licensed under the [Apache License, Version 2.0](file:///home/bill/src/flowscope/Cargo.toml).
+Flowscope is licensed under the [Apache License, Version 2.0](LICENSE).
+
