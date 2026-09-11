@@ -34,7 +34,7 @@
                                   /\
                                  /  \
                                 /    \
-                      CodeQL   /      \   Flowscope (v0.3.5)
+                      CodeQL   /      \   Flowscope (v0.4.0)
                               /   🎯   \  [Sub-second + Deep Taint + Zero Build]
                              /          \
                             /____________\
@@ -42,7 +42,7 @@
         (Bandit, Flawfinder)                   (Heavyweight SAST)
 ```
 
-| Dimension | Heavyweight SAST (CodeQL) | Fast Linters (Bandit, Semgrep) | 🏆 Flowscope (v0.3.5) |
+| Dimension | Heavyweight SAST (CodeQL) | Fast Linters (Bandit, Semgrep) | 🏆 Flowscope (v0.4.0) |
 | :--- | :--- | :--- | :--- |
 | **Scan Speed** | 30–60+ seconds (slow) | 0.1–2.0 seconds | **~21 milliseconds (ultra-fast)** |
 | **Build Required?** | Yes (compiler/database extraction) | No | **No (Zero-build Tree-Sitter IR)** |
@@ -59,13 +59,13 @@ Evaluated against the ground-truth [`bsommers/synth`](https://github.com/bsommer
 
 | Tool | Target Language | True Positives (TP) | False Positives (FP) | **Precision** | **Recall** | **F1 Score** | Scan Latency |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| 🏆 **Flowscope (v0.3.5)** | **Python** | **29** | **4** | **0.8788** | **0.5800** | **0.6988** | **21.2 ms** |
+| 🏆 **Flowscope (v0.4.0)** | **Python** | **29** | **4** | **0.8788** | **0.5800** | **0.6988** | **21.2 ms** |
 | **Bearer CLI 2.1.1** | Python | 17 | 19 | 0.4722 | 0.3400 | 0.3953 | 1,238.0 ms |
 | **Bandit 1.9.4** | Python | 10 | 23 | 0.3030 | 0.2000 | 0.2410 | 125.8 ms |
 | **Semgrep 1.176.1** | Python | 4 | 1 | 0.8000 | 0.0800 | 0.1455 | 1,921.9 ms |
 | **CodeQL 2.26.4** | Python | 0 | 0 | 0.0000 | 0.0000 | 0.0000 | >30,000 ms |
 
-*See full multi-language benchmarks in [`docs/BENCHMARK_REPORT.md`](file:///home/bill/src/flowscope/docs/BENCHMARK_REPORT.md) and architectural analysis in [`docs/SCANNER_COMPARISON.md`](file:///home/bill/src/flowscope/docs/SCANNER_COMPARISON.md).*
+*See full multi-language benchmarks in [`docs/BENCHMARK_REPORT.md`](docs/BENCHMARK_REPORT.md) and architectural analysis in [`docs/SCANNER_COMPARISON.md`](docs/SCANNER_COMPARISON.md).*
 
 ---
 

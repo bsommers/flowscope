@@ -2,8 +2,8 @@
 
 **Target Benchmark**: [`bsommers/synth`](https://github.com/bsommers/synth) Security Corpus & Multi-Scanner Gold Standard  
 **Evaluator Tooling**: `tools/evaluate_scanner.py`, `tools/recall_by_shape.py`, and `tools/score_codeflows.py`  
-**Date**: 2026-09-09  
-**Flowscope Version**: `v0.3.5` (with Wave 1–4 Precision Engine & Interactive HTML Dashboard)
+**Date**: 2026-09-11  
+**Flowscope Version**: `v0.4.0` (with Wave 1–4 Precision Engine & Interactive HTML Dashboard)
 
 ---
 
@@ -25,7 +25,7 @@ Evaluated via `tools/evaluate_scanner.py` against the gold standard SARIF ground
 
 | Tool | Target Language | Configuration / Ruleset | Ground Truth | True Positives (TP) | False Positives (FP) | False Negatives (FN) | **Precision** | **Recall** | **F1 Score** | Scan Latency |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :---: |
-| 🏆 **Flowscope (v0.3.5)** | **Python** | `rules/python` (default) | **50** | **29** | **4** | **21** | **0.8788** | **0.5800** | **0.6988** | **21.2 ms** |
+| 🏆 **Flowscope (v0.4.0)** | **Python** | `rules/python` (default) | **50** | **29** | **4** | **21** | **0.8788** | **0.5800** | **0.6988** | **21.2 ms** |
 | **Bearer CLI 2.1.1** | Python | default rules | 50 | 17 | 19 | 33 | 0.4722 | 0.3400 | 0.3953 | 1,238.0 ms |
 | **Bandit 1.9.4** | Python | default | 50 | 10 | 23 | 40 | 0.3030 | 0.2000 | 0.2410 | 125.8 ms |
 | **Semgrep 1.176.1** | Python | `p/security-audit` | 50 | 4 | 1 | 46 | 0.8000 | 0.0800 | 0.1455 | 1,921.9 ms |

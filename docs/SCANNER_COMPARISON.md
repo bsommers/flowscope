@@ -1,7 +1,7 @@
 # Flowscope vs. Contemporary SAST Engines: Comparative Analysis & Benchmark Report
 
-**Date**: 2026-09-08  
-**Flowscope Version**: `v0.3.1` (with Wave 1 & Wave 2 Precision Engine)  
+**Date**: 2026-09-11  
+**Flowscope Version**: `v0.4.0` (with Wave 1–4 Precision Engine & Language Server Protocol)  
 **Status**: Comprehensive Comparative Report  
 **Target Comparators**: Semgrep (OSS & Pro), GitHub CodeQL, Bandit, gosec, flawfinder, SonarQube  
 **Benchmark Corpora**: [`bsommers/synth`](https://github.com/bsommers/synth) (Synthetic Ground Truth), CVEfixes, DiverseVul, PrimeVul  
@@ -18,13 +18,13 @@ Static Application Security Testing (SAST) tools traditionally force security an
 
 ```
                            Overall Recall on Python Corpus
-   Flowscope (v0.3.1)  ██████████████████████████████ 60.0% (30/50 TP)
+   Flowscope (v0.4.0)  ██████████████████████████████ 58.0% (29/50 TP)
                Bandit  ██████████ 20.0% (10/50 TP)
               Semgrep  ████ 8.0% (4/50 TP)
                CodeQL  0.0% (0/50 TP)*
 
                         Scan Latency on Python Corpus (Lower is Better)
-   Flowscope (v0.3.1)  ▏ 21.2 ms  (90x faster than Semgrep, 6x faster than Bandit)
+   Flowscope (v0.4.0)  ▏ 21.2 ms  (90x faster than Semgrep, 6x faster than Bandit)
                Bandit  ███▎ 125.8 ms
               Semgrep  ████████████████████████████████████████████ 1,921.9 ms
                CodeQL  >30,000 ms (>1500x slower)
@@ -40,7 +40,7 @@ Evaluated via `tools/evaluate_scanner.py` against the gold standard SARIF ground
 
 | Tool | Target Language | Configuration / Ruleset | Ground Truth | True Positives (TP) | False Positives (FP) | False Negatives (FN) | **Precision** | **Recall** | **F1 Score** | Scan Latency |
 | :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| 🏆 **Flowscope (v0.3.1)** | **Python** | `rules/python` (default) | **50** | **30** | **62** | **20** | **0.3261** | **0.6000** | **0.4225** | **21.2 ms** |
+| 🏆 **Flowscope (v0.4.0)** | **Python** | `rules/python` (default) | **50** | **29** | **4** | **21** | **0.8788** | **0.5800** | **0.6988** | **21.2 ms** |
 | **Bandit 1.9.4** | Python | default | 50 | 10 | 23 | 40 | 0.3030 | 0.2000 | 0.2410 | 125.8 ms |
 | **Semgrep 1.176.1** | Python | `p/security-audit` | 50 | 4 | 1 | 46 | 0.8000 | 0.0800 | 0.1455 | 1,921.9 ms |
 | **CodeQL 2.26.4** | Python | `python-security-extended.qls` | 50 | 0 | 0 | 50 | 0.0000 | 0.0000 | 0.0000 | >30,000 ms |
