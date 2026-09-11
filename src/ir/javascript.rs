@@ -661,7 +661,7 @@ fn parse_js_stmt(node: Node, src: &[u8], out: &mut Vec<Stmt>) {
                         value: right,
                         line: ln,
                     });
-                } else {
+                } else if !try_parse_promise_then_stmt(inner, src, out, ln) {
                     out.push(Stmt::ExprStmt {
                         expr: parse_js_expr(inner, src),
                         line: ln,
@@ -725,6 +725,110 @@ fn parse_js_stmt(node: Node, src: &[u8], out: &mut Vec<Stmt>) {
             out.push(Stmt::Other { line: ln });
         }
     }
+}
+
+fn try_parse_promise_then_stmt(inner: Node, src: &[u8], out: &mut Vec<Stmt>, ln: usize) -> bool {
+    if inner.kind() != "call_expression" {
+        return false;
+    }
+    let Some(callee) = inner.child_by_field_name("function") else {
+        return false;
+    };
+    if callee.kind() != "member_expression" {
+        return false;
+    }
+    let prop = callee.child_by_field_name("property").map(|p| text(p, src));
+    if prop != Some("then") && prop != Some("catch") && prop != Some("finally") {
+        return false;
+    }
+    let Some(obj_node) = callee.child_by_field_name("object") else {
+        return false;
+    };
+    let raw_receiver = parse_js_expr(obj_node, src);
+    let receiver_expr = match &raw_receiver {
+        Expr::Call { target, args, .. } => {
+            let is_promise_all = match target {
+                CallTarget::Dotted(d) => d == "Promise.all" || d.ends_with(".all"),
+                CallTarget::Name(n) => n == "all",
+                _ => false,
+            };
+            if is_promise_all && let Some(Expr::Collection { elements, .. }) = args.first() {
+                elements.first().cloned().unwrap_or_else(|| raw_receiver.clone())
+            } else {
+                raw_receiver
+            }
+        }
+        _ => raw_receiver,
+    };
+
+    let Some(args_node) = inner.child_by_field_name("arguments") else {
+        return false;
+    };
+    let Some(cb_node) = args_node.named_child(0) else {
+        return false;
+    };
+
+    if cb_node.kind() == "arrow_function"
+        || cb_node.kind() == "function_expression"
+        || cb_node.kind() == "function"
+    {
+        let mut param_names = Vec::new();
+        if let Some(params) = cb_node.child_by_field_name("parameters") {
+            let mut c = params.walk();
+            for p in params.named_children(&mut c) {
+                if p.kind() == "identifier" {
+                    param_names.push(text(p, src).to_string());
+                } else if p.kind() == "array_pattern" {
+                    let mut c2 = p.walk();
+                    for elem in p.named_children(&mut c2) {
+                        if elem.kind() == "identifier" {
+                            param_names.push(text(elem, src).to_string());
+                        }
+                    }
+                }
+            }
+        } else if let Some(param) = cb_node.child_by_field_name("parameter")
+            && param.kind() == "identifier"
+        {
+            param_names.push(text(param, src).to_string());
+        }
+
+        for param_name in param_names {
+            out.push(Stmt::Assign {
+                target: param_name,
+                value: receiver_expr.clone(),
+                line: ln,
+            });
+        }
+
+        if let Some(body) = cb_node.child_by_field_name("body") {
+            if body.kind() == "statement_block" {
+                let mut c = body.walk();
+                for s in body.named_children(&mut c) {
+                    parse_js_stmt(s, src, out);
+                }
+            } else {
+                out.push(Stmt::ExprStmt {
+                    expr: parse_js_expr(body, src),
+                    line: ln,
+                });
+            }
+        }
+        return true;
+    } else if cb_node.kind() == "identifier" {
+        let cb_name = text(cb_node, src).to_string();
+        out.push(Stmt::ExprStmt {
+            expr: Expr::Call {
+                target: CallTarget::Name(cb_name),
+                args: vec![receiver_expr],
+                keyword_args: Vec::new(),
+                line: ln,
+            },
+            line: ln,
+        });
+        return true;
+    }
+    false
 }
 
 fn collect_js_identifiers(node: Node, src: &[u8], out: &mut Vec<String>) {

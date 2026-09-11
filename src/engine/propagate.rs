@@ -192,28 +192,26 @@ fn analyze_for_cwe(
         }
     }
 
-    let has_request_source_rule = rules
-        .for_kind(cwe_id, Kind::Source)
-        .any(|r| match &r.pattern {
-            Pattern::Parameter { parameter } => parameter.starts_with("request"),
-            Pattern::Call { call } => call.starts_with("request."),
-            _ => false,
-        });
-    if has_request_source_rule && !tainted.contains_key("request") {
-        let node = dfg.record(
-            None,
-            func.start_line,
-            func.name.clone(),
-            file.to_path_buf(),
-            "source: request".to_string(),
-        );
-        tainted.insert(
-            "request".to_string(),
-            TaintValue {
-                node,
-                params: BTreeSet::from(["request".to_string()]),
-            },
-        );
+    for r in rules.for_kind(cwe_id, Kind::Source) {
+        if let Pattern::Parameter { parameter } = &r.pattern
+            && parameter != "any"
+            && !tainted.contains_key(parameter)
+        {
+            let node = dfg.record(
+                None,
+                func.start_line,
+                func.name.clone(),
+                file.to_path_buf(),
+                format!("source: {parameter}"),
+            );
+            tainted.insert(
+                parameter.clone(),
+                TaintValue {
+                    node,
+                    params: BTreeSet::from([parameter.clone()]),
+                },
+            );
+        }
     }
 
     let mut findings = Vec::new();
@@ -907,7 +905,7 @@ fn eval_taint(expr: &Expr, tainted: &Tainted, ctx: &mut Ctx) -> Option<TaintValu
                         }
                     }
                 }
-                return prefix.map(|prefix_node| {
+                if let Some(prefix_node) = prefix {
                     let node = ctx.dfg.record_with_splice(
                         Some(prefix_node),
                         call_site.line,
@@ -919,14 +917,35 @@ fn eval_taint(expr: &Expr, tainted: &Tainted, ctx: &mut Ctx) -> Option<TaintValu
                         ),
                         template.unwrap_or_default(),
                     );
-                    TaintValue {
+                    return Some(TaintValue {
                         node,
                         params: combined_params,
+                    });
+                }
+                if callee.parameters.is_empty() && !summary.param_return_path.is_empty() {
+                    for (src_name, path_tpl) in &summary.param_return_path {
+                        combined_params.insert(src_name.clone());
+                        if template.is_none() {
+                            template = Some(path_tpl.clone());
+                        }
                     }
-                });
-                // Same-file resolved with a summary but no tainted arg reaches the return:
-                // precisely untainted (None) — never falls back to the conservative default,
-                // since that's exactly the false positive this composition exists to fix.
+                    let node = ctx.dfg.record_with_splice(
+                        None,
+                        call_site.line,
+                        call_site.caller_function.clone(),
+                        ctx.file.to_path_buf(),
+                        format!(
+                            "propagator: return of call to '{}'",
+                            call_site.callee_function
+                        ),
+                        template.unwrap_or_default(),
+                    );
+                    return Some(TaintValue {
+                        node,
+                        params: combined_params,
+                    });
+                }
+                return None;
             }
 
             conservative_call_default(target, args, tainted, ctx)
