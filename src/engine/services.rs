@@ -131,6 +131,7 @@ mod tests {
             is_servicer_method: false,
             class_bases: Vec::new(),
             route_info: None,
+            class_name: None,
         }
     }
 
@@ -148,6 +149,7 @@ mod tests {
             is_servicer_method: true,
             class_bases: Vec::new(),
             route_info: None,
+            class_name: None,
         }
     }
 

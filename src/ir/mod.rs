@@ -98,6 +98,14 @@ pub struct FunctionIr {
     pub class_bases: Vec<String>,
     /// Phase 6 (`specs/011-framework-models-and-guard-invariants`): web framework route info when recognized.
     pub route_info: Option<RouteInfo>,
+    /// The enclosing class's own name when this function is a method (Phase 23, design spec 3.2
+    /// "Field-Sensitive Class Instance Summaries") — `None` for a plain top-level function.
+    /// Distinct from `class_bases` (that function's *parents*): this is the class's own name,
+    /// needed to resolve `obj.method()` back to the specific method a receiver variable's
+    /// tracked class defines, and to recognize `self`/`this` as this method's own receiver.
+    /// Every frontend that discovers class methods at all (Python, JS/TS) sets it identically,
+    /// so `engine::propagate`'s instance-state chaining needs no per-language branching.
+    pub class_name: Option<String>,
 }
 
 /// A decorator directly above a function definition (Phase 5, research.md #3). See

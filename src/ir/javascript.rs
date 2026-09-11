@@ -319,7 +319,13 @@ fn process_top_level_node(
                             .map(|n| text(n, src).to_string())
                             .unwrap_or_else(|| "anonymous".to_string());
                         let full_name = format!("{class_name}.{method_name}");
-                        functions.push(parse_function(member, src, full_name, None));
+                        let mut f = parse_function(member, src, full_name, None);
+                        // Phase 23 (design spec 3.2): the enclosing class's own name, so
+                        // `engine::propagate` recognizes `this` as this method's receiver and
+                        // can resolve `obj.method()` back to it once a caller tracks `obj`'s
+                        // class — the JS/TS analog of Python's `FunctionIr::class_name`.
+                        f.class_name = Some(class_name.clone());
+                        functions.push(f);
                     }
                 }
             }
@@ -620,6 +626,7 @@ fn parse_function(
         is_servicer_method: false,
         class_bases: Vec::new(),
         route_info,
+        class_name: None,
     }
 }
 
@@ -1213,7 +1220,11 @@ fn flatten_js_member_expression(node: Node, src: &[u8]) -> Option<String> {
     let mut parts = Vec::new();
     let mut current = Some(node);
     while let Some(curr) = current {
-        if curr.kind() == "identifier" {
+        // `this.field` (Phase 23, design spec 3.2): `this` is its own tree-sitter node kind
+        // (not `identifier`) — without this arm, `this.field` fails to flatten and instead
+        // parses as an opaque `Expr::Subscript` over `Expr::Other`, making the read invisible to
+        // the taint engine (the same gap Python's `self.field` had before this phase).
+        if curr.kind() == "identifier" || curr.kind() == "this" {
             parts.push(text(curr, src).to_string());
             break;
         } else if curr.kind() == "member_expression" {

@@ -34,9 +34,11 @@ fn fresh_scan_creates_a_cache_file_matching_the_documented_shape() {
     let doc: serde_json::Value =
         serde_json::from_str(&fs::read_to_string(&cache_file).unwrap()).expect("valid JSON");
     // Phase 3 (specs/005-cross-file-interprocedural-taint, contracts/
-    // summary-cache-schema-addendum.md) bumps cache_version to 2 since compute_key's inputs
-    // changed (the function's own file path is now hashed too).
-    assert_eq!(doc["cache_version"], 2);
+    // summary-cache-schema-addendum.md) bumped cache_version to 2 since compute_key's inputs
+    // changed (the function's own file path is now hashed too). Phase 23 (design spec 3.2,
+    // "Field-Sensitive Class Instance Summaries") bumps it again to 3: `FunctionSummary` gained
+    // `field_sink_paths`/`field_mutation_paths`, and a pre-Phase-23 entry has no such data.
+    assert_eq!(doc["cache_version"], 3);
     let summaries = doc["summaries"].as_object().expect("summaries object");
     assert!(
         !summaries.is_empty(),
@@ -49,6 +51,8 @@ fn fresh_scan_creates_a_cache_file_matching_the_documented_shape() {
     assert!(entry["cwe_id"].is_string());
     assert!(entry["param_reaches_sink"].is_object());
     assert!(entry["param_reaches_return"].is_object());
+    assert!(entry["field_reaches_sink"].is_object());
+    assert!(entry["field_reaches_mutation"].is_object());
 
     let _ = fs::remove_dir_all(&cache_dir);
 }

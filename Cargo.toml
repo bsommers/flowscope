@@ -665,5 +665,9 @@ path = "tests/integration/test_lsp_integration.rs"
 name = "test_comprehensions_and_transformers"
 path = "tests/integration/test_comprehensions_and_transformers.rs"
 
+[[test]]
+name = "test_instance_field_mutation_summaries"
+path = "tests/integration/test_instance_field_mutation_summaries.rs"
+
 
 

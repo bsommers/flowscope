@@ -168,7 +168,7 @@ pub fn compute_summaries_with_budget(
                     cached.clone()
                 } else {
                     served_from_cache.insert(key_of.clone(), false);
-                    let (hits, return_hits) = collect_summary_facts(
+                    let (hits, return_hits, field_mutation_paths) = collect_summary_facts(
                         file,
                         func,
                         cwe_id,
@@ -185,21 +185,43 @@ pub fn compute_summaries_with_budget(
                         cache_key: cache_key.clone(),
                         ..Default::default()
                     };
+                    // Phase 23 (design spec 3.2): a contributing identity prefixed `self.`/
+                    // `this.` is a receiver field pseudo-source (`analyze_for_cwe`'s seeding),
+                    // not a genuine parameter — routed into the field-keyed maps instead of
+                    // `param_sink_paths`/`param_return_path` so composition at a real call site
+                    // (`engine::propagate::resolve_call`, which zips a caller's arguments
+                    // against the callee's *actual* parameter list) never mistakes one for an
+                    // argument-position match.
                     for hit in &hits {
-                        for param in &hit.params {
-                            s.param_sink_paths
-                                .entry(param.clone())
-                                .or_default()
-                                .push(hit.path.clone());
+                        for id in &hit.params {
+                            match super::propagate::receiver_field_name(id) {
+                                Some(field) => {
+                                    s.field_sink_paths
+                                        .entry(field.to_string())
+                                        .or_default()
+                                        .push(hit.path.clone());
+                                }
+                                None => {
+                                    s.param_sink_paths
+                                        .entry(id.clone())
+                                        .or_default()
+                                        .push(hit.path.clone());
+                                }
+                            }
                         }
                     }
                     for hit in &return_hits {
-                        for param in &hit.params {
-                            s.param_return_path
-                                .entry(param.clone())
-                                .or_insert_with(|| hit.path.clone());
+                        for id in &hit.params {
+                            if super::propagate::receiver_field_name(id).is_none() {
+                                s.param_return_path
+                                    .entry(id.clone())
+                                    .or_insert_with(|| hit.path.clone());
+                            }
                         }
                     }
+                    s.field_mutation_paths = field_mutation_paths;
+                    s.instance_state_in = s.field_sink_paths.keys().cloned().collect();
+                    s.instance_state_out = s.field_mutation_paths.keys().cloned().collect();
                     s
                 };
 
