@@ -247,6 +247,9 @@ pub fn scan_paths(
                 .map(move |f| ((sf.path.clone(), f.name.clone()), f))
         })
         .collect();
+    // Phase 23 (design spec 3.2): built once alongside `function_index` — see `cli::mod`'s own
+    // call site for the full rationale (review finding #4).
+    let class_index = crate::engine::propagate::build_class_index(&function_index);
 
     let mut findings = Vec::new();
     for sf in &source_files {
@@ -262,6 +265,7 @@ pub fn scan_paths(
                 Some(&computation.summaries),
                 Some(&naming_env),
                 None,
+                Some(&class_index),
             ));
         }
     }

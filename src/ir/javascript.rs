@@ -1093,6 +1093,33 @@ fn parse_js_expr(node: Node, src: &[u8]) -> Expr {
                 line: ln,
             }
         }
+        // `new ClassName(args...)` (Phase 23, design spec 3.2): parsed to the exact same
+        // `Expr::Call { CallTarget::Name(class_name), .. }` shape a plain call already produces
+        // — `engine::propagate::bind_constructor_call` recognizes a class instantiation purely
+        // by that shape plus `class_name` matching a known class, regardless of which language's
+        // syntax produced it, so `new` needs no special handling anywhere past this parse step.
+        // Only a plain identifier constructor (`new Handler(x)`) is modeled; a computed or
+        // member-expression constructor falls back to `Expr::Other` like any other unmodeled
+        // shape in this parser.
+        "new_expression" => {
+            let target = match node.child_by_field_name("constructor") {
+                Some(c) if c.kind() == "identifier" => CallTarget::Name(text(c, src).to_string()),
+                _ => return Expr::Other { line: ln },
+            };
+            let mut args = Vec::new();
+            if let Some(arglist) = node.child_by_field_name("arguments") {
+                let mut c = arglist.walk();
+                for a in arglist.named_children(&mut c) {
+                    args.push(parse_js_expr(a, src));
+                }
+            }
+            Expr::Call {
+                target,
+                args,
+                keyword_args: Vec::new(),
+                line: ln,
+            }
+        }
         "binary_expression" => {
             let left = node
                 .child_by_field_name("left")

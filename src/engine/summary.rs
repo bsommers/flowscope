@@ -80,6 +80,12 @@ pub fn compute_summaries_with_budget(
                 .map(move |f| ((sf.path.clone(), f.name.clone()), f))
         })
         .collect();
+    // Phase 23 (design spec 3.2): built once per scan alongside `function_index` — reused across
+    // every (function, CWE, fixed-point round) below rather than recomputed per function (review
+    // finding #4: a per-function linear scan over `function_index` would cost O(total scanned
+    // functions) *per function*, a latent perf risk against the plan's binding `<25ms` full-scan
+    // budget on a larger codebase).
+    let class_index = super::propagate::build_class_index(&function_index);
     // Every (file, function) pair across the whole scanned set (research.md #4) — was one file's
     // bare names in Phase 2.
     let all_functions: Vec<(PathBuf, String)> = files
@@ -177,6 +183,7 @@ pub fn compute_summaries_with_budget(
                         &summaries,
                         naming_env,
                         contracts,
+                        &class_index,
                     );
                     let mut s = FunctionSummary {
                         function_name: name.clone(),
