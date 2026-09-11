@@ -949,6 +949,29 @@ fn parse_expr(node: tree_sitter::Node, src: &[u8]) -> Expr {
                 _ => Expr::Other { line: ln },
             }
         }
+        "comparison_operator" => {
+            let left = node.named_child(0).map(|n| parse_expr(n, src));
+            let right = node.named_child(1).map(|n| parse_expr(n, src));
+            let op = if let (Some(l), Some(r)) = (node.named_child(0), node.named_child(1)) {
+                let start = l.end_byte();
+                let end = r.start_byte();
+                std::str::from_utf8(&src[start..end])
+                    .unwrap_or("")
+                    .trim()
+                    .to_string()
+            } else {
+                String::new()
+            };
+            match (left, right) {
+                (Some(l), Some(r)) => Expr::BinOp {
+                    left: Box::new(l),
+                    op,
+                    right: Box::new(r),
+                    line: ln,
+                },
+                _ => Expr::Other { line: ln },
+            }
+        }
         "string" => parse_string(node, src, ln),
         "list" | "tuple" | "set" => {
             let mut c = node.walk();
