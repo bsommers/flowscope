@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v0.4.0] - 2026-09-11
+
+### Added
+- **Multi-Architecture Release Packaging & CI Automation**:
+  - GitHub Actions matrix build workflow (`.github/workflows/release.yml`) for Linux (`x86_64`, `aarch64`, `musl`), macOS (Apple Silicon & Intel), and Windows (`x86_64`).
+  - Automated release tarballs, zip archives, and SHA-256 checksum generation.
+- **Universal Installer Script (`scripts/install.sh`)**:
+  - Portable POSIX one-line installer (`curl -sSL ... | sh`) with automatic OS and architecture detection.
+  - Supports `--dir` for custom installation locations and `--version` for specific release tags.
+- **Homebrew Tap Formula (`packaging/homebrew/flowscope.rb`)**:
+  - Formula template for `brew install nonontic/tap/flowscope`.
+- **Crates.io Distribution Metadata**:
+  - Enriched `Cargo.toml` with description, repository, keywords, categories, and license metadata.
+
+---
+
 ## [v0.3.5] - 2026-09-10
 
 ### Added
