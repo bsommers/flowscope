@@ -653,4 +653,13 @@ path = "tests/integration/test_sanitizer_resilience.rs"
 name = "us15_async_and_sanitizers_e2e"
 path = "tests/integration/us15_async_and_sanitizers_e2e.rs"
 
+[[test]]
+name = "test_lsp_server"
+path = "tests/contract/test_lsp_server.rs"
+
+[[test]]
+name = "test_lsp_integration"
+path = "tests/integration/test_lsp_integration.rs"
+
+
 

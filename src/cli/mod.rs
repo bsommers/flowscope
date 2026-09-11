@@ -170,6 +170,20 @@ pub fn run() -> ExitCode {
             output,
         } => run_coverage(paths, models_dir, models, &format, output),
         Command::Compare { format, output } => run_compare(&format, output),
+        Command::Lsp { models_dir } => run_lsp(models_dir),
+    }
+}
+
+fn run_lsp(models_dir: Option<PathBuf>) -> ExitCode {
+    let rules_dir = models_dir.unwrap_or_else(default_rules_dir);
+    let stdin = std::io::stdin().lock();
+    let stdout = std::io::stdout().lock();
+    match crate::lsp::run_server(stdin, stdout, Some(&rules_dir)) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("flowscope lsp error: {e}");
+            ExitCode::from(1)
+        }
     }
 }
 

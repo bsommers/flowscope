@@ -114,11 +114,20 @@ flowscope compare --format html --output benchmark-compare.html
 flowscope report results.sarif --format html --output dashboard.html
 ```
 
+### 4. Real-Time IDE Security Linting (Cursor, VS Code, Zed, Neovim)
+
+```bash
+# Launch background Language Server Protocol (LSP) daemon over stdio
+flowscope lsp
+```
+*Install the Cursor / VS Code extension from [`editors/cursor-vscode`](editors/cursor-vscode) for sub-15ms live keystroke taint analysis and one-click quickfixes.*
+
 ---
 
 ## 🛡️ Core Capabilities
 
 - **⚡ Sub-Second Strongly Connected Component (SCC) Engine**: Evaluates functions in reverse topological call-graph order with memoized summary transfer functions.
+- **🔌 Language Server Protocol (LSP 3.17) Daemon**: Real-time in-memory buffer analysis (< 15ms latency) and quickfix suppressions for Cursor, VS Code, Neovim, Zed, and Helix.
 - **🌐 Cross-Boundary Taint Propagation**: Resolves multi-hop helper functions, cross-file imports, and distributed microservice boundaries across OpenAPI and gRPC contracts.
 - **📦 Direct Remote Git URL Ingestion**: Shallow-clones remote repos (`https://...`, `ssh://...`, `git://...`) into ephemeral sandboxes with automatic RAII teardown and standard SARIF `versionControlProvenance`.
 - **📊 Interactive Self-Contained HTML Dashboard**: Zero external CDN dependencies, dark-mode UI, executive KPI cards, instant client-side search, and step-by-step dataflow provenance timelines.

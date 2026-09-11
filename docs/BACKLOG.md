@@ -169,6 +169,20 @@
 - [x] **Flawed Filter Trap Awareness**:
   - Verified incomplete single-pass replaces (`replace("../", "")`) retain `CWE-022` path traversal taint.
 
+### Phase 22: Language Server Protocol (LSP) Live Linter Daemon & Cursor Plugin (`v0.4.0`)
+*Spec: [`docs/superpowers/specs/2026-09-11-lsp-daemon-and-cursor-plugin-design.md`](docs/superpowers/specs/2026-09-11-lsp-daemon-and-cursor-plugin-design.md)*
+- [x] **Native JSON-RPC 2.0 / LSP 3.17 Daemon (`flowscope lsp`)**:
+  - Stdio-driven language server handling `initialize`, `shutdown`, `exit`, `textDocument/didOpen`, `textDocument/didChange`, `textDocument/didSave`, `textDocument/didClose`, and `textDocument/codeAction`.
+- [x] **Sub-15ms Real-Time In-Memory Taint Analysis**:
+  - In-memory document manager analyzing source buffers on keystrokes with zero disk writes.
+  - Generates rich diagnostics with multi-step `relatedInformation` code flows.
+- [x] **One-Click Quick-Fix Suppressions**:
+  - Proposes inline suppression comments (`# flowscope: ignore[CWE-XXX]` or `// flowscope: ignore[CWE-XXX]`) via LSP code actions.
+- [x] **Cursor & VS Code Extension (`editors/cursor-vscode`)**:
+  - LanguageClient wrapper with status bar monitoring, automatic binary detection, and workspace scan commands.
+- [x] **Editor Support Documentation**:
+  - Ready-to-use configuration snippets for Cursor, VS Code, Neovim (`nvim-lspconfig`), Zed, and Helix.
+
 ---
 
 ## 2. Active Feature Pipeline

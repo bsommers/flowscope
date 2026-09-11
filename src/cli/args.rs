@@ -166,6 +166,12 @@ pub enum Command {
         #[arg(long, short = 'o')]
         output: Option<PathBuf>,
     },
+    /// Run the Language Server Protocol (LSP) daemon for IDE live linting (Phase 22).
+    Lsp {
+        /// Optional directory containing custom framework model packs (*.yaml).
+        #[arg(long = "models-dir")]
+        models_dir: Option<PathBuf>,
+    },
 }
 
 #[derive(Subcommand, Debug)]
