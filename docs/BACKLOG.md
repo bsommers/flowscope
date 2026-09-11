@@ -187,4 +187,20 @@
 
 ## 2. Active Feature Pipeline
 
-*All scheduled features for milestone `v0.4.0` are tracked in [`docs/ROADMAP_OPTIONS.md`](docs/ROADMAP_OPTIONS.md).*
+### Phase 23: Recall Expansion (58% -> 85%+) & Continuous Multi-Dimensional Benchmarking
+*Spec: [`docs/superpowers/specs/2026-09-11-recall-expansion-and-continuous-benchmarking-design.md`](superpowers/specs/2026-09-11-recall-expansion-and-continuous-benchmarking-design.md)*  
+*Plan: [`docs/superpowers/plans/2026-09-11-recall-expansion-and-continuous-benchmarking.md`](superpowers/plans/2026-09-11-recall-expansion-and-continuous-benchmarking.md)*
+
+- [ ] **Dimension 1: Language-Agnostic Collection & Comprehension SSA Lowering**:
+  - Synthesizes single-iteration SSA loops in Tree-Sitter IR for list/dict/set comprehensions, `.map()`/`.filter()` transformations, and structured destructuring.
+- [ ] **Dimension 2: Field-Sensitive Class Instance Summaries (`self.*`, `this.*`)**:
+  - Extends `FunctionSummary` with receiver `instance_state_in` and `instance_state_out` sets, tracking inter-method property mutations across sequential method calls on the same object.
+- [ ] **Dimension 3: Ecosystem Rule Pack Expansion**:
+  - Universal declarative YAML model packs for NoSQL (MongoDB, Redis), LDAP, template engines (Jinja2, Mako, Pug), XML parsers, and Cloud SDKs.
+- [ ] **Dimension 4: Class Hierarchy Analysis (CHA) & Interface Dispatch**:
+  - Fast in-memory CHA to resolve interface method invocations across candidate struct and class implementations (Go interfaces, Python ABCs, TypeScript interfaces).
+- [ ] **Dimension 5: Automated Entrypoint & DTO Schema Inference**:
+  - Automatic recursive field seeding for typed DTO parameters (Pydantic, dataclasses, Go structs, Zod) and CLI argument parsers (`argparse`, `click`, `cobra`).
+- [ ] **Dimension 6: Continuous Scoring Re-evaluation Engine**:
+  - Automated benchmark regression harness asserting precision >= 85%, recall >= 85%, and latency < 25ms whenever new languages or features are introduced (Core Architectural Principle VI).
+

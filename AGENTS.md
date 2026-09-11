@@ -1,4 +1,18 @@
-# Antigravity Workspace Guidelines for Flowscope
+## Core Architectural Principles
+
+1. **Principle I: Structural Matching Over Raw Text**: All analysis operates strictly on typed Tree-Sitter IR representations, never fragile regex/text scans.
+2. **Principle II: Zero-Build & Sub-Second Latency**: The engine must never require compilation, database extraction, or external language runtimes. Keystroke latency must remain sub-15ms; full scans sub-25ms.
+3. **Principle III: Closed Taint State Machine**: Detection rules strictly adhere to closed categories (`Source`, `Propagator`, `Sanitizer`, `Sink`, `Invariant`).
+4. **Principle IV: Air-Gapped Local Execution**: Core engine, report generators, and LSP daemon operate entirely offline with zero telemetry or network calls.
+5. **Principle V: 100% SARIF Flow Fidelity**: Every finding must provide an actionable, step-by-step source-to-sink `codeFlows` dataflow trace.
+6. **Principle VI: Continuous Scoring & Multi-Dimensional Recall Re-evaluation**:
+   - **Mandatory Re-evaluation Gate**: Whenever a new language frontend (e.g., Python, JS/TS, Go, Java, C#, Rust, PHP), framework model pack, engine capability, or analysis optimization is introduced, precision and recall MUST be re-evaluated across the 5 core recall dimensions:
+     1. *Ecosystem Sink Breadth* (Third-party library & driver models)
+     2. *Collection & Container Flow Depth* (Comprehensions, higher-order transformers, iterators)
+     3. *Class & Instance Mutation State* (Field-sensitivity and lifecycle mutations)
+     4. *Dynamic Dispatch & Interface Resolution* (Class hierarchy analysis & interface dispatch)
+     5. *Entrypoint & DTO Schema Inference* (Automated route/DTO/event consumer seeding)
+   - **No Degradation Policy**: New features must never regress existing language precision (>85%) or flow fidelity (100%).
 
 ## Continuous Documentation Synchronization Rule
 
