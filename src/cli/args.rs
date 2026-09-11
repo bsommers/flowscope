@@ -5,13 +5,31 @@ use std::path::PathBuf;
 
 use clap::{Parser, Subcommand};
 
+pub const BANNER: &str = r#"
+  ▄████████  ▄█        ▄██████▄  ▄█     █▄    ▄████████  ▄████████  ▄██████▄     ▄███████▄    ▄████████ 
+  ███    ███ ███       ███    ███ ███     ███  ███    ███ ███    ███ ███    ███   ███    ███   ███    ███ 
+  ███    █▀  ███       ███    ███ ███     ███  ███    █▀  ███    █▀  ███    ███   ███    ███   ███    █▀  
+ ▄███▄▄▄     ███       ███    ███ ███     ███  ███        ███        ███    ███   ███    ███  ▄███▄▄▄     
+▀▀███▀▀▀     ███       ███    ███ ███     ███▀ ██████████ ███        ███    ███ ▀█████████▀  ▀▀███▀▀▀     
+  ███        ███       ███    ███ ███     ███         ███ ███    █▄  ███    ███   ███          ███    █▄  
+  ███        ███▌    ▄ ███    ███ ███ ▄█▄ ███   ▄█    ███ ███    ███ ███    ███   ███          ███    ███ 
+  ███        █████▄▄██  ▀██████▀   ▀███▀███▀  ▄████████▀  ████████▀   ▀██████▀   ▄████▀        ████████▀  
+             ▀                                                                                              
+  ░▒▓█ TAINT ANALYZER // PURE RUST VECTOR ENGINE █▓▒░
+"#;
+
 #[derive(Parser, Debug)]
 #[command(
     name = "flowscope",
     version,
-    about = "Phase 1: single-function taint detection"
+    about = "Sub-Second Interprocedural SAST Engine",
+    before_help = BANNER
 )]
 pub struct Cli {
+    /// Suppress ASCII banner output
+    #[arg(long = "no-banner", global = true, default_value_t = false)]
+    pub no_banner: bool,
+
     #[command(subcommand)]
     pub command: Command,
 }

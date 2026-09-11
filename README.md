@@ -1,11 +1,24 @@
+```text
+  ▄████████  ▄█        ▄██████▄  ▄█     █▄    ▄████████  ▄████████  ▄██████▄     ▄███████▄    ▄████████ 
+  ███    ███ ███       ███    ███ ███     ███  ███    ███ ███    ███ ███    ███   ███    ███   ███    ███ 
+  ███    █▀  ███       ███    ███ ███     ███  ███    █▀  ███    █▀  ███    ███   ███    ███   ███    █▀  
+ ▄███▄▄▄     ███       ███    ███ ███     ███  ███        ███        ███    ███   ███    ███  ▄███▄▄▄     
+▀▀███▀▀▀     ███       ███    ███ ███     ███▀ ██████████ ███        ███    ███ ▀█████████▀  ▀▀███▀▀▀     
+  ███        ███       ███    ███ ███     ███         ███ ███    █▄  ███    ███   ███          ███    █▄  
+  ███        ███▌    ▄ ███    ███ ███ ▄█▄ ███   ▄█    ███ ███    ███ ███    ███   ███          ███    ███ 
+  ███        █████▄▄██  ▀██████▀   ▀███▀███▀  ▄████████▀  ████████▀   ▀██████▀   ▄████▀        ████████▀  
+             ▀                                                                                              
+  ░▒▓█ TAINT ANALYZER // PURE RUST VECTOR ENGINE █▓▒░
+```
+
 # Flowscope: Sub-Second Interprocedural SAST Engine
 
-[![Version](https://img.shields.io/badge/version-v0.3.5-blue.svg)](file:///home/bill/src/flowscope/Cargo.toml)
-[![License: Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](file:///home/bill/src/flowscope/Cargo.toml)
-[![Scan Latency](https://img.shields.io/badge/Scan%20Latency-~21ms-brightgreen.svg)](file:///home/bill/src/flowscope/docs/BENCHMARK_REPORT.md)
-[![Precision](https://img.shields.io/badge/Precision-87.9%25-brightgreen.svg)](file:///home/bill/src/flowscope/docs/BENCHMARK_REPORT.md)
-[![Flow Fidelity](https://img.shields.io/badge/SARIF%20Flow%20Fidelity-100%25-brightgreen.svg)](file:///home/bill/src/flowscope/docs/BENCHMARK_REPORT.md)
-[![Interactive HTML Dashboard](https://img.shields.io/badge/HTML%20Dashboard-Air--Gapped%20%26%20Interactive-blueviolet.svg)](file:///home/bill/src/flowscope/specs/016-interactive-html-dashboard/spec.md)
+[![Version](https://img.shields.io/badge/version-v0.3.5-blue.svg)](Cargo.toml)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
+[![Scan Latency](https://img.shields.io/badge/Scan%20Latency-~21ms-brightgreen.svg)](docs/BENCHMARK_REPORT.md)
+[![Precision](https://img.shields.io/badge/Precision-87.9%25-brightgreen.svg)](docs/BENCHMARK_REPORT.md)
+[![Flow Fidelity](https://img.shields.io/badge/SARIF%20Flow%20Fidelity-100%25-brightgreen.svg)](docs/BENCHMARK_REPORT.md)
+[![Interactive HTML Dashboard](https://img.shields.io/badge/HTML%20Dashboard-Air--Gapped%20%26%20Interactive-blueviolet.svg)](specs/016-interactive-html-dashboard/spec.md)
 
 **Flowscope** is a next-generation, native Static Application Security Testing (SAST) engine written in Rust. It delivers **CodeQL-grade interprocedural taint tracking at sub-second linter speeds (~21 ms)** — with zero build steps, zero language runtime requirements, 100% deterministic SARIF v2.1.0 output, and interactive self-contained HTML dashboards.
 
