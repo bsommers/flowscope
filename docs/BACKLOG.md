@@ -1,6 +1,6 @@
 # Flowscope Backlog & Strategic Pipeline
 
-**Last Updated**: 2026-09-09  
+**Last Updated**: 2026-09-10  
 **Current Release**: `v0.3.5`  
 **Status**: Active Backlog & Strategic Roadmap  
 
@@ -142,10 +142,23 @@
 - [x] **CLI & SARIF Ingestion (`flowscope scan --format pdf` & `flowscope report <sarif> --format pdf`)**:
   - Seamless generation directly from live scans or conversion from existing SARIF v2.1.0 output files to stdout or `-o <file.pdf>`.
 
+### Phase 14: Comprehensive MITRE ATT&CK, CAPEC & ATLAS Taxonomy Expansion (`v0.3.5`)
+*Spec: [`specs/002-capec-attack-annotation`](specs/002-capec-attack-annotation/spec.md)*
+- [x] **Full-Spectrum 26-CWE Taxonomy Catalog (`rules/mappings/mitre.json`)**:
+  - Complete mapping across all 26 recognized CWEs to CAPEC attack patterns and MITRE ATT&CK techniques with zero missing entries.
+- [x] **MITRE ATLAS AI Security Threat Matrix Integration (`AML.T0051`, `AML.T0010`)**:
+  - First-class taxonomy support for adversarial machine learning and AI threat vectors mapped to Code Injection (`CWE-094`) and Insecure Deserialization (`CWE-502`).
+- [x] **Invariant Rule for Missing Authentication (`CWE-287` in `rules/invariants/cwe-287.yaml`)**:
+  - Rule catalog expansion for policy checks on unauthenticated endpoint definitions.
+- [x] **Strict SARIF v2.1.0 Taxonomy Indexing & Rule Relationships**:
+  - Conforms to SARIF specifications by registering 4 taxonomies in `runs[0].taxonomies`, `driver.supportedTaxonomies` with strict 0-based indices (0=CWE, 1=CAPEC, 2=ATT&CK, 3=ATLAS), rule `relationships`, `properties.tags`, and accurate `result.taxa`.
+- [x] **Multi-Page PDF Finding Card Taxa Badges & Uncapped Matrix Pagination**:
+  - Renders inline badge pills (`[CAPEC-XXX]`, `[TXXXX]`, `[AML.TXXXX]`) directly on individual finding cards in PDF reports and un-caps the Tier 3 Taxonomy Alignment Table to render all 26 CWEs across paginated pages with continuation headers.
+- [x] **Interactive HTML Dashboard ATLAS Badges & Coverage Matrix Integration**:
+  - Interactive `.atlas-badge` pills linking to `https://atlas.mitre.org/techniques/` on finding cards, alongside 5-column coverage matrix heatmap integration.
+
 ---
 
 ## 2. Active Feature Pipeline
 
-### Phase 14: Comprehensive MITRE ATT&CK & CAPEC Taxonomy Expansion
-*Spec: [`specs/002-capec-attack-annotation`](specs/002-capec-attack-annotation/spec.md)*
-- [ ] Complete mapping coverage across all CWE rules to CAPEC attack patterns and ATT&CK matrix techniques (`Enterprise` and `ATLAS` AI matrices).
+*All scheduled features for milestone `v0.3.5` have been completed and verified. Future roadmap initiatives are tracked in [`docs/ROADMAP_OPTIONS.md`](docs/ROADMAP_OPTIONS.md).*

@@ -626,3 +626,7 @@ path = "tests/integration/test_sarif_taxonomies.rs"
 name = "test_report_taxonomy_rendering"
 path = "tests/integration/test_report_taxonomy_rendering.rs"
 
+[[test]]
+name = "us14_capec_attack_taxonomy_expansion"
+path = "tests/integration/us14_capec_attack_taxonomy_expansion.rs"
+
