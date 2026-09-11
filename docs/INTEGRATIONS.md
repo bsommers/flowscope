@@ -94,3 +94,18 @@ flowscope fix --sarif findings.sarif
 # Interactively apply patches to codebase
 flowscope fix src/ --sarif findings.sarif --apply
 ```
+
+---
+
+## 6. IDE & Editor Integration (Language Server Protocol)
+
+Flowscope includes a high-performance Language Server Protocol (LSP 3.17) daemon providing real-time in-editor security diagnostics (< 15ms latency) and one-click quickfixes.
+
+```bash
+# Start background daemon manually over stdio
+flowscope lsp
+```
+
+- **Cursor & VS Code**: Install the extension in [`editors/cursor-vscode`](../editors/cursor-vscode).
+- **Neovim, Zed, Helix, Emacs**: See complete configuration examples in the **[LSP How-To Guide](LSP_HOWTO.md)**.
+
