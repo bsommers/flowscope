@@ -98,6 +98,9 @@ impl LspHandler {
                 function_index.insert((sf.path.clone(), func.name.clone()), func);
             }
         }
+        // Phase 23 (design spec 3.2): built once alongside `function_index` — see `cli::mod`'s
+        // own call site for the full rationale (review finding #4).
+        let class_index = engine::propagate::build_class_index(&function_index);
 
         let package_root = file_path.parent().unwrap_or(Path::new(".")).to_path_buf();
         let naming_env = engine::naming::build(&parsed_files, &[package_root]);
@@ -126,6 +129,7 @@ impl LspHandler {
                 Some(&computation.summaries),
                 Some(&naming_env),
                 None,
+                Some(&class_index),
             ));
         }
 

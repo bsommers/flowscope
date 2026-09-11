@@ -64,6 +64,27 @@ pub type FunctionIndex<'a> = HashMap<(PathBuf, String), &'a FunctionIr>;
 /// 3.2) — `analyze_for_cwe`'s fourth return value, and `FunctionSummary::field_mutation_paths`'s
 /// own type; aliased so both signatures stay readable.
 type FieldMutationPaths = HashMap<String, Vec<CodeFlowStep>>;
+/// File -> every class that file defines at least one method for (Phase 23, design spec 3.2) —
+/// `analyze_for_cwe`'s "is `ClassName` actually a class in this file" check
+/// (`bind_constructor_call`'s trigger). Built once per whole scan (`build_class_index`) from the
+/// same `FunctionIndex` every other composition step already has, rather than re-scanned per
+/// function analyzed — `FunctionIndex` spans every scanned file, so a per-function linear scan
+/// over it costs O(total scanned functions) *per function analyzed*, which review flagged as a
+/// latent perf risk against the plan's binding `<25ms` full-scan budget on a larger codebase.
+pub type ClassIndex = HashMap<PathBuf, BTreeSet<String>>;
+
+/// Builds `ClassIndex` from `function_index` — call once per whole scan (mirroring
+/// `FunctionIndex` itself, which every caller here already builds once and reuses across every
+/// function analyzed), not once per function.
+pub fn build_class_index(function_index: &FunctionIndex) -> ClassIndex {
+    let mut out: ClassIndex = HashMap::new();
+    for ((file, _), fir) in function_index {
+        if let Some(class_name) = &fir.class_name {
+            out.entry(file.clone()).or_default().insert(class_name.clone());
+        }
+    }
+    out
+}
 
 /// One sink hit found while walking a function, with the set of that function's *own*
 /// parameters whose taint contributed to it — used by `engine::summary` to build a
@@ -102,6 +123,7 @@ type Tainted = HashMap<String, TaintValue>;
 /// then a same-file lookup by bare name (Phase 2), composed via the callee's `FunctionSummary`
 /// instead of the conservative default — producing precise cross-function/cross-file findings
 /// (FR-001/002/003/009).
+#[allow(clippy::too_many_arguments)]
 pub fn analyze_function_composed(
     file: &Path,
     func: &FunctionIr,
@@ -110,6 +132,7 @@ pub fn analyze_function_composed(
     summaries: Option<&SummaryTable>,
     naming_env: Option<&NamingEnvironment>,
     contracts: Option<&[ApiContract]>,
+    class_index: Option<&ClassIndex>,
 ) -> Vec<Finding> {
     let mut findings = Vec::new();
     for cwe_id in IN_SCOPE_CWES {
@@ -122,6 +145,7 @@ pub fn analyze_function_composed(
             summaries,
             naming_env,
             contracts,
+            class_index,
         );
         findings.extend(f);
     }
@@ -146,6 +170,7 @@ pub(crate) fn collect_summary_facts(
     summaries: &SummaryTable,
     naming_env: &NamingEnvironment,
     contracts: Option<&[ApiContract]>,
+    class_index: &ClassIndex,
 ) -> (Vec<SinkHit>, Vec<ReturnHit>, FieldMutationPaths) {
     let (_findings, hits, return_hits, field_mutation_paths) = analyze_for_cwe(
         file,
@@ -156,6 +181,7 @@ pub(crate) fn collect_summary_facts(
         Some(summaries),
         Some(naming_env),
         contracts,
+        Some(class_index),
     );
     (hits, return_hits, field_mutation_paths)
 }
@@ -170,6 +196,7 @@ fn analyze_for_cwe(
     summaries: Option<&SummaryTable>,
     naming_env: Option<&NamingEnvironment>,
     contracts: Option<&[ApiContract]>,
+    class_index: Option<&ClassIndex>,
 ) -> (Vec<Finding>, Vec<SinkHit>, Vec<ReturnHit>, FieldMutationPaths) {
     let mut dfg = Dfg::new();
     let mut tainted: Tainted = HashMap::new();
@@ -288,19 +315,13 @@ fn analyze_for_cwe(
         }
     }
 
-    // Phase 23: every method-qualified `FunctionIr` this scan knows about, defined in this same
-    // file — used to recognize `var = ClassName(...)` as instantiating a tracked receiver
-    // (`Ctx::receiver_state`) even before any of its methods have been called. Computed once per
-    // function walk (not per statement) to keep the O(scanned functions) scan cost bounded and
-    // off the hot per-statement path (performance budget: design spec 3, Principle II).
-    let known_classes: BTreeSet<String> = function_index
-        .map(|fi| {
-            fi.iter()
-                .filter(|((f, _), fir)| f == file && fir.class_name.is_some())
-                .filter_map(|(_, fir)| fir.class_name.clone())
-                .collect()
-        })
-        .unwrap_or_default();
+    // Phase 23: every class this same file defines at least one method for — used to recognize
+    // `var = ClassName(...)` as instantiating a tracked receiver (`Ctx::receiver_state`) even
+    // before any of its methods have been called. A borrowed lookup into the caller's
+    // once-per-scan `ClassIndex` (`build_class_index`), not a per-function-walk O(scanned
+    // functions) linear scan — review flagged the original per-function scan as a latent perf
+    // risk against the plan's binding `<25ms` full-scan budget on a larger codebase.
+    let known_classes: Option<&BTreeSet<String>> = class_index.and_then(|ci| ci.get(file));
 
     let mut findings = Vec::new();
     let mut hits = Vec::new();
@@ -464,10 +485,11 @@ struct Ctx<'a> {
     /// (`--contract`), consulted alongside `naming_env` when a call doesn't resolve via Phase
     /// 3/4's package-boundary resolution — `None` throughout Phase 1-4's own call paths.
     contracts: Option<&'a [ApiContract]>,
-    /// Phase 23 (design spec 3.2): every class this same file defines a method for — computed
-    /// once up front (`analyze_for_cwe`), consulted to recognize `var = ClassName(...)` as
-    /// instantiating a tracked receiver rather than an ordinary, unresolved call.
-    known_classes: BTreeSet<String>,
+    /// Phase 23 (design spec 3.2): every class this same file defines a method for — a borrowed
+    /// lookup into the caller's once-per-scan `ClassIndex` (`build_class_index`), consulted to
+    /// recognize `var = ClassName(...)` as instantiating a tracked receiver rather than an
+    /// ordinary, unresolved call. `None` when no class in this file defines any method at all.
+    known_classes: Option<&'a BTreeSet<String>>,
     /// Phase 23: object-variable name -> its tracked receiver instance state, live only for the
     /// duration of this one function's own walk — never a `FunctionSummary` concern itself (a
     /// `FunctionSummary`'s `field_sink_paths`/`field_mutation_paths` are the *callee*-side facts
@@ -507,15 +529,28 @@ fn resolve_class_method<'a>(
     fi.get(&(file.to_path_buf(), qualified)).copied()
 }
 
+/// Resolves `class_name`'s constructor method — Python's `__init__` or JS/TS's `constructor`,
+/// tried in that order via the same `resolve_class_method` both ordinary methods use. One
+/// function, no per-language branching in the caller (`bind_constructor_call`).
+fn resolve_constructor<'a>(
+    class_name: &str,
+    file: &Path,
+    fi: &FunctionIndex<'a>,
+) -> Option<&'a FunctionIr> {
+    resolve_class_method(class_name, "__init__", file, fi)
+        .or_else(|| resolve_class_method(class_name, "constructor", file, fi))
+}
+
 /// `var = ClassName(args...)` (Phase 23, design spec 3.2): starts tracking `var` as a receiver
-/// of class `class_name`, seeding its field state from `class_name`'s `__init__` summary (if any
-/// exists and reaches a field via `field_mutation_paths`) exactly like `chain_receiver_method_call`
-/// seeds it from an ordinary method below — a constructor is composed the same way any other
-/// method is, just triggered by instantiation instead of an explicit `.method()` call, and always
-/// starts a *fresh* `ReceiverState` (a previous binding of the same variable name, if any, is
-/// discarded — reassignment to a new instance must not leak the old instance's field taint).
+/// of class `class_name`, seeding its field state from `class_name`'s constructor summary (if
+/// any exists and reaches a field via `field_mutation_paths`) exactly like
+/// `chain_receiver_method_call` seeds it from an ordinary method below — a constructor is
+/// composed the same way any other method is, just triggered by instantiation instead of an
+/// explicit `.method()` call, and always starts a *fresh* `ReceiverState` (a previous binding of
+/// the same variable name, if any, is discarded — reassignment to a new instance must not leak
+/// the old instance's field taint).
 /// Deliberately conservative like `conservative_call_default` elsewhere in this module: any one
-/// tainted argument is treated as tainting *every* field `__init__` is known to mutate, not
+/// tainted argument is treated as tainting *every* field the constructor is known to mutate, not
 /// mapped per-parameter — `field_mutation_paths` only records *that* a field can become tainted
 /// from some parameter, not which one, so this is the same "any tainted operand taints the whole
 /// result" trade-off already made throughout this engine (module doc), not a new one.
@@ -529,19 +564,26 @@ fn bind_constructor_call(
 ) {
     let mut fields: Tainted = HashMap::new();
     if let (Some(fi), Some(sums)) = (ctx.function_index, ctx.summaries)
-        && let Some(ctor) = resolve_class_method(class_name, "__init__", ctx.file, fi)
+        && let Some(ctor) = resolve_constructor(class_name, ctx.file, fi)
         && let Some(summary) =
             sums.get(&(ctx.file.to_path_buf(), ctor.name.clone(), ctx.cwe_id.to_string()))
         && !summary.field_mutation_paths.is_empty()
         && let Some(prefix) = args.iter().find_map(|a| eval_taint(a, tainted, ctx))
     {
+        // `ctor.name` is already `"ClassName.constructor"` under JS/TS's qualified-name
+        // convention, but bare (`"__init__"`) under Python's — display consistently either way.
+        let ctor_label = if ctor.name.contains('.') {
+            ctor.name.clone()
+        } else {
+            format!("{class_name}.{}", ctor.name)
+        };
         for (field, template) in &summary.field_mutation_paths {
             let node = ctx.dfg.record_with_splice(
                 Some(prefix.node),
                 line,
                 ctx.func_name.to_string(),
                 ctx.file.to_path_buf(),
-                format!("propagator: call to '{class_name}.__init__'"),
+                format!("propagator: call to '{ctor_label}'"),
                 template.clone(),
             );
             fields.insert(
@@ -560,6 +602,31 @@ fn bind_constructor_call(
             fields,
         },
     );
+}
+
+/// Recognizes `expr` as `obj.method(...)` where `obj` is a currently-tracked receiver, and if so
+/// chains it via `chain_receiver_method_call` (Phase 23, design spec 3.2). One shared check for
+/// every statement shape that can contain a receiver-method call as more than a bare statement
+/// on its own line (review finding #2): a *captured* result (`result = obj.method(...)`, the
+/// `Stmt::Assign` case) or a returned one (`return obj.method(...)`, the `Stmt::Return` case)
+/// chains identically to the bare-statement `Stmt::ExprStmt` case — the call's effect on `obj`'s
+/// tracked field state (and any sink it reaches) doesn't depend on what the caller does with the
+/// call's own return value. A dotted call nested further inside a larger expression (e.g. as one
+/// argument of another call) is not recognized here — same scope limit as this module's other
+/// call-composition tiers (`resolve_call`'s own "one hop" comment), disclosed in the task report
+/// rather than silently assumed away.
+fn maybe_chain_receiver_call(expr: &Expr, line: usize, tainted: &Tainted, ctx: &mut Ctx) {
+    if let Expr::Call {
+        target: CallTarget::Dotted(dotted),
+        args,
+        ..
+    } = expr
+        && let Some((obj_name, method_name)) = dotted.split_once('.')
+        && !method_name.contains('.')
+        && ctx.receiver_state.contains_key(obj_name)
+    {
+        chain_receiver_method_call(obj_name, method_name, args, line, tainted, ctx);
+    }
 }
 
 /// `obj.method(...)` where `obj` is a tracked receiver (Phase 23, design spec 3.2) — the
@@ -741,38 +808,33 @@ fn walk_block(stmts: &[Stmt], tainted: &mut Tainted, ctx: &mut Ctx) -> bool {
                     args,
                     ..
                 } = value
-                    && ctx.known_classes.contains(class_name)
+                    && ctx.known_classes.is_some_and(|s| s.contains(class_name))
                 {
                     bind_constructor_call(target, class_name, args, *line, tainted, ctx);
                 }
+                // Phase 23 (review finding #2): `result = obj.method(...)` — a *captured* call
+                // result, not just a bare-statement call. Chains the same way the bare-statement
+                // case below does; the captured result itself isn't further specially tracked
+                // (this engine's normal `eval_taint` above already decided whether `result` is
+                // tainted from the call's own argument taint, same as any unresolved call).
+                maybe_chain_receiver_call(value, *line, tainted, ctx);
             }
             Stmt::ExprStmt { expr, line } => {
                 check_sinks_in_expr(expr, tainted, ctx);
-                // Phase 23 (design spec 3.2): `obj.method(...)` as its own statement — the shape
-                // both this task's worked examples use (a setter/mutator call, or a call whose
-                // only purpose is the receiver-state side effect, is essentially never used for
-                // its own return value). Chains this call's effect on `obj`'s tracked receiver
-                // state: does it observe a field already tainted from an earlier call on the
-                // same `obj` (-> a cross-method finding), and/or does it itself mutate further
-                // fields from a tainted argument (-> updates `obj`'s tracked state for the
-                // *next* call).
-                if let Expr::Call {
-                    target: CallTarget::Dotted(dotted),
-                    args,
-                    ..
-                } = expr
-                    && let Some((obj_name, method_name)) = dotted.split_once('.')
-                    && !method_name.contains('.')
-                    && ctx.receiver_state.contains_key(obj_name)
-                {
-                    chain_receiver_method_call(obj_name, method_name, args, *line, tainted, ctx);
-                }
+                // Phase 23 (design spec 3.2): `obj.method(...)` as its own statement — chains
+                // this call's effect on `obj`'s tracked receiver state: does it observe a field
+                // already tainted from an earlier call on the same `obj` (-> a cross-method
+                // finding), and/or does it itself mutate further fields from a tainted argument
+                // (-> updates `obj`'s tracked state for the *next* call).
+                maybe_chain_receiver_call(expr, *line, tainted, ctx);
             }
             Stmt::Return {
                 value: Some(expr),
                 line,
             } => {
                 check_sinks_in_expr(expr, tainted, ctx);
+                // Phase 23 (review finding #2): `return obj.method(...)`.
+                maybe_chain_receiver_call(expr, *line, tainted, ctx);
                 let tv = eval_taint(expr, tainted, ctx);
                 let is_str_ret = is_string_building_shape(expr)
                     || match expr {

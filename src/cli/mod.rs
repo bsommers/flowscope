@@ -362,6 +362,11 @@ fn run_scan(
                 .map(move |f| ((sf.path.clone(), f.name.clone()), f))
         })
         .collect();
+    // Phase 23 (design spec 3.2): built once per scan, alongside `function_index` itself, and
+    // reused across every function analyzed below — not recomputed per function (review finding
+    // #4: a per-function linear scan over `function_index` would cost O(total scanned functions)
+    // *per function*, a latent perf risk against the plan's binding `<25ms` full-scan budget).
+    let class_index = engine::propagate::build_class_index(&function_index);
 
     for source_file in &source_files {
         scan_run
@@ -381,6 +386,7 @@ fn run_scan(
                     Some(&computation.summaries),
                     Some(&naming_env),
                     Some(&api_contracts),
+                    Some(&class_index),
                 ));
         }
     }
