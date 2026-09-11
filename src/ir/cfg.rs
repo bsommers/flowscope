@@ -102,7 +102,7 @@ fn build_block(
                 }
                 current_preds = Vec::new();
             }
-            Stmt::With { body, .. } => {
+            Stmt::With { body, .. } | Stmt::ForEach { body, .. } => {
                 let idx = statements.len();
                 statements.push(stmt.clone());
                 let node = graph.add_node(CfgNode::Stmt(idx));

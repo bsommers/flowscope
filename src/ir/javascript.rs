@@ -15,7 +15,8 @@ use tree_sitter::{Node, Parser};
 
 use crate::ir::parser::ParseError;
 use crate::ir::{
-    CallTarget, Expr, FStringPart, FrameworkType, FunctionIr, ImportIr, RouteInfo, SourceFile, Stmt,
+    Binding, CallTarget, Expr, FStringPart, FrameworkType, FunctionIr, ImportIr, RouteInfo,
+    SourceFile, Stmt,
 };
 
 /// Parses a JavaScript or TypeScript file into a `SourceFile` semantic IR representation.
@@ -631,9 +632,37 @@ fn parse_js_stmt(node: Node, src: &[u8], out: &mut Vec<Stmt>) {
                 if decl.kind() == "variable_declarator" {
                     let name_node = decl.child_by_field_name("name");
                     let val_node = decl.child_by_field_name("value");
+
+                    // Structured destructuring assignment (design spec 3.1):
+                    // `const { query } = req.body`.
+                    if let Some(name_n) = name_node
+                        && name_n.kind() == "object_pattern"
+                    {
+                        let value = val_node
+                            .map(|v| parse_js_expr(v, src))
+                            .unwrap_or(Expr::Other { line: ln });
+                        out.push(Stmt::Destructure {
+                            binding: js_binding_from_object_pattern(name_n, src),
+                            value,
+                            line: ln,
+                        });
+                        continue;
+                    }
+
                     let name_str = name_node
                         .map(|n| text(n, src).to_string())
                         .unwrap_or_default();
+
+                    // `.map()`/`.filter()`/`.forEach()` callback dataflow (design spec 3.1):
+                    // `const results = payload.map(x => f(x))`.
+                    if let Some(val) = val_node
+                        && let Some(stmt) =
+                            try_lower_collection_transform(val, src, Some(&name_str))
+                    {
+                        out.push(stmt);
+                        continue;
+                    }
+
                     let value = val_node
                         .map(|v| parse_js_expr(v, src))
                         .unwrap_or(Expr::Other { line: ln });
@@ -661,6 +690,8 @@ fn parse_js_stmt(node: Node, src: &[u8], out: &mut Vec<Stmt>) {
                         value: right,
                         line: ln,
                     });
+                } else if let Some(stmt) = try_lower_collection_transform(inner, src, None) {
+                    out.push(stmt);
                 } else if !try_parse_promise_then_stmt(inner, src, out, ln) {
                     out.push(Stmt::ExprStmt {
                         expr: parse_js_expr(inner, src),
@@ -829,6 +860,154 @@ fn try_parse_promise_then_stmt(inner: Node, src: &[u8], out: &mut Vec<Stmt>, ln:
         return true;
     }
     false
+}
+
+fn is_collection_transform_method(name: &str) -> bool {
+    matches!(name, "map" | "filter" | "forEach")
+}
+
+/// Lowers `<iterable>.map(cb)` / `.filter(cb)` / `.forEach(cb)` into the same synthetic
+/// element-binding loop (`Stmt::ForEach`, design spec 3.1 "Language-Agnostic Collection
+/// Lowering") that Python's comprehension lowering (`ir::parser`) and Go's `for ... range`
+/// lowering (`ir::golang`) produce — `iterable` is the receiver object, `cb`'s first parameter
+/// becomes the loop's `Binding`, and `cb`'s body becomes the loop body (a top-level `return`
+/// inside a block-bodied callback becomes an `Assign` to `target` when the call's own result is
+/// itself bound to a variable). Returns `None` for anything that isn't this exact shape (a
+/// non-transform method call, or a transform call whose argument isn't a function/arrow
+/// callback), so callers fall back to ordinary `Expr::Call` parsing — including a `.map()`/
+/// `.filter()`/`.forEach()` called with anything else, which stays exactly as unmodeled as
+/// before this lowering existed.
+fn try_lower_collection_transform(call_node: Node, src: &[u8], target: Option<&str>) -> Option<Stmt> {
+    if call_node.kind() != "call_expression" {
+        return None;
+    }
+    let ln = line(call_node);
+    let callee = call_node.child_by_field_name("function")?;
+    if callee.kind() != "member_expression" {
+        return None;
+    }
+    let prop = callee.child_by_field_name("property")?;
+    if !is_collection_transform_method(text(prop, src)) {
+        return None;
+    }
+    let object_node = callee.child_by_field_name("object")?;
+    let iterable = parse_js_expr(object_node, src);
+
+    let args_node = call_node.child_by_field_name("arguments")?;
+    let cb_node = args_node.named_child(0)?;
+    if !matches!(
+        cb_node.kind(),
+        "arrow_function" | "function_expression" | "function"
+    ) {
+        return None;
+    }
+
+    let binding = js_callback_binding(cb_node, src);
+    let body_node = cb_node.child_by_field_name("body")?;
+    let mut body = Vec::new();
+    lower_js_callback_body(body_node, src, target, ln, &mut body);
+
+    Some(Stmt::ForEach {
+        iterable,
+        binding,
+        body,
+        line: ln,
+    })
+}
+
+/// The callback's first parameter, as a `Binding` — a plain name for the common `x => ...` case,
+/// or an object-destructured pattern for `({ query }) => ...`.
+fn js_callback_binding(cb_node: Node, src: &[u8]) -> Binding {
+    let param_node = cb_node
+        .child_by_field_name("parameters")
+        .and_then(|p| p.named_child(0))
+        .or_else(|| cb_node.child_by_field_name("parameter"));
+    match param_node {
+        Some(p) if p.kind() == "object_pattern" => js_binding_from_object_pattern(p, src),
+        Some(p) => Binding::Name(text(p, src).to_string()),
+        None => Binding::Name(String::new()),
+    }
+}
+
+/// Lowers a `.map()`/`.filter()`/`.forEach()` callback's body into the statement list a
+/// `Stmt::ForEach`'s `body` field expects. A concise arrow body (`x => f(x)`) becomes one
+/// statement; a block body (`x => { ...; return f(x); }`) has each of its statements parsed
+/// normally, except a top-level `return`, which becomes an `Assign` to `target` (when the
+/// transform call's own result is bound to a variable) rather than a real `Stmt::Return` — using
+/// the real `Return` here would make `engine::propagate::walk_block` stop processing the rest of
+/// this synthetic loop body, which is wrong: a callback's `return` only exits the callback, not
+/// the caller.
+fn lower_js_callback_body(
+    body_node: Node,
+    src: &[u8],
+    target: Option<&str>,
+    ln: usize,
+    out: &mut Vec<Stmt>,
+) {
+    if body_node.kind() == "statement_block" {
+        let mut c = body_node.walk();
+        for stmt_node in body_node.named_children(&mut c) {
+            if stmt_node.kind() == "return_statement" {
+                if let Some(name) = target {
+                    let val = stmt_node
+                        .named_child(0)
+                        .map(|n| parse_js_expr(n, src))
+                        .unwrap_or(Expr::Other {
+                            line: line(stmt_node),
+                        });
+                    out.push(Stmt::Assign {
+                        target: name.to_string(),
+                        value: val,
+                        line: line(stmt_node),
+                    });
+                }
+            } else {
+                parse_js_stmt(stmt_node, src, out);
+            }
+        }
+    } else {
+        let val = parse_js_expr(body_node, src);
+        if let Some(name) = target {
+            out.push(Stmt::Assign {
+                target: name.to_string(),
+                value: val,
+                line: ln,
+            });
+        } else {
+            out.push(Stmt::ExprStmt { expr: val, line: ln });
+        }
+    }
+}
+
+/// Converts an `object_pattern` node (`{ query }`, `{ token: t }`) into a `Binding::Fields` —
+/// shared by destructuring-assignment lowering and `.map()`/etc. callback parameter lowering.
+fn js_binding_from_object_pattern(node: Node, src: &[u8]) -> Binding {
+    let mut fields = Vec::new();
+    let mut c = node.walk();
+    for prop in node.named_children(&mut c) {
+        match prop.kind() {
+            "shorthand_property_identifier_pattern" | "shorthand_property_identifier" => {
+                let name = text(prop, src).to_string();
+                fields.push((name.clone(), Binding::Name(name)));
+            }
+            "pair_pattern" | "pair" => {
+                let key = prop
+                    .child_by_field_name("key")
+                    .map(|k| text(k, src).to_string())
+                    .unwrap_or_default();
+                let sub = match prop.child_by_field_name("value") {
+                    Some(v) if v.kind() == "object_pattern" => {
+                        js_binding_from_object_pattern(v, src)
+                    }
+                    Some(v) => Binding::Name(text(v, src).to_string()),
+                    None => Binding::Name(key.clone()),
+                };
+                fields.push((key, sub));
+            }
+            _ => {}
+        }
+    }
+    Binding::Fields(fields)
 }
 
 fn collect_js_identifiers(node: Node, src: &[u8], out: &mut Vec<String>) {

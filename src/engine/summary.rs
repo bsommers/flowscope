@@ -349,6 +349,46 @@ fn collect_calls_in_stmts(
                     out,
                 );
             }
+            // Phase 23 (design spec 3.1): a lowered comprehension/`.map()`/`.forEach()`/range
+            // loop can itself contain a same-file call (e.g. its body calling a sanitizing
+            // helper) — descend into both the iterated collection expression and the body so
+            // that call still contributes to this function's summary.
+            Stmt::ForEach {
+                iterable, body, ..
+            } => {
+                collect_calls_in_expr(
+                    iterable,
+                    file,
+                    fi,
+                    env,
+                    contracts,
+                    custom_dispatch,
+                    custom_queue,
+                    out,
+                );
+                collect_calls_in_stmts(
+                    body,
+                    file,
+                    fi,
+                    env,
+                    contracts,
+                    custom_dispatch,
+                    custom_queue,
+                    out,
+                );
+            }
+            Stmt::Destructure { value, .. } => {
+                collect_calls_in_expr(
+                    value,
+                    file,
+                    fi,
+                    env,
+                    contracts,
+                    custom_dispatch,
+                    custom_queue,
+                    out,
+                );
+            }
         }
     }
 }

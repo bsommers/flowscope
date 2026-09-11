@@ -13,7 +13,8 @@ use tree_sitter::{Node, Parser};
 
 use crate::ir::parser::ParseError;
 use crate::ir::{
-    CallTarget, Expr, FStringPart, FrameworkType, FunctionIr, ImportIr, RouteInfo, SourceFile, Stmt,
+    Binding, CallTarget, Expr, FStringPart, FrameworkType, FunctionIr, ImportIr, RouteInfo,
+    SourceFile, Stmt,
 };
 
 /// Parses a Go (.go) file into a `SourceFile` semantic IR representation.
@@ -553,7 +554,57 @@ fn parse_go_stmt(node: Node, src: &[u8], out: &mut Vec<Stmt>) {
             });
         }
         "for_statement" => {
-            if let Some(b) = node.child_by_field_name("body") {
+            // A `for <range_clause> { ... }` loop (Go's element-iteration idiom — the
+            // counterpart to Python comprehensions / JS `.map()`/`.forEach()` per design spec
+            // 3.1) lowers to the same generic `Stmt::ForEach` IR those frontends use, so
+            // `engine::propagate` needs no Go-specific handling. A plain condition/`for_clause`
+            // loop (no element binding) keeps the pre-existing behavior below: splice its body
+            // statements directly into the enclosing block.
+            let mut rc_cursor = node.walk();
+            let range_clause = node
+                .named_children(&mut rc_cursor)
+                .find(|c| c.kind() == "range_clause");
+
+            if let Some(rc) = range_clause {
+                let iterable = rc
+                    .child_by_field_name("right")
+                    .map(|r| parse_go_expr(r, src))
+                    .unwrap_or(Expr::Other { line: ln });
+                let names: Vec<String> = rc
+                    .child_by_field_name("left")
+                    .map(|l| {
+                        let mut c = l.walk();
+                        l.named_children(&mut c)
+                            .map(|n| text(n, src).to_string())
+                            .filter(|s| s != "_")
+                            .collect()
+                    })
+                    .unwrap_or_default();
+
+                let mut body = Vec::new();
+                if let Some(b) = node.child_by_field_name("body") {
+                    let mut c = b.walk();
+                    for s in b.named_children(&mut c) {
+                        parse_go_stmt(s, src, &mut body);
+                    }
+                }
+
+                match names.len() {
+                    0 => out.extend(body),
+                    1 => out.push(Stmt::ForEach {
+                        iterable,
+                        binding: Binding::Name(names.into_iter().next().unwrap()),
+                        body,
+                        line: ln,
+                    }),
+                    _ => out.push(Stmt::ForEach {
+                        iterable,
+                        binding: Binding::Tuple(names.into_iter().map(Binding::Name).collect()),
+                        body,
+                        line: ln,
+                    }),
+                }
+            } else if let Some(b) = node.child_by_field_name("body") {
                 let mut c = b.walk();
                 for s in b.named_children(&mut c) {
                     parse_go_stmt(s, src, out);
