@@ -83,16 +83,20 @@ pub fn parse_file(path: &Path, source: &str) -> Result<SourceFile, ParseError> {
                             &param_defaults,
                         );
                         functions.push(function_ir);
-                    } else if n.kind() == "class_definition" && is_relevant_class(n, src) {
+                    } else if n.kind() == "class_definition" {
+                        // Phase 23 (design spec 3.2): every class's methods are parsed, not just
+                        // gRPC servicer/Django-view classes (Phase 5/6's narrower scope) — a
+                        // plain user-defined class's `self.field` mutations are exactly what
+                        // this phase's field-sensitive instance summaries need to see, and
+                        // `is_relevant_class` previously dropped such a class's methods
+                        // entirely (recall bottleneck #3: "Class Instance Field Mutations").
                         let class_decs = parse_decorators(child, src);
                         functions.extend(parse_class_methods(n, src, &class_decs));
                     }
                 }
             }
             "class_definition" => {
-                if is_relevant_class(child, src) {
-                    functions.extend(parse_class_methods(child, src, &[]));
-                }
+                functions.extend(parse_class_methods(child, src, &[]));
             }
             "import_statement" => imports.extend(parse_import_statement(child, src)),
             "import_from_statement" => imports.extend(parse_import_from_statement(child, src)),
@@ -360,6 +364,7 @@ fn parse_function(node: tree_sitter::Node, src: &[u8]) -> FunctionIr {
         is_servicer_method: false,
         class_bases: Vec::new(),
         route_info: None,
+        class_name: None,
     }
 }
 
@@ -382,14 +387,6 @@ fn is_servicer_class(node: tree_sitter::Node, src: &[u8]) -> bool {
         }
     }
     false
-}
-
-fn is_relevant_class(node: tree_sitter::Node, src: &[u8]) -> bool {
-    if is_servicer_class(node, src) {
-        return true;
-    }
-    let bases = extract_superclasses(node, src);
-    is_django_class_view(&bases)
 }
 
 fn extract_superclasses(node: tree_sitter::Node, src: &[u8]) -> Vec<String> {
@@ -415,6 +412,12 @@ fn parse_class_methods(
     let mut methods = Vec::new();
     let bases = extract_superclasses(node, src);
     let is_servicer = is_servicer_class(node, src);
+    // Phase 23 (design spec 3.2): the class's own name, carried onto every one of its methods
+    // (`FunctionIr::class_name`) — needed to recognize `self`/`this` as a method's receiver and
+    // to resolve `obj.method()` back to this class once a caller tracks `obj`'s class.
+    let class_name = node
+        .child_by_field_name("name")
+        .map(|n| text(n, src).to_string());
     if let Some(body) = node.child_by_field_name("body") {
         let mut c = body.walk();
         for child in body.named_children(&mut c) {
@@ -423,6 +426,7 @@ fn parse_class_methods(
                     let mut f = parse_function(child, src);
                     let param_defaults = extract_param_defaults(child, src);
                     f.class_bases = bases.clone();
+                    f.class_name = class_name.clone();
                     f.decorators.extend(class_decorators.iter().cloned());
                     f.route_info = infer_route_info(&f.decorators, &f.parameters, &param_defaults);
                     if f.route_info.is_none() && is_django_class_view(&bases) {
@@ -439,6 +443,7 @@ fn parse_class_methods(
                     {
                         let mut f = parse_function(fn_node, src);
                         f.class_bases = bases.clone();
+                        f.class_name = class_name.clone();
                         f.decorators = parse_decorators(child, src);
                         f.decorators.extend(class_decorators.iter().cloned());
                         let param_defaults = extract_param_defaults(fn_node, src);
@@ -792,6 +797,20 @@ fn parse_stmt(node: tree_sitter::Node, src: &[u8]) -> Stmt {
                         target: text(t, src).to_string(),
                         value: parse_expr(v, src),
                         line: ln,
+                    },
+                    // `self.field = value` / `this.field = value` (Phase 23, design spec 3.2):
+                    // flattened to a dotted target string via the same `flatten_attribute`
+                    // helper an attribute *read* already uses (`parse_expr`'s "attribute" arm) —
+                    // reusing the existing member-access IR rather than inventing a new variant.
+                    // Previously fell through to `Stmt::Other` (dropped entirely), which is
+                    // exactly why an instance field mutation was invisible to the engine.
+                    (Some(t), Some(v)) if t.kind() == "attribute" => match flatten_attribute(t, src) {
+                        Some(dotted) => Stmt::Assign {
+                            target: dotted,
+                            value: parse_expr(v, src),
+                            line: ln,
+                        },
+                        None => Stmt::Other { line: ln },
                     },
                     // Structured destructuring assignment (design spec 3.1): `a, b = tainted_tuple`.
                     (Some(t), Some(v)) if t.kind() == "pattern_list" => Stmt::Destructure {
@@ -1441,14 +1460,25 @@ class PaymentServicer(pb2_grpc.PaymentServiceServicer):
     }
 
     #[test]
-    fn non_servicer_class_methods_are_ignored() {
+    fn non_servicer_class_methods_are_parsed_with_no_route_info() {
+        // Phase 23 (design spec 3.2, "Field-Sensitive Class Instance Summaries"): a plain
+        // class's methods used to be dropped entirely here (recall bottleneck #3 — a
+        // `self.field` mutation in one method was invisible to a sink in another because the
+        // *method itself* was never even parsed as a function). This class isn't a gRPC
+        // servicer or Django view, so it still gets neither `is_servicer_method` nor
+        // `route_info` — only the previous "drop the method outright" behavior changed.
         let code = r#"
 class RegularClass:
     def some_method(self, x):
         pass
 "#;
         let file = parse_file(Path::new("regular.py"), code).expect("should parse");
-        assert_eq!(file.functions.len(), 0);
+        assert_eq!(file.functions.len(), 1);
+        let f = &file.functions[0];
+        assert_eq!(f.name, "some_method");
+        assert_eq!(f.class_name.as_deref(), Some("RegularClass"));
+        assert!(!f.is_servicer_method);
+        assert!(f.route_info.is_none());
     }
 
     #[test]

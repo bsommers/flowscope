@@ -18,8 +18,12 @@ use super::model::{CodeFlowStep, FunctionSummary};
 /// `contracts/summary-cache-schema-addendum.md`) — `compute_key`'s inputs changed (the function's
 /// own file path is now hashed too), so a v1-shaped entry's key would never match a newly
 /// computed key anyway; bumping the version makes that explicit and lets the loader skip
-/// attempting to parse old-shape entries it can't use.
-const CACHE_VERSION: u32 = 2;
+/// attempting to parse old-shape entries it can't use. Bumped again `2` -> `3` in Phase 23
+/// (design spec 3.2): `FunctionSummary` gained `field_sink_paths`/`field_mutation_paths` — an
+/// old v2 entry has no such data, and silently treating that as "this method touches no
+/// instance state" would be a *wrong* answer (not just a missed cache hit), so v2 entries are
+/// invalidated the same way v1's were.
+const CACHE_VERSION: u32 = 3;
 const DEFAULT_CACHE_DIR: &str = ".flowscope";
 const CACHE_FILE_NAME: &str = "summary-cache.json";
 
@@ -84,6 +88,15 @@ struct StoredSummary {
     cwe_id: String,
     param_reaches_sink: HashMap<String, Vec<Vec<StoredStep>>>,
     param_reaches_return: HashMap<String, Vec<StoredStep>>,
+    /// Phase 23 (design spec 3.2): the field-keyed analogs of `param_reaches_sink`/
+    /// `param_reaches_return` above. `#[serde(default)]` is belt-and-suspenders, not load-bearing
+    /// for backward compatibility — `CACHE_VERSION`'s bump already invalidates every pre-Phase-23
+    /// entry outright — but costs nothing and avoids a brittle "every field must always be
+    /// present" assumption on this schema going forward.
+    #[serde(default)]
+    field_reaches_sink: HashMap<String, Vec<Vec<StoredStep>>>,
+    #[serde(default)]
+    field_reaches_mutation: HashMap<String, Vec<StoredStep>>,
 }
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -137,6 +150,24 @@ pub fn load(cache_dir: &Path) -> HashMap<String, FunctionSummary> {
     file.summaries
         .into_iter()
         .map(|(key, s)| {
+            let field_sink_paths: HashMap<String, Vec<Vec<CodeFlowStep>>> = s
+                .field_reaches_sink
+                .into_iter()
+                .map(|(p, paths)| {
+                    (
+                        p,
+                        paths
+                            .iter()
+                            .map(|path| path.iter().map(CodeFlowStep::from).collect())
+                            .collect(),
+                    )
+                })
+                .collect();
+            let field_mutation_paths: HashMap<String, Vec<CodeFlowStep>> = s
+                .field_reaches_mutation
+                .into_iter()
+                .map(|(p, path)| (p, path.iter().map(CodeFlowStep::from).collect()))
+                .collect();
             let summary = FunctionSummary {
                 function_name: s.function_name,
                 file: PathBuf::from(&s.file),
@@ -160,6 +191,10 @@ pub fn load(cache_dir: &Path) -> HashMap<String, FunctionSummary> {
                     .map(|(p, path)| (p, path.iter().map(CodeFlowStep::from).collect()))
                     .collect(),
                 cache_key: key.clone(),
+                instance_state_in: field_sink_paths.keys().cloned().collect(),
+                instance_state_out: field_mutation_paths.keys().cloned().collect(),
+                field_sink_paths,
+                field_mutation_paths,
             };
             (key, summary)
         })
@@ -198,6 +233,24 @@ pub fn save(cache_dir: &Path, summaries: &HashMap<(PathBuf, String, String), Fun
                         .param_return_path
                         .iter()
                         .map(|(p, path)| (p.clone(), path.iter().map(StoredStep::from).collect()))
+                        .collect(),
+                    field_reaches_sink: s
+                        .field_sink_paths
+                        .iter()
+                        .map(|(f, paths)| {
+                            (
+                                f.clone(),
+                                paths
+                                    .iter()
+                                    .map(|path| path.iter().map(StoredStep::from).collect())
+                                    .collect(),
+                            )
+                        })
+                        .collect(),
+                    field_reaches_mutation: s
+                        .field_mutation_paths
+                        .iter()
+                        .map(|(f, path)| (f.clone(), path.iter().map(StoredStep::from).collect()))
                         .collect(),
                 },
             )
@@ -239,6 +292,7 @@ mod tests {
             is_servicer_method: false,
             class_bases: Vec::new(),
             route_info: None,
+            class_name: None,
         }
     }
 

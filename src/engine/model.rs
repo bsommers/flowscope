@@ -1,7 +1,7 @@
 //! `Finding`, `ScanRun`, `ScanError` (data-model.md), and Phase 2's `FunctionSummary`/`CallSite`/
 //! `CoverageGapFinding` (`specs/004-intrafile-function-summaries/data-model.md`).
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::path::PathBuf;
 
 /// The materialized-path-step type is an `ir`-layer concept (the materialized form of a `Dfg`
@@ -86,6 +86,28 @@ pub struct FunctionSummary {
     pub param_return_path: HashMap<String, Vec<CodeFlowStep>>,
     /// The content-hash key (research.md #6) this summary was computed under.
     pub cache_key: String,
+    /// Phase 23 (design spec 3.2 "Field-Sensitive Class Instance Summaries"): the receiver
+    /// (`self`/`this`) fields whose taint, when present at a call site, reaches a sink inside
+    /// this method — the keys of `field_sink_paths` (derived, not independently authoritative;
+    /// kept as its own set to match the design spec's `FunctionSummary` shape and so a caller
+    /// can cheaply check "does calling this even matter" before consulting the path templates).
+    /// Empty for a plain, non-method function.
+    pub instance_state_in: BTreeSet<String>,
+    /// The receiver fields this method's own body mutates with taint traceable to one of its
+    /// own parameters — the keys of `field_mutation_paths`. Empty for a plain function, or a
+    /// method that never assigns `self.field`/`this.field` from tainted data.
+    pub instance_state_out: BTreeSet<String>,
+    /// Per receiver field in `instance_state_in`: one path per distinct sink reached when that
+    /// field is tainted at call time — the field-keyed analog of `param_sink_paths`, spliced at
+    /// a call site the same way (`engine::propagate`) once the receiver object's tracked field
+    /// state says the field is currently tainted (research.md-equivalent: design spec 3.2).
+    pub field_sink_paths: HashMap<String, Vec<Vec<CodeFlowStep>>>,
+    /// Per receiver field in `instance_state_out`: the path ending at the assignment that
+    /// mutates it — the field-keyed analog of `param_return_path`, used to seed a caller's
+    /// tracked receiver-field state (and to splice a real "field mutation" step into a
+    /// cross-method finding's `code_flow`) the next time that same object variable's method is
+    /// called.
+    pub field_mutation_paths: HashMap<String, Vec<CodeFlowStep>>,
 }
 
 impl FunctionSummary {

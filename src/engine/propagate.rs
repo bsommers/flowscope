@@ -60,6 +60,10 @@ pub type SummaryTable = HashMap<(PathBuf, String, String), FunctionSummary>;
 /// read the callee's parameter names for composition (research.md #1-2; re-keyed in Phase 3,
 /// research.md #4).
 pub type FunctionIndex<'a> = HashMap<(PathBuf, String), &'a FunctionIr>;
+/// Per receiver field: the path ending at the assignment that mutates it (Phase 23, design spec
+/// 3.2) — `analyze_for_cwe`'s fourth return value, and `FunctionSummary::field_mutation_paths`'s
+/// own type; aliased so both signatures stay readable.
+type FieldMutationPaths = HashMap<String, Vec<CodeFlowStep>>;
 
 /// One sink hit found while walking a function, with the set of that function's *own*
 /// parameters whose taint contributed to it — used by `engine::summary` to build a
@@ -109,7 +113,7 @@ pub fn analyze_function_composed(
 ) -> Vec<Finding> {
     let mut findings = Vec::new();
     for cwe_id in IN_SCOPE_CWES {
-        let (f, _hits, _return_hits) = analyze_for_cwe(
+        let (f, _hits, _return_hits, _field_mutation_paths) = analyze_for_cwe(
             file,
             func,
             cwe_id,
@@ -142,8 +146,8 @@ pub(crate) fn collect_summary_facts(
     summaries: &SummaryTable,
     naming_env: &NamingEnvironment,
     contracts: Option<&[ApiContract]>,
-) -> (Vec<SinkHit>, Vec<ReturnHit>) {
-    let (_findings, hits, return_hits) = analyze_for_cwe(
+) -> (Vec<SinkHit>, Vec<ReturnHit>, FieldMutationPaths) {
+    let (_findings, hits, return_hits, field_mutation_paths) = analyze_for_cwe(
         file,
         func,
         cwe_id,
@@ -153,7 +157,7 @@ pub(crate) fn collect_summary_facts(
         Some(naming_env),
         contracts,
     );
-    (hits, return_hits)
+    (hits, return_hits, field_mutation_paths)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -166,7 +170,7 @@ fn analyze_for_cwe(
     summaries: Option<&SummaryTable>,
     naming_env: Option<&NamingEnvironment>,
     contracts: Option<&[ApiContract]>,
-) -> (Vec<Finding>, Vec<SinkHit>, Vec<ReturnHit>) {
+) -> (Vec<Finding>, Vec<SinkHit>, Vec<ReturnHit>, FieldMutationPaths) {
     let mut dfg = Dfg::new();
     let mut tainted: Tainted = HashMap::new();
     // Sources are data-driven, not hardcoded: the loader (contracts/detection-rule-schema.md)
@@ -251,6 +255,53 @@ fn analyze_for_cwe(
         }
     }
 
+    // Phase 23 (design spec 3.2, "Field-Sensitive Class Instance Summaries"): for a method
+    // (`func.class_name.is_some()`), also seed every `self.field`/`this.field` name its own body
+    // ever mentions as a pseudo-source — the exact same treatment already given to every
+    // parameter above (module doc: "Sources are function parameters"), just extended to the
+    // receiver's fields so a method that only *reads* a field (never receives it as a param) —
+    // e.g. `run()` reading `self.raw_cmd` — still gets a real `SinkHit`/`ReturnHit` recorded
+    // for it, distinguishable from a genuine parameter by its `self.`/`this.` prefix (split out
+    // into `FunctionSummary.field_sink_paths` by `engine::summary`, not `param_sink_paths`). A
+    // field reassigned before any read simply overwrites this seed via the ordinary `Stmt::Assign`
+    // handling below, exactly like a reassigned parameter would.
+    if func.class_name.is_some() {
+        let mut field_names = BTreeSet::new();
+        collect_receiver_field_names(&func.body, &mut field_names);
+        for field in field_names {
+            if !tainted.contains_key(&field) {
+                let node = dfg.record(
+                    None,
+                    func.start_line,
+                    func.name.clone(),
+                    file.to_path_buf(),
+                    format!("source: receiver field '{field}'"),
+                );
+                tainted.insert(
+                    field.clone(),
+                    TaintValue {
+                        node,
+                        params: BTreeSet::from([field]),
+                    },
+                );
+            }
+        }
+    }
+
+    // Phase 23: every method-qualified `FunctionIr` this scan knows about, defined in this same
+    // file — used to recognize `var = ClassName(...)` as instantiating a tracked receiver
+    // (`Ctx::receiver_state`) even before any of its methods have been called. Computed once per
+    // function walk (not per statement) to keep the O(scanned functions) scan cost bounded and
+    // off the hot per-statement path (performance budget: design spec 3, Principle II).
+    let known_classes: BTreeSet<String> = function_index
+        .map(|fi| {
+            fi.iter()
+                .filter(|((f, _), fir)| f == file && fir.class_name.is_some())
+                .filter_map(|(_, fir)| fir.class_name.clone())
+                .collect()
+        })
+        .unwrap_or_default();
+
     let mut findings = Vec::new();
     let mut hits = Vec::new();
     let mut return_hits = Vec::new();
@@ -267,9 +318,126 @@ fn analyze_for_cwe(
         summaries,
         naming_env,
         contracts,
+        known_classes,
+        receiver_state: HashMap::new(),
     };
     walk_block(&func.body, &mut tainted, &mut ctx);
-    (findings, hits, return_hits)
+
+    // Phase 23: the field-keyed analog of `return_hits` above, but read from the walk's *final*
+    // taint state rather than collected at explicit `return` points — a receiver field has no
+    // single "return statement" analog; the state `tainted` settles into once the whole body
+    // (including every `If` branch's own fold-back, `walk_if`'s existing merge) has been walked
+    // *is* "this field's value when the method returns to its caller," which is exactly what the
+    // next method call on the same receiver needs (`chain_receiver_method_call` below).
+    let mut field_mutation_paths: FieldMutationPaths = HashMap::new();
+    if func.class_name.is_some() {
+        for (name, tv) in &tainted {
+            if let Some(field) = receiver_field_name(name) {
+                field_mutation_paths.insert(field.to_string(), ctx.dfg.path_to(tv.node));
+            }
+        }
+    }
+
+    (findings, hits, return_hits, field_mutation_paths)
+}
+
+/// `self.field`/`this.field` -> `Some("field")`; anything else (including a bare `"self"`/
+/// `"this"`) -> `None`. The one place both the pseudo-source seeding above and the final-state
+/// scan agree on what counts as a receiver field, so they can't drift out of sync with each
+/// other or with `engine::summary`'s own `param`-vs-`field` split of `SinkHit`/`ReturnHit`.
+pub(crate) fn receiver_field_name(name: &str) -> Option<&str> {
+    name.strip_prefix("self.")
+        .or_else(|| name.strip_prefix("this."))
+}
+
+/// Collects every `self.field`/`this.field` dotted name mentioned anywhere in `stmts` — both
+/// reads (`Expr::Name`) and assignment targets (`Stmt::Assign.target`, already flattened to the
+/// same dotted-string shape by the parser) — used to seed a method's receiver fields as
+/// pseudo-sources (see `analyze_for_cwe` above). Mirrors `collect_calls_in_stmts`/
+/// `collect_calls_in_expr` in `engine::summary`'s own shape: one exhaustive `Stmt`/`Expr` walk,
+/// generic across whichever frontend produced the IR.
+fn collect_receiver_field_names(stmts: &[Stmt], out: &mut BTreeSet<String>) {
+    for stmt in stmts {
+        match stmt {
+            Stmt::Assign { target, value, .. } => {
+                if receiver_field_name(target).is_some() {
+                    out.insert(target.clone());
+                }
+                collect_receiver_field_names_expr(value, out);
+            }
+            Stmt::ExprStmt { expr, .. } => collect_receiver_field_names_expr(expr, out),
+            Stmt::Return { value: Some(e), .. } => collect_receiver_field_names_expr(e, out),
+            Stmt::Return { value: None, .. } | Stmt::Raise { .. } | Stmt::Other { .. } => {}
+            Stmt::With {
+                context_expr, body, ..
+            } => {
+                collect_receiver_field_names_expr(context_expr, out);
+                collect_receiver_field_names(body, out);
+            }
+            Stmt::If {
+                cond,
+                then_branch,
+                else_branch,
+                ..
+            } => {
+                collect_receiver_field_names_expr(cond, out);
+                collect_receiver_field_names(then_branch, out);
+                collect_receiver_field_names(else_branch, out);
+            }
+            Stmt::ForEach { iterable, body, .. } => {
+                collect_receiver_field_names_expr(iterable, out);
+                collect_receiver_field_names(body, out);
+            }
+            Stmt::Destructure { value, .. } => collect_receiver_field_names_expr(value, out),
+        }
+    }
+}
+
+fn collect_receiver_field_names_expr(expr: &Expr, out: &mut BTreeSet<String>) {
+    match expr {
+        Expr::Name { name, .. } => {
+            if receiver_field_name(name).is_some() {
+                out.insert(name.clone());
+            }
+        }
+        Expr::Call { target, args, .. } => {
+            if let CallTarget::MethodOnExpr { object, .. } = target {
+                collect_receiver_field_names_expr(object, out);
+            }
+            for a in args {
+                collect_receiver_field_names_expr(a, out);
+            }
+        }
+        Expr::BinOp { left, right, .. } => {
+            collect_receiver_field_names_expr(left, out);
+            collect_receiver_field_names_expr(right, out);
+        }
+        Expr::FString { parts, .. } => {
+            for p in parts {
+                if let FStringPart::Interpolation(e) = p {
+                    collect_receiver_field_names_expr(e, out);
+                }
+            }
+        }
+        Expr::Collection { elements, .. } => {
+            for e in elements {
+                collect_receiver_field_names_expr(e, out);
+            }
+        }
+        Expr::Dict { entries, .. } => {
+            for (k, v) in entries {
+                collect_receiver_field_names_expr(k, out);
+                collect_receiver_field_names_expr(v, out);
+            }
+        }
+        Expr::Subscript {
+            value, subscript, ..
+        } => {
+            collect_receiver_field_names_expr(value, out);
+            collect_receiver_field_names_expr(subscript, out);
+        }
+        Expr::Literal { .. } | Expr::Other { .. } => {}
+    }
 }
 
 /// Threaded through the recursive walk so its many small helper functions don't need a dozen
@@ -296,6 +464,201 @@ struct Ctx<'a> {
     /// (`--contract`), consulted alongside `naming_env` when a call doesn't resolve via Phase
     /// 3/4's package-boundary resolution — `None` throughout Phase 1-4's own call paths.
     contracts: Option<&'a [ApiContract]>,
+    /// Phase 23 (design spec 3.2): every class this same file defines a method for — computed
+    /// once up front (`analyze_for_cwe`), consulted to recognize `var = ClassName(...)` as
+    /// instantiating a tracked receiver rather than an ordinary, unresolved call.
+    known_classes: BTreeSet<String>,
+    /// Phase 23: object-variable name -> its tracked receiver instance state, live only for the
+    /// duration of this one function's own walk — never a `FunctionSummary` concern itself (a
+    /// `FunctionSummary`'s `field_sink_paths`/`field_mutation_paths` are the *callee*-side facts
+    /// this state is built from at each call site; see `chain_receiver_method_call`).
+    receiver_state: HashMap<String, ReceiverState>,
+}
+
+/// One receiver (class-instance) local variable's tracked field taint, within the one function
+/// currently being walked (Phase 23, design spec 3.2). `fields` reuses `Tainted`'s exact shape
+/// (a DFG node for path reconstruction, plus the contributing identities) so splicing a
+/// cross-method flow uses the same `Dfg::record_with_splice` mechanism every other composed flow
+/// already does (design spec 3.2's "exact SARIF flow fidelity" requirement).
+struct ReceiverState {
+    class_name: String,
+    fields: Tainted,
+}
+
+/// Resolves `class_name`'s `method_name` to its `FunctionIr`, defined in the same `file` (Phase
+/// 23 scopes instance-state chaining to same-file classes, like `CallTarget::Dotted`'s own
+/// module-alias resolution in `naming::resolve_call_target`). Tries the bare method name first
+/// (Python's convention — a method keeps its own unqualified name, `FunctionIr::class_name`
+/// carries the class separately) and falls back to `"ClassName.method"` (JS/TS's convention,
+/// `ir::javascript`'s `class_declaration` handling) — so this one function resolves either
+/// frontend's shape without either needing to know about the other.
+fn resolve_class_method<'a>(
+    class_name: &str,
+    method_name: &str,
+    file: &Path,
+    fi: &FunctionIndex<'a>,
+) -> Option<&'a FunctionIr> {
+    if let Some(&fir) = fi.get(&(file.to_path_buf(), method_name.to_string()))
+        && fir.class_name.as_deref() == Some(class_name)
+    {
+        return Some(fir);
+    }
+    let qualified = format!("{class_name}.{method_name}");
+    fi.get(&(file.to_path_buf(), qualified)).copied()
+}
+
+/// `var = ClassName(args...)` (Phase 23, design spec 3.2): starts tracking `var` as a receiver
+/// of class `class_name`, seeding its field state from `class_name`'s `__init__` summary (if any
+/// exists and reaches a field via `field_mutation_paths`) exactly like `chain_receiver_method_call`
+/// seeds it from an ordinary method below — a constructor is composed the same way any other
+/// method is, just triggered by instantiation instead of an explicit `.method()` call, and always
+/// starts a *fresh* `ReceiverState` (a previous binding of the same variable name, if any, is
+/// discarded — reassignment to a new instance must not leak the old instance's field taint).
+/// Deliberately conservative like `conservative_call_default` elsewhere in this module: any one
+/// tainted argument is treated as tainting *every* field `__init__` is known to mutate, not
+/// mapped per-parameter — `field_mutation_paths` only records *that* a field can become tainted
+/// from some parameter, not which one, so this is the same "any tainted operand taints the whole
+/// result" trade-off already made throughout this engine (module doc), not a new one.
+fn bind_constructor_call(
+    var_name: &str,
+    class_name: &str,
+    args: &[Expr],
+    line: usize,
+    tainted: &Tainted,
+    ctx: &mut Ctx,
+) {
+    let mut fields: Tainted = HashMap::new();
+    if let (Some(fi), Some(sums)) = (ctx.function_index, ctx.summaries)
+        && let Some(ctor) = resolve_class_method(class_name, "__init__", ctx.file, fi)
+        && let Some(summary) =
+            sums.get(&(ctx.file.to_path_buf(), ctor.name.clone(), ctx.cwe_id.to_string()))
+        && !summary.field_mutation_paths.is_empty()
+        && let Some(prefix) = args.iter().find_map(|a| eval_taint(a, tainted, ctx))
+    {
+        for (field, template) in &summary.field_mutation_paths {
+            let node = ctx.dfg.record_with_splice(
+                Some(prefix.node),
+                line,
+                ctx.func_name.to_string(),
+                ctx.file.to_path_buf(),
+                format!("propagator: call to '{class_name}.__init__'"),
+                template.clone(),
+            );
+            fields.insert(
+                field.clone(),
+                TaintValue {
+                    node,
+                    params: prefix.params.clone(),
+                },
+            );
+        }
+    }
+    ctx.receiver_state.insert(
+        var_name.to_string(),
+        ReceiverState {
+            class_name: class_name.to_string(),
+            fields,
+        },
+    );
+}
+
+/// `obj.method(...)` where `obj` is a tracked receiver (Phase 23, design spec 3.2) — the
+/// inter-method state chaining `analyze_function_composed` needs: composes both directions
+/// against `method`'s own `FunctionSummary` in one pass —
+///
+/// - **incoming**: for every field in `obj`'s currently-tainted field state that `method` reads
+///   and turns into a sink (`field_sink_paths`), emits the finding/`SinkHit` right here, with a
+///   `code_flow` spliced from the real prefix (however `obj`'s field became tainted — a
+///   constructor call, or an earlier method call, both recorded with real `Dfg` nodes) through a
+///   real "call to `obj.method`" step to `method`'s own real sink-path template (design spec
+///   3.2's "exact SARIF flow fidelity": no flattening, every intermediate step is real).
+/// - **outgoing**: if this call itself carries a tainted argument, marks every field in
+///   `method`'s own `field_mutation_paths` as now-tainted on `obj`, so a *third* call further
+///   down the same function sees it too.
+///
+/// Same conservative "any tainted argument" trade-off as `bind_constructor_call` — see its own
+/// doc comment.
+fn chain_receiver_method_call(
+    obj_name: &str,
+    method_name: &str,
+    args: &[Expr],
+    line: usize,
+    tainted: &Tainted,
+    ctx: &mut Ctx,
+) {
+    let Some((fi, sums)) = ctx.function_index.zip(ctx.summaries) else {
+        return;
+    };
+    let Some(class_name) = ctx.receiver_state.get(obj_name).map(|r| r.class_name.clone()) else {
+        return;
+    };
+    let Some(callee) = resolve_class_method(&class_name, method_name, ctx.file, fi) else {
+        return;
+    };
+    let Some(summary) =
+        sums.get(&(ctx.file.to_path_buf(), callee.name.clone(), ctx.cwe_id.to_string()))
+    else {
+        return;
+    };
+
+    // Incoming: does this call observe a field of `obj` that's already tainted, and does
+    // `method` turn that field into a sink?
+    for (field, sink_paths) in &summary.field_sink_paths {
+        let Some(field_tv) = ctx
+            .receiver_state
+            .get(obj_name)
+            .and_then(|r| r.fields.get(field))
+            .cloned()
+        else {
+            continue;
+        };
+        for template in sink_paths.clone() {
+            let mut code_flow = ctx.dfg.path_to(field_tv.node);
+            code_flow.push(CodeFlowStep {
+                line,
+                message: format!("propagator: call to '{obj_name}.{method_name}'"),
+                function: ctx.func_name.to_string(),
+                file: ctx.file.to_path_buf(),
+            });
+            let message = template
+                .last()
+                .map(|s| {
+                    s.message
+                        .strip_prefix("sink: ")
+                        .unwrap_or(&s.message)
+                        .to_string()
+                })
+                .unwrap_or_default();
+            code_flow.extend(template);
+            record_hit_and_finding(ctx, field_tv.params.clone(), code_flow, message);
+        }
+    }
+
+    // Outgoing: does this call itself pass a tainted argument that `method` writes into one of
+    // its own fields?
+    if !summary.field_mutation_paths.is_empty()
+        && let Some(prefix) = args.iter().find_map(|a| eval_taint(a, tainted, ctx))
+    {
+        for (field, template) in &summary.field_mutation_paths {
+            let node = ctx.dfg.record_with_splice(
+                Some(prefix.node),
+                line,
+                ctx.func_name.to_string(),
+                ctx.file.to_path_buf(),
+                format!("propagator: call to '{obj_name}.{method_name}'"),
+                template.clone(),
+            );
+            if let Some(state) = ctx.receiver_state.get_mut(obj_name) {
+                state.fields.insert(
+                    field.clone(),
+                    TaintValue {
+                        node,
+                        params: prefix.params.clone(),
+                    },
+                );
+            }
+        }
+    }
 }
 
 /// Walks one block, mutating `tainted` in place and appending any findings to `ctx.findings`.
@@ -369,9 +732,41 @@ fn walk_block(stmts: &[Stmt], tainted: &mut Tainted, ctx: &mut Ctx) -> bool {
                         tainted.remove(target);
                     }
                 }
+                // Phase 23 (design spec 3.2): `obj = ClassName(...)` — start tracking `obj` as a
+                // receiver whose fields `__init__` may have already tainted, so a *later*
+                // `obj.method()` call (below) can see it even though `obj` was never itself
+                // passed as a parameter anywhere.
+                if let Expr::Call {
+                    target: CallTarget::Name(class_name),
+                    args,
+                    ..
+                } = value
+                    && ctx.known_classes.contains(class_name)
+                {
+                    bind_constructor_call(target, class_name, args, *line, tainted, ctx);
+                }
             }
-            Stmt::ExprStmt { expr, .. } => {
+            Stmt::ExprStmt { expr, line } => {
                 check_sinks_in_expr(expr, tainted, ctx);
+                // Phase 23 (design spec 3.2): `obj.method(...)` as its own statement — the shape
+                // both this task's worked examples use (a setter/mutator call, or a call whose
+                // only purpose is the receiver-state side effect, is essentially never used for
+                // its own return value). Chains this call's effect on `obj`'s tracked receiver
+                // state: does it observe a field already tainted from an earlier call on the
+                // same `obj` (-> a cross-method finding), and/or does it itself mutate further
+                // fields from a tainted argument (-> updates `obj`'s tracked state for the
+                // *next* call).
+                if let Expr::Call {
+                    target: CallTarget::Dotted(dotted),
+                    args,
+                    ..
+                } = expr
+                    && let Some((obj_name, method_name)) = dotted.split_once('.')
+                    && !method_name.contains('.')
+                    && ctx.receiver_state.contains_key(obj_name)
+                {
+                    chain_receiver_method_call(obj_name, method_name, args, *line, tainted, ctx);
+                }
             }
             Stmt::Return {
                 value: Some(expr),

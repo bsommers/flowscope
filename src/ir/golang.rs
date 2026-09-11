@@ -332,6 +332,7 @@ fn parse_go_function(
         is_servicer_method: false,
         class_bases,
         route_info,
+        class_name: None,
     }
 }
 
