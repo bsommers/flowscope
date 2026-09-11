@@ -1,0 +1,126 @@
+# Changelog
+
+All notable changes to Flowscope are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+---
+
+## [v0.3.5] - 2026-09-10
+
+### Added
+- **MITRE ATT&CK, CAPEC & ATLAS Taxonomy Expansion (Phase 14)**:
+  - 100% taxonomy coverage for all 26 recognized CWEs in `rules/mappings/mitre.json`.
+  - MITRE ATLAS (Adversarial Threat Landscape for AI Systems v4.0) threat matrix integration (`AML.T0051`, `AML.T0010`).
+  - Invariant rule for missing authentication guards (`CWE-287` in `rules/invariants/cwe-287.yaml`).
+  - Strict SARIF v2.1.0 taxonomy indexing (`run.taxonomies` 0..3), rule relationships, tags, and zero-indexed `result.taxa`.
+  - Cyan `.atlas-badge` pills in HTML dashboard and MITRE ATLAS KPI alignment metrics.
+- **Pure-Rust Multi-Page PDF Security Report Generator (Phase 21)**:
+  - Zero-external-dependency vector PDF 1.4 rendering engine in `src/report/pdf.rs`.
+  - Multi-page paginated reports via `flowscope scan --format pdf` and `flowscope report <sarif> --format pdf`.
+  - Finding cards with severity badges, metadata, step-by-step boxed taint provenance traces, and inline taxonomy badges.
+  - Uncapped Tier 3 Taxonomy Alignment table with dynamic pagination and continuation headers.
+- **Go Language Frontend & Security Packs (Phase 11)**:
+  - Tree-sitter Go AST-to-IR parser (`tree-sitter-go` 0.25.0).
+  - Framework route synthesizers: Standard library `net/http`, Gin, Chi, Fiber, and Echo.
+  - Go security model packs for `CWE-089` (SQLi), `CWE-078` (Command Injection), `CWE-022` (Path Traversal), `CWE-079` (XSS), and `CWE-601` (Open Redirect).
+  - Polyglot repository scanning supporting simultaneous Python, JavaScript/TypeScript, and Go analysis.
+- **AI Remediation Coordinator & Autonomous Patch Generation (Phase 13)**:
+  - Automated remediation coordinator (`flowscope fix --ai`) with isolated sub-graph AST/CFG context slicing.
+  - Deterministic sandbox verification loop proving vulnerability neutralization before patch proposal.
+  - SARIF v2.1.0 `result.fixes` integration and patch file export (`--export-patches-dir`).
+- **Multi-Language Frontend Expansion (JavaScript & TypeScript) (Phase 20)**:
+  - Tree-sitter parsers for `.js`, `.jsx`, `.mjs`, `.cjs`, `.ts`, `.tsx` (`tree-sitter-javascript` & `tree-sitter-typescript`).
+  - Route synthesizers for Express.js and Next.js API routes.
+  - JavaScript / TypeScript model packs for `CWE-078`, `CWE-089`, `CWE-079`, `CWE-094`, and `CWE-022`.
+- **Production Framework Model Packs Expansion (Phase 19)**:
+  - SQLAlchemy 2.0 ORM & Core model pack (`rules/python/sqlalchemy.yaml`).
+  - Flask web framework model pack (`rules/python/flask.yaml`).
+  - Unsafe deserialization models for `yaml.unsafe_load`, `pickle`, `shelve`, `marshal`, and `jsonpickle` (`rules/python/cwe-502.yaml`).
+  - Cryptographic invariant checks for weak hashes and ciphers (`rules/invariants/cwe-327.yaml`) with `usedforsecurity=False` policy exemption.
+- **Remote Git URL Ingestion & Sandboxed Scanning (Phase 18)**:
+  - Direct scanning of public and private Git URLs (`flowscope scan <GIT_URL>`).
+  - Ephemeral shallow cloning in temporary directory sandboxes with RAII drop cleanup.
+  - Branch, tag, commit ref selection (`--ref`) and subpath filtering (`--subpath`).
+- **Unified Coverage Matrix & Comparative Benchmarks (Phase 17)**:
+  - Language vs CWE coverage heatmap command (`flowscope coverage`) across HTML, Markdown, and JSON.
+  - Multi-scanner empirical benchmark comparison (`flowscope compare`) across 7 security analyzers.
+- **Interactive HTML Dashboard (Phase 16)**:
+  - Air-gapped, zero-CDN interactive dashboard renderer (`flowscope scan --format html`, `flowscope report`).
+  - Live search, severity filtering, interactive taint flow traces, and MITRE taxonomy matrices.
+- **BBS / 80s Retro ASCII Banner**:
+  - Embedded ASCII logo in CLI `--help` and interactive startup with `--no-banner` suppression flag and `FLOWSCOPE_NO_BANNER` env var support.
+
+---
+
+## [v0.3.4] - 2026-09-08
+
+### Added
+- **Precision Engine Wave 4**:
+  - Entrypoint-aware parameter sourcing: suppressed standalone parameter taint on private helper functions (`_foo()`), reducing benchmark false positives by 93.5%.
+  - Physical sink finding deduplication across multi-path traces.
+  - Fine-grained sink specialization distinguishing file reads (`CWE-022`) from file writes (`CWE-434`).
+  - Contextualized HTML markup return sinks (`CWE-079`) and `response.write()` method sinks.
+  - Multi-variable guard invalidation along guarded control-flow branches.
+
+---
+
+## [v0.3.3] - 2026-09-08
+
+### Added
+- **Precision Engine Wave 3**:
+  - Field-sensitive and key-sensitive dictionary subscript tracking (`data["vuln_key"]` vs `data["safe_key"]`).
+  - Context-sensitive function summary specialization for literal boolean configuration flags.
+  - CI baseline suppression mode (`flowscope scan --baseline <sarif_file>`).
+  - Inline comment suppressions (`# flowscope: ignore[CWE-089]`, `# noqa: CWE-078`, `# nosec`).
+
+---
+
+## [v0.3.2] - 2026-09-07
+
+### Added
+- Declarative framework contract schema v1 tooling (`flowscope model validate`, `flowscope model list`).
+- Custom model pack loading via `--models-dir` and `--model`.
+
+---
+
+## [v0.3.1] - 2026-09-06
+
+### Added
+- **Precision Engine Wave 1 & 2**:
+  - Strongly-typed scalar neutralization (`int`, `float`, `bool`, `uuid.UUID`).
+  - SARIF sink result deduplication and multi-path aggregation into nested `codeFlows`.
+  - Branch predicate and assertion recognition (`assert x.isalnum()`, `if not path.startswith(...)`).
+  - Django class hierarchy and mixin resolution (MRO) for security mixins.
+
+---
+
+## [v0.3.0] - 2026-09-05
+
+### Added
+- **Developer Tooling & CI Integration (Phase 9)**:
+  - Native pre-commit hook configuration (`.pre-commit-hooks.yaml`).
+  - GitHub Action workflow (`action.yml`, `.github/workflows/flowscope-scan.yml`).
+  - Scaffolding CLI (`flowscope init`).
+  - Interactive auto-remediation CLI (`flowscope fix`).
+  - Strict CI mode exit codes (`--fail-on-findings` / `--strict`).
+
+---
+
+## [v0.2.0] - 2026-09-04
+
+### Added
+- Interprocedural cross-file and cross-module taint propagation engine.
+- Function summary caching and call-graph composition.
+- Cross-service HTTP taint analysis using OpenAPI contract parsing.
+
+---
+
+## [v0.1.0] - 2026-09-03
+
+### Added
+- Initial release of Flowscope.
+- Single-function AST lowering and static taint tracking for Python.
+- Declarative source, sink, and sanitizer rule engine.
+- Deterministic SARIF v2.1.0 serialization and export.
