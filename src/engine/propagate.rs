@@ -431,12 +431,13 @@ fn walk_block(stmts: &[Stmt], tainted: &mut Tainted, ctx: &mut Ctx) -> bool {
                 }
             }
             Stmt::If {
+                cond,
                 cond_identifiers,
                 then_branch,
                 else_branch,
                 ..
             } => {
-                if walk_if(cond_identifiers, then_branch, else_branch, tainted, ctx) {
+                if walk_if(cond, cond_identifiers, then_branch, else_branch, tainted, ctx) {
                     return true;
                 }
             }
@@ -446,7 +447,60 @@ fn walk_block(stmts: &[Stmt], tainted: &mut Tainted, ctx: &mut Ctx) -> bool {
     false
 }
 
+fn extract_sanitized_var_from_cond(cond: &Expr, tainted: &Tainted) -> Option<String> {
+    match cond {
+        Expr::BinOp { left, op, right, .. } => {
+            if op == "in" {
+                if let Expr::Name { name, .. } = &**left
+                    && tainted.contains_key(name)
+                {
+                    return Some(name.clone());
+                }
+                if let Expr::Name { name, .. } = &**right
+                    && tainted.contains_key(name)
+                {
+                    return Some(name.clone());
+                }
+            }
+        }
+        Expr::Call { target, args, .. } => {
+            let is_containment = match target {
+                CallTarget::MethodOnExpr { attr, .. } => {
+                    attr == "contains"
+                        || attr == "has"
+                        || attr == "includes"
+                        || attr == "test"
+                        || attr == "match"
+                        || attr == "is_match"
+                }
+                CallTarget::Dotted(d) => {
+                    d.ends_with(".contains")
+                        || d.ends_with(".has")
+                        || d.ends_with(".includes")
+                        || d.starts_with("re.")
+                        || d.starts_with("regexp.")
+                }
+                CallTarget::Name(n) => {
+                    n == "contains" || n == "has" || n == "includes" || n == "is_match" || n == "match"
+                }
+            };
+            if is_containment {
+                for a in args {
+                    if let Expr::Name { name, .. } = a
+                        && tainted.contains_key(name)
+                    {
+                        return Some(name.clone());
+                    }
+                }
+            }
+        }
+        _ => {}
+    }
+    None
+}
+
 fn walk_if(
+    cond: &Expr,
     cond_identifiers: &[String],
     then_branch: &[Stmt],
     else_branch: &[Stmt],
@@ -456,6 +510,17 @@ fn walk_if(
     let pre_if = tainted.clone();
 
     let mut then_state = pre_if.clone();
+    if let Some(sanitized_var) = extract_sanitized_var_from_cond(cond, &pre_if) {
+        let mut cleared_params = BTreeSet::new();
+        if let Some(tv) = then_state.get(&sanitized_var) {
+            cleared_params.extend(tv.params.iter().cloned());
+        }
+        cleared_params.insert(sanitized_var.clone());
+        then_state.retain(|name, tv| {
+            !cleared_params.contains(name) && !tv.params.iter().any(|p| cleared_params.contains(p))
+        });
+    }
+
     let then_terminal = walk_block(then_branch, &mut then_state, ctx);
 
     let (after_if, after_terminal) = if else_branch.is_empty() {
