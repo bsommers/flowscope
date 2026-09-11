@@ -166,6 +166,8 @@ cargo install --git https://github.com/bsommers/flowscope.git
 | 📊 **[`docs/BENCHMARK_REPORT.md`](docs/BENCHMARK_REPORT.md)** | **Benchmark Matrix** — Detailed performance & accuracy scores vs CodeQL, Semgrep, Bearer, Bandit, gosec, flawfinder. |
 | 🔬 **[`docs/SCANNER_COMPARISON.md`](docs/SCANNER_COMPARISON.md)** | **Competitive & Architectural Comparison** — Deep dive into taint analysis depth and trade-offs. |
 | 📑 **[`docs/competitive_analysis_and_dashboard_design.md`](docs/competitive_analysis_and_dashboard_design.md)** | **Strategic Market Positioning & Dashboard Spec** — Commercial SAST analysis and UI architecture. |
+| 🚀 **[`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md)** | **v0.4.0 Release Notes** — Highlights and summary of v0.4.0 capabilities. |
+| 🔌 **[`docs/LSP_HOWTO.md`](docs/LSP_HOWTO.md)** | **LSP Daemon & Editor How-To** — Setup guides for Cursor, VS Code, Neovim, Zed, and Helix. |
 | 🗺️ **[`docs/BACKLOG.md`](docs/BACKLOG.md)** | **Project Roadmap & Pipeline** — Completed milestones and upcoming feature roadmap. |
 | 📋 **[`docs/CHANGELOG.md`](docs/CHANGELOG.md)** | **Release Changelog** — Comprehensive version history and shipped capabilities. |
 | 📐 **[`specs/`](specs)** | **Engineering Specifications** — Formal specifications for all architecture phases. |

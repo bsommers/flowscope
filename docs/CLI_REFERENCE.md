@@ -331,6 +331,9 @@ flowscope lsp [OPTIONS]
 - **In-Memory Buffers**: Sub-15ms taint analysis on `didOpen` and `didChange` events with zero disk I/O.
 - **Diagnostics & Code Actions**: Real-time diagnostic reporting with multi-hop trace spans and `# flowscope: ignore[CWE-XXX]` quick-fix suppressions.
 
+*See the comprehensive **[LSP How-To Guide](LSP_HOWTO.md)** for complete Cursor, VS Code, Neovim, Zed, and Helix configuration examples.*
+
+
 ---
 
 ## 10. Environment Variables
