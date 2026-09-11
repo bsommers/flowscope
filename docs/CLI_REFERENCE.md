@@ -21,6 +21,8 @@ flowscope [COMMAND] [OPTIONS]
 | [`flowscope fix`](#5-flowscope-fix) | Preview and automatically apply code remediation patches | `--sarif`, `--apply`, `--finding` |
 | [`flowscope model`](#6-flowscope-model) | Validate and inspect declarative YAML framework model packs | `validate`, `list` |
 | [`flowscope diagram`](#7-flowscope-diagram) | Render ASCII or Mermaid dataflow diagrams from findings | `--input`, `--finding`, `--format` |
+| [`flowscope compare`](#8-flowscope-compare) | Multi-scanner comparative benchmark report generation | `--format`, `--output` |
+| [`flowscope lsp`](#9-flowscope-lsp) | Language Server Protocol (LSP 3.17) daemon for IDE live linting | `--models-dir` |
 
 ---
 

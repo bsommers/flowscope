@@ -11,7 +11,7 @@ Add Flowscope to your `.pre-commit-config.yaml` for instant, sub-second pre-comm
 ```yaml
 repos:
   - repo: https://github.com/bsommers/flowscope
-    rev: v0.3.5
+    rev: v0.4.0
     hooks:
       - id: flowscope
 ```
@@ -40,7 +40,7 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v4
-      - uses: bsommers/flowscope@v0.3.5
+      - uses: bsommers/flowscope@v0.4.0
         with:
           paths: "."
           fail-on-findings: "true"

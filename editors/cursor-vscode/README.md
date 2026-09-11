@@ -29,8 +29,13 @@ Sub-second real-time Static Application Security Testing (SAST) taint analysis a
 3. Press `F5` to launch an Extension Development Host, or package as `.vsix`:
    ```bash
    npx @vscode/vsce package
+   # Install in VS Code:
    code --install-extension flowscope-vscode-0.4.0.vsix
+   # Or install in Cursor:
+   cursor --install-extension flowscope-vscode-0.4.0.vsix
    ```
+
+*See the comprehensive [LSP How-To Guide](../../docs/LSP_HOWTO.md) for detailed configuration, diagnostics schemas, and editor keymaps.*
 
 #### Configuration (`settings.json`)
 ```json
