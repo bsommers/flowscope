@@ -74,6 +74,9 @@ fn work_budget() -> usize {
 
 pub fn run() -> ExitCode {
     let cli = Cli::parse();
+    if !cli.no_banner && std::env::var("FLOWSCOPE_NO_BANNER").is_err() {
+        eprintln!("{}", args::BANNER);
+    }
     match cli.command {
         Command::Scan {
             paths,
