@@ -1,0 +1,113 @@
+# NoSQL / data-store injection rules (CWE-943: Improper Neutralization of Special Elements in
+# Data Query Logic). Phase 23, Task 3 (design spec section 3.3, recall bottleneck #1:
+# "Unmodeled Ecosystem Sinks") — MongoDB (pymongo) and Redis are the two data stores named in
+# the design spec; both accept untrusted strings/dicts as query/script logic rather than binding
+# them as parameterized values, which is structurally the same class of bug as CWE-089 (SQL
+# Injection) but against a non-SQL query language, hence the separate CWE (per CWE-943's own
+# scope note: "NoSQL... and other data query APIs").
+#
+# Sink shapes use conventional pymongo/redis-py variable names (`collection`, `db`, `redis`,
+# `redis_client`), the same declarative-but-unresolved-type approach already used throughout
+# this rule corpus for method calls on library client objects (e.g. CWE-089's `cursor.execute`,
+# the JS pack's `db.query`/`client.query`/`connection.query`).
+
+- cwe_id: CWE-943
+  kind: source
+  pattern:
+    parameter: any
+  description: >
+    Any function parameter is treated as untrusted input for intraprocedural analysis
+    (BETTER_SCANNER.md #5.3): a per-function scanner without caller context cannot verify a
+    parameter's provenance, so it must conservatively assume it may be attacker-controlled.
+
+- cwe_id: CWE-943
+  kind: sink
+  pattern:
+    call: collection.find
+  description: >
+    pymongo Collection.find accepts a filter document built from untrusted input; when that
+    document's operators (`$where`, `$regex`, ...) are constructed from untrusted data rather
+    than passed as plain scalar values, this is NoSQL Injection (CWE-943).
+
+- cwe_id: CWE-943
+  kind: sink
+  pattern:
+    call: collection.find_one
+  description: >
+    pymongo Collection.find_one accepts an untrusted filter document, the same NoSQL Injection
+    (CWE-943) shape as Collection.find.
+
+- cwe_id: CWE-943
+  kind: sink
+  pattern:
+    call: collection.insert_one
+  description: >
+    pymongo Collection.insert_one persists a document built from untrusted input; untrusted
+    operator keys reaching it can alter query/update logic in later reads (CWE-943).
+
+- cwe_id: CWE-943
+  kind: sink
+  pattern:
+    call: collection.insert_many
+  description: >
+    pymongo Collection.insert_many persists multiple untrusted documents, the same NoSQL
+    Injection (CWE-943) shape as Collection.insert_one.
+
+- cwe_id: CWE-943
+  kind: sink
+  pattern:
+    call: collection.update_one
+  description: >
+    pymongo Collection.update_one accepts an untrusted filter and/or update document; untrusted
+    operator keys reaching it are NoSQL Injection (CWE-943).
+
+- cwe_id: CWE-943
+  kind: sink
+  pattern:
+    call: collection.delete_one
+  description: >
+    pymongo Collection.delete_one accepts an untrusted filter document, the same NoSQL
+    Injection (CWE-943) shape as Collection.find.
+
+- cwe_id: CWE-943
+  kind: sink
+  pattern:
+    call: db.command
+  description: >
+    pymongo Database.command runs an arbitrary admin/database command document; building that
+    command from untrusted input is NoSQL Injection (CWE-943) against MongoDB's command
+    interface (e.g. the historical `$eval`/server-side JS command family).
+
+- cwe_id: CWE-943
+  kind: sink
+  pattern:
+    call: redis.eval
+  description: >
+    redis-py Redis.eval sends a Lua script to be executed server-side; building that script
+    from untrusted input allows arbitrary Lua execution inside Redis, a data-query-logic
+    injection (CWE-943).
+
+- cwe_id: CWE-943
+  kind: sink
+  pattern:
+    call: redis.execute_command
+  description: >
+    redis-py Redis.execute_command sends a raw Redis command; building that command (or its
+    arguments) from untrusted input allows NoSQL/data-store command injection (CWE-943).
+
+- cwe_id: CWE-943
+  kind: sink
+  pattern:
+    call: redis_client.eval
+  description: >
+    redis-py client (commonly bound to `redis_client`) Eval sends a Lua script to be executed
+    server-side; the same CWE-943 shape as `redis.eval` under this corpus's common alternate
+    variable-naming convention.
+
+- cwe_id: CWE-943
+  kind: sink
+  pattern:
+    call: redis_client.execute_command
+  description: >
+    redis-py client (commonly bound to `redis_client`) execute_command sends a raw Redis
+    command built from untrusted input, the same CWE-943 shape as `redis.execute_command`.

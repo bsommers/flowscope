@@ -1,0 +1,91 @@
+# XML External Entity (XXE) rules (CWE-611: Improper Restriction of XML External Entity
+# Reference). Phase 23, Task 3 (design spec section 3.3, recall bottleneck #1) — the three named
+# Python XML parsing APIs (`lxml.etree.fromstring`, `xml.dom.minidom.parseString`,
+# `xml.sax.parse`) all resolve external entities and DTDs by default in vulnerable
+# configurations, letting a parsed untrusted document read local files or trigger SSRF via a
+# declared `<!ENTITY>`.
+
+- cwe_id: CWE-611
+  kind: source
+  pattern:
+    parameter: any
+  description: >
+    Any function parameter is treated as untrusted input for intraprocedural analysis
+    (BETTER_SCANNER.md #5.3): a per-function scanner without caller context cannot verify a
+    parameter's provenance, so it must conservatively assume it may be attacker-controlled.
+
+- cwe_id: CWE-611
+  kind: sink
+  pattern:
+    call: lxml.etree.fromstring
+  description: >
+    lxml.etree.fromstring parses an XML string and, without a hardened `XMLParser`
+    (`resolve_entities=False`, `no_network=True`), resolves external entities and DTDs; parsing
+    untrusted XML with it is XML External Entity injection (CWE-611).
+
+- cwe_id: CWE-611
+  kind: sink
+  pattern:
+    call: lxml.etree.parse
+  description: >
+    lxml.etree.parse parses an XML stream/file, the same unhardened-external-entity-resolution
+    XXE shape (CWE-611) as lxml.etree.fromstring when the input is untrusted.
+
+- cwe_id: CWE-611
+  kind: sink
+  pattern:
+    call: etree.fromstring
+  description: >
+    lxml.etree.fromstring, called via the conventional `from lxml import etree` import (so the
+    dotted call is rooted at `etree`, not `lxml.etree`), the same CWE-611 shape as
+    lxml.etree.fromstring.
+
+- cwe_id: CWE-611
+  kind: sink
+  pattern:
+    call: etree.parse
+  description: >
+    lxml.etree.parse, called via the conventional `from lxml import etree` import, the same
+    CWE-611 shape as lxml.etree.parse.
+
+- cwe_id: CWE-611
+  kind: sink
+  pattern:
+    call: xml.dom.minidom.parseString
+  description: >
+    xml.dom.minidom.parseString parses an XML string using Python's stdlib expat-based parser,
+    which resolves external entities and DTDs by default; parsing untrusted XML with it is XML
+    External Entity injection (CWE-611).
+
+- cwe_id: CWE-611
+  kind: sink
+  pattern:
+    call: xml.sax.parse
+  description: >
+    xml.sax.parse parses an XML source using Python's stdlib SAX parser, which resolves
+    external entities and DTDs by default; parsing untrusted XML with it is XML External Entity
+    injection (CWE-611).
+
+- cwe_id: CWE-611
+  kind: sink
+  pattern:
+    call: xml.sax.parseString
+  description: >
+    xml.sax.parseString parses an XML string using Python's stdlib SAX parser, the same
+    default-external-entity-resolution XXE shape (CWE-611) as xml.sax.parse.
+
+- cwe_id: CWE-611
+  kind: sanitizer
+  pattern:
+    call: defusedxml.lxml.fromstring
+  description: >
+    defusedxml.lxml.fromstring is a drop-in replacement for lxml.etree.fromstring that disables
+    external entity and DTD resolution by default, neutralizing XXE.
+
+- cwe_id: CWE-611
+  kind: sanitizer
+  pattern:
+    call: defusedxml.minidom.parseString
+  description: >
+    defusedxml.minidom.parseString is a drop-in replacement for xml.dom.minidom.parseString
+    that disables external entity and DTD resolution by default, neutralizing XXE.

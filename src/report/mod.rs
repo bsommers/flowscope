@@ -49,6 +49,7 @@ pub fn cwe_name(cwe_id: &str) -> &'static str {
         "CWE-078" => "OS Command Injection",
         "CWE-079" => "Cross-Site Scripting",
         "CWE-089" => "SQL Injection",
+        "CWE-090" => "Improper Neutralization of Special Elements used in an LDAP Query (LDAP Injection)",
         "CWE-094" => "Code Injection",
         "CWE-125" => "Out-of-bounds Read",
         "CWE-190" => "Integer Overflow or Wraparound",
@@ -67,11 +68,13 @@ pub fn cwe_name(cwe_id: &str) -> &'static str {
         "CWE-476" => "NULL Pointer Dereference",
         "CWE-502" => "Deserialization of Untrusted Data",
         "CWE-601" => "URL Redirection to Untrusted Site (Open Redirect)",
+        "CWE-611" => "Improper Restriction of XML External Entity Reference",
         "CWE-787" => "Out-of-bounds Write",
         "CWE-798" => "Use of Hard-coded Credentials",
         "CWE-862" => "Missing Authorization",
         "CWE-863" => "Incorrect Authorization",
         "CWE-918" => "Server-Side Request Forgery (SSRF)",
+        "CWE-943" => "Improper Neutralization of Special Elements in Data Query Logic",
         _ => "Security Weakness",
     }
 }

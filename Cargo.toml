@@ -669,5 +669,9 @@ path = "tests/integration/test_comprehensions_and_transformers.rs"
 name = "test_instance_field_mutation_summaries"
 path = "tests/integration/test_instance_field_mutation_summaries.rs"
 
+[[test]]
+name = "test_ecosystem_library_sinks"
+path = "tests/integration/test_ecosystem_library_sinks.rs"
+
 
 
