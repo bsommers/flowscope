@@ -10,6 +10,15 @@ use crate::ir::{CallTarget, Expr};
 
 const CELERY_DISPATCH_METHODS: &[&str] = &["delay", "apply_async", "apply_async_with_retry", "s"];
 const QUEUE_ENQUEUE_METHODS: &[&str] = &["enqueue", "enqueue_call", "add_task"];
+const ASYNC_TASK_METHODS: &[&str] = &[
+    "create_task",
+    "ensure_future",
+    "gather",
+    "run",
+    "to_thread",
+    "run_until_complete",
+    "run_in_executor",
+];
 
 pub fn is_celery_dispatch_method(method: &str, custom: Option<&[String]>) -> bool {
     CELERY_DISPATCH_METHODS.contains(&method)
@@ -18,6 +27,10 @@ pub fn is_celery_dispatch_method(method: &str, custom: Option<&[String]>) -> boo
 
 pub fn is_queue_enqueue_method(method: &str, custom: Option<&[String]>) -> bool {
     QUEUE_ENQUEUE_METHODS.contains(&method) || custom.is_some_and(|c| c.iter().any(|m| m == method))
+}
+
+pub fn is_async_task_method(method: &str) -> bool {
+    ASYNC_TASK_METHODS.contains(&method)
 }
 
 /// Resolves a task dispatch call (e.g. `task.delay(arg)`, `q.enqueue(task, arg)`) to the
@@ -44,6 +57,11 @@ pub fn resolve_task_dispatch_custom(
     custom_queue: Option<&[String]>,
 ) -> Option<(PathBuf, String, Vec<Expr>)> {
     match target {
+        CallTarget::Name(name) => {
+            if is_async_task_method(name) {
+                return resolve_async_task(args, file, function_index, env);
+            }
+        }
         CallTarget::Dotted(dotted) => {
             for &method in CELERY_DISPATCH_METHODS {
                 let suffix = format!(".{method}");
@@ -86,6 +104,13 @@ pub fn resolve_task_dispatch_custom(
                     }
                 }
             }
+
+            for &method in ASYNC_TASK_METHODS {
+                let suffix = format!(".{method}");
+                if dotted.ends_with(&suffix) || dotted == method {
+                    return resolve_async_task(args, file, function_index, env);
+                }
+            }
         }
         CallTarget::MethodOnExpr { object, attr } => {
             if is_celery_dispatch_method(attr, custom_dispatch)
@@ -99,8 +124,10 @@ pub fn resolve_task_dispatch_custom(
             if is_queue_enqueue_method(attr, custom_queue) {
                 return resolve_callable_first_queue(args, file, function_index, env);
             }
+            if is_async_task_method(attr) {
+                return resolve_async_task(args, file, function_index, env);
+            }
         }
-        _ => {}
     }
     None
 }
@@ -193,6 +220,52 @@ fn resolve_callable_first_queue(
     } else {
         None
     }
+}
+
+fn resolve_async_task(
+    args: &[Expr],
+    file: &Path,
+    function_index: &FunctionIndex,
+    env: &NamingEnvironment,
+) -> Option<(PathBuf, String, Vec<Expr>)> {
+    for arg in args {
+        match arg {
+            Expr::Call {
+                target,
+                args: inner_args,
+                ..
+            } => {
+                if let Some((callee_file, callee_name)) = match target {
+                    CallTarget::Name(name) => resolve_target_name(name, file, function_index, env),
+                    CallTarget::Dotted(dotted) => {
+                        resolve_target_name(dotted, file, function_index, env)
+                    }
+                    _ => None,
+                } {
+                    return Some((callee_file, callee_name, inner_args.clone()));
+                }
+            }
+            Expr::Collection { elements, .. } => {
+                if let Some(res) = resolve_async_task(elements, file, function_index, env) {
+                    return Some(res);
+                }
+            }
+            Expr::Name { name, .. } => {
+                if let Some((callee_file, callee_name)) =
+                    resolve_target_name(name, file, function_index, env)
+                {
+                    let trailing_args = if args.len() > 1 {
+                        args[1..].to_vec()
+                    } else {
+                        Vec::new()
+                    };
+                    return Some((callee_file, callee_name, trailing_args));
+                }
+            }
+            _ => {}
+        }
+    }
+    None
 }
 
 #[cfg(test)]

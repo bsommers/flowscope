@@ -1024,6 +1024,13 @@ fn parse_expr(node: tree_sitter::Node, src: &[u8]) -> Expr {
             line: ln,
             text: Some(text(node, src).to_string()),
         },
+        "await" | "parenthesized_expression" => {
+            if let Some(inner) = node.named_child(0) {
+                parse_expr(inner, src)
+            } else {
+                Expr::Other { line: ln }
+            }
+        }
         _ => Expr::Other { line: ln },
     }
 }

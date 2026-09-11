@@ -641,4 +641,8 @@ path = "tests/integration/us14_capec_attack_taxonomy_expansion.rs"
 name = "test_distribution_packaging"
 path = "tests/integration/test_distribution_packaging.rs"
 
+[[test]]
+name = "test_async_event_loop_dataflows"
+path = "tests/integration/test_async_event_loop_dataflows.rs"
+
 

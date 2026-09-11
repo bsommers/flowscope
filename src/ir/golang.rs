@@ -568,6 +568,17 @@ fn parse_go_stmt(node: Node, src: &[u8], out: &mut Vec<Stmt>) {
                 });
             }
         }
+        "send_statement" => {
+            let ch_opt = node.child_by_field_name("channel").map(|c| text(c, src).to_string());
+            let val_opt = node.child_by_field_name("value").map(|v| parse_go_expr(v, src));
+            if let (Some(target), Some(value)) = (ch_opt, val_opt) {
+                out.push(Stmt::Assign {
+                    target,
+                    value,
+                    line: ln,
+                });
+            }
+        }
         _ => {
             out.push(Stmt::Other { line: ln });
         }
