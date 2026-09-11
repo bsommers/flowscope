@@ -310,7 +310,30 @@ flowscope compare --format markdown
 
 ---
 
-## 9. Environment Variables
+## 9. `flowscope lsp`
+
+Launch the Flowscope Language Server Protocol (LSP 3.17) daemon over stdio for real-time IDE and editor live linting.
+
+### Syntax
+```bash
+flowscope lsp [OPTIONS]
+```
+
+### Options and Flags
+
+| Option | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--models-dir <DIR>` | Path | `None` | Optional directory containing custom framework model packs (`*.yaml`). |
+| `-h, --help` | Flag | — | Print command-line help and options. |
+
+### Features
+- **JSON-RPC 2.0 / LSP 3.17**: Communicates via standard input/output with `Content-Length` framing.
+- **In-Memory Buffers**: Sub-15ms taint analysis on `didOpen` and `didChange` events with zero disk I/O.
+- **Diagnostics & Code Actions**: Real-time diagnostic reporting with multi-hop trace spans and `# flowscope: ignore[CWE-XXX]` quick-fix suppressions.
+
+---
+
+## 10. Environment Variables
 
 | Variable | Description |
 | :--- | :--- |

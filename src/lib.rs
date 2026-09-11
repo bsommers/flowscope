@@ -15,6 +15,7 @@ mod contracts;
 mod engine;
 pub mod git;
 pub mod ir;
+pub mod lsp;
 pub mod remediation;
 pub mod report;
 pub mod rules;

@@ -9,7 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [v0.4.0] - 2026-09-11
 
-### Added
+- **Language Server Protocol (LSP) Live Linter Daemon & Cursor Plugin (Phase 22)**:
+  - **JSON-RPC 2.0 & LSP 3.17 Daemon (`flowscope lsp`)**: Embedded language server daemon communicating over stdio with Content-Length framed JSON-RPC.
+  - **Sub-15ms In-Memory Buffer Taint Analysis**: Analyzes active editor buffers on `textDocument/didOpen` and `textDocument/didChange` without disk I/O, publishing instant security diagnostics.
+  - **Quick-Fix Suppression Code Actions**: Proposes inline `# flowscope: ignore[CWE-XXX]` (Python) and `// flowscope: ignore[CWE-XXX]` (JS/TS/Go) quickfixes via `textDocument/codeAction`.
+  - **Cursor & VS Code Extension (`editors/cursor-vscode`)**: Complete extension client with auto-launching daemon, status bar indicator, full-workspace scan commands, and settings configuration.
+  - **Editor Configuration Guides**: Comprehensive setup documentation for Cursor, VS Code, Neovim (`nvim-lspconfig`), Zed, and Helix.
 - **Asynchronous Event-Loop Dataflows & Advanced Sanitizer Resilience (Phase 15)**:
   - **Python Asyncio Task & Gather Propagation**: Tracks dataflow through `asyncio.create_task`, `asyncio.gather`, `asyncio.ensure_future`, `asyncio.run`, `asyncio.to_thread`, and `loop.run_until_complete`.
   - **JavaScript/TypeScript Promise Chaining**: Models `.then()` / `.catch()` / `.finally()` continuation callbacks and `Promise.all([p1, p2])` array unpacking to maintain taint across asynchronous Promise boundaries.

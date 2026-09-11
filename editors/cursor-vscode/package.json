@@ -1,0 +1,89 @@
+{
+  "name": "flowscope-vscode",
+  "displayName": "Flowscope Security Linter",
+  "description": "Sub-second real-time SAST taint analysis and vulnerability detection for Cursor and VS Code",
+  "version": "0.4.0",
+  "publisher": "flowscope",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/bsommers/flowscope.git"
+  },
+  "engines": {
+    "vscode": "^1.75.0"
+  },
+  "categories": [
+    "Linters",
+    "Programming Languages",
+    "Security"
+  ],
+  "keywords": [
+    "sast",
+    "security",
+    "taint analysis",
+    "vulnerabilities",
+    "cursor",
+    "cwe",
+    "mitre"
+  ],
+  "activationEvents": [
+    "onLanguage:python",
+    "onLanguage:javascript",
+    "onLanguage:typescript",
+    "onLanguage:javascriptreact",
+    "onLanguage:typescriptreact",
+    "onLanguage:go"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "configuration": {
+      "type": "object",
+      "title": "Flowscope",
+      "properties": {
+        "flowscope.executablePath": {
+          "type": "string",
+          "default": "flowscope",
+          "description": "Path to the flowscope CLI executable binary."
+        },
+        "flowscope.modelsDir": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null,
+          "description": "Optional directory containing custom framework model packs (*.yaml)."
+        },
+        "flowscope.enableTraceDecorations": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable rich inline code flow and taint trace highlights."
+        }
+      }
+    },
+    "commands": [
+      {
+        "command": "flowscope.restartServer",
+        "title": "Flowscope: Restart Language Server",
+        "category": "Flowscope"
+      },
+      {
+        "command": "flowscope.scanWorkspace",
+        "title": "Flowscope: Run Full Workspace Security Scan",
+        "category": "Flowscope"
+      }
+    ]
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./"
+  },
+  "dependencies": {
+    "vscode-languageclient": "^9.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.0",
+    "@types/vscode": "^1.75.0",
+    "typescript": "^5.3.3"
+  }
+}
