@@ -10,6 +10,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [v0.4.0] - 2026-09-11
 
 ### Added
+- **Asynchronous Event-Loop Dataflows & Advanced Sanitizer Resilience (Phase 15)**:
+  - **Python Asyncio Task & Gather Propagation**: Tracks dataflow through `asyncio.create_task`, `asyncio.gather`, `asyncio.ensure_future`, `asyncio.run`, `asyncio.to_thread`, and `loop.run_until_complete`.
+  - **JavaScript/TypeScript Promise Chaining**: Models `.then()` / `.catch()` / `.finally()` continuation callbacks and `Promise.all([p1, p2])` array unpacking to maintain taint across asynchronous Promise boundaries.
+  - **Go Goroutines & Channels**: Models asynchronous worker dispatch (`go worker(input)`) and channel write/read dataflows (`ch <- input; val := <-ch`).
+  - **Positive Branch Guard Validation**: Models allowlist containment (`if x in ALLOWLIST:` / `ALLOWED.contains(x)` / `ALLOWED.has(x)`) and anchored regex validations (`re.match`, `RegExp.test`, `regexp.MatchString`) to neutralize injection taint on safe control-flow branches.
+  - **Flawed Filter Trap Awareness**: Verifies and preserves `CWE-022` path traversal taint when incomplete single-pass replaces (`replace("../", "")`) are encountered.
 - **Multi-Architecture Release Packaging & CI Automation**:
   - GitHub Actions matrix build workflow (`.github/workflows/release.yml`) for Linux (`x86_64`, `aarch64`, `musl`), macOS (Apple Silicon & Intel), and Windows (`x86_64`).
   - Automated release tarballs, zip archives, and SHA-256 checksum generation.

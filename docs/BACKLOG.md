@@ -157,8 +157,20 @@
 - [x] **Interactive HTML Dashboard ATLAS Badges & Coverage Matrix Integration**:
   - Interactive `.atlas-badge` pills linking to `https://atlas.mitre.org/techniques/` on finding cards, alongside 5-column coverage matrix heatmap integration.
 
+### Phase 15: Asynchronous Event-Loop Dataflows & Advanced Sanitizer Resilience (`v0.4.0`)
+*Spec: [`docs/superpowers/specs/2026-09-11-async-event-loop-and-sanitizers-design.md`](docs/superpowers/specs/2026-09-11-async-event-loop-and-sanitizers-design.md)*
+- [x] **Asynchronous Event Loops & Task Dispatch (Python, JS/TS, Go)**:
+  - Python: `asyncio.create_task`, `asyncio.gather`, `asyncio.ensure_future`, `asyncio.run`, `asyncio.to_thread`, `loop.run_until_complete`.
+  - JS/TS: `.then()` / `.catch()` / `.finally()` callback unwrapping and `Promise.all` collection handling.
+  - Go: `go func(...)` asynchronous dispatch and channel write/read dataflow (`ch <- x`, `y := <-ch`).
+- [x] **Advanced Branch Guard Validation**:
+  - Allowlist membership verification (`if x in ALLOWED:`, `ALLOWED.contains(x)`, `ALLOWED.has(x)`).
+  - Anchored regex validation (`re.match`, `RegExp.test`, `regexp.MatchString`).
+- [x] **Flawed Filter Trap Awareness**:
+  - Verified incomplete single-pass replaces (`replace("../", "")`) retain `CWE-022` path traversal taint.
+
 ---
 
 ## 2. Active Feature Pipeline
 
-*All scheduled features for milestone `v0.3.5` have been completed and verified. Future roadmap initiatives are tracked in [`docs/ROADMAP_OPTIONS.md`](docs/ROADMAP_OPTIONS.md).*
+*All scheduled features for milestone `v0.4.0` are tracked in [`docs/ROADMAP_OPTIONS.md`](docs/ROADMAP_OPTIONS.md).*

@@ -649,4 +649,8 @@ path = "tests/integration/test_async_event_loop_dataflows.rs"
 name = "test_sanitizer_resilience"
 path = "tests/integration/test_sanitizer_resilience.rs"
 
+[[test]]
+name = "us15_async_and_sanitizers_e2e"
+path = "tests/integration/us15_async_and_sanitizers_e2e.rs"
+
 
