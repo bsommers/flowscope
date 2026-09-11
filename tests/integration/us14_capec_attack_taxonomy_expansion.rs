@@ -308,9 +308,12 @@ fn test_e2e_cli_coverage_matrix_all_26_cwes_and_atlas_metrics() {
     let matrix: Value = serde_json::from_str(&json_outcome.stdout)
         .expect("coverage JSON must be valid JSON");
 
+    // Phase 23, Task 3 (.superpowers/sdd/2026-09-11-recall-expansion-and-continuous-
+    // benchmarking/task-3-brief.md) added CWE-090 (LDAP Injection), CWE-611 (XXE), and CWE-943
+    // (NoSQL Injection) to loader::IN_SCOPE_CWES, raising the original 26 in-scope CWEs to 29.
     assert_eq!(
-        matrix["total_cwes"], 26,
-        "Must track all 26 recognized CWEs"
+        matrix["total_cwes"], 29,
+        "Must track all 29 recognized CWEs"
     );
     assert_eq!(
         matrix["total_atlas_techniques"], 2,
@@ -318,7 +321,7 @@ fn test_e2e_cli_coverage_matrix_all_26_cwes_and_atlas_metrics() {
     );
 
     let cwe_entries = matrix["cwe_entries"].as_array().expect("cwe_entries");
-    assert_eq!(cwe_entries.len(), 26);
+    assert_eq!(cwe_entries.len(), 29);
 
     let expected_cwes = [
         "CWE-020", "CWE-022", "CWE-078", "CWE-079", "CWE-089", "CWE-094",
@@ -379,7 +382,7 @@ fn test_e2e_cli_coverage_matrix_all_26_cwes_and_atlas_metrics() {
         "flowscope coverage --format markdown must succeed"
     );
 
-    assert!(md_outcome.stdout.contains("26 CWEs"));
+    assert!(md_outcome.stdout.contains("29 CWEs"));
     assert!(md_outcome.stdout.contains("2 MITRE ATLAS Techniques"));
     assert!(md_outcome.stdout.contains("| ATLAS |"));
     assert!(md_outcome.stdout.contains("AML.T0051"));

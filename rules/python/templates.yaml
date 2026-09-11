@@ -1,0 +1,79 @@
+# Template engine injection sinks (CWE-094: Code Injection — Server-Side Template Injection is
+# CAPEC-242's "code injection via a template engine" shape, already the taxonomy this repo maps
+# CWE-094 to; see rules/mappings/mitre.json). Phase 23, Task 3 (design spec section 3.3, recall
+# bottleneck #1) — Jinja2 and Mako are the two named Python template engines. Both compile a
+# template *string* into executable template bytecode; when that string is built from untrusted
+# input (instead of only its *render-time context variables* being untrusted), the attacker can
+# embed template syntax that executes arbitrary Python during rendering.
+#
+# No dedicated `source` entry here: CWE-094's `{parameter: any}` source is already declared in
+# `cwe-094.yaml` and the loader aggregates source/sink rules across every file in the directory
+# (contracts/detection-rule-schema.md), so a second identical source entry would be redundant.
+#
+# Known, disclosed over-approximation, same shape as CWE-502's yaml.load/pickle.loads rules:
+# `env.from_string`/`template.render`-style sinks match on conventional variable names
+# (`env`, `environment`, `template`, `tpl`) rather than resolved object types (Principle I's
+# structural-not-type-resolved matching, used identically by CWE-089's `cursor.execute` and the
+# JS pack's `db.query`/`client.query`). A codebase that happens to name an unrelated object
+# `template` and calls a same-named `.render()` method on it would be a false positive under
+# this rule; this is the same class of tradeoff already accepted throughout this rule corpus in
+# exchange for detecting the real vulnerable shape without full type inference.
+
+- cwe_id: CWE-094
+  kind: sink
+  pattern:
+    call: jinja2.Template
+  description: >
+    jinja2.Template compiles its argument as a Jinja2 template; compiling untrusted input
+    (rather than only rendering it as data into a fixed, trusted template) is Server-Side
+    Template Injection, a Code Injection (CWE-094) shape.
+
+- cwe_id: CWE-094
+  kind: sink
+  pattern:
+    call: env.from_string
+  description: >
+    jinja2.Environment.from_string (commonly bound to `env`) compiles its argument as a Jinja2
+    template string; compiling untrusted input is Server-Side Template Injection (CWE-094).
+
+- cwe_id: CWE-094
+  kind: sink
+  pattern:
+    call: environment.from_string
+  description: >
+    jinja2.Environment.from_string (commonly bound to `environment`) compiles its argument as a
+    Jinja2 template string, the same CWE-094 shape as `env.from_string`.
+
+- cwe_id: CWE-094
+  kind: sink
+  pattern:
+    call: jinja_env.from_string
+  description: >
+    jinja2.Environment.from_string (commonly bound to `jinja_env`) compiles its argument as a
+    Jinja2 template string, the same CWE-094 shape as `env.from_string`.
+
+- cwe_id: CWE-094
+  kind: sink
+  pattern:
+    call: mako.template.Template
+  description: >
+    mako.template.Template compiles its `text` argument as a Mako template; compiling untrusted
+    input is Server-Side Template Injection (CWE-094).
+
+- cwe_id: CWE-094
+  kind: sink
+  pattern:
+    call: template.render
+  description: >
+    Rendering a template object (commonly bound to `template`) built from an untrusted template
+    *string* (e.g. `mako.template.Template(untrusted_text).render(...)`) executes that
+    untrusted template's embedded code; flagged at the render call since that is where
+    execution actually happens (CWE-094).
+
+- cwe_id: CWE-094
+  kind: sink
+  pattern:
+    call: tpl.render
+  description: >
+    Rendering a template object (commonly bound to `tpl`) built from an untrusted template
+    string, the same CWE-094 shape as `template.render`.

@@ -1,0 +1,79 @@
+# LDAP injection rules (CWE-090: Improper Neutralization of Special Elements used in an LDAP
+# Query). Phase 23, Task 3 (design spec section 3.3, recall bottleneck #1) — the two named
+# Python LDAP client libraries are `ldap3` (object-oriented `Connection.search`) and the older
+# `python-ldap` (module-level `ldap.search_s`/`search_ext_s`/`search_st` functions). Both accept
+# an LDAP search filter string; building that filter by concatenating untrusted input instead of
+# escaping it (e.g. with `ldap3.utils.conv.escape_filter_chars`) is LDAP Injection.
+
+- cwe_id: CWE-090
+  kind: source
+  pattern:
+    parameter: any
+  description: >
+    Any function parameter is treated as untrusted input for intraprocedural analysis
+    (BETTER_SCANNER.md #5.3): a per-function scanner without caller context cannot verify a
+    parameter's provenance, so it must conservatively assume it may be attacker-controlled.
+
+- cwe_id: CWE-090
+  kind: sink
+  pattern:
+    call: ldap.search_s
+  description: >
+    python-ldap's ldap.search_s runs a synchronous LDAP search with an untrusted filter
+    string; unescaped untrusted data in that filter is LDAP Injection (CWE-090).
+
+- cwe_id: CWE-090
+  kind: sink
+  pattern:
+    call: ldap.search_ext_s
+  description: >
+    python-ldap's ldap.search_ext_s runs an extended synchronous LDAP search, the same
+    CWE-090 filter-injection shape as ldap.search_s.
+
+- cwe_id: CWE-090
+  kind: sink
+  pattern:
+    call: ldap.search_st
+  description: >
+    python-ldap's ldap.search_st runs a synchronous LDAP search with a timeout, the same
+    CWE-090 filter-injection shape as ldap.search_s.
+
+- cwe_id: CWE-090
+  kind: sink
+  pattern:
+    call: conn.search
+  description: >
+    ldap3's Connection.search (commonly bound to `conn`) runs an LDAP search with an untrusted
+    filter string; unescaped untrusted data in that filter is LDAP Injection (CWE-090).
+
+- cwe_id: CWE-090
+  kind: sink
+  pattern:
+    call: connection.search
+  description: >
+    ldap3's Connection.search (commonly bound to `connection`) runs an LDAP search with an
+    untrusted filter string, the same CWE-090 shape as `conn.search`.
+
+- cwe_id: CWE-090
+  kind: sink
+  pattern:
+    call: ldap_connection.search
+  description: >
+    ldap3's Connection.search (commonly bound to `ldap_connection`) runs an LDAP search with an
+    untrusted filter string, the same CWE-090 shape as `conn.search`.
+
+- cwe_id: CWE-090
+  kind: sanitizer
+  pattern:
+    call: ldap3.utils.conv.escape_filter_chars
+  description: >
+    ldap3's escape_filter_chars escapes LDAP filter metacharacters, neutralizing subsequent use
+    of the result in a search-filter-building sink.
+
+- cwe_id: CWE-090
+  kind: sanitizer
+  pattern:
+    call: escape_filter_chars
+  description: >
+    ldap3's escape_filter_chars (commonly imported directly) escapes LDAP filter
+    metacharacters, the same CWE-090 mitigation as `ldap3.utils.conv.escape_filter_chars`.

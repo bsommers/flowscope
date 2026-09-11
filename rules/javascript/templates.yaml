@@ -1,0 +1,33 @@
+# JavaScript / Node.js template engine injection sinks (CWE-094: Code Injection). Phase 23,
+# Task 3 (design spec section 3.3) — Pug (formerly Jade) compiles a template *string* into a
+# JavaScript render function; compiling untrusted input (rather than only passing untrusted data
+# as render-time locals to a fixed, trusted template) is Server-Side Template Injection.
+#
+# No dedicated `source` entry here: CWE-094's sources (`req.query`/`req.body`) are already
+# declared in `express.yaml`, loaded from the same directory (specs/014-declarative-framework-
+# schema's model-pack merge dedupes by full rule equality, so duplicating them would be
+# redundant, not incorrect, but is avoided for clarity).
+
+- cwe_id: CWE-094
+  kind: sink
+  pattern:
+    call: pug.compile
+  description: >
+    Pug's pug.compile compiles its argument as a Pug template source string into a render
+    function; compiling untrusted input is Server-Side Template Injection (CWE-094).
+
+- cwe_id: CWE-094
+  kind: sink
+  pattern:
+    call: pug.render
+  description: >
+    Pug's pug.render compiles and immediately renders its argument as a Pug template source
+    string, the same CWE-094 shape as pug.compile.
+
+- cwe_id: CWE-094
+  kind: sink
+  pattern:
+    call: jade.compile
+  description: >
+    Jade (Pug's predecessor package name) compile compiles its argument as a template source
+    string, the same CWE-094 shape as pug.compile.

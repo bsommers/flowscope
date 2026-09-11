@@ -1,0 +1,68 @@
+# JavaScript / Node.js NoSQL / data-store injection rules (CWE-943: Improper Neutralization of
+# Special Elements in Data Query Logic). Phase 23, Task 3 (design spec section 3.3) — the Node
+# MongoDB driver and Node Redis clients (`redis`/`ioredis`) mirror the same query/command-as-data
+# shape as their Python counterparts (see rules/python/nosql.yaml). Loaded as a framework model
+# pack (specs/014-declarative-framework-schema), so this file is self-contained with its own
+# generic source, unlike the Python core pack where CWE-943's source lives once per directory.
+
+- cwe_id: CWE-943
+  kind: source
+  pattern:
+    parameter: any
+  description: JavaScript function parameter
+
+- cwe_id: CWE-943
+  kind: sink
+  pattern:
+    call: collection.find
+  description: >
+    MongoDB Node driver Collection.find accepts a filter document built from untrusted input;
+    untrusted operator keys reaching it are NoSQL Injection (CWE-943).
+
+- cwe_id: CWE-943
+  kind: sink
+  pattern:
+    call: collection.findOne
+  description: >
+    MongoDB Node driver Collection.findOne accepts an untrusted filter document, the same
+    NoSQL Injection (CWE-943) shape as Collection.find.
+
+- cwe_id: CWE-943
+  kind: sink
+  pattern:
+    call: collection.insertOne
+  description: >
+    MongoDB Node driver Collection.insertOne persists a document built from untrusted input,
+    the same NoSQL Injection (CWE-943) shape as Collection.find.
+
+- cwe_id: CWE-943
+  kind: sink
+  pattern:
+    call: collection.updateOne
+  description: >
+    MongoDB Node driver Collection.updateOne accepts an untrusted filter and/or update
+    document; untrusted operator keys reaching it are NoSQL Injection (CWE-943).
+
+- cwe_id: CWE-943
+  kind: sink
+  pattern:
+    call: db.command
+  description: >
+    MongoDB Node driver Db.command runs an arbitrary admin/database command document; building
+    that command from untrusted input is NoSQL Injection (CWE-943).
+
+- cwe_id: CWE-943
+  kind: sink
+  pattern:
+    call: redis.eval
+  description: >
+    Node Redis client eval sends a Lua script to be executed server-side; building that script
+    from untrusted input allows arbitrary Lua execution inside Redis (CWE-943).
+
+- cwe_id: CWE-943
+  kind: sink
+  pattern:
+    call: redisClient.eval
+  description: >
+    Node Redis client (commonly bound to `redisClient`) eval sends a Lua script built from
+    untrusted input, the same CWE-943 shape as `redis.eval`.
