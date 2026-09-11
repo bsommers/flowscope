@@ -3,6 +3,12 @@
 - cwe_id: CWE-078
   kind: source
   pattern:
+    parameter: any
+  description: JavaScript function parameter
+
+- cwe_id: CWE-078
+  kind: source
+  pattern:
     parameter: process.argv
   description: Node.js process.argv command line arguments
 

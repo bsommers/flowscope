@@ -193,24 +193,61 @@ fn analyze_for_cwe(
     }
 
     for r in rules.for_kind(cwe_id, Kind::Source) {
-        if let Pattern::Parameter { parameter } = &r.pattern
-            && parameter != "any"
-            && !tainted.contains_key(parameter)
-        {
-            let node = dfg.record(
-                None,
-                func.start_line,
-                func.name.clone(),
-                file.to_path_buf(),
-                format!("source: {parameter}"),
-            );
-            tainted.insert(
-                parameter.clone(),
-                TaintValue {
-                    node,
-                    params: BTreeSet::from([parameter.clone()]),
-                },
-            );
+        match &r.pattern {
+            Pattern::Parameter { parameter } => {
+                if parameter.starts_with("request") {
+                    if !tainted.contains_key("request") {
+                        let node = dfg.record(
+                            None,
+                            func.start_line,
+                            func.name.clone(),
+                            file.to_path_buf(),
+                            "source: request".to_string(),
+                        );
+                        tainted.insert(
+                            "request".to_string(),
+                            TaintValue {
+                                node,
+                                params: BTreeSet::from(["request".to_string()]),
+                            },
+                        );
+                    }
+                } else if parameter != "any" && !tainted.contains_key(parameter) {
+                    let node = dfg.record(
+                        None,
+                        func.start_line,
+                        func.name.clone(),
+                        file.to_path_buf(),
+                        format!("source: {parameter}"),
+                    );
+                    tainted.insert(
+                        parameter.clone(),
+                        TaintValue {
+                            node,
+                            params: BTreeSet::from([parameter.clone()]),
+                        },
+                    );
+                }
+            }
+            Pattern::Call { call } => {
+                if call.starts_with("request.") && !tainted.contains_key("request") {
+                    let node = dfg.record(
+                        None,
+                        func.start_line,
+                        func.name.clone(),
+                        file.to_path_buf(),
+                        "source: request".to_string(),
+                    );
+                    tainted.insert(
+                        "request".to_string(),
+                        TaintValue {
+                            node,
+                            params: BTreeSet::from(["request".to_string()]),
+                        },
+                    );
+                }
+            }
+            _ => {}
         }
     }
 
@@ -647,7 +684,7 @@ fn resolve_call<'a>(
 }
 
 fn pattern_call_matches(pattern: &Pattern, name: &str) -> bool {
-    matches!(pattern, Pattern::Call { call } if call == name)
+    matches!(pattern, Pattern::Call { call } if call == name || name.ends_with(&format!(".{call}")))
 }
 
 /// Restricts the `return_value` sink (CWE-079) to expressions that structurally *build an HTML
