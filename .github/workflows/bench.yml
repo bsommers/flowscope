@@ -1,0 +1,68 @@
+name: Benchmark Variance & Flakiness Gate
+
+on:
+  push:
+    branches: [master, test-fix-scanner]
+  pull_request:
+    branches: [master]
+
+jobs:
+  benchmark-stability:
+    name: Benchmark Latency & Flakiness Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Rust Toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Build Flowscope Release Binary
+        run: cargo build --release
+
+      - name: Run Benchmark Stability Gate (CV <= 0.05)
+        run: |
+          python3 -c "
+          import subprocess
+          import time
+          import numpy as np
+
+          trials = 15
+          latencies = []
+          cmd = ['./target/release/flowscope', 'scan', 'tests/fixtures/interprocedural', '--format', 'sarif']
+
+          # Warmup
+          subprocess.run(cmd, capture_output=True, check=True)
+
+          for _ in range(trials):
+              t0 = time.perf_counter()
+              res = subprocess.run(cmd, capture_output=True, text=True)
+              t1 = time.perf_counter()
+              if res.returncode != 0:
+                  raise RuntimeError(f'Scan failed: {res.stderr}')
+              latencies.append((t1 - t0) * 1000.0)
+
+          mean_lat = float(np.mean(latencies))
+          std_lat = float(np.std(latencies, ddof=1))
+          cv = std_lat / mean_lat
+
+          print(f'=== Benchmark Stability Results ({trials} Trials) ===')
+          print(f'Mean Latency: {mean_lat:.2f} ms')
+          print(f'Std Deviation: {std_lat:.2f} ms')
+          print(f'Coefficient of Variation (CV): {cv:.2%}')
+
+          if cv > 0.05:
+              print(f'::error::Flakiness threshold exceeded: CV={cv:.2%} > 5.0%')
+              exit(1)
+
+          if mean_lat > 25.0:
+              print(f'::error::Latency regression: Mean={mean_lat:.2f}ms > 25.0ms')
+              exit(1)
+
+          print('Benchmark stability gate PASSED.')
+          "

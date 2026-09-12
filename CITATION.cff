@@ -1,0 +1,25 @@
+cff-version: 1.2.0
+message: "If you use Flowscope in your research or evaluations, please cite it as below."
+title: "Flowscope: Sub-Second Polyglot Static Taint Analysis with SARIF Flow Fidelity"
+authors:
+  - family-names: "Sommers"
+    given-names: "Bill"
+    affiliation: "Flowscope Research"
+version: "0.4.0"
+date-released: "2026-09-11"
+license: "Apache-2.0"
+repository-code: "https://github.com/bsommers/flowscope"
+url: "https://github.com/bsommers/flowscope"
+abstract: >-
+  Flowscope is an ultra-fast, zero-build static application security testing (SAST)
+  engine written in Rust that constructs strongly-connected component (SCC) call graphs
+  and dataflow graphs over Tree-Sitter IR representations. It delivers sub-second
+  cross-boundary taint analysis, precise scalar neutralization, and 100% SARIF
+  codeFlows trace fidelity without requiring compiler toolchains or database extraction.
+keywords:
+  - static-analysis
+  - taint-analysis
+  - vulnerability-detection
+  - sarif
+  - security-evaluations
+  - rust

@@ -104,39 +104,43 @@ def scan_with_rusage(flowscope_bin: str, directory: str) -> tuple[ScanResult, in
     return _parse_sarif(json.loads(stdout)), peak_memory_bytes
 
 
-def _parse_sarif(doc: dict) -> ScanResult:
-    run = doc["runs"][0]
-
-    findings = []
-    for result in run.get("results", []):
-        primary = result["locations"][0]["physicalLocation"]
-        steps: list[CodeFlowStep] = []
-        for code_flow in result.get("codeFlows", []):
-            for thread_flow in code_flow.get("threadFlows", []):
-                for loc in thread_flow.get("locations", []):
-                    loc_obj = loc.get("location", {})
-                    phys = loc_obj.get("physicalLocation", loc.get("physicalLocation", {}))
-                    msg_text = (
-                        loc_obj.get("message", {}).get("text", "")
-                        or loc.get("message", {}).get("text", "")
+def _parse_code_flow_steps(result: dict) -> list[CodeFlowStep]:
+    """Extract codeFlow steps from a single SARIF result."""
+    steps: list[CodeFlowStep] = []
+    for code_flow in result.get("codeFlows", []):
+        for thread_flow in code_flow.get("threadFlows", []):
+            for loc in thread_flow.get("locations", []):
+                loc_obj = loc.get("location", {})
+                phys = loc_obj.get("physicalLocation", loc.get("physicalLocation", {}))
+                msg_text = (
+                    loc_obj.get("message", {}).get("text", "")
+                    or loc.get("message", {}).get("text", "")
+                )
+                steps.append(
+                    CodeFlowStep(
+                        uri=phys.get("artifactLocation", {}).get("uri", ""),
+                        start_line=phys.get("region", {}).get("startLine", 1),
+                        message=msg_text,
                     )
-                    steps.append(
-                        CodeFlowStep(
-                            uri=phys.get("artifactLocation", {}).get("uri", ""),
-                            start_line=phys.get("region", {}).get("startLine", 1),
-                            message=msg_text,
-                        )
-                    )
-        findings.append(
-            Finding(
-                rule_id=result["ruleId"],
-                uri=primary["artifactLocation"]["uri"],
-                start_line=primary["region"]["startLine"],
-                code_flow_steps=tuple(steps),
-            )
-        )
+                )
+    return steps
 
-    notifications = []
+
+def _parse_single_finding(result: dict) -> Finding:
+    """Construct a Finding from a SARIF result dictionary."""
+    primary = result["locations"][0]["physicalLocation"]
+    steps = _parse_code_flow_steps(result)
+    return Finding(
+        rule_id=result["ruleId"],
+        uri=primary["artifactLocation"]["uri"],
+        start_line=primary["region"]["startLine"],
+        code_flow_steps=tuple(steps),
+    )
+
+
+def _parse_notifications(run: dict) -> list[Notification]:
+    """Extract invocation notifications from a SARIF run."""
+    notifications: list[Notification] = []
     for invocation in run.get("invocations", []):
         for note in invocation.get("toolExecutionNotifications", []):
             descriptor = note.get("descriptor")
@@ -151,5 +155,11 @@ def _parse_sarif(doc: dict) -> ScanResult:
                     uri=uri,
                 )
             )
+    return notifications
 
+
+def _parse_sarif(doc: dict) -> ScanResult:
+    run = doc["runs"][0]
+    findings = [_parse_single_finding(r) for r in run.get("results", [])]
+    notifications = _parse_notifications(run)
     return ScanResult(findings=tuple(findings), notifications=tuple(notifications))
