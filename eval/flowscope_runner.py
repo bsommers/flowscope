@@ -38,6 +38,14 @@ class Finding:
     code_flow_steps: tuple[CodeFlowStep, ...] = field(default_factory=tuple)
 
     @property
+    def source_step(self) -> CodeFlowStep | None:
+        """The code-flow step whose message begins 'source:'."""
+        for step in self.code_flow_steps:
+            if step.message.startswith("source:"):
+                return step
+        return None
+
+    @property
     def sink_step(self) -> CodeFlowStep | None:
         """The code-flow step whose message begins "sink:" (the stable convention every
         current rule's output uses - contracts/sample-outcome-classification.md)."""
@@ -106,12 +114,17 @@ def _parse_sarif(doc: dict) -> ScanResult:
         for code_flow in result.get("codeFlows", []):
             for thread_flow in code_flow.get("threadFlows", []):
                 for loc in thread_flow.get("locations", []):
-                    phys = loc["location"]["physicalLocation"]
+                    loc_obj = loc.get("location", {})
+                    phys = loc_obj.get("physicalLocation", loc.get("physicalLocation", {}))
+                    msg_text = (
+                        loc_obj.get("message", {}).get("text", "")
+                        or loc.get("message", {}).get("text", "")
+                    )
                     steps.append(
                         CodeFlowStep(
-                            uri=phys["artifactLocation"]["uri"],
-                            start_line=phys["region"]["startLine"],
-                            message=loc["message"]["text"],
+                            uri=phys.get("artifactLocation", {}).get("uri", ""),
+                            start_line=phys.get("region", {}).get("startLine", 1),
+                            message=msg_text,
                         )
                     )
         findings.append(
