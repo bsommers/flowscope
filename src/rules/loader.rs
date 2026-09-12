@@ -39,15 +39,20 @@ pub fn load_rules(dir: &Path) -> Result<RuleSet, RuleLoadError> {
         .filter(|p| p.extension().is_some_and(|e| e == "yaml" || e == "yml"))
         .collect();
 
-    // If dir has no yaml files directly but has a python/ subdir, load rules from python/
-    if paths.is_empty() && dir.join("python").is_dir() {
-        let py_entries = fs::read_dir(dir.join("python")).map_err(|e| RuleLoadError {
-            message: format!("reading {}: {e}", dir.join("python").display()),
-        })?;
-        paths = py_entries
-            .filter_map(|e| e.ok().map(|e| e.path()))
-            .filter(|p| p.extension().is_some_and(|e| e == "yaml" || e == "yml"))
-            .collect();
+    // If dir has no yaml files directly, look into language subdirectories (python, javascript, go)
+    if paths.is_empty() {
+        for lang in &["python", "javascript", "go"] {
+            let lang_dir = dir.join(lang);
+            if lang_dir.is_dir()
+                && let Ok(lang_entries) = fs::read_dir(&lang_dir)
+            {
+                paths.extend(
+                    lang_entries
+                        .filter_map(|e| e.ok().map(|e| e.path()))
+                        .filter(|p| p.extension().is_some_and(|e| e == "yaml" || e == "yml")),
+                );
+            }
+        }
     }
     // Deterministic load order (FR-007) — directory iteration order isn't guaranteed.
     paths.sort();

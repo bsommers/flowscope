@@ -661,5 +661,9 @@ path = "tests/contract/test_lsp_server.rs"
 name = "test_lsp_integration"
 path = "tests/integration/test_lsp_integration.rs"
 
+[[test]]
+name = "test_real_world_repositories"
+path = "tests/integration/test_real_world_repositories.rs"
+
 
 

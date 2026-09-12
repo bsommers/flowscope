@@ -31,7 +31,7 @@ target/
 # Note: Cargo.lock is intentionally tracked (binary crate), not ignored.
 
 # External benchmark corpus (Technology & Tooling Constraints: cloned, never vendored)
-tests/fixtures/synth/
+tests/fixtures/synth
 
 # Phase 2 (specs/004-intrafile-function-summaries): the persisted function-summary cache is a
 # performance optimization only, never a correctness requirement (ADR 0003) -- safe to delete,

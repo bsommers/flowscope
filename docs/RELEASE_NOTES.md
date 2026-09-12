@@ -17,7 +17,12 @@
 
 ## 🚀 Key Highlights & New Capabilities
 
-### 1. Real-Time IDE Security Linting via LSP (`flowscope lsp`)
+### 1. Robust Location-Independent Execution & Real-World Codebase Scanning
+- **Executable Ancestor Path Resolution**: `flowscope scan` dynamically searches `current_exe()` ancestor paths to resolve default detection rules, MITRE mappings, and invariants when executed from any working directory.
+- **Dependency & Cache Directory Pruning**: Built-in exclusion of non-source artifacts (`node_modules`, `venv`, `.venv`, `.git`, `build`, `target`, `dist`), preventing stack overflows and accelerating full repository scans.
+- **Real-World Functional Test Suite**: Added `tests/integration/test_real_world_repositories.rs` to validate real production codebases (including `hivemq-metrics-extension`, `floppy-music`, `voicebox`, and `gods-eye-view`).
+
+### 2. Real-Time IDE Security Linting via LSP (`flowscope lsp`)
 - **Stdio JSON-RPC 2.0 / LSP 3.17 Daemon**: Embedded, high-performance daemon analyzing active editor buffers with zero disk writes.
 - **Ultra-Low Keystroke Latency (< 15ms)**: Instant feedback on buffer updates (`textDocument/didChange`) without stalling editor responsiveness.
 - **One-Click Quick-Fix Suppressions**: Context-aware code actions proposing inline `# flowscope: ignore[CWE-XXX]` (Python) and `// flowscope: ignore[CWE-XXX]` (JS/TS/Go) comment annotations.
