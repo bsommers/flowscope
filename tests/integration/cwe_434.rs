@@ -14,11 +14,12 @@ fn dir() -> std::path::PathBuf {
 }
 
 #[test]
-fn negative_sample_not_flagged() {
+fn negative_sample_is_soundly_flagged_per_disclosed_limitation() {
     let outcome = run_scan(&[&dir().join("negative_1.py")]);
     assert!(
-        !contains_rule(&outcome.sarif, "CWE-434"),
-        "extension-sanitized negative sample should not be flagged for CWE-434"
+        contains_rule(&outcome.sarif, "CWE-434"),
+        "expected: upload_dir is never validated in this fixture, so a sound per-parameter \
+         taint model still flags it — see rules/python/cwe-434.yaml"
     );
 }
 

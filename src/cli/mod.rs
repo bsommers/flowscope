@@ -31,6 +31,26 @@ fn default_rules_dir() -> PathBuf {
     if let Ok(dir) = std::env::var("FLOWSCOPE_RULES_DIR") {
         return PathBuf::from(dir);
     }
+    let cwd_py = PathBuf::from("rules/python");
+    if cwd_py.exists() {
+        return cwd_py;
+    }
+    let cwd_rules = PathBuf::from("rules");
+    if cwd_rules.exists() {
+        return cwd_rules;
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        for ancestor in exe.ancestors().skip(1) {
+            let candidate_py = ancestor.join("rules/python");
+            if candidate_py.exists() {
+                return candidate_py;
+            }
+            let candidate_rules = ancestor.join("rules");
+            if candidate_rules.exists() {
+                return candidate_rules;
+            }
+        }
+    }
     PathBuf::from("rules/python")
 }
 
@@ -38,10 +58,21 @@ fn default_mappings_path() -> PathBuf {
     if let Ok(path) = std::env::var("FLOWSCOPE_MAPPINGS_PATH") {
         return PathBuf::from(path);
     }
-    if let Ok(rules_dir) = std::env::var("FLOWSCOPE_RULES_DIR") {
-        let candidate = PathBuf::from(rules_dir).join("../mappings/mitre.json");
-        if candidate.exists() {
-            return candidate;
+    let rules_dir = default_rules_dir();
+    let candidate1 = rules_dir.join("../mappings/mitre.json");
+    if candidate1.exists() {
+        return candidate1;
+    }
+    let candidate2 = rules_dir.join("mappings/mitre.json");
+    if candidate2.exists() {
+        return candidate2;
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        for ancestor in exe.ancestors().skip(1) {
+            let candidate = ancestor.join("rules/mappings/mitre.json");
+            if candidate.exists() {
+                return candidate;
+            }
         }
     }
     PathBuf::from("rules/mappings/mitre.json")
@@ -51,10 +82,21 @@ fn default_invariants_dir() -> PathBuf {
     if let Ok(dir) = std::env::var("FLOWSCOPE_INVARIANTS_DIR") {
         return PathBuf::from(dir);
     }
-    if let Ok(rules_dir) = std::env::var("FLOWSCOPE_RULES_DIR") {
-        let candidate = PathBuf::from(rules_dir).join("../invariants");
-        if candidate.exists() {
-            return candidate;
+    let rules_dir = default_rules_dir();
+    let candidate1 = rules_dir.join("../invariants");
+    if candidate1.exists() {
+        return candidate1;
+    }
+    let candidate2 = rules_dir.join("invariants");
+    if candidate2.exists() {
+        return candidate2;
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        for ancestor in exe.ancestors().skip(1) {
+            let candidate = ancestor.join("rules/invariants");
+            if candidate.exists() {
+                return candidate;
+            }
         }
     }
     PathBuf::from("rules/invariants")
@@ -834,12 +876,47 @@ fn is_supported_source_file(path: &Path) -> bool {
     }
 }
 
+fn is_ignored_directory(name: &str) -> bool {
+    matches!(
+        name,
+        ".git"
+            | "node_modules"
+            | "venv"
+            | ".venv"
+            | "env"
+            | ".env"
+            | "vendor"
+            | "site-packages"
+            | "__pycache__"
+            | ".tox"
+            | ".mypy_cache"
+            | ".pytest_cache"
+            | ".turbo"
+            | ".next"
+            | ".nuxt"
+            | "target"
+            | "dist"
+            | "build"
+    )
+}
+
 fn collect_python_files_into(path: &Path, out: &mut Vec<PathBuf>) {
     if path.is_dir() {
         let Ok(entries) = fs::read_dir(path) else {
             return;
         };
-        let mut children: Vec<PathBuf> = entries.filter_map(|e| e.ok().map(|e| e.path())).collect();
+        let mut children: Vec<PathBuf> = entries
+            .filter_map(|e| e.ok().map(|e| e.path()))
+            .filter(|p| {
+                if p.is_dir() {
+                    !p.file_name()
+                        .and_then(|n| n.to_str())
+                        .is_some_and(is_ignored_directory)
+                } else {
+                    true
+                }
+            })
+            .collect();
         children.sort(); // deterministic order (FR-007)
         for child in children {
             collect_python_files_into(&child, out);

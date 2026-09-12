@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [v0.4.0] - 2026-09-11
 
+- **Executable Rule Path Discovery & Real-World Codebase Support**:
+  - **Executable Ancestor Path Resolution**: Dynamically discovers default detection rules, MITRE mappings, and invariant definitions via `current_exe()` ancestor traversal, allowing `flowscope scan` to execute seamlessly from any arbitrary working directory.
+  - **Multi-Language Detection Rule Aggregation**: Recursively discovers and merges detection rules across language frontends (`python/`, `javascript/`, `go/`).
+  - **Dependency & Cache Directory Pruning**: Automatically filters non-source build artifacts and caches (`node_modules`, `venv`, `.venv`, `env`, `.env`, `vendor`, `site-packages`, `__pycache__`, `.tox`, `.mypy_cache`, `.pytest_cache`, `.turbo`, `.next`, `.nuxt`, `target`, `dist`, `build`) during recursive file discovery, preventing stack overflows and accelerating full-repository scans.
+  - **Real-World Functional Test Suite (`tests/integration/test_real_world_repositories.rs`)**: End-to-end integration tests validating real-world repositories (including `hivemq-metrics-extension`, `floppy-music`, `voicebox`, and remote `gods-eye-view`).
 - **Language Server Protocol (LSP) Live Linter Daemon & Cursor Plugin (Phase 22)**:
   - **JSON-RPC 2.0 & LSP 3.17 Daemon (`flowscope lsp`)**: Embedded language server daemon communicating over stdio with Content-Length framed JSON-RPC.
   - **Sub-15ms In-Memory Buffer Taint Analysis**: Analyzes active editor buffers on `textDocument/didOpen` and `textDocument/didChange` without disk I/O, publishing instant security diagnostics.
