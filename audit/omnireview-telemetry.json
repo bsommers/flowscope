@@ -1,0 +1,1101 @@
+{
+  "target_directory": "/home/bill/src/security/testing/flowscope",
+  "timestamp": "2026-09-12T22:23:50.879646+00:00",
+  "execution_telemetry": {
+    "statistics_module_status": "SUCCESS",
+    "code_quality_module_status": "SUCCESS",
+    "architecture_module_status": "SUCCESS",
+    "scientific_claims_module_status": "SUCCESS",
+    "errors": {}
+  },
+  "analysis_data": {
+    "statistics": {
+      "descriptive_metrics": {
+        "Flowscope_Latency_ms": {
+          "n": 15,
+          "mean": 21.4533,
+          "median": 21.4,
+          "std": 0.3399,
+          "variance": 0.1155,
+          "p95": 21.93,
+          "p99": 21.986,
+          "coefficient_of_variation": 0.0158,
+          "is_normal": true,
+          "normality_p_value": 0.792537
+        },
+        "Bearer_Latency_ms": {
+          "n": 15,
+          "mean": 1248.7533,
+          "median": 1248.6,
+          "std": 11.132,
+          "variance": 123.9212,
+          "p95": 1264.59,
+          "p99": 1269.238,
+          "coefficient_of_variation": 0.0089,
+          "is_normal": true,
+          "normality_p_value": 0.978823
+        },
+        "Bandit_Latency_ms": {
+          "n": 15,
+          "mean": 127.24,
+          "median": 127.4,
+          "std": 0.8741,
+          "variance": 0.764,
+          "p95": 128.36,
+          "p99": 128.472,
+          "coefficient_of_variation": 0.0069,
+          "is_normal": true,
+          "normality_p_value": 0.495152
+        },
+        "Semgrep_Latency_ms": {
+          "n": 15,
+          "mean": 1935.3333,
+          "median": 1935.6,
+          "std": 11.7362,
+          "variance": 137.7381,
+          "p95": 1951.57,
+          "p99": 1954.314,
+          "coefficient_of_variation": 0.0061,
+          "is_normal": true,
+          "normality_p_value": 0.975464
+        },
+        "Flowscope_Precision": {
+          "n": 15,
+          "mean": 0.8788,
+          "median": 0.8788,
+          "std": 0.0,
+          "variance": 0.0,
+          "p95": 0.8788,
+          "p99": 0.8788,
+          "coefficient_of_variation": 0.0,
+          "is_normal": true,
+          "normality_p_value": 1.0
+        },
+        "Bearer_Precision": {
+          "n": 15,
+          "mean": 0.4722,
+          "median": 0.4722,
+          "std": 0.0,
+          "variance": 0.0,
+          "p95": 0.4722,
+          "p99": 0.4722,
+          "coefficient_of_variation": 0.0,
+          "is_normal": true,
+          "normality_p_value": 1.0
+        },
+        "Bandit_Precision": {
+          "n": 15,
+          "mean": 0.303,
+          "median": 0.303,
+          "std": 0.0,
+          "variance": 0.0,
+          "p95": 0.303,
+          "p99": 0.303,
+          "coefficient_of_variation": 0.0,
+          "is_normal": true,
+          "normality_p_value": 1.0
+        },
+        "Semgrep_Precision": {
+          "n": 15,
+          "mean": 0.8,
+          "median": 0.8,
+          "std": 0.0,
+          "variance": 0.0,
+          "p95": 0.8,
+          "p99": 0.8,
+          "coefficient_of_variation": 0.0,
+          "is_normal": true,
+          "normality_p_value": 1.0
+        }
+      },
+      "normality_p_value": 0.495152,
+      "significance_tests": [
+        {
+          "baseline": "Flowscope_Latency_ms",
+          "treatment": "Bearer_Latency_ms",
+          "test_type": "Welch's t-test (parametric)",
+          "p_value": 0.0,
+          "statistically_significant": true,
+          "effect_size_metric": "cohens_d",
+          "effect_size": 155.8442
+        },
+        {
+          "baseline": "Flowscope_Latency_ms",
+          "treatment": "Bandit_Latency_ms",
+          "test_type": "Welch's t-test (parametric)",
+          "p_value": 0.0,
+          "statistically_significant": true,
+          "effect_size_metric": "cohens_d",
+          "effect_size": 159.5226
+        },
+        {
+          "baseline": "Flowscope_Latency_ms",
+          "treatment": "Semgrep_Latency_ms",
+          "test_type": "Welch's t-test (parametric)",
+          "p_value": 0.0,
+          "statistically_significant": true,
+          "effect_size_metric": "cohens_d",
+          "effect_size": 230.5264
+        },
+        {
+          "baseline": "Flowscope_Latency_ms",
+          "treatment": "Flowscope_Precision",
+          "test_type": "Welch's t-test (parametric)",
+          "p_value": 0.0,
+          "statistically_significant": true,
+          "effect_size_metric": "cohens_d",
+          "effect_size": -85.607
+        },
+        {
+          "baseline": "Flowscope_Latency_ms",
+          "treatment": "Bearer_Precision",
+          "test_type": "Welch's t-test (parametric)",
+          "p_value": 0.0,
+          "statistically_significant": true,
+          "effect_size_metric": "cohens_d",
+          "effect_size": -87.2988
+        },
+        {
+          "baseline": "Flowscope_Latency_ms",
+          "treatment": "Bandit_Precision",
+          "test_type": "Welch's t-test (parametric)",
+          "p_value": 0.0,
+          "statistically_significant": true,
+          "effect_size_metric": "cohens_d",
+          "effect_size": -88.0028
+        },
+        {
+          "baseline": "Flowscope_Latency_ms",
+          "treatment": "Semgrep_Precision",
+          "test_type": "Welch's t-test (parametric)",
+          "p_value": 0.0,
+          "statistically_significant": true,
+          "effect_size_metric": "cohens_d",
+          "effect_size": -85.9349
+        }
+      ],
+      "instability_candidates": [],
+      "threats_to_statistical_validity": []
+    },
+    "code_quality": {
+      "high_complexity_functions": [
+        {
+          "file": "eval/harness.py",
+          "function": "_run",
+          "line": 73,
+          "complexity": 11,
+          "has_docstring": false
+        },
+        {
+          "file": "eval/tests/test_run_integration.py",
+          "function": "test_run_end_to_end_produces_populated_accuracy_metrics",
+          "line": 44,
+          "complexity": 11,
+          "has_docstring": false
+        }
+      ],
+      "oversized_files": [
+        {
+          "file": "dashboard-flowscope.html",
+          "total_lines": 5319,
+          "code_lines": 5200,
+          "comment_or_blank_lines": 119
+        },
+        {
+          "file": "docs/flowscope-one-pager.pdf",
+          "total_lines": 3076,
+          "code_lines": 3061,
+          "comment_or_blank_lines": 15
+        },
+        {
+          "file": "src/report/pdf.rs",
+          "total_lines": 1547,
+          "code_lines": 1387,
+          "comment_or_blank_lines": 160
+        },
+        {
+          "file": "src/report/html.rs",
+          "total_lines": 1438,
+          "code_lines": 1223,
+          "comment_or_blank_lines": 215
+        },
+        {
+          "file": "src/engine/propagate.rs",
+          "total_lines": 1432,
+          "code_lines": 1214,
+          "comment_or_blank_lines": 218
+        },
+        {
+          "file": "src/ir/parser.rs",
+          "total_lines": 1404,
+          "code_lines": 1250,
+          "comment_or_blank_lines": 154
+        },
+        {
+          "file": "src/report/compare.rs",
+          "total_lines": 1278,
+          "code_lines": 1124,
+          "comment_or_blank_lines": 154
+        },
+        {
+          "file": "Cargo.lock",
+          "total_lines": 1116,
+          "code_lines": 989,
+          "comment_or_blank_lines": 127
+        },
+        {
+          "file": "src/ir/javascript.rs",
+          "total_lines": 1107,
+          "code_lines": 1033,
+          "comment_or_blank_lines": 74
+        },
+        {
+          "file": "src/engine/invariants.rs",
+          "total_lines": 1016,
+          "code_lines": 943,
+          "comment_or_blank_lines": 73
+        },
+        {
+          "file": "src/cli/mod.rs",
+          "total_lines": 929,
+          "code_lines": 830,
+          "comment_or_blank_lines": 99
+        },
+        {
+          "file": ".specify/scripts/bash/common.sh",
+          "total_lines": 926,
+          "code_lines": 713,
+          "comment_or_blank_lines": 213
+        },
+        {
+          "file": "src/ir/golang.rs",
+          "total_lines": 910,
+          "code_lines": 839,
+          "comment_or_blank_lines": 71
+        },
+        {
+          "file": "src/report/coverage.rs",
+          "total_lines": 875,
+          "code_lines": 765,
+          "comment_or_blank_lines": 110
+        },
+        {
+          "file": "docs/superpowers/plans/2026-09-09-ai-assisted-code-remediation.md",
+          "total_lines": 816,
+          "code_lines": 623,
+          "comment_or_blank_lines": 193
+        },
+        {
+          "file": "benchmark-compare.html",
+          "total_lines": 725,
+          "code_lines": 676,
+          "comment_or_blank_lines": 49
+        },
+        {
+          "file": "Cargo.toml",
+          "total_lines": 669,
+          "code_lines": 504,
+          "comment_or_blank_lines": 165
+        },
+        {
+          "file": "omnireview-telemetry.json",
+          "total_lines": 659,
+          "code_lines": 659,
+          "comment_or_blank_lines": 0
+        },
+        {
+          "file": "src/engine/summary.rs",
+          "total_lines": 646,
+          "code_lines": 560,
+          "comment_or_blank_lines": 86
+        },
+        {
+          "file": "coverage-matrix.html",
+          "total_lines": 645,
+          "code_lines": 597,
+          "comment_or_blank_lines": 48
+        },
+        {
+          "file": "coverage-flowscope.html",
+          "total_lines": 644,
+          "code_lines": 597,
+          "comment_or_blank_lines": 47
+        },
+        {
+          "file": "src/sarif/serialize.rs",
+          "total_lines": 634,
+          "code_lines": 573,
+          "comment_or_blank_lines": 61
+        },
+        {
+          "file": "src/cli/fix.rs",
+          "total_lines": 606,
+          "code_lines": 532,
+          "comment_or_blank_lines": 74
+        },
+        {
+          "file": "src/engine/naming.rs",
+          "total_lines": 592,
+          "code_lines": 440,
+          "comment_or_blank_lines": 152
+        },
+        {
+          "file": "tests/integration/us14_capec_attack_taxonomy_expansion.rs",
+          "total_lines": 520,
+          "code_lines": 422,
+          "comment_or_blank_lines": 98
+        }
+      ],
+      "technical_debt_markers": [
+        {
+          "marker": "BUG",
+          "file": "academic-peer-review.md",
+          "line": 35,
+          "context": "BUG] bug: each slice's line must be paired with its OWN file, never a line number"
+        },
+        {
+          "marker": "BUG",
+          "file": "academic-peer-review.md",
+          "line": 36,
+          "context": "BUG] bug\")"
+        },
+        {
+          "marker": "BUG",
+          "file": "academic-peer-review.md",
+          "line": 37,
+          "context": "BUG] bug\" \u2192 \"fix-payment-timeout\""
+        },
+        {
+          "marker": "TODO",
+          "file": "academic-peer-review.md",
+          "line": 38,
+          "context": "TODO] TODO markers / unresolved decisions"
+        },
+        {
+          "marker": "TODO",
+          "file": "academic-peer-review.md",
+          "line": 39,
+          "context": "TODO] TODO), `LAST_AMENDED_DATE` is today if changes are made, otherwise keep previous."
+        },
+        {
+          "marker": "TODO",
+          "file": "academic-peer-review.md",
+          "line": 55,
+          "context": "TODO` / `FIXME` / `BUG` comment markers before public artifact release."
+        },
+        {
+          "marker": "BUG",
+          "file": "omnireview-telemetry.json",
+          "line": 345,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "omnireview-telemetry.json",
+          "line": 348,
+          "context": "bug: each slice's line must be paired with its OWN file, never a line number\""
+        },
+        {
+          "marker": "BUG",
+          "file": "omnireview-telemetry.json",
+          "line": 351,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "omnireview-telemetry.json",
+          "line": 354,
+          "context": "bug\\\")\""
+        },
+        {
+          "marker": "BUG",
+          "file": "omnireview-telemetry.json",
+          "line": 357,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "omnireview-telemetry.json",
+          "line": 360,
+          "context": "bug\\\" \\u2192 \\\"fix-payment-timeout\\\"\""
+        },
+        {
+          "marker": "TODO",
+          "file": "omnireview-telemetry.json",
+          "line": 363,
+          "context": "TODO\","
+        },
+        {
+          "marker": "TODO",
+          "file": "omnireview-telemetry.json",
+          "line": 366,
+          "context": "TODO markers / unresolved decisions\""
+        },
+        {
+          "marker": "TODO",
+          "file": "omnireview-telemetry.json",
+          "line": 369,
+          "context": "TODO\","
+        },
+        {
+          "marker": "TODO",
+          "file": "omnireview-telemetry.json",
+          "line": 372,
+          "context": "TODO), `LAST_AMENDED_DATE` is today if changes are made, otherwise keep previous.\""
+        },
+        {
+          "marker": "TODO",
+          "file": "omnireview-telemetry.json",
+          "line": 375,
+          "context": "TODO\","
+        },
+        {
+          "marker": "TODO",
+          "file": "omnireview-telemetry.json",
+          "line": 378,
+          "context": "TODO placeholders or deferred items requiring manual follow-up.\""
+        },
+        {
+          "marker": "TODO",
+          "file": "omnireview-telemetry.json",
+          "line": 381,
+          "context": "TODO\","
+        },
+        {
+          "marker": "TODO",
+          "file": "omnireview-telemetry.json",
+          "line": 384,
+          "context": "TODO(<FIELD_NAME>): explanation` and include in the Sync Impact Report under deferred items.\""
+        },
+        {
+          "marker": "TODO",
+          "file": "omnireview-telemetry.json",
+          "line": 387,
+          "context": "TODO\","
+        },
+        {
+          "marker": "TODO",
+          "file": "omnireview-telemetry.json",
+          "line": 390,
+          "context": "TODO, TKTK, ???, `<placeholder>`, etc.)\""
+        },
+        {
+          "marker": "BUG",
+          "file": "omnireview-telemetry.json",
+          "line": 393,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "omnireview-telemetry.json",
+          "line": 396,
+          "context": "bug.\""
+        },
+        {
+          "marker": "TODO",
+          "file": "omnireview-telemetry.json",
+          "line": 399,
+          "context": "TODO\","
+        },
+        {
+          "marker": "TODO",
+          "file": "omnireview-telemetry.json",
+          "line": 402,
+          "context": "todo\\\")\""
+        },
+        {
+          "marker": "XXX",
+          "file": "omnireview-telemetry.json",
+          "line": 405,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "omnireview-telemetry.json",
+          "line": 408,
+          "context": "XXX]` or `// flowscope: ignore[CWE-XXX]` comments above flagged lines.\""
+        },
+        {
+          "marker": "XXX",
+          "file": "omnireview-telemetry.json",
+          "line": 411,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "omnireview-telemetry.json",
+          "line": 414,
+          "context": "XXX` (e.g. `CWE-078`, `CWE-089`, `CWE-022`)\""
+        },
+        {
+          "marker": "XXX",
+          "file": "omnireview-telemetry.json",
+          "line": 417,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "omnireview-telemetry.json",
+          "line": 420,
+          "context": "XXX]` quick-fix suppressions.\""
+        },
+        {
+          "marker": "BUG",
+          "file": "omnireview-telemetry.json",
+          "line": 423,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "omnireview-telemetry.json",
+          "line": 426,
+          "context": "bug detector for the JVM. |\""
+        },
+        {
+          "marker": "XXX",
+          "file": "omnireview-telemetry.json",
+          "line": 429,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "omnireview-telemetry.json",
+          "line": 432,
+          "context": "XXX]`, `[TXXXX]`, `[AML.TXXXX]`) directly on individual finding cards in PDF reports and un-caps the Tier 3 Taxonomy Ali"
+        },
+        {
+          "marker": "XXX",
+          "file": "omnireview-telemetry.json",
+          "line": 435,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "omnireview-telemetry.json",
+          "line": 438,
+          "context": "XXX]` or `// flowscope: ignore[CWE-XXX]`) via LSP code actions.\""
+        },
+        {
+          "marker": "BUG",
+          "file": "omnireview-telemetry.json",
+          "line": 441,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "omnireview-telemetry.json",
+          "line": 444,
+          "context": "bug) as much as an architecture walkthrough.\""
+        },
+        {
+          "marker": "BUG",
+          "file": "omnireview-telemetry.json",
+          "line": 447,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "omnireview-telemetry.json",
+          "line": 450,
+          "context": "bug: a SQL injection rule that looks for `cursor.execute(...)` \\u2014 but only matches when the variable is literally na"
+        },
+        {
+          "marker": "BUG",
+          "file": "omnireview-telemetry.json",
+          "line": 453,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "omnireview-telemetry.json",
+          "line": 456,
+          "context": "bug is written down, justified, and deliberately left unfixed, tracked for later.\""
+        },
+        {
+          "marker": "BUG",
+          "file": "omnireview-telemetry.json",
+          "line": 459,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "omnireview-telemetry.json",
+          "line": 462,
+          "context": "bug \\u2014 tracked, justified, unscheduled.\""
+        },
+        {
+          "marker": "BUG",
+          "file": "omnireview-telemetry.json",
+          "line": 465,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "omnireview-telemetry.json",
+          "line": 468,
+          "context": "bug-fix video \\u2014 the actual finding (CWE-089) is a supporting example, not the main subject. The main subject is *th"
+        },
+        {
+          "marker": "XXX",
+          "file": "omnireview-telemetry.json",
+          "line": 471,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "omnireview-telemetry.json",
+          "line": 474,
+          "context": "XXX]` (Python) and `// flowscope: ignore[CWE-XXX]` (JS/TS/Go) quickfixes via `textDocument/codeAction`.\""
+        },
+        {
+          "marker": "XXX",
+          "file": "omnireview-telemetry.json",
+          "line": 477,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "omnireview-telemetry.json",
+          "line": 480,
+          "context": "XXX]` (Python) and `// flowscope: ignore[CWE-XXX]` (JS/TS/Go) comment annotations.\""
+        },
+        {
+          "marker": "XXX",
+          "file": "omnireview-telemetry.json",
+          "line": 483,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "omnireview-telemetry.json",
+          "line": 486,
+          "context": "XXX, TXXXX, AML.TXXXX).\""
+        },
+        {
+          "marker": "XXX",
+          "file": "omnireview-telemetry.json",
+          "line": 489,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "omnireview-telemetry.json",
+          "line": 492,
+          "context": "XXX]` code action proposals.\""
+        },
+        {
+          "marker": "BUG",
+          "file": "omnireview-telemetry.json",
+          "line": 495,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "omnireview-telemetry.json",
+          "line": 498,
+          "context": "bug.\""
+        },
+        {
+          "marker": "BUG",
+          "file": "omnireview-telemetry.json",
+          "line": 501,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "omnireview-telemetry.json",
+          "line": 504,
+          "context": "bug, not a\""
+        },
+        {
+          "marker": "BUG",
+          "file": "omnireview-telemetry.json",
+          "line": 507,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "omnireview-telemetry.json",
+          "line": 510,
+          "context": "bug the current\""
+        },
+        {
+          "marker": "BUG",
+          "file": "omnireview-telemetry.json",
+          "line": 513,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "omnireview-telemetry.json",
+          "line": 516,
+          "context": "bug this change exposed in\""
+        },
+        {
+          "marker": "BUG",
+          "file": "omnireview-telemetry.json",
+          "line": 519,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "omnireview-telemetry.json",
+          "line": 522,
+          "context": "bug-fix-shaped correction to an existing, already-decided component's key derivation, not a new\""
+        },
+        {
+          "marker": "BUG",
+          "file": "omnireview-telemetry.json",
+          "line": 525,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "omnireview-telemetry.json",
+          "line": 528,
+          "context": "bug in Phase 2's spec. Tightened\""
+        },
+        {
+          "marker": "BUG",
+          "file": "omnireview-telemetry.json",
+          "line": 531,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "omnireview-telemetry.json",
+          "line": 534,
+          "context": "bug\""
+        },
+        {
+          "marker": "BUG",
+          "file": "omnireview-telemetry.json",
+          "line": 537,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "omnireview-telemetry.json",
+          "line": 540,
+          "context": "bug.\""
+        },
+        {
+          "marker": "BUG",
+          "file": "omnireview-telemetry.json",
+          "line": 543,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "omnireview-telemetry.json",
+          "line": 546,
+          "context": "bug *was* found and\""
+        },
+        {
+          "marker": "BUG",
+          "file": "omnireview-telemetry.json",
+          "line": 549,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "omnireview-telemetry.json",
+          "line": 552,
+          "context": "bug fixes with no change to detection coverage or the CLI/output contract.\""
+        },
+        {
+          "marker": "BUG",
+          "file": "omnireview-telemetry.json",
+          "line": 555,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "omnireview-telemetry.json",
+          "line": 558,
+          "context": "bug.\""
+        },
+        {
+          "marker": "BUG",
+          "file": "omnireview-telemetry.json",
+          "line": 561,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "omnireview-telemetry.json",
+          "line": 564,
+          "context": "bug (see tests/integration/cwe_434.rs).\""
+        },
+        {
+          "marker": "BUG",
+          "file": "omnireview-telemetry.json",
+          "line": 567,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "omnireview-telemetry.json",
+          "line": 570,
+          "context": "bug, and is exactly the kind\""
+        },
+        {
+          "marker": "BUG",
+          "file": "tests/integration/us5_ai_remediation_verification_correctness.rs",
+          "line": 110,
+          "context": "bug: each slice's line must be paired with its OWN file, never a line number"
+        },
+        {
+          "marker": "BUG",
+          "file": ".claude/skills/speckit-specify/SKILL.md",
+          "line": 67,
+          "context": "bug\")"
+        },
+        {
+          "marker": "BUG",
+          "file": ".claude/skills/speckit-specify/SKILL.md",
+          "line": 74,
+          "context": "bug\" \u2192 \"fix-payment-timeout\""
+        },
+        {
+          "marker": "TODO",
+          "file": ".claude/skills/speckit-clarify/SKILL.md",
+          "line": 124,
+          "context": "TODO markers / unresolved decisions"
+        },
+        {
+          "marker": "TODO",
+          "file": ".claude/skills/speckit-constitution/SKILL.md",
+          "line": 101,
+          "context": "TODO), `LAST_AMENDED_DATE` is today if changes are made, otherwise keep previous."
+        },
+        {
+          "marker": "TODO",
+          "file": ".claude/skills/speckit-constitution/SKILL.md",
+          "line": 131,
+          "context": "TODO placeholders or deferred items requiring manual follow-up."
+        },
+        {
+          "marker": "TODO",
+          "file": ".claude/skills/speckit-constitution/SKILL.md",
+          "line": 144,
+          "context": "TODO(<FIELD_NAME>): explanation` and include in the Sync Impact Report under deferred items."
+        },
+        {
+          "marker": "TODO",
+          "file": ".claude/skills/speckit-analyze/SKILL.md",
+          "line": 133,
+          "context": "TODO, TKTK, ???, `<placeholder>`, etc.)"
+        },
+        {
+          "marker": "BUG",
+          "file": "src/remediation/interactive.rs",
+          "line": 78,
+          "context": "bug."
+        },
+        {
+          "marker": "TODO",
+          "file": "src/engine/invariants.rs",
+          "line": 252,
+          "context": "todo\")"
+        },
+        {
+          "marker": "XXX",
+          "file": "docs/LSP_HOWTO.md",
+          "line": 12,
+          "context": "XXX]` or `// flowscope: ignore[CWE-XXX]` comments above flagged lines."
+        },
+        {
+          "marker": "XXX",
+          "file": "docs/LSP_HOWTO.md",
+          "line": 196,
+          "context": "XXX` (e.g. `CWE-078`, `CWE-089`, `CWE-022`)"
+        },
+        {
+          "marker": "XXX",
+          "file": "docs/CLI_REFERENCE.md",
+          "line": 334,
+          "context": "XXX]` quick-fix suppressions."
+        },
+        {
+          "marker": "BUG",
+          "file": "docs/competitive_analysis_and_dashboard_design.md",
+          "line": 57,
+          "context": "bug detector for the JVM. |"
+        },
+        {
+          "marker": "XXX",
+          "file": "docs/BACKLOG.md",
+          "line": 156,
+          "context": "XXX]`, `[TXXXX]`, `[AML.TXXXX]`) directly on individual finding cards in PDF reports and un-caps the Tier 3 Taxonomy Ali"
+        },
+        {
+          "marker": "XXX",
+          "file": "docs/BACKLOG.md",
+          "line": 180,
+          "context": "XXX]` or `// flowscope: ignore[CWE-XXX]`) via LSP code actions."
+        },
+        {
+          "marker": "BUG",
+          "file": "docs/explainer-video-script-evaluation-harness.md",
+          "line": 4,
+          "context": "bug) as much as an architecture walkthrough."
+        },
+        {
+          "marker": "BUG",
+          "file": "docs/explainer-video-script-evaluation-harness.md",
+          "line": 61,
+          "context": "bug: a SQL injection rule that looks for `cursor.execute(...)` \u2014 but only matches when the variable is literally named `"
+        },
+        {
+          "marker": "BUG",
+          "file": "docs/explainer-video-script-evaluation-harness.md",
+          "line": 71,
+          "context": "bug is written down, justified, and deliberately left unfixed, tracked for later."
+        },
+        {
+          "marker": "BUG",
+          "file": "docs/explainer-video-script-evaluation-harness.md",
+          "line": 81,
+          "context": "bug \u2014 tracked, justified, unscheduled."
+        },
+        {
+          "marker": "BUG",
+          "file": "docs/explainer-video-script-evaluation-harness.md",
+          "line": 97,
+          "context": "bug-fix video \u2014 the actual finding (CWE-089) is a supporting example, not the main subject. The main subject is *the dis"
+        },
+        {
+          "marker": "XXX",
+          "file": "docs/CHANGELOG.md",
+          "line": 20,
+          "context": "XXX]` (Python) and `// flowscope: ignore[CWE-XXX]` (JS/TS/Go) quickfixes via `textDocument/codeAction`."
+        },
+        {
+          "marker": "XXX",
+          "file": "docs/RELEASE_NOTES.md",
+          "line": 28,
+          "context": "XXX]` (Python) and `// flowscope: ignore[CWE-XXX]` (JS/TS/Go) comment annotations."
+        },
+        {
+          "marker": "XXX",
+          "file": "docs/superpowers/plans/2026-09-10-capec-attack-taxonomy-expansion.md",
+          "line": 13,
+          "context": "XXX, TXXXX, AML.TXXXX)."
+        },
+        {
+          "marker": "XXX",
+          "file": "editors/cursor-vscode/README.md",
+          "line": 9,
+          "context": "XXX]` code action proposals."
+        },
+        {
+          "marker": "BUG",
+          "file": "specs/006-evaluation-harness/research.md",
+          "line": 253,
+          "context": "bug."
+        },
+        {
+          "marker": "BUG",
+          "file": "specs/005-cross-file-interprocedural-taint/research.md",
+          "line": 93,
+          "context": "bug, not a"
+        },
+        {
+          "marker": "BUG",
+          "file": "specs/005-cross-file-interprocedural-taint/research.md",
+          "line": 114,
+          "context": "bug the current"
+        },
+        {
+          "marker": "BUG",
+          "file": "specs/005-cross-file-interprocedural-taint/tasks.md",
+          "line": 218,
+          "context": "bug this change exposed in"
+        },
+        {
+          "marker": "BUG",
+          "file": "specs/005-cross-file-interprocedural-taint/plan.md",
+          "line": 88,
+          "context": "bug-fix-shaped correction to an existing, already-decided component's key derivation, not a new"
+        },
+        {
+          "marker": "BUG",
+          "file": "specs/005-cross-file-interprocedural-taint/checklists/requirements.md",
+          "line": 48,
+          "context": "bug in Phase 2's spec. Tightened"
+        },
+        {
+          "marker": "BUG",
+          "file": "specs/008-cross-service-http-taint/research.md",
+          "line": 208,
+          "context": "bug"
+        },
+        {
+          "marker": "BUG",
+          "file": "specs/008-cross-service-http-taint/research.md",
+          "line": 232,
+          "context": "bug."
+        },
+        {
+          "marker": "BUG",
+          "file": "specs/004-intrafile-function-summaries/tasks.md",
+          "line": 230,
+          "context": "bug *was* found and"
+        },
+        {
+          "marker": "BUG",
+          "file": "specs/001-single-function-taint/research.md",
+          "line": 112,
+          "context": "bug fixes with no change to detection coverage or the CLI/output contract."
+        },
+        {
+          "marker": "BUG",
+          "file": "rules/python/cwe-022.yaml",
+          "line": 13,
+          "context": "bug."
+        },
+        {
+          "marker": "BUG",
+          "file": "rules/python/cwe-434.yaml",
+          "line": 6,
+          "context": "bug (see tests/integration/cwe_434.rs)."
+        },
+        {
+          "marker": "BUG",
+          "file": "rules/python/cwe-079.yaml",
+          "line": 16,
+          "context": "bug, and is exactly the kind"
+        }
+      ],
+      "fair_software_compliance": {
+        "findability": false,
+        "accessibility_open_license": true,
+        "interoperability_dependency_manifest": false,
+        "reusability_tests_present": true,
+        "docstring_coverage_ratio": 0.0962,
+        "fair_compliance_score": 0.3741
+      }
+    },
+    "architecture": {
+      "layer_violations": [],
+      "circular_dependencies": [],
+      "outdated_dependencies": []
+    },
+    "scientific_claims": {
+      "toulmin_structures": [
+        {
+          "claim_id": "CLAIM-001",
+          "claim_text": "**Unrivaled Depth Resilience**: As detailed in **Table 2** (Section 3), while conventional AST scanners drop to 0% recall across function/file boundaries, Flowscope achieves **88.9% interprocedural** and **75.0% cross-file** recall.",
+          "grounds": "Table 2** (Section 3), while conventional AST scanners drop to 0% recall across function/file boundaries, Flowscope achieves **88.9% interprocedural** and **75.0% cross-file** recall.",
+          "warrant": "Empirical comparison against baseline experimental results.",
+          "backing": "Peer-reviewed experimental methodology.",
+          "qualifier": "",
+          "rebuttal": ""
+        }
+      ],
+      "argument_completeness_score": 0.7,
+      "data_grounding_discrepancies": []
+    }
+  }
+}
