@@ -70,20 +70,46 @@ def _build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _load_ingested_samples(
+    dataset_format: str, dataset_path: str, covered: set[str]
+) -> list[tuple[ExtractedSample, str]] | None:
+    """Ingest and normalize dataset samples."""
+    ingest_fn = _INGESTERS.get(dataset_format)
+    if ingest_fn is None:
+        print(f"error: unsupported --dataset-format {dataset_format!r}", file=sys.stderr)
+        return None
+    try:
+        ingested = ingest_fn(dataset_path, covered)
+    except (OSError, ValueError) as e:
+        print(f"error: could not ingest dataset {dataset_path!r}: {e}", file=sys.stderr)
+        return None
+    return _normalize_samples(dataset_format, ingested)
+
+
+def _evaluate_all_samples(
+    flowscope_bin: str,
+    normalized_samples: list[tuple[ExtractedSample, str]],
+    covered: set[str],
+    scratch_dir: str,
+) -> list[tuple[str, SampleOutcome]]:
+    """Execute scan and classification across all normalized dataset samples."""
+    outcomes: list[tuple[str, SampleOutcome]] = []
+    for sample, cwe in normalized_samples:
+        sample_dir = materialize.materialize(sample, scratch_dir)
+        scan_result = flowscope_runner.scan(flowscope_bin, sample_dir)
+        if sample.kind == "vulnerable":
+            outcome = classify.classify(sample, scan_result, covered)
+        else:
+            outcome = classify.classify(sample, scan_result, covered, safe_target_cwe=cwe)
+        outcomes.append((cwe, outcome))
+    return outcomes
+
+
 def _run(args: argparse.Namespace) -> int:
     covered = coverage.covered_cwes(_FLOWSCOPE_REPO_ROOT)
-
-    ingest_fn = _INGESTERS.get(args.dataset_format)
-    if ingest_fn is None:
-        print(f"error: unsupported --dataset-format {args.dataset_format!r}", file=sys.stderr)
+    normalized_samples = _load_ingested_samples(args.dataset_format, args.dataset, covered)
+    if normalized_samples is None:
         return 1
-
-    try:
-        ingested = ingest_fn(args.dataset, covered)
-    except (OSError, ValueError) as e:
-        print(f"error: could not ingest dataset {args.dataset!r}: {e}", file=sys.stderr)
-        return 1
-    normalized_samples = _normalize_samples(args.dataset_format, ingested)
 
     started_at = datetime.now(timezone.utc).isoformat()
 
@@ -98,39 +124,25 @@ def _run(args: argparse.Namespace) -> int:
     )
     baseline_data = report_module.read_report(baseline_path) if baseline_path else None
 
-    outcomes: list[tuple[str, SampleOutcome]] = []
     with tempfile.TemporaryDirectory(prefix="flowscope-eval-") as scratch_dir:
-        for sample, cwe in normalized_samples:
-            sample_dir = materialize.materialize(sample, scratch_dir)
-            scan_result = flowscope_runner.scan(args.flowscope_bin, sample_dir)
-            if sample.kind == "vulnerable":
-                outcome = classify.classify(sample, scan_result, covered)
-            else:
-                outcome = classify.classify(sample, scan_result, covered, safe_target_cwe=cwe)
-            outcomes.append((cwe, outcome))
-
+        outcomes = _evaluate_all_samples(args.flowscope_bin, normalized_samples, covered, scratch_dir)
         finished_at = datetime.now(timezone.utc).isoformat()
-
         all_samples = [sample for sample, _cwe in normalized_samples]
         scaling_measurements = scaling_module.measure_scaling(
             args.flowscope_bin, all_samples, scratch_dir, args.scaling_tolerance, baseline_data
         )
 
-    baseline_used = baseline_path
-
     computed_metrics = metrics.compute_metrics(outcomes, covered)
-    sample_outcome_counts = dict(computed_metrics.overall.sample_outcome_counts)
-
     dataset = HeldOutDataset(path=args.dataset, format=args.dataset_format, version=args.dataset_version)
     evaluation_report = EvaluationReport(
         flowscope_build=flowscope_build,
         dataset=dataset,
         started_at=started_at,
         finished_at=finished_at,
-        sample_outcome_counts=sample_outcome_counts,
+        sample_outcome_counts=dict(computed_metrics.overall.sample_outcome_counts),
         metrics=computed_metrics,
         scaling=scaling_measurements,
-        baseline_report=baseline_used,
+        baseline_report=baseline_path,
     )
 
     out_path = args.out or report_module.default_report_path(

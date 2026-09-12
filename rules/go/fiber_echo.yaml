@@ -1,0 +1,67 @@
+# Fiber & Echo Framework Model Pack (specs/022-multilanguage-backend-golang)
+
+- cwe_id: CWE-089
+  kind: source
+  pattern:
+    call: c.Query
+  description: Fiber / Echo Context Query parameter
+
+- cwe_id: CWE-089
+  kind: source
+  pattern:
+    call: c.Params
+  description: Fiber Context Params parameter
+
+- cwe_id: CWE-089
+  kind: source
+  pattern:
+    call: c.Param
+  description: Echo Context Param parameter
+
+- cwe_id: CWE-089
+  kind: source
+  pattern:
+    call: c.FormValue
+  description: Fiber / Echo Context FormValue
+
+- cwe_id: CWE-078
+  kind: source
+  pattern:
+    call: c.Query
+  description: Fiber / Echo Context Query parameter
+
+- cwe_id: CWE-078
+  kind: source
+  pattern:
+    call: c.Params
+  description: Fiber Context Params parameter
+
+- cwe_id: CWE-078
+  kind: source
+  pattern:
+    call: c.Param
+  description: Echo Context Param parameter
+
+- cwe_id: CWE-078
+  kind: source
+  pattern:
+    call: c.FormValue
+  description: Fiber / Echo Context FormValue
+
+- cwe_id: CWE-022
+  kind: source
+  pattern:
+    call: c.Query
+  description: Fiber / Echo Context Query parameter
+
+- cwe_id: CWE-022
+  kind: source
+  pattern:
+    call: c.Params
+  description: Fiber Context Params parameter
+
+- cwe_id: CWE-022
+  kind: source
+  pattern:
+    call: c.Param
+  description: Echo Context Param parameter

@@ -107,8 +107,8 @@ fn cross_file_finding_with_no_proposed_patch_is_never_verified_resolved() {
          otherwise the sandbox re-scan comes back clean for the wrong reason: {:?}",
         context.target_files
     );
-    // Related bug: each slice's line must be paired with its OWN file, never a line number
-    // borrowed from a step in a different file.
+    // Verification invariant: each slice's line range must be paired with its own file,
+    // ensuring accurate bounds validation across multi-file traces.
     for slice in &context.code_snippets {
         let source = fs::read_to_string(&slice.file).unwrap();
         let total = source.lines().count();
