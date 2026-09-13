@@ -8,6 +8,11 @@
 //! source file end-to-end through the `flowscope` binary and asserts the expected CWE finding
 //! is present, then a final group of precision tests asserts these new, specific sink patterns
 //! don't fire on unrelated same-named-but-different calls.
+//!
+//! Also covers the two false-positive shapes fixed after task-3 review: (1) `lxml.etree`
+//! import-alias collision with the safe stdlib `xml.etree.ElementTree as etree` idiom, and (2)
+//! any-argument taint matching on `.render()`/`redis.eval`-shaped calls flagging a safe
+//! parameterized/context-only argument instead of the actual code/query-source argument.
 
 #[path = "../common/mod.rs"]
 mod common;
@@ -75,6 +80,31 @@ def run_script(user_supplied_script, redis):
 }
 
 #[test]
+fn redis_eval_with_fixed_script_and_tainted_keys_is_not_flagged() {
+    // Review finding 2: redis-py's EVAL signature is `eval(script, numkeys, *keys_and_args)` —
+    // `script` is always first, and Redis's own documented-safe parameterization pattern is a
+    // fixed script with dynamic KEYS/ARGV following it. Tainting only a later argument (a key
+    // name here) must not fire CWE-943; only the first argument (the script) is checked.
+    let dir = tempdir().expect("create temp dir");
+    let file_path = dir.path().join("app.py");
+    let py_code = r#"
+FIXED_LUA_SCRIPT = "return redis.call('GET', KEYS[1])"
+
+def get_value(user_supplied_key, redis):
+    return redis.eval(FIXED_LUA_SCRIPT, 1, user_supplied_key)
+"#;
+    fs::write(&file_path, py_code).expect("write python file");
+
+    let outcome = run_scan(&[&file_path]);
+    assert!(
+        !contains_rule(&outcome.sarif, "CWE-943"),
+        "expected no CWE-943 finding for redis.eval with a fixed script and a tainted KEYS \
+         argument, got: {:?}",
+        outcome.sarif
+    );
+}
+
+#[test]
 fn nodejs_mongodb_collection_find_with_untrusted_filter_is_nosql_injection() {
     let dir = tempdir().expect("create temp dir");
     let file_path = dir.path().join("app.js");
@@ -94,8 +124,8 @@ function searchUsers(userSuppliedFilter, collection) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Template injection (CWE-094): Jinja2 `Environment.from_string`, Mako `Template.render`,
-// Pug/Jade `pug.compile`.
+// Template injection (CWE-094): Jinja2 `Environment.from_string`, Mako `Template(...)`
+// construction, Pug/Jade `pug.compile`.
 // ---------------------------------------------------------------------------------------------
 
 #[test]
@@ -139,7 +169,12 @@ def render_user_template(user_supplied_template):
 }
 
 #[test]
-fn mako_template_render_with_untrusted_source_is_code_injection() {
+fn mako_template_constructor_with_untrusted_source_is_code_injection() {
+    // Review finding 2: the sink is `mako.template.Template(...)` (the constructor, where the
+    // template *source* is genuinely the argument), not `.render()` — Mako's `.render()` never
+    // takes the template source as an argument at all, only render-time context data, so
+    // `template.render`/`tpl.render` were removed as sink patterns entirely (see
+    // rules/python/templates.yaml's header comment). This still flags via the constructor call.
     let dir = tempdir().expect("create temp dir");
     let file_path = dir.path().join("app.py");
     let py_code = r#"
@@ -152,8 +187,36 @@ def render_user_template(user_supplied_template):
     let outcome = run_scan(&[&file_path]);
     assert!(
         contains_rule(&outcome.sarif, "CWE-094"),
-        "expected a CWE-094 finding for Mako template.render on an untrusted-source template, \
-         got: {:?}",
+        "expected a CWE-094 finding for mako.template.Template constructed from an untrusted \
+         source, got: {:?}",
+        outcome.sarif
+    );
+}
+
+#[test]
+fn mako_template_safe_construction_with_tainted_render_context_is_not_flagged() {
+    // Review finding 2's exact false-positive shape: a trusted, fixed template source compiled
+    // once, then rendered with untrusted *context* data — the standard, safe
+    // auto-escaping-template-engine idiom (analogous to Flask's request.form passed as
+    // render_template's context, never its template name). Since `.render()` is not modeled as
+    // a sink at all (only the `Template(...)` constructor, whose argument here is a fixed
+    // literal, not tainted), this must not be flagged.
+    let dir = tempdir().expect("create temp dir");
+    let file_path = dir.path().join("app.py");
+    let py_code = r#"
+TRUSTED_TEMPLATE_SOURCE = "Hello, ${name}!"
+
+def render_greeting(user_supplied_context):
+    template = mako.template.Template(TRUSTED_TEMPLATE_SOURCE)
+    return template.render(user_supplied_context)
+"#;
+    fs::write(&file_path, py_code).expect("write python file");
+
+    let outcome = run_scan(&[&file_path]);
+    assert!(
+        !contains_rule(&outcome.sarif, "CWE-094"),
+        "expected no CWE-094 finding for a trusted template rendered with untrusted context \
+         data, got: {:?}",
         outcome.sarif
     );
 }
@@ -232,10 +295,42 @@ def find_user(user_supplied_filter, connection):
 
 #[test]
 fn lxml_etree_fromstring_with_untrusted_xml_is_xxe() {
+    // Fully-qualified `lxml.etree.fromstring` form only (review finding 1): sink matching is on
+    // literal call text with no import/alias resolution, so a bare `etree.fromstring` pattern
+    // would be indistinguishable from the safe stdlib `xml.etree.ElementTree as etree` idiom
+    // (see `xml_etree_elementtree_aliased_as_etree_is_not_flagged_as_xxe` below). This
+    // necessarily means `from lxml import etree; etree.fromstring(...)` is NOT covered — a
+    // disclosed recall gap, precision chosen over recall per the plan's binding precision
+    // floor.
     let dir = tempdir().expect("create temp dir");
     let file_path = dir.path().join("app.py");
     let py_code = r#"
-from lxml import etree
+import lxml.etree
+
+def parse_upload(user_supplied_xml):
+    return lxml.etree.fromstring(user_supplied_xml)
+"#;
+    fs::write(&file_path, py_code).expect("write python file");
+
+    let outcome = run_scan(&[&file_path]);
+    assert!(
+        contains_rule(&outcome.sarif, "CWE-611"),
+        "expected a CWE-611 finding for lxml.etree.fromstring with untrusted XML, got: {:?}",
+        outcome.sarif
+    );
+}
+
+#[test]
+fn xml_etree_elementtree_aliased_as_etree_is_not_flagged_as_xxe() {
+    // Review finding 1: stdlib `xml.etree.ElementTree` (commonly aliased to the bare name
+    // `etree`, identically to how `lxml.etree` is conventionally imported) does NOT resolve
+    // external entities by default and is documented as XXE-safe — unlike `lxml.etree`. Since
+    // this rule pack now only matches the fully-qualified `lxml.etree.fromstring`/`.parse`
+    // form, this safe idiom must not be flagged.
+    let dir = tempdir().expect("create temp dir");
+    let file_path = dir.path().join("app.py");
+    let py_code = r#"
+import xml.etree.ElementTree as etree
 
 def parse_upload(user_supplied_xml):
     return etree.fromstring(user_supplied_xml)
@@ -244,8 +339,9 @@ def parse_upload(user_supplied_xml):
 
     let outcome = run_scan(&[&file_path]);
     assert!(
-        contains_rule(&outcome.sarif, "CWE-611"),
-        "expected a CWE-611 finding for lxml.etree.fromstring with untrusted XML, got: {:?}",
+        !contains_rule(&outcome.sarif, "CWE-611"),
+        "expected no CWE-611 finding for the safe stdlib xml.etree.ElementTree-as-etree idiom, \
+         got: {:?}",
         outcome.sarif
     );
 }
