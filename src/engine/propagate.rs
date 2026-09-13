@@ -784,7 +784,18 @@ fn chain_receiver_method_call(
     // Outgoing: does this call itself pass a tainted argument that some candidate's `method`
     // writes into one of its own fields? Every candidate's mutated fields are unioned into
     // `obj`'s tracked state (CHA over-approximation, see doc comment above).
-    if let Some(prefix) = args.iter().find_map(|a| eval_taint(a, tainted, ctx)) {
+    //
+    // The `resolved.iter().any(...)` guard must run *before* `eval_taint` is ever called on the
+    // arguments, not just before acting on its result: `eval_taint` isn't pure — on an
+    // `Expr::Call` argument it can walk into a callee's body (`walk_specialized_block`) and push
+    // findings into `ctx.findings` as a side effect. For a receiver-method call whose every
+    // candidate mutates no fields at all (e.g. a pure getter), the arguments must not be
+    // taint-evaluated here at all — for a bare `Stmt::ExprStmt`, this call site is the only place
+    // its arguments are evaluated at all, so evaluating them unconditionally would be new,
+    // broader finding-emission behavior on Task 2's existing path, not a pure generalization.
+    if resolved.iter().any(|s| !s.field_mutation_paths.is_empty())
+        && let Some(prefix) = args.iter().find_map(|a| eval_taint(a, tainted, ctx))
+    {
         for summary in &resolved {
             if summary.field_mutation_paths.is_empty() {
                 continue;
