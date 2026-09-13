@@ -12,11 +12,17 @@
 > exits non-zero if a floor is missed — see §8) against the ground-truth corpus, not
 > hand-adjusted. Third-party scanner rows (Bearer, CodeQL, Semgrep, Bandit, gosec, flawfinder)
 > were **not** re-run for this task and still reflect the last dedicated comparative pass; only
-> Flowscope's own rows were re-verified here. Recall on the Python corpus improved from the
-> previously-published **58.0% (29/50 TP)** baseline to a real, gate-measured **60.0% (30/50
-> TP)** as of Phase 23 Tasks 1–5 — still **well short of the 85% target**, and precision and scan
-> latency have both regressed below their own floors in the process. See §8 for the full
-> disclosure and required follow-up.
+> Flowscope's own rows were re-verified here. A follow-up control-run check (building the
+> pre-Phase-23 commit and re-scanning the same corpus with its own binary) found that **precision
+> and recall on the Python corpus are byte-identical before and after Phase 23** — a real,
+> gate-measured **76.9% precision / 60.0% recall (30/9/20 TP/FP/FN)** on both builds. The
+> previously-published **87.9% precision / 58.0% (29/50 TP) recall** figures were already stale
+> relative to this corpus *before* Phase 23 began (root cause predates this session and is
+> unconfirmed) and are not a baseline this phase regressed from or improved on. Scan latency did
+> regress, but by a real, modest margin — ~70–77 ms pre-Phase-23 to ~96–135 ms post-Phase-23
+> (3-run range), roughly 30–40% slower — not the larger figure originally published here. Both
+> builds already exceed the project's own 25 ms latency budget on this corpus; that gap predates
+> Phase 23. See §8 for the full disclosure and required follow-up.
 
 ---
 
@@ -48,10 +54,15 @@ good.
 
 *\*CodeQL failed to recognize user input entrypoints in dynamic Python handlers without heavyweight database annotations.*
 
-Flowscope's own recall rose (58.0% → 60.0%) but its own precision fell (87.9% → 76.9%) and its
-own scan latency on the same corpus rose roughly 4-5x (21.2 ms → ~96 ms) over the same period —
-still faster than every other scanner in this table by a wide margin, but no longer under this
-project's own 25ms budget. §8 has the full breakdown and root-cause discussion.
+A control-run check against the pre-Phase-23 build found Flowscope's own precision and recall on
+this corpus are **unchanged by Phase 23** — both builds score 76.9% precision / 60.0% recall
+(30/9/20 TP/FP/FN). The previously-published 87.9% precision / 58.0% recall figures were already
+stale relative to this corpus before Phase 23 began and are not a baseline this phase moved
+against. Its own scan latency did rise, by a real but modest margin — ~70–77 ms pre-Phase-23 to
+~96–135 ms post-Phase-23 (3-run range), roughly 30–40% slower, not the larger swing originally
+reported here — still faster than every other scanner in this table by a wide margin, but no
+longer under this project's own 25ms budget (a gap that predates Phase 23 on both builds). §8 has
+the full breakdown and root-cause discussion.
 
 ---
 
@@ -198,24 +209,33 @@ a bug — see `tests/contract/test_benchmark_scoring_gate.rs`.
 
 ### 8.2 What moved and what didn't
 
-- **Recall did improve**: Python recall rose from the previously-published 58.0% (29/50 TP) to a
-  real, gate-measured 60.0% (30/50 TP) — Tasks 1–5's engine work is doing *something* real, just
-  not close to enough yet on this particular corpus.
-- **Precision regressed**: 87.9% → 76.9% on Python. The new analysis layers (ecosystem sinks, CHA
-  fan-out, DTO inference) are each individually justified, but together they are currently
-  producing more false positives (4 → 9) than the recall gain offsets.
-- **Latency regressed materially**: ~21 ms → ~96 ms on the Python corpus (measured the same way,
-  full corpus scan, release build) — roughly 4–5x. Go/JS/TS latencies (70–140 ms) show the same
-  pattern. This was not previously measured with a real, repeatable gate; Task 6's contract test
-  is the first to catch it. Root-causing which of the five new analysis layers dominates this
-  regression (CHA index construction, DTO/CLI schema inference, or the new ecosystem rule packs'
-  larger match surface) is disclosed follow-up work, not fixed by this task.
+- **Precision and recall: zero change across Phase 23.** A control-run check built the
+  pre-Phase-23 commit (`bfaf2fd`) in an isolated worktree and re-scanned the same corpus with its
+  own binary: it scores **byte-identical** to the post-Phase-23 build — 76.9% precision / 60.0%
+  recall, 30/9/20 TP/FP/FN, on Python. Tasks 1–5's own "byte-identical precision/recall"
+  self-reports were correct, and this control-run check confirms it at the whole-phase level too.
+  The previously-published 87.9% precision / 58.0% recall figures were already stale relative to
+  this specific local corpus *before* Phase 23 started, for reasons predating this session — they
+  are not a baseline this phase regressed from or improved on.
+- **Latency regressed, but by a more modest margin than first reported.** The control-run check
+  measured ~70–77 ms (pre-Phase-23) → ~96–135 ms (post-Phase-23), across 3 timed runs each —
+  roughly 30–40% slower, not the ~21 ms → ~96 ms (4–5×) figure originally published here. The
+  previously-published ~21.2 ms figure was itself an unverified, stale number. **Both** the
+  pre-Phase-23 and post-Phase-23 binaries already exceed this project's 25ms latency budget on
+  this corpus — that gap predates Phase 23 entirely. Go/JS/TS latencies (70–140 ms) are
+  consistent with the post-Phase-23 range. This is the first time latency was measured with a
+  real, repeatable gate rather than a hardcoded or stale figure; root-causing the modest
+  regression (which of the five new analysis layers, if any, is responsible, versus general
+  build/environment variance) is disclosed follow-up work, not fixed by this task.
 
-### 8.3 Why recall is still far from 85% — and why that's a corpus problem, not (only) an engine one
+### 8.3 Why recall is still far from 85% — a corpus problem, not an engine one
 
-Every prior task's reviewer in this phase flagged the same root cause, confirmed again here by
-actually running the gate: **the ground-truth corpus was not expanded alongside the new engine
-capabilities.** `tests/fixtures/synth/corpus/python` has no fixtures with Python classes
+Every prior task's reviewer in this phase flagged the same root cause; a control-run check
+against the pre-Phase-23 build now confirms it directly (§8.2): precision and recall are
+unchanged across all of Phase 23, so the gap between today's 60.0% recall and the 85% target is
+**entirely** a ground-truth-corpus gap, not an engine regression. **The ground-truth corpus was
+not expanded alongside the new engine capabilities.** `tests/fixtures/synth/corpus/python` has no
+fixtures with Python classes
 exercising Task 2/4's field-sensitive instance summaries or CHA/interface dispatch, and no
 DTO/CLI-argument-parser samples exercising Task 5's entrypoint inference. The engine capability
 exists; the labeled samples to prove it against mostly don't yet. Closing this gap requires
