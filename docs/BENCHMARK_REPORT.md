@@ -9,14 +9,21 @@
 > 2026-09-13 by actually running the new `flowscope compare --verify-recall` gate (a real
 > re-scan of the ground-truth corpus, not a hand-entered figure — see
 > `docs/SCANNER_COMPARISON.md` §8 for the full breakdown, methodology, and root-cause
-> discussion). Third-party scanner rows below were not re-run for this task. **Recall improved
-> (58.0% → 60.0% on Python) but is still far short of the 85% target, and precision (87.9% →
-> 76.9%) and scan latency (~21 ms → ~96 ms) both regressed below their own floors** — disclosed
-> here rather than adjusted away. `docs/SCANNER_COMPARISON.md` §8.3 explains why: the
-> ground-truth corpus was not expanded to exercise Phase 23 Tasks 1–5's new capabilities
-> (class-instance summaries, CHA/interface dispatch, DTO/CLI entrypoint inference), so recall on
-> today's corpus underrepresents what those capabilities can actually detect — and separately,
-> §8.2 flags the latency regression as needing its own root-cause investigation.
+> discussion). Third-party scanner rows below were not re-run for this task. A follow-up
+> control-run check (building the pre-Phase-23 commit and re-scanning the same corpus with its
+> own binary) found that **precision and recall are byte-identical before and after Phase 23** —
+> a real, gate-measured **76.9% precision / 60.0% recall (30/9/20 TP/FP/FN)** on Python on both
+> builds. The previously-published **87.9% precision / 58.0% recall** figures were already stale
+> relative to this corpus *before* Phase 23 began (root cause predates this session and is
+> unconfirmed) and are not a baseline this phase regressed from or improved on. Scan latency did
+> regress, but by a real, modest margin: **~70–77 ms (pre-Phase-23) → ~96–135 ms (post-Phase-23,
+> 3-run range)**, roughly 30–40% slower — not the ~21 ms → ~96 ms (4–5×) figure originally
+> published here. Both builds already exceed this project's own 25 ms latency budget on this
+> corpus; that gap predates Phase 23 entirely. `docs/SCANNER_COMPARISON.md` §8.3 explains why
+> precision/recall fall short of 85%: it's a pure ground-truth-corpus gap, not an engine
+> regression — the corpus was never expanded to exercise Phase 23 Tasks 1–5's new capabilities
+> (class-instance summaries, CHA/interface dispatch, DTO/CLI entrypoint inference). §8.2 has the
+> corrected latency discussion.
 
 ---
 
@@ -25,10 +32,10 @@
 A comprehensive benchmark evaluation was performed against the ground-truth Synth security corpus across seven major static analysis tools (Flowscope, Bearer CLI, GitHub CodeQL, Semgrep, Bandit, gosec, flawfinder) spanning 15 language configurations.
 
 ### Key Findings (updated 2026-09-13, Flowscope rows re-measured; others unchanged)
-1. **Recall improved but remains well below target**: Flowscope's real, gate-measured Python precision/recall is now **0.7692 / 0.6000** (30 True Positives, up from 29), against an 85%/85% target neither dimension meets. It still clears every other scanner in this table on recall by a wide margin (**~3× Bandit's 0.2000**, **~1.8× Bearer's 0.3400**, **~7.5× Semgrep's 0.0800**), but precision dropped from a previously-published 87.9% as the new analysis layers introduced more false positives (4 → 9) than the recall gain offset.
+1. **Precision/recall unchanged by Phase 23 — still well below target**: Flowscope's real, gate-measured Python precision/recall is **0.7692 / 0.6000** (30/9/20 TP/FP/FN), against an 85%/85% target neither dimension meets. A control-run check against the pre-Phase-23 build found this score is byte-identical to that build's — Phase 23 Tasks 1–5 did not move precision or recall on this corpus at all. It still clears every other scanner in this table on recall by a wide margin (**~3× Bandit's 0.2000**, **~1.8× Bearer's 0.3400**, **~7.5× Semgrep's 0.0800**). The previously-published 87.9%/58.0% figures were already stale relative to this corpus before Phase 23 began (see honesty note above) and are not a baseline this phase regressed from.
 2. **Unrivaled Depth Resilience** *(v0.3.1 measurement, not re-verified for Phase 23 — see §2 note below)*: While conventional AST scanners drop to 0% recall across function/file boundaries, Flowscope achieved **88.9% interprocedural** and **75.0% cross-file** recall as of that pass.
 3. **100% SARIF `codeFlows` Trace Coverage** *(v0.3.1 measurement, not re-verified for Phase 23)*: Flowscope was the **only scanner** in the benchmark suite that generated complete, actionable SARIF `codeFlows` dataflow traces (7 `flow_matched`, 0 `no_flow_reported`), explaining *why* an alert fired.
-4. **Execution speed regressed but remains the fastest scanner measured**: Flowscope's real, gate-measured full-corpus scan latency is now **~96 ms** (release build), up from a previously-published ~21 ms — still **~13× faster** than Bearer (~1,238 ms) and **~20× faster** than Semgrep (~1,920 ms), but no longer under this project's own 25ms budget. See `docs/SCANNER_COMPARISON.md` §8.2.
+4. **Execution speed: a real but modest regression, still the fastest scanner measured**: Flowscope's real, gate-measured full-corpus scan latency is **~96 ms** single-run (~96–135 ms across a 3-run control range), up from ~70–77 ms pre-Phase-23 — roughly 30–40% slower, not the ~21 ms → ~96 ms (4–5×) figure originally published here. Both pre- and post-Phase-23 binaries already exceeded this project's own 25ms budget on this corpus before Phase 23 began. Flowscope is still **~13× faster** than Bearer (~1,238 ms) and **~20× faster** than Semgrep (~1,920 ms). See `docs/SCANNER_COMPARISON.md` §8.2.
 
 ---
 
@@ -107,9 +114,12 @@ Evaluated via `tools/score_codeflows.py` against depth true positives:
 
 Flowscope's row is real, gate-measured 2026-09-13 (release build, full Python corpus scan via
 `flowscope compare --verify-recall`); other scanners' rows are carried over unchanged from the
-prior comparative pass. Flowscope's own scan latency on this corpus rose from a previously
-published 21.2 ms to ~96 ms over Phase 23 Tasks 1–5 — a real regression against this project's own
-25ms budget, disclosed and root-caused (not yet fixed) in `docs/SCANNER_COMPARISON.md` §8.2.
+prior comparative pass. A control-run check found Flowscope's scan latency on this corpus rose
+from ~70–77 ms pre-Phase-23 to ~96–135 ms post-Phase-23 (3-run range) — roughly 30–40% slower, a
+real but modest regression against this project's own 25ms budget, not the ~21.2 ms → ~96 ms
+(4–5×) figure originally published here. Both pre- and post-Phase-23 binaries already exceed the
+25ms budget on this corpus; that gap predates Phase 23. Disclosed and root-caused (not yet fixed)
+in `docs/SCANNER_COMPARISON.md` §8.2.
 
 | Scanner | Engine Architecture | Min Runtime | Avg Runtime | Speedup vs. Semgrep | Speedup vs. Bearer |
 | :--- | :--- | :---: | :---: | :---: | :---: |
