@@ -125,6 +125,7 @@ mod tests {
         FunctionIr {
             name: "handler".to_string(),
             parameters: vec!["request".to_string()],
+            param_types: vec![None],
             body: vec![Stmt::Other { line: 1 }],
             start_line: 1,
             decorators,
@@ -132,6 +133,7 @@ mod tests {
             class_bases: Vec::new(),
             route_info: None,
             class_name: None,
+            receiver_var: None,
         }
     }
 
@@ -143,6 +145,7 @@ mod tests {
                 "request".to_string(),
                 "context".to_string(),
             ],
+            param_types: vec![None, None, None],
             body: vec![Stmt::Other { line: 1 }],
             start_line: 1,
             decorators: Vec::new(),
@@ -150,6 +153,7 @@ mod tests {
             class_bases: Vec::new(),
             route_info: None,
             class_name: None,
+            receiver_var: None,
         }
     }
 

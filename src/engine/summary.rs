@@ -86,6 +86,10 @@ pub fn compute_summaries_with_budget(
     // functions) *per function*, a latent perf risk against the plan's binding `<25ms` full-scan
     // budget on a larger codebase).
     let class_index = super::propagate::build_class_index(&function_index);
+    // Phase 23, Task 4 (design spec 3.4): built once per scan, alongside `class_index` itself,
+    // from `files` (not `function_index`) — it needs each file's own `SourceFile::interfaces`
+    // too, which isn't part of `FunctionIndex`'s shape.
+    let class_hierarchy_index = naming::build_class_hierarchy_index(files);
     // Every (file, function) pair across the whole scanned set (research.md #4) — was one file's
     // bare names in Phase 2.
     let all_functions: Vec<(PathBuf, String)> = files
@@ -184,6 +188,7 @@ pub fn compute_summaries_with_budget(
                         naming_env,
                         contracts,
                         &class_index,
+                        &class_hierarchy_index,
                     );
                     let mut s = FunctionSummary {
                         function_name: name.clone(),
@@ -201,7 +206,7 @@ pub fn compute_summaries_with_budget(
                     // argument-position match.
                     for hit in &hits {
                         for id in &hit.params {
-                            match super::propagate::receiver_field_name(id) {
+                            match super::propagate::receiver_field_name(id, func.receiver_var.as_deref()) {
                                 Some(field) => {
                                     s.field_sink_paths
                                         .entry(field.to_string())
@@ -219,7 +224,9 @@ pub fn compute_summaries_with_budget(
                     }
                     for hit in &return_hits {
                         for id in &hit.params {
-                            if super::propagate::receiver_field_name(id).is_none() {
+                            if super::propagate::receiver_field_name(id, func.receiver_var.as_deref())
+                                .is_none()
+                            {
                                 s.param_return_path
                                     .entry(id.clone())
                                     .or_insert_with(|| hit.path.clone());

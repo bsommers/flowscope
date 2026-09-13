@@ -286,6 +286,7 @@ mod tests {
         FunctionIr {
             name: name.to_string(),
             parameters: vec!["x".to_string()],
+            param_types: vec![None],
             body: vec![Stmt::Other { line: 1 }],
             start_line: 1,
             decorators: Vec::new(),
@@ -293,6 +294,7 @@ mod tests {
             class_bases: Vec::new(),
             route_info: None,
             class_name: None,
+            receiver_var: None,
         }
     }
 

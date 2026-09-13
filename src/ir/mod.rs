@@ -35,6 +35,26 @@ pub struct SourceFile {
     pub top_level_stmts: Vec<Stmt>,
     /// Inline comment suppressions: line number -> list of suppressed CWE IDs (or "*" for all).
     pub comment_suppressions: std::collections::HashMap<usize, Vec<String>>,
+    /// Phase 23, Task 4 (design spec 3.4 "Class Hierarchy Analysis"): every explicit interface
+    /// type this file declares *structurally* — i.e. with no nominal `implements`/base-class
+    /// keyword tying an implementer to it (Go's `type X interface { ... }`). Python's ABCs and
+    /// TS's `implements`/`extends` are nominal instead, already fully captured by
+    /// `FunctionIr::class_bases` on each implementer's own methods, so this stays empty for
+    /// those frontends — `engine::naming::build_class_hierarchy_index` only consults it to
+    /// satisfy Go's implicit structural interfaces (a struct implements an interface iff it
+    /// defines every one of the interface's declared method names).
+    pub interfaces: Vec<InterfaceIr>,
+}
+
+/// A structurally-declared interface's name and required method-name set (Phase 23, Task 4;
+/// currently populated only by `ir::golang`'s `type X interface { ... }` parsing — see
+/// `SourceFile::interfaces`). Deliberately name-only, not signature-checked: CHA is a
+/// name-and-arity-blind over-approximation industry-wide (disclosed scope limit, not an
+/// oversight — see task-4-report.md).
+#[derive(Debug, Clone)]
+pub struct InterfaceIr {
+    pub name: String,
+    pub methods: Vec<String>,
 }
 
 /// A parsed `import` or `from ... import ...` statement (Phase 3, research.md #2) — new IR data
@@ -106,6 +126,25 @@ pub struct FunctionIr {
     /// Every frontend that discovers class methods at all (Python, JS/TS) sets it identically,
     /// so `engine::propagate`'s instance-state chaining needs no per-language branching.
     pub class_name: Option<String>,
+    /// Each parameter's declared type name, positionally parallel to `parameters` (`None` where
+    /// no annotation exists — always `None` for every element in a plain, untyped JS file).
+    /// Phase 23, Task 4 (design spec 3.4): the entry point for interface-dispatch resolution — a
+    /// parameter whose declared type names a known interface/ABC (an `engine::naming::
+    /// ClassHierarchyIndex` entry) is seeded as a tracked receiver the same way
+    /// `bind_constructor_call` seeds a concrete `ClassName(...)` instantiation, except fanned out
+    /// across every registered implementer instead of one concrete class
+    /// (`engine::propagate::chain_receiver_method_call`). Stripped of a leading `*` for Go
+    /// (`*Writer` -> `"Writer"`), matching `class_bases`'/`class_name`'s own bare-name
+    /// convention there.
+    pub param_types: Vec<Option<String>>,
+    /// This method's own receiver-variable name, when it differs from the fixed `self`/`this`
+    /// convention `receiver_field_name` already recognizes unconditionally — i.e. Go's `func (w
+    /// *T) M()`, whose receiver identifier is arbitrary per-method, not a language keyword.
+    /// `None` for Python/JS/TS methods (still exactly `self.field`/`this.field`) and for every
+    /// non-method function. Phase 23, Task 4: lets `receiver_field_name` recognize a Go struct's
+    /// `w.field` read/write as a receiver field without hardcoding Go's convention alongside
+    /// Python's/JS's, and without renaming identifiers at parse time.
+    pub receiver_var: Option<String>,
 }
 
 /// A decorator directly above a function definition (Phase 5, research.md #3). See

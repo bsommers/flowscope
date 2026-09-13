@@ -85,6 +85,10 @@ pub fn parse_javascript_file(
         imports,
         top_level_stmts,
         comment_suppressions,
+        // TS's `interface`/`implements`/`extends` relationships are nominal, already fully
+        // captured by `class_bases` on each implementing class's own methods (see
+        // `class_declaration` handling below) — no separate structural interface listing needed.
+        interfaces: Vec::new(),
     })
 }
 
@@ -310,6 +314,12 @@ fn process_top_level_node(
                 .child_by_field_name("name")
                 .map(|n| text(n, src).to_string())
                 .unwrap_or_else(|| "AnonymousClass".to_string());
+            // Phase 23, Task 4 (design spec 3.4): `extends Base implements IFoo, IBar` — both
+            // clauses feed the same `class_bases` shape Python's `class C(Base):` already
+            // produces, so `engine::naming::build_class_hierarchy_index` treats TS's nominal
+            // `implements`/`extends` identically to Python's nominal inheritance, with no
+            // per-language branching on the engine side.
+            let class_bases = extract_ts_class_bases(node, src);
             if let Some(body) = node.child_by_field_name("body") {
                 let mut c = body.walk();
                 for member in body.named_children(&mut c) {
@@ -325,6 +335,7 @@ fn process_top_level_node(
                         // can resolve `obj.method()` back to it once a caller tracks `obj`'s
                         // class — the JS/TS analog of Python's `FunctionIr::class_name`.
                         f.class_name = Some(class_name.clone());
+                        f.class_bases = class_bases.clone();
                         functions.push(f);
                     }
                 }
@@ -349,6 +360,36 @@ fn process_top_level_node(
             top_level_stmts.push(Stmt::Other { line: line(node) });
         }
     }
+}
+
+/// `class Foo extends Base implements IFoo, IBar { ... }` -> `["Base", "IFoo", "IBar"]` (Phase
+/// 23, Task 4, design spec 3.4). `class_heritage` isn't a named field on `class_declaration` in
+/// tree-sitter-typescript's grammar, so it's found by scanning `node`'s own named children; its
+/// `extends_clause`/`implements_clause` children each list one or more type identifiers as their
+/// own named children (`implements IFoo, IBar` -> two `type_identifier`s). Plain JS (no
+/// `class_heritage` at all, or only an `extends_clause` naming an ordinary base class) degrades
+/// to exactly the pre-existing behavior: an empty or single-entry `class_bases`.
+fn extract_ts_class_bases(node: Node, src: &[u8]) -> Vec<String> {
+    let mut bases = Vec::new();
+    let mut c = node.walk();
+    for child in node.named_children(&mut c) {
+        if child.kind() != "class_heritage" {
+            continue;
+        }
+        let mut hc = child.walk();
+        for clause in child.named_children(&mut hc) {
+            if clause.kind() == "extends_clause" || clause.kind() == "implements_clause" {
+                let mut cc = clause.walk();
+                for ty in clause.named_children(&mut cc) {
+                    let name = text(ty, src).trim();
+                    if !name.is_empty() {
+                        bases.push(name.to_string());
+                    }
+                }
+            }
+        }
+    }
+    bases
 }
 
 fn is_require_call(node: Node, src: &[u8]) -> bool {
@@ -575,25 +616,40 @@ fn parse_function(
 ) -> FunctionIr {
     let start_line = line(func_node);
     let mut parameters = Vec::new();
+    // Phase 23, Task 4 (design spec 3.4): positionally parallel to `parameters`. `None` for
+    // every parameter in a plain (non-TypeScript) file, since JS has no type annotations at all;
+    // `required_parameter`/`optional_parameter`'s `type` field is TS-only (its text includes the
+    // leading `: `, stripped here).
+    let mut param_types: Vec<Option<String>> = Vec::new();
 
     if let Some(params_node) = func_node.child_by_field_name("parameters") {
         let mut c = params_node.walk();
         for p in params_node.named_children(&mut c) {
             if p.kind() == "identifier" {
                 parameters.push(text(p, src).to_string());
+                param_types.push(None);
             } else if p.kind() == "required_parameter" || p.kind() == "optional_parameter" {
+                let ty = p.child_by_field_name("type").map(|t| {
+                    text(t, src)
+                        .trim_start_matches(':')
+                        .trim()
+                        .to_string()
+                });
                 if let Some(pattern) = p.child_by_field_name("pattern") {
                     parameters.push(text(pattern, src).to_string());
+                    param_types.push(ty);
                 } else {
                     let t = text(p, src).split(':').next().unwrap_or("").trim();
                     if !t.is_empty() {
                         parameters.push(t.to_string());
+                        param_types.push(ty);
                     }
                 }
             } else if p.kind() == "assignment_pattern"
                 && let Some(left) = p.child_by_field_name("left")
             {
                 parameters.push(text(left, src).to_string());
+                param_types.push(None);
             }
         }
     }
@@ -620,6 +676,7 @@ fn parse_function(
     FunctionIr {
         name: func_name,
         parameters,
+        param_types,
         body,
         start_line,
         decorators: Vec::new(),
@@ -627,6 +684,9 @@ fn parse_function(
         class_bases: Vec::new(),
         route_info,
         class_name: None,
+        // JS/TS's fixed `this` receiver convention is already what `receiver_field_name`
+        // hardcodes.
+        receiver_var: None,
     }
 }
 
