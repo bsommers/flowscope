@@ -681,4 +681,7 @@ path = "tests/integration/test_ecosystem_library_sinks.rs"
 name = "test_dto_and_entrypoint_inference"
 path = "tests/integration/test_dto_and_entrypoint_inference.rs"
 
+[[test]]
+name = "test_benchmark_scoring_gate"
+path = "tests/contract/test_benchmark_scoring_gate.rs"
 

@@ -3,6 +3,19 @@
 //! Generates comprehensive comparative reports and embedded visual charts (Scatter Plots,
 //! Boundary Depth Resilience Charts, Latency Log Bars, and Flow Fidelity Breakdowns)
 //! benchmarking Flowscope against CodeQL, Semgrep, Bearer, Bandit, gosec, and flawfinder.
+//!
+//! Phase 23, Task 6 (design spec §3.6, "Continuous Scoring Re-evaluation Engine") adds a
+//! Rust-native gold-vs-scanner SARIF scoring path (`score_against_gold`) and a real,
+//! subprocess-driven benchmark gate (`run_recall_verification`) backing `flowscope compare
+//! --verify-recall --threshold <t>`. `score_against_gold` intentionally mirrors
+//! `tests/fixtures/synth/tools/evaluate_scanner.py`'s `evaluate_scanner()` algorithm exactly
+//! (same rule_id+uri+line-tolerance greedy match) so both give identical answers on the same
+//! inputs, but needs no python3 at runtime — the CLI flag's home is Rust, per the controlling
+//! dispatch.
+
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::time::Instant;
 
 use serde::{Deserialize, Serialize};
 
@@ -45,6 +58,316 @@ pub struct BenchmarkSuite {
     pub flowscope_version: String,
     pub entries: Vec<ScannerBenchmarkEntry>,
     pub depth_resilience: Vec<DepthResilienceEntry>,
+}
+
+// ------------------------------------------------------------------------------------------
+// Phase 23, Task 6: Continuous Scoring Re-evaluation Engine & Benchmark Gate
+// ------------------------------------------------------------------------------------------
+
+/// One SARIF result's physical location, reduced to just what gold-vs-scanner matching needs.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+struct SarifLocation {
+    uri: String,
+    start_line: i64,
+    rule_id: String,
+}
+
+/// Extracts every `(ruleId, uri, startLine)` triple from a SARIF document's `runs[*].results`,
+/// mirroring `evaluate_scanner.py`'s `extract_findings_from_sarif`. Malformed or missing fields
+/// are skipped rather than panicking — an empty or partial SARIF document degrades to fewer
+/// extracted findings, not a crash.
+fn extract_sarif_locations(sarif: &serde_json::Value) -> Vec<SarifLocation> {
+    let mut out = Vec::new();
+    let Some(runs) = sarif.get("runs").and_then(|r| r.as_array()) else {
+        return out;
+    };
+    for run in runs {
+        let Some(results) = run.get("results").and_then(|r| r.as_array()) else {
+            continue;
+        };
+        for result in results {
+            let rule_id = result
+                .get("ruleId")
+                .and_then(|v| v.as_str())
+                .unwrap_or("UNKNOWN")
+                .to_string();
+            let Some(locations) = result.get("locations").and_then(|l| l.as_array()) else {
+                continue;
+            };
+            for loc in locations {
+                let uri = loc
+                    .pointer("/physicalLocation/artifactLocation/uri")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("");
+                if uri.is_empty() {
+                    continue;
+                }
+                let start_line = loc
+                    .pointer("/physicalLocation/region/startLine")
+                    .and_then(|v| v.as_i64())
+                    .unwrap_or(0);
+                out.push(SarifLocation {
+                    uri: uri.to_string(),
+                    start_line,
+                    rule_id: rule_id.clone(),
+                });
+            }
+        }
+    }
+    out.sort();
+    out
+}
+
+/// Precision/recall/F1 of one scanner-SARIF-vs-gold-SARIF comparison.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct GoldStandardMetrics {
+    pub true_positives: usize,
+    pub false_positives: usize,
+    pub false_negatives: usize,
+    pub precision: f64,
+    pub recall: f64,
+    pub f1_score: f64,
+    pub ground_truth_total: usize,
+    pub scanner_alerts_total: usize,
+}
+
+/// Compares `scanner_sarif` against `gold_sarif`: a scanner finding is a true positive iff some
+/// not-yet-matched gold finding shares its `ruleId` and `uri` and its `startLine` is within
+/// `tolerance` lines — identical matching semantics to `evaluate_scanner.py`'s
+/// `evaluate_scanner()` (each gold finding can satisfy at most one scanner finding).
+pub fn score_against_gold(
+    gold_sarif: &serde_json::Value,
+    scanner_sarif: &serde_json::Value,
+    tolerance: i64,
+) -> GoldStandardMetrics {
+    let gold = extract_sarif_locations(gold_sarif);
+    let scanner = extract_sarif_locations(scanner_sarif);
+    let mut matched = vec![false; gold.len()];
+
+    let mut true_positives = 0usize;
+    let mut false_positives = 0usize;
+    for s in &scanner {
+        let mut found = false;
+        for (i, g) in gold.iter().enumerate() {
+            if matched[i] {
+                continue;
+            }
+            if s.rule_id == g.rule_id
+                && s.uri == g.uri
+                && (s.start_line - g.start_line).abs() <= tolerance
+            {
+                matched[i] = true;
+                found = true;
+                break;
+            }
+        }
+        if found {
+            true_positives += 1;
+        } else {
+            false_positives += 1;
+        }
+    }
+    let false_negatives = matched.iter().filter(|m| !**m).count();
+
+    let precision = if true_positives + false_positives > 0 {
+        true_positives as f64 / (true_positives + false_positives) as f64
+    } else {
+        0.0
+    };
+    let recall = if true_positives + false_negatives > 0 {
+        true_positives as f64 / (true_positives + false_negatives) as f64
+    } else {
+        0.0
+    };
+    let f1_score = if precision + recall > 0.0 {
+        2.0 * precision * recall / (precision + recall)
+    } else {
+        0.0
+    };
+
+    GoldStandardMetrics {
+        true_positives,
+        false_positives,
+        false_negatives,
+        precision,
+        recall,
+        f1_score,
+        ground_truth_total: gold.len(),
+        scanner_alerts_total: scanner.len(),
+    }
+}
+
+/// Line-number tolerance used when matching a scanner finding to a gold finding — matches
+/// `evaluate_scanner.py`'s `--tolerance` default so Rust- and Python-side scoring agree.
+pub const GOLD_MATCH_LINE_TOLERANCE: i64 = 3;
+
+/// Global scan-latency ceiling (design spec §3.6 / §4, "Full project scans: < 25ms").
+pub const LATENCY_CEILING_MS: f64 = 25.0;
+
+/// The result of running `--verify-recall` against one language's real ground-truth corpus.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct RecallVerificationReport {
+    pub language: String,
+    pub threshold: f64,
+    pub latency_ceiling_ms: f64,
+    pub metrics: GoldStandardMetrics,
+    pub latency_ms: f64,
+    pub precision_pass: bool,
+    pub recall_pass: bool,
+    pub latency_pass: bool,
+    pub overall_pass: bool,
+}
+
+/// Distinguishes "the gate ran and truthfully reports a failing score" (not an error — see
+/// `RecallVerificationReport::overall_pass`) from "the gate could not run at all". The dispatch's
+/// Ruling 1 requires these never be conflated: a missing corpus must never quietly read as a
+/// passing (or even a normally-failing) score.
+#[derive(Debug)]
+pub enum VerifyRecallError {
+    CorpusNotFound(PathBuf),
+    GoldNotFound(PathBuf),
+    ScanFailed(String),
+    SarifParseFailed(String),
+}
+
+impl std::fmt::Display for VerifyRecallError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            VerifyRecallError::CorpusNotFound(p) => write!(
+                f,
+                "ground-truth corpus directory not found: {} (is tests/fixtures/synth/ present? \
+                 see tests/integration/phase0_smoke.rs)",
+                p.display()
+            ),
+            VerifyRecallError::GoldNotFound(p) => {
+                write!(f, "gold standard SARIF file not found: {}", p.display())
+            }
+            VerifyRecallError::ScanFailed(msg) => write!(f, "scan of the corpus failed: {msg}"),
+            VerifyRecallError::SarifParseFailed(msg) => {
+                write!(f, "failed to parse SARIF output: {msg}")
+            }
+        }
+    }
+}
+
+impl std::error::Error for VerifyRecallError {}
+
+/// Runs a real `flowscope scan` of `corpus_root/<language>` (via `flowscope_bin`, invoked the
+/// same way `tests/integration/phase0_smoke.rs` does — cwd set to the corpus's parent so SARIF
+/// URIs come out relative and match `gold.sarif.json`'s), times it, and scores the result against
+/// that language's gold SARIF. Never fabricates a result: any failure to locate the corpus, run
+/// the scan, or parse SARIF surfaces as `Err`, not a synthesized pass or zeroed report.
+pub fn run_recall_verification(
+    corpus_root: &Path,
+    language: &str,
+    rules_dir: &Path,
+    flowscope_bin: &Path,
+    threshold: f64,
+) -> Result<RecallVerificationReport, VerifyRecallError> {
+    let lang_dir = corpus_root.join(language);
+    if !lang_dir.is_dir() {
+        return Err(VerifyRecallError::CorpusNotFound(lang_dir));
+    }
+    let gold_path = lang_dir.join("gold.sarif.json");
+    if !gold_path.is_file() {
+        return Err(VerifyRecallError::GoldNotFound(gold_path));
+    }
+    // corpus_root is expected to be "<synth>/corpus"; the scan target and gold URIs are both
+    // relative to "<synth>" itself.
+    let synth_root = corpus_root.parent().unwrap_or(corpus_root);
+    let relative_target = format!("corpus/{language}");
+
+    let start = Instant::now();
+    let scan_result = Command::new(flowscope_bin)
+        .current_dir(synth_root)
+        .env("FLOWSCOPE_RULES_DIR", rules_dir)
+        .arg("scan")
+        .arg(&relative_target)
+        .output()
+        .map_err(|e| VerifyRecallError::ScanFailed(e.to_string()))?;
+    let latency_ms = start.elapsed().as_secs_f64() * 1000.0;
+
+    if !scan_result.status.success() {
+        return Err(VerifyRecallError::ScanFailed(format!(
+            "flowscope scan {relative_target} exited with {}: {}",
+            scan_result.status,
+            String::from_utf8_lossy(&scan_result.stderr)
+        )));
+    }
+
+    let scanner_sarif: serde_json::Value = serde_json::from_slice(&scan_result.stdout)
+        .map_err(|e| VerifyRecallError::SarifParseFailed(format!("scanner output: {e}")))?;
+    let gold_bytes = std::fs::read(&gold_path)
+        .map_err(|e| VerifyRecallError::SarifParseFailed(format!("reading gold file: {e}")))?;
+    let gold_sarif: serde_json::Value = serde_json::from_slice(&gold_bytes)
+        .map_err(|e| VerifyRecallError::SarifParseFailed(format!("gold file: {e}")))?;
+
+    let metrics = score_against_gold(&gold_sarif, &scanner_sarif, GOLD_MATCH_LINE_TOLERANCE);
+    let precision_pass = metrics.precision >= threshold;
+    let recall_pass = metrics.recall >= threshold;
+    let latency_pass = latency_ms < LATENCY_CEILING_MS;
+
+    Ok(RecallVerificationReport {
+        language: language.to_string(),
+        threshold,
+        latency_ceiling_ms: LATENCY_CEILING_MS,
+        metrics,
+        latency_ms,
+        precision_pass,
+        recall_pass,
+        latency_pass,
+        overall_pass: precision_pass && recall_pass && latency_pass,
+    })
+}
+
+/// Renders a `RecallVerificationReport` as a human-readable plain-text summary for
+/// `flowscope compare --verify-recall` (any `--format` other than `json`).
+pub fn render_recall_verification_text(report: &RecallVerificationReport) -> String {
+    let pass_str = |b: bool| if b { "PASS" } else { "FAIL" };
+    let mut out = String::new();
+    out.push_str(&format!(
+        "flowscope compare --verify-recall (language={}, threshold={:.2})\n",
+        report.language, report.threshold
+    ));
+    out.push_str(&format!(
+        "  Ground truth findings:  {}\n",
+        report.metrics.ground_truth_total
+    ));
+    out.push_str(&format!(
+        "  Scanner alerts:         {}\n",
+        report.metrics.scanner_alerts_total
+    ));
+    out.push_str(&format!(
+        "  TP / FP / FN:           {} / {} / {}\n",
+        report.metrics.true_positives, report.metrics.false_positives, report.metrics.false_negatives
+    ));
+    out.push_str(&format!(
+        "  Precision:              {:.4} [{}] (floor {:.2})\n",
+        report.metrics.precision,
+        pass_str(report.precision_pass),
+        report.threshold
+    ));
+    out.push_str(&format!(
+        "  Recall:                 {:.4} [{}] (floor {:.2})\n",
+        report.metrics.recall,
+        pass_str(report.recall_pass),
+        report.threshold
+    ));
+    out.push_str(&format!(
+        "  F1:                     {:.4}\n",
+        report.metrics.f1_score
+    ));
+    out.push_str(&format!(
+        "  Scan latency:           {:.2} ms [{}] (ceiling {:.1} ms)\n",
+        report.latency_ms,
+        pass_str(report.latency_pass),
+        report.latency_ceiling_ms
+    ));
+    out.push_str(&format!(
+        "  Overall:                {}\n",
+        pass_str(report.overall_pass)
+    ));
+    out
 }
 
 /// Returns the curated empirical benchmark dataset across all evaluated scanners.

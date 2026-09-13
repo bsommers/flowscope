@@ -159,12 +159,24 @@ pub enum Command {
     },
     /// Generate a multi-scanner comparative benchmark report with embedded charts (Phase 17).
     Compare {
-        /// Output format: "html" (the default), "markdown", or "json".
+        /// Output format: "html" (the default), "markdown", or "json". With --verify-recall,
+        /// "json" emits a machine-readable report and anything else emits plain text.
         #[arg(long, default_value = "html")]
         format: String,
         /// Write the rendered report to this file instead of stdout.
         #[arg(long, short = 'o')]
         output: Option<PathBuf>,
+        /// Re-scan the ground-truth corpus for --language and gate on real measured
+        /// precision/recall (against --threshold) and scan latency (< 25ms), exiting non-zero
+        /// if any floor isn't met (Phase 23, Task 6).
+        #[arg(long = "verify-recall", default_value_t = false)]
+        verify_recall: bool,
+        /// Precision/recall floor used by --verify-recall (default 0.85).
+        #[arg(long, default_value_t = 0.85)]
+        threshold: f64,
+        /// Ground-truth corpus language to verify against --verify-recall (default "python").
+        #[arg(long, default_value = "python")]
+        language: String,
     },
     /// Run the Language Server Protocol (LSP) daemon for IDE live linting (Phase 22).
     Lsp {

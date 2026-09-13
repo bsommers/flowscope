@@ -8,8 +8,10 @@ pub mod html;
 pub mod pdf;
 
 pub use compare::{
-    BenchmarkSuite, DepthResilienceEntry, ScannerBenchmarkEntry, get_benchmark_suite,
-    render_compare_html, render_compare_json, render_compare_markdown,
+    BenchmarkSuite, DepthResilienceEntry, GOLD_MATCH_LINE_TOLERANCE, GoldStandardMetrics,
+    LATENCY_CEILING_MS, RecallVerificationReport, ScannerBenchmarkEntry, VerifyRecallError,
+    get_benchmark_suite, render_compare_html, render_compare_json, render_compare_markdown,
+    render_recall_verification_text, run_recall_verification, score_against_gold,
 };
 pub use coverage::{
     CoverageMatrix, CweCoverageEntry, LanguageCoverage, build_coverage_matrix,
