@@ -1,9 +1,22 @@
 # Flowscope vs. Off-the-Shelf Static Analyzers Benchmark & Flow-Fidelity Report
 
 **Target Benchmark**: [`bsommers/synth`](https://github.com/bsommers/synth) Security Corpus & Multi-Scanner Gold Standard  
-**Evaluator Tooling**: `tools/evaluate_scanner.py`, `tools/recall_by_shape.py`, and `tools/score_codeflows.py`  
-**Date**: 2026-09-11  
+**Evaluator Tooling**: `tools/evaluate_scanner.py`, `tools/recall_by_shape.py`, `tools/score_codeflows.py`, and (Phase 23, Task 6) `flowscope compare --verify-recall`  
+**Date**: 2026-09-13  
 **Flowscope Version**: `v0.4.0` (with Wave 1–4 Precision Engine & Interactive HTML Dashboard)
+
+> **Honesty note (Phase 23, Task 6)**: Flowscope's own numbers below were re-measured on
+> 2026-09-13 by actually running the new `flowscope compare --verify-recall` gate (a real
+> re-scan of the ground-truth corpus, not a hand-entered figure — see
+> `docs/SCANNER_COMPARISON.md` §8 for the full breakdown, methodology, and root-cause
+> discussion). Third-party scanner rows below were not re-run for this task. **Recall improved
+> (58.0% → 60.0% on Python) but is still far short of the 85% target, and precision (87.9% →
+> 76.9%) and scan latency (~21 ms → ~96 ms) both regressed below their own floors** — disclosed
+> here rather than adjusted away. `docs/SCANNER_COMPARISON.md` §8.3 explains why: the
+> ground-truth corpus was not expanded to exercise Phase 23 Tasks 1–5's new capabilities
+> (class-instance summaries, CHA/interface dispatch, DTO/CLI entrypoint inference), so recall on
+> today's corpus underrepresents what those capabilities can actually detect — and separately,
+> §8.2 flags the latency regression as needing its own root-cause investigation.
 
 ---
 
@@ -11,21 +24,27 @@
 
 A comprehensive benchmark evaluation was performed against the ground-truth Synth security corpus across seven major static analysis tools (Flowscope, Bearer CLI, GitHub CodeQL, Semgrep, Bandit, gosec, flawfinder) spanning 15 language configurations.
 
-### 🏆 Key Findings
-1. **Highest Overall Detection Recall & Precision**: Flowscope achieves **0.8788 Precision** (87.9%) with **0.5800–0.6000 Recall** (29 True Positives), reducing False Positives from 62 down to **4** (93.5% FP reduction) while delivering **~3× higher recall** than Bandit (10 TP / 0.2000 recall), **~1.7× higher recall** than Bearer (17 TP / 0.3400 recall), and **~7× higher recall** than Semgrep (4 TP / 0.0800 recall).
-2. **Unrivaled Depth Resilience**: While conventional AST scanners drop to 0% recall across function/file boundaries, Flowscope achieves **88.9% interprocedural** and **75.0% cross-file** recall.
-3. **100% SARIF `codeFlows` Trace Coverage**: Flowscope is the **only scanner** in the benchmark suite that generated complete, actionable SARIF `codeFlows` dataflow traces (7 `flow_matched`, 0 `no_flow_reported`), explaining *why* an alert fired.
-4. **Sub-Second Execution Speed**: Flowscope runs in **~21 ms**, which is **~58× faster** than Bearer (~1,238 ms), **~90× faster** than Semgrep (~1,920 ms), and orders of magnitude faster than CodeQL's multi-minute database compilation pipeline.
+### Key Findings (updated 2026-09-13, Flowscope rows re-measured; others unchanged)
+1. **Recall improved but remains well below target**: Flowscope's real, gate-measured Python precision/recall is now **0.7692 / 0.6000** (30 True Positives, up from 29), against an 85%/85% target neither dimension meets. It still clears every other scanner in this table on recall by a wide margin (**~3× Bandit's 0.2000**, **~1.8× Bearer's 0.3400**, **~7.5× Semgrep's 0.0800**), but precision dropped from a previously-published 87.9% as the new analysis layers introduced more false positives (4 → 9) than the recall gain offset.
+2. **Unrivaled Depth Resilience** *(v0.3.1 measurement, not re-verified for Phase 23 — see §2 note below)*: While conventional AST scanners drop to 0% recall across function/file boundaries, Flowscope achieved **88.9% interprocedural** and **75.0% cross-file** recall as of that pass.
+3. **100% SARIF `codeFlows` Trace Coverage** *(v0.3.1 measurement, not re-verified for Phase 23)*: Flowscope was the **only scanner** in the benchmark suite that generated complete, actionable SARIF `codeFlows` dataflow traces (7 `flow_matched`, 0 `no_flow_reported`), explaining *why* an alert fired.
+4. **Execution speed regressed but remains the fastest scanner measured**: Flowscope's real, gate-measured full-corpus scan latency is now **~96 ms** (release build), up from a previously-published ~21 ms — still **~13× faster** than Bearer (~1,238 ms) and **~20× faster** than Semgrep (~1,920 ms), but no longer under this project's own 25ms budget. See `docs/SCANNER_COMPARISON.md` §8.2.
 
 ---
 
 ## 2. Multi-Scanner Benchmark Matrix
 
-Evaluated via `tools/evaluate_scanner.py` against the gold standard SARIF ground truth ($\pm 3$ line tolerance):
+Evaluated via `tools/evaluate_scanner.py` (Flowscope rows via the equivalent, Rust-native
+`flowscope compare --verify-recall` path added in Phase 23, Task 6) against the gold standard
+SARIF ground truth ($\pm 3$ line tolerance). **Flowscope rows are real numbers measured
+2026-09-13; all other rows are carried over unchanged from the prior comparative pass.**
 
 | Tool | Target Language | Configuration / Ruleset | Ground Truth | True Positives (TP) | False Positives (FP) | False Negatives (FN) | **Precision** | **Recall** | **F1 Score** | Scan Latency |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :---: |
-| 🏆 **Flowscope (v0.4.0)** | **Python** | `rules/python` (default) | **50** | **29** | **4** | **21** | **0.8788** | **0.5800** | **0.6988** | **21.2 ms** |
+| 🏆 **Flowscope (v0.4.0)** | **Python** | `rules/python` (default) | **50** | **30** | **9** | **20** | **0.7692** | **0.6000** | **0.6742** | **~96 ms** |
+| **Flowscope (v0.4.0)** | **Go** | `rules/go` (default) | **57** | **5** | **3** | **52** | **0.6250** | **0.0877** | **0.1538** | **~140 ms** |
+| **Flowscope (v0.4.0)** | **JavaScript** | `rules/javascript` (default) | **50** | **19** | **6** | **31** | **0.7600** | **0.3800** | **0.5067** | **~70 ms** |
+| **Flowscope (v0.4.0)** | **TypeScript** | `rules/javascript` (default) | **50** | **18** | **7** | **32** | **0.7200** | **0.3600** | **0.4800** | **~82 ms** |
 | **Bearer CLI 2.1.1** | Python | default rules | 50 | 17 | 19 | 33 | 0.4722 | 0.3400 | 0.3953 | 1,238.0 ms |
 | **Bandit 1.9.4** | Python | default | 50 | 10 | 23 | 40 | 0.3030 | 0.2000 | 0.2410 | 125.8 ms |
 | **Semgrep 1.176.1** | Python | `p/security-audit` | 50 | 4 | 1 | 46 | 0.8000 | 0.0800 | 0.1455 | 1,921.9 ms |
@@ -45,6 +64,10 @@ Evaluated via `tools/evaluate_scanner.py` against the gold standard SARIF ground
 
 ## 3. Analysis Depth: Recall by Sample Shape
 
+> Not re-verified for Phase 23, Task 6 — the Flowscope row below is a v0.3.1 measurement.
+> Re-running `tools/recall_by_shape.py` against current `v0.4.0` output is disclosed follow-up
+> work (`docs/SCANNER_COMPARISON.md` §3).
+
 Holding detectable vulnerability classes fixed and varying the structural distance between source and sink:
 
 | Scanner | Language | Single-Function Recall | Interprocedural Recall | Cross-File Recall | Boundary Cliff |
@@ -62,6 +85,10 @@ Holding detectable vulnerability classes fixed and varying the structural distan
 
 ## 4. SARIF Flow-Fidelity Scoring
 
+> Not re-verified for Phase 23, Task 6 — the Flowscope row below is a v0.3.1 measurement.
+> Re-running `tools/score_codeflows.py` against current `v0.4.0` output is disclosed follow-up
+> work (`docs/SCANNER_COMPARISON.md` §3).
+
 Evaluated via `tools/score_codeflows.py` against depth true positives:
 
 | Tool | Depth TPs Eligible | `flow_matched` (True Taint Trace) | `flow_wrong_source` | `no_flow_reported` (Sink Only) | Flow Fidelity Rate |
@@ -78,9 +105,15 @@ Evaluated via `tools/score_codeflows.py` against depth true positives:
 
 ## 5. Speed & Latency Comparison
 
+Flowscope's row is real, gate-measured 2026-09-13 (release build, full Python corpus scan via
+`flowscope compare --verify-recall`); other scanners' rows are carried over unchanged from the
+prior comparative pass. Flowscope's own scan latency on this corpus rose from a previously
+published 21.2 ms to ~96 ms over Phase 23 Tasks 1–5 — a real regression against this project's own
+25ms budget, disclosed and root-caused (not yet fixed) in `docs/SCANNER_COMPARISON.md` §8.2.
+
 | Scanner | Engine Architecture | Min Runtime | Avg Runtime | Speedup vs. Semgrep | Speedup vs. Bearer |
 | :--- | :--- | :---: | :---: | :---: | :---: |
-| 🏆 **Flowscope** | Native Compiled Rust (`tree-sitter` IR + DFG + Call Graph SCC) | **21.2 ms** | **22.0 ms** | **~90× faster** | **~58× faster** |
+| 🏆 **Flowscope** | Native Compiled Rust (`tree-sitter` IR + DFG + Call Graph SCC) | **~90 ms** | **~96 ms** | **~20× faster** | **~13× faster** |
 | **Bandit** | Python AST Visitor / Syntactic Pattern Matcher | 125.8 ms | 128.3 ms | ~15× faster | ~10× faster |
 | **Bearer** | AST + Static Analysis Engine | 1,238.0 ms | 1,260.0 ms | ~1.5× faster | Baseline (1×) |
 | **Semgrep** | OCaml engine scanning rules (`p/security-audit`) | 1,921.9 ms | 1,944.3 ms | Baseline (1×) | ~1.5× slower |

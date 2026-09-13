@@ -169,7 +169,19 @@ pub fn run() -> ExitCode {
             format,
             output,
         } => run_coverage(paths, models_dir, models, &format, output),
-        Command::Compare { format, output } => run_compare(&format, output),
+        Command::Compare {
+            format,
+            output,
+            verify_recall,
+            threshold,
+            language,
+        } => {
+            if verify_recall {
+                run_verify_recall(&language, threshold, &format, output)
+            } else {
+                run_compare(&format, output)
+            }
+        }
         Command::Lsp { models_dir } => run_lsp(models_dir),
     }
 }
@@ -771,6 +783,106 @@ fn run_coverage(
         }
     }
     ExitCode::from(0)
+}
+
+/// Root directory holding the language-keyed ground-truth corpora scored by
+/// `--verify-recall` (`<root>/<language>/gold.sarif.json`), overridable the same way
+/// `FLOWSCOPE_RULES_DIR` overrides `default_rules_dir()`. Defaults to the local, gitignored
+/// `tests/fixtures/synth/corpus` fixture `tests/integration/phase0_smoke.rs` already depends on
+/// (Phase 23, Task 6): this flag is a maintainer/CI self-check run from the flowscope repo root,
+/// not a feature aimed at arbitrary end-user targets.
+fn default_benchmark_corpus_dir() -> PathBuf {
+    if let Ok(dir) = std::env::var("FLOWSCOPE_BENCHMARK_CORPUS_DIR") {
+        return PathBuf::from(dir);
+    }
+    PathBuf::from("tests/fixtures/synth/corpus")
+}
+
+/// Picks the detection rules directory for a `--verify-recall --language <language>` run:
+/// `FLOWSCOPE_RULES_DIR` always wins (same override as `default_rules_dir()`); otherwise
+/// `rules/<language>` if it exists (TypeScript shares JavaScript's rule pack, since there is no
+/// separate `rules/typescript`), falling back to `rules/python` for any other language.
+fn rules_dir_for_language(language: &str) -> PathBuf {
+    if let Ok(dir) = std::env::var("FLOWSCOPE_RULES_DIR") {
+        return PathBuf::from(dir);
+    }
+    let mapped = match language {
+        "typescript" | "tsx" => "javascript",
+        other => other,
+    };
+    let candidate = PathBuf::from("rules").join(mapped);
+    if candidate.is_dir() {
+        candidate
+    } else {
+        PathBuf::from("rules/python")
+    }
+}
+
+/// Implements `flowscope compare --verify-recall --threshold <t> --language <lang>` (Phase 23,
+/// Task 6): scans the real ground-truth corpus, scores it against its gold SARIF, and exits
+/// non-zero unless precision, recall, and scan latency all clear their floors. Exit codes are
+/// deliberately distinct: 0 (gate passed), 1 (gate ran and correctly reports a real failing
+/// score — see `report::VerifyRecallError`'s doc comment), 2 (the gate itself could not run,
+/// e.g. the corpus is missing — never silently treated as either a pass or a normal failure).
+fn run_verify_recall(
+    language: &str,
+    threshold: f64,
+    format: &str,
+    output: Option<PathBuf>,
+) -> ExitCode {
+    let corpus_root = default_benchmark_corpus_dir();
+    let rules_dir = rules_dir_for_language(language);
+    let rules_dir = fs::canonicalize(&rules_dir).unwrap_or(rules_dir);
+
+    let flowscope_bin = match std::env::current_exe() {
+        Ok(p) => p,
+        Err(e) => {
+            eprintln!("error: --verify-recall could not resolve its own binary path: {e}");
+            return ExitCode::from(2);
+        }
+    };
+
+    let verification = match report::run_recall_verification(
+        &corpus_root,
+        language,
+        &rules_dir,
+        &flowscope_bin,
+        threshold,
+    ) {
+        Ok(v) => v,
+        Err(e) => {
+            eprintln!("error: --verify-recall could not run: {e}");
+            return ExitCode::from(2);
+        }
+    };
+
+    let rendered = if format == "json" {
+        match serde_json::to_string_pretty(&verification) {
+            Ok(j) => j,
+            Err(e) => {
+                eprintln!("error: failed to serialize --verify-recall report: {e}");
+                return ExitCode::from(2);
+            }
+        }
+    } else {
+        report::render_recall_verification_text(&verification)
+    };
+
+    match output {
+        Some(path) => {
+            if let Err(e) = fs::write(&path, &rendered) {
+                eprintln!("error: failed to write {}: {e}", path.display());
+                return ExitCode::from(2);
+            }
+        }
+        None => println!("{rendered}"),
+    }
+
+    if verification.overall_pass {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(1)
+    }
 }
 
 fn run_compare(format: &str, output: Option<PathBuf>) -> ExitCode {
