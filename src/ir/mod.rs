@@ -44,6 +44,34 @@ pub struct SourceFile {
     /// satisfy Go's implicit structural interfaces (a struct implements an interface iff it
     /// defines every one of the interface's declared method names).
     pub interfaces: Vec<InterfaceIr>,
+    /// Phase 23, Task 5 (design spec 3.5 "DTO / Dataclass Recursive Unpacking"): every
+    /// class/struct this file *declares* the scalar field schema of — Python dataclass/
+    /// Pydantic-model/plain-typed-class annotated class-body fields (`field: Type`), and Go
+    /// struct fields. Consumed by `engine::propagate::build_class_schema_index` to recognize
+    /// `def handler(payload: UserInputDTO)` and seed `payload.<field>` (recursively, for a
+    /// nested field whose own type also names a known local DTO) as pseudo-sources, the same
+    /// role `SourceFile::interfaces` plays for Task 4's `ClassHierarchyIndex`. Distinct from a
+    /// constructor-assigned `self.field = value` (already discoverable from the existing
+    /// `__init__`/`constructor` `FunctionIr`'s own body — no new IR needed for that half).
+    pub class_schemas: Vec<ClassSchemaIr>,
+}
+
+/// One class/struct's own declared field name plus its declared type, when annotated (Phase 23,
+/// Task 5). `type_name: None` for an unannotated field (never produced by the current frontends,
+/// which only ever collect a field when it *does* carry a type — kept `Option` for symmetry with
+/// `FunctionIr::param_types` and to leave room for a future frontend that can't always resolve one).
+#[derive(Debug, Clone)]
+pub struct ClassFieldIr {
+    pub name: String,
+    pub type_name: Option<String>,
+}
+
+/// A class/struct's own name plus its declared scalar fields (Phase 23, Task 5; see
+/// `SourceFile::class_schemas`).
+#[derive(Debug, Clone)]
+pub struct ClassSchemaIr {
+    pub class_name: String,
+    pub fields: Vec<ClassFieldIr>,
 }
 
 /// A structurally-declared interface's name and required method-name set (Phase 23, Task 4;

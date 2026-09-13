@@ -40,7 +40,7 @@ use petgraph::graph::NodeIndex;
 
 use crate::contracts::ApiContract;
 use crate::ir::dfg::Dfg;
-use crate::ir::{Binding, CallTarget, Expr, FStringPart, FunctionIr, Stmt};
+use crate::ir::{Binding, CallTarget, Expr, FStringPart, FunctionIr, SourceFile, Stmt};
 use crate::rules::{Kind, Pattern, RuleSet, loader::IN_SCOPE_CWES};
 
 use super::model::{CallSite, CodeFlowStep, FunctionSummary};
@@ -84,6 +84,104 @@ pub fn build_class_index(function_index: &FunctionIndex) -> ClassIndex {
         }
     }
     out
+}
+
+/// File -> declared class/struct name -> its own field schema, as `(field_name,
+/// declared_field_type)` pairs (Phase 23, Task 5, design spec 3.5 "DTO / Dataclass Recursive
+/// Unpacking"). `declared_field_type` is `None` when the field's type isn't known (a
+/// constructor-assigned field with no class-body annotation) — such a field still seeds as a
+/// pseudo-source leaf, it just can't itself be recursively unpacked further (its type isn't
+/// known to check against this same map).
+pub type ClassFieldSchema = HashMap<String, Vec<(String, Option<String>)>>;
+pub type ClassSchemaIndex = HashMap<PathBuf, ClassFieldSchema>;
+
+/// Builds `ClassSchemaIndex` once per whole scan (mirroring `build_class_index`/
+/// `naming::build_class_hierarchy_index`'s own once-per-scan rationale), from two sources per
+/// file:
+/// - **Declared** (Python dataclass/Pydantic-model/plain-typed-class annotated class-body
+///   fields; Go struct fields): a direct read of `SourceFile::class_schemas`, which the
+///   frontend already resolved this file's own syntax for.
+/// - **Constructor-assigned** (a plain class/DTO whose fields are set via `self.field = value`
+///   in `__init__`/`constructor`, never class-body-annotated): found by reusing
+///   `collect_receiver_field_names` on that method's own already-parsed body — the exact same
+///   helper a receiver-field pseudo source is already discovered with elsewhere in this module
+///   — rather than re-implementing a second constructor-body walk.
+pub fn build_class_schema_index(files: &[SourceFile]) -> ClassSchemaIndex {
+    let mut out: ClassSchemaIndex = HashMap::new();
+    for f in files {
+        let mut per_file: ClassFieldSchema = HashMap::new();
+        for schema in &f.class_schemas {
+            let entry = per_file.entry(schema.class_name.clone()).or_default();
+            for field in &schema.fields {
+                entry.push((field.name.clone(), field.type_name.clone()));
+            }
+        }
+        for func in &f.functions {
+            if let Some(class_name) = &func.class_name
+                && (func.name == "__init__" || func.name == "constructor")
+            {
+                let mut dotted_names = BTreeSet::new();
+                collect_receiver_field_names(
+                    &func.body,
+                    func.receiver_var.as_deref(),
+                    &mut dotted_names,
+                );
+                let entry = per_file.entry(class_name.clone()).or_default();
+                let already_known: BTreeSet<String> =
+                    entry.iter().map(|(name, _)| name.clone()).collect();
+                for dotted in dotted_names {
+                    if let Some(field) = receiver_field_name(&dotted, func.receiver_var.as_deref())
+                        && !already_known.contains(field)
+                    {
+                        entry.push((field.to_string(), None));
+                    }
+                }
+            }
+        }
+        if !per_file.is_empty() {
+            out.insert(f.path.clone(), per_file);
+        }
+    }
+    out
+}
+
+/// A DTO-typed parameter's own schema can only be recursively unpacked this many levels deep
+/// (Phase 23, Task 5) — a generous bound for any real-world nested-DTO shape, while still
+/// guaranteeing termination regardless of the depth-based `visited` guard below (belt-and-braces:
+/// the binding constraint is the plan's own "recursive type annotation inspection... bounded"
+/// requirement).
+const MAX_DTO_UNPACK_DEPTH: usize = 8;
+
+/// Recursively collects `"<prefix>.<field>"` (and, for a field whose own declared type also
+/// names a known local class in `schema`, `"<prefix>.<field>.<nested_field>"` and deeper) into
+/// `out` — the DTO analog of Task 2's `collect_receiver_field_names` pseudo-source seeding, one
+/// level up (a *parameter's* nested schema, not a receiver's own fields). `visited` guards a
+/// self-referential or mutually-recursive type (`class_name` is only ever expanded once per
+/// top-level call) so a cyclic DTO shape can't recurse forever; `MAX_DTO_UNPACK_DEPTH` is a
+/// second, independent bound for the same purpose.
+fn collect_dto_field_names(
+    class_name: &str,
+    schema: &ClassFieldSchema,
+    visited: &mut BTreeSet<String>,
+    prefix: &str,
+    depth: usize,
+    out: &mut BTreeSet<String>,
+) {
+    if depth > MAX_DTO_UNPACK_DEPTH || !visited.insert(class_name.to_string()) {
+        return;
+    }
+    let Some(fields) = schema.get(class_name) else {
+        return;
+    };
+    for (field_name, field_type) in fields {
+        let full = format!("{prefix}.{field_name}");
+        out.insert(full.clone());
+        if let Some(ty) = field_type
+            && schema.contains_key(ty)
+        {
+            collect_dto_field_names(ty, schema, visited, &full, depth + 1, out);
+        }
+    }
 }
 
 /// One sink hit found while walking a function, with the set of that function's *own*
@@ -134,6 +232,7 @@ pub fn analyze_function_composed(
     contracts: Option<&[ApiContract]>,
     class_index: Option<&ClassIndex>,
     class_hierarchy: Option<&ClassHierarchyIndex>,
+    class_schemas: Option<&ClassSchemaIndex>,
 ) -> Vec<Finding> {
     let mut findings = Vec::new();
     for cwe_id in IN_SCOPE_CWES {
@@ -148,6 +247,7 @@ pub fn analyze_function_composed(
             contracts,
             class_index,
             class_hierarchy,
+            class_schemas,
         );
         findings.extend(f);
     }
@@ -174,6 +274,7 @@ pub(crate) fn collect_summary_facts(
     contracts: Option<&[ApiContract]>,
     class_index: &ClassIndex,
     class_hierarchy: &ClassHierarchyIndex,
+    class_schemas: &ClassSchemaIndex,
 ) -> (Vec<SinkHit>, Vec<ReturnHit>, FieldMutationPaths) {
     let (_findings, hits, return_hits, field_mutation_paths) = analyze_for_cwe(
         file,
@@ -186,6 +287,7 @@ pub(crate) fn collect_summary_facts(
         contracts,
         Some(class_index),
         Some(class_hierarchy),
+        Some(class_schemas),
     );
     (hits, return_hits, field_mutation_paths)
 }
@@ -202,6 +304,7 @@ fn analyze_for_cwe(
     contracts: Option<&[ApiContract]>,
     class_index: Option<&ClassIndex>,
     class_hierarchy: Option<&ClassHierarchyIndex>,
+    class_schemas: Option<&ClassSchemaIndex>,
 ) -> (Vec<Finding>, Vec<SinkHit>, Vec<ReturnHit>, FieldMutationPaths) {
     let mut dfg = Dfg::new();
     let mut tainted: Tainted = HashMap::new();
@@ -333,6 +436,52 @@ fn analyze_for_cwe(
     // above.
     let interface_impls: Option<&HashMap<String, BTreeSet<String>>> =
         class_hierarchy.and_then(|chi| chi.get(file));
+
+    // Phase 23, Task 5 (design spec 3.5, "DTO / Dataclass Recursive Unpacking"): a parameter
+    // whose *declared* type names a known local class/struct/dataclass in this same file also
+    // seeds each of that type's own fields (recursively, for a nested field whose own type is
+    // itself a known local DTO) as `"<param>.<field>"` pseudo-sources — `payload: UserInputDTO`
+    // doesn't just taint the bare `payload` name (already covered by the
+    // `source_is_any_parameter` loop above); a handler that always reads
+    // `payload.username`/`payload.email` rather than the bare parameter must still be recognized
+    // as tainted (recall bottleneck #5, "Non-Standard Entrypoint Sourcing"). Each pseudo-source's
+    // contributing identity is the REAL parameter name (`payload`), not the dotted field name —
+    // so cross-function composition (`param_sink_paths`, keyed by a callee's actual parameter
+    // list) needs zero changes to see through this exactly like it already does for a plain
+    // tainted parameter; only the seeded *name* in `tainted` is new. A borrowed lookup into the
+    // caller's once-per-scan `ClassSchemaIndex` (`build_class_schema_index`), mirroring
+    // `known_classes`/`interface_impls` above — not re-derived per function analyzed.
+    let file_schemas: Option<&ClassFieldSchema> = class_schemas.and_then(|cs| cs.get(file));
+    if let Some(schemas) = file_schemas {
+        for (pname, ptype) in func.parameters.iter().zip(func.param_types.iter()) {
+            let Some(ty) = ptype else { continue };
+            if !schemas.contains_key(ty) {
+                continue;
+            }
+            let mut field_names = BTreeSet::new();
+            let mut visited = BTreeSet::new();
+            collect_dto_field_names(ty, schemas, &mut visited, pname, 0, &mut field_names);
+            for field in field_names {
+                if tainted.contains_key(&field) {
+                    continue;
+                }
+                let node = dfg.record(
+                    None,
+                    func.start_line,
+                    func.name.clone(),
+                    file.to_path_buf(),
+                    format!("source: DTO field '{field}'"),
+                );
+                tainted.insert(
+                    field,
+                    TaintValue {
+                        node,
+                        params: BTreeSet::from([pname.clone()]),
+                    },
+                );
+            }
+        }
+    }
 
     let mut findings = Vec::new();
     let mut hits = Vec::new();
@@ -922,6 +1071,12 @@ fn walk_block(stmts: &[Stmt], tainted: &mut Tainted, ctx: &mut Ctx) -> bool {
                 // finding), and/or does it itself mutate further fields from a tainted argument
                 // (-> updates `obj`'s tracked state for the *next* call).
                 maybe_chain_receiver_call(expr, *line, tainted, ctx);
+                // Phase 23, Task 5 (design spec 3.5): `cmd.Flags().StringVar(&name, ...)` as its
+                // own statement — a Go cobra flag-binding call, seeding `name` as a fresh
+                // pseudo-source for the rest of this function's walk (see
+                // `maybe_bind_cli_flag_var`'s own doc comment for why this is hooked here rather
+                // than as an `eval_taint` source-call recognition like argparse's).
+                maybe_bind_cli_flag_var(expr, *line, tainted, ctx);
             }
             Stmt::Return {
                 value: Some(expr),
@@ -1481,6 +1636,75 @@ fn is_scalar_neutralizing_call(name: &str, cwe_id: &str) -> bool {
     }
 }
 
+/// Recognizes a Python `argparse` result call — `parser.parse_args(...)` (any receiver name) or
+/// a bare `parse_args(...)` — as a CLI-argument-parser taint source (Phase 23, Task 5, design
+/// spec 3.5). Deliberately name-only (not import-tracked): every real-world use of this method
+/// name is `argparse.ArgumentParser.parse_args`, and false-positiving on an unrelated method that
+/// happens to share the name is an acceptable, bounded precision trade-off (the same kind this
+/// engine already makes for e.g. `is_scalar_neutralizing_call`'s bare-name matching).
+fn is_cli_arg_parser_source_call(name: &str) -> bool {
+    name == "parse_args" || name.ends_with(".parse_args")
+}
+
+/// Recognizes a Go `cobra` flag-binding call — `cmd.Flags().StringVar(&name, ...)` /
+/// `.IntVar`/`.BoolVar`/`.Float64Var`/... under `.Flags()`/`.PersistentFlags()` (any receiver
+/// variable name) — and seeds the bound variable (the call's first argument; `ir::golang::
+/// parse_go_expr`'s `unary_expression` handling already unwraps `&name` to a bare `Expr::Name`)
+/// as a fresh pseudo-source (Phase 23, Task 5, design spec 3.5): cobra populates that variable
+/// with untrusted CLI input as a side effect of this call, the Go analog of argparse's
+/// `.parse_args()` return value above. Hooked into `walk_block`'s `Stmt::ExprStmt` handling
+/// (cobra's `*Var` binders are always used as a bare void-call statement, never an assignment
+/// value or return expression) — mutates `tainted` directly, the same "statement observed ->
+/// tracked state updated" shape `maybe_chain_receiver_call` already uses for a receiver method
+/// call, not a new kind of hook.
+fn maybe_bind_cli_flag_var(expr: &Expr, line: usize, tainted: &mut Tainted, ctx: &mut Ctx) {
+    let Expr::Call {
+        target: CallTarget::MethodOnExpr { object, attr },
+        args,
+        ..
+    } = expr
+    else {
+        return;
+    };
+    if !attr.ends_with("Var") {
+        return;
+    }
+    let Expr::Call {
+        target: CallTarget::Dotted(obj_name),
+        ..
+    } = &**object
+    else {
+        return;
+    };
+    if !(obj_name.ends_with(".Flags")
+        || obj_name == "Flags"
+        || obj_name.ends_with(".PersistentFlags")
+        || obj_name == "PersistentFlags")
+    {
+        return;
+    }
+    let Some(Expr::Name { name: var_name, .. }) = args.first() else {
+        return;
+    };
+    if tainted.contains_key(var_name) {
+        return;
+    }
+    let node = ctx.dfg.record(
+        None,
+        line,
+        ctx.func_name.to_string(),
+        ctx.file.to_path_buf(),
+        format!("source: CLI flag binding '{var_name}'"),
+    );
+    tainted.insert(
+        var_name.clone(),
+        TaintValue {
+            node,
+            params: BTreeSet::from([var_name.clone()]),
+        },
+    );
+}
+
 /// Whether `expr` is currently tainted, and if so, its DFG node (used as the path's predecessor
 /// when a sink fires or a new propagation step is recorded) plus the set of this function's own
 /// parameters that contributed (research.md #4). Deliberately does **not** treat
@@ -1580,6 +1804,30 @@ fn eval_taint(expr: &Expr, tainted: &Tainted, ctx: &mut Ctx) -> Option<TaintValu
                     .any(|r| pattern_call_matches(&r.pattern, name))
                 {
                     return None;
+                }
+                // Phase 23, Task 5 (design spec 3.5, recall bottleneck #5 "Non-Standard
+                // Entrypoint Sourcing"): a CLI argument parser's own `.parse_args()` call result
+                // is untrusted external input (Python's `argparse`) — recognized as a fresh
+                // taint source right at the point of the call, the same well-known-external-
+                // input role entry-time parameter seeding plays for a bare parameter above, just
+                // extended to this specific call shape: an `ArgumentParser`'s result is only
+                // known *after* a mid-body call, unlike a parameter that's tainted from function
+                // entry. `args = parser.parse_args()` then taints `args` (and, via `eval_taint`'s
+                // own `Expr::Name` base-name fallback above, every `args.<flag>` attribute read)
+                // through the ordinary `Stmt::Assign` path — no extra plumbing needed beyond
+                // recognizing the call itself here.
+                if is_cli_arg_parser_source_call(name) {
+                    let node = ctx.dfg.record(
+                        None,
+                        *line,
+                        ctx.func_name.to_string(),
+                        ctx.file.to_path_buf(),
+                        format!("source: CLI argument parser '{name}'"),
+                    );
+                    return Some(TaintValue {
+                        node,
+                        params: BTreeSet::from([name.to_string()]),
+                    });
                 }
             }
 

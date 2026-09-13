@@ -370,6 +370,10 @@ fn run_scan(
     // Phase 23, Task 4 (design spec 3.4): built once per scan alongside `class_index` — see
     // `engine::naming::build_class_hierarchy_index` for the full rationale.
     let class_hierarchy_index = engine::naming::build_class_hierarchy_index(&source_files);
+    // Phase 23, Task 5 (design spec 3.5): built once per scan alongside `class_index`/
+    // `class_hierarchy_index` — see `engine::propagate::build_class_schema_index` for the full
+    // rationale.
+    let class_schema_index = engine::propagate::build_class_schema_index(&source_files);
 
     for source_file in &source_files {
         scan_run
@@ -391,6 +395,7 @@ fn run_scan(
                     Some(&api_contracts),
                     Some(&class_index),
                     Some(&class_hierarchy_index),
+                    Some(&class_schema_index),
                 ));
         }
     }

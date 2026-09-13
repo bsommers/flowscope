@@ -677,5 +677,8 @@ path = "tests/integration/test_class_hierarchy_and_interfaces.rs"
 name = "test_ecosystem_library_sinks"
 path = "tests/integration/test_ecosystem_library_sinks.rs"
 
+[[test]]
+name = "test_dto_and_entrypoint_inference"
+path = "tests/integration/test_dto_and_entrypoint_inference.rs"
 
 

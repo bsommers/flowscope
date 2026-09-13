@@ -89,6 +89,10 @@ pub fn parse_javascript_file(
         // captured by `class_bases` on each implementing class's own methods (see
         // `class_declaration` handling below) — no separate structural interface listing needed.
         interfaces: Vec::new(),
+        // Phase 23, Task 5 (design spec 3.5): DTO/dataclass field-schema inference is scoped to
+        // Python and Go by the brief ("Typed DTO / Pydantic / Dataclass / Go struct
+        // parameters") — JS/TS class field declarations aren't parsed into this yet.
+        class_schemas: Vec::new(),
     })
 }
 

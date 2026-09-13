@@ -90,6 +90,10 @@ pub fn compute_summaries_with_budget(
     // from `files` (not `function_index`) — it needs each file's own `SourceFile::interfaces`
     // too, which isn't part of `FunctionIndex`'s shape.
     let class_hierarchy_index = naming::build_class_hierarchy_index(files);
+    // Phase 23, Task 5 (design spec 3.5): built once per scan, alongside `class_index`/
+    // `class_hierarchy_index` — see `super::propagate::build_class_schema_index` for the full
+    // rationale.
+    let class_schema_index = super::propagate::build_class_schema_index(files);
     // Every (file, function) pair across the whole scanned set (research.md #4) — was one file's
     // bare names in Phase 2.
     let all_functions: Vec<(PathBuf, String)> = files
@@ -189,6 +193,7 @@ pub fn compute_summaries_with_budget(
                         contracts,
                         &class_index,
                         &class_hierarchy_index,
+                        &class_schema_index,
                     );
                     let mut s = FunctionSummary {
                         function_name: name.clone(),
