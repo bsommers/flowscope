@@ -412,3 +412,101 @@ def dispatch(handler: Handler, user_input):
          ShellHandler.run()'s own standalone finding), got: {joined}"
     );
 }
+
+#[test]
+fn base_class_typed_parameter_with_no_polymorphism_resolves_the_base_class_own_chain() {
+    // Review finding #2 (`naming::build_class_hierarchy_index`'s nominal branch previously only
+    // registered `base -> {subclass}`, never `base -> {base}` itself): a parameter typed as a
+    // plain, never-subclassed, non-abstract class — no interface, no ABC, no polymorphism
+    // involved at all — must still resolve that class's own setter/getter chain. Before the fix,
+    // `Handler` never self-registered in the `ClassHierarchyIndex` at all (it's nobody's *base*
+    // here), so `handler: Handler` was never seeded as a tracked receiver, and this exact chain
+    // (a receiver referenced only by its declared type, never instantiated in this function) was
+    // an unrecognized recall gap even for the plainest possible case.
+    let dir = tempdir().expect("create temp dir");
+    let file_path = dir.path().join("app.py");
+    let py_code = r#"
+import os
+
+class Handler:
+    def set_cmd(self, cmd):
+        self.raw_cmd = cmd
+
+    def run(self):
+        os.system(self.raw_cmd)
+
+def dispatch(handler: Handler, user_input):
+    handler.set_cmd(user_input)
+    handler.run()
+"#;
+    fs::write(&file_path, py_code).expect("write python file");
+
+    let outcome = run_scan(&[&file_path]);
+    assert!(
+        contains_rule(&outcome.sarif, "CWE-078"),
+        "expected a CWE-078 finding through a plain base-class-typed receiver's setter/getter \
+         chain (no ABC/interface involved), got {:?}",
+        outcome.sarif
+    );
+
+    let messages = cwe_078_code_flow_messages(&outcome.sarif);
+    let joined = messages.join(" | ");
+    assert!(
+        messages
+            .iter()
+            .any(|m| m.contains("call to 'handler.set_cmd'")),
+        "expected a real step for the 'handler.set_cmd()' call (not just Handler.run()'s own \
+         standalone finding), got: {joined}"
+    );
+    assert!(
+        messages.iter().any(|m| m.contains("call to 'handler.run'")),
+        "expected a real step for the 'handler.run()' call, got: {joined}"
+    );
+}
+
+#[test]
+fn two_implementers_calling_each_other_through_the_interface_terminates_promptly() {
+    // Coverage nice-to-have (reviewer-suggested, not required — the termination argument is
+    // structurally sound regardless: CHA fan-out only ever splices against already-computed
+    // `FunctionSummary`s from `engine::summary`'s own bounded fixed point, never a live re-walk
+    // into the callee, so a cycle in the *interface dispatch graph* can't become a cycle in the
+    // *analysis* itself). Still worth a direct smoke test: two implementers of the same interface
+    // whose own methods call back into another interface-typed parameter of that same interface
+    // — the interface-dispatch analog of Task 2's `mutual_recursion_terminates_and_produces_no_
+    // coverage_gap` — must still terminate promptly rather than hang or blow the stack.
+    let dir = tempdir().expect("create temp dir");
+    let file_path = dir.path().join("app.py");
+    let py_code = r#"
+from abc import ABC, abstractmethod
+
+class Node(ABC):
+    @abstractmethod
+    def ping(self, other): ...
+
+class NodeA(Node):
+    def ping(self, other):
+        other.ping(self)
+
+class NodeB(Node):
+    def ping(self, other):
+        other.ping(self)
+
+def handler(node: Node):
+    node.ping(node)
+"#;
+    fs::write(&file_path, py_code).expect("write python file");
+
+    let start = std::time::Instant::now();
+    let outcome = run_scan(&[&file_path]);
+    let elapsed = start.elapsed();
+
+    assert_eq!(
+        outcome.exit_code, 0,
+        "expected a clean scan of a mutually-recursive interface-dispatch cycle, got {:?}",
+        outcome.sarif
+    );
+    assert!(
+        elapsed.as_millis() < 5000,
+        "expected a mutually-recursive interface-dispatch cycle to terminate promptly, took {elapsed:?}"
+    );
+}

@@ -118,9 +118,21 @@ pub fn build_class_hierarchy_index(files: &[SourceFile]) -> ClassHierarchyIndex 
     for f in files {
         let mut per_file: HashMap<String, BTreeSet<String>> = HashMap::new();
 
-        // Nominal: read straight off each method's own `class_name`/`class_bases`.
+        // Nominal: read straight off each method's own `class_name`/`class_bases`. Every class
+        // also self-registers as its own implementer (`class_name -> {class_name}`) — CHA's
+        // standard cone is "the declared type and everything under it," always including the
+        // declared type itself, so a parameter typed as the *base* class (no polymorphism
+        // involved at all) still resolves its own methods, and a call site that can only ever
+        // receive the base type doesn't get a subclass's unrelated behavior misattributed to it
+        // by the union. Go's structural branch below already got this "for free" (its
+        // `class_bases` happens to hold the receiver's own type too, a Task 2 convention), which
+        // is exactly the inconsistency this closes for Python/TS.
         for func in &f.functions {
             if let Some(class_name) = &func.class_name {
+                per_file
+                    .entry(class_name.clone())
+                    .or_default()
+                    .insert(class_name.clone());
                 for base in &func.class_bases {
                     per_file
                         .entry(base.clone())
@@ -694,9 +706,30 @@ class Circle(Shape):
         let f = parse("app.py", src);
         let idx = build_class_hierarchy_index(&[f]);
         let per_file = idx.get(Path::new("app.py")).expect("file has an entry");
+        // `Shape` -> {`Shape`, `Circle`}: CHA's standard cone is "the declared type and
+        // everything under it," always including the declared type itself — a parameter typed
+        // `Shape` might genuinely hold a bare `Shape` at runtime too, not only a `Circle`.
         assert_eq!(
             per_file.get("Shape").cloned(),
-            Some(BTreeSet::from(["Circle".to_string()]))
+            Some(BTreeSet::from(["Shape".to_string(), "Circle".to_string()]))
+        );
+    }
+
+    #[test]
+    fn every_class_self_registers_as_its_own_implementer() {
+        // A plain class with no base/interface at all must still resolve against its own type
+        // name — e.g. a parameter typed as this exact (non-abstract, never-subclassed) class,
+        // referenced only by its declared type and never instantiated in that function.
+        let src = "\
+class Handler:
+    def run(self): pass
+";
+        let f = parse("app.py", src);
+        let idx = build_class_hierarchy_index(&[f]);
+        let per_file = idx.get(Path::new("app.py")).expect("file has an entry");
+        assert_eq!(
+            per_file.get("Handler").cloned(),
+            Some(BTreeSet::from(["Handler".to_string()]))
         );
     }
 
