@@ -4,6 +4,22 @@
 # `xml.sax.parse`) all resolve external entities and DTDs by default in vulnerable
 # configurations, letting a parsed untrusted document read local files or trigger SSRF via a
 # declared `<!ENTITY>`.
+#
+# Known, disclosed limitation (task-3 review finding 1): sink matching is on literal call text
+# only (`pattern_call_matches` has no import/alias resolution — verified against
+# `engine::naming::resolve_import`, which exists for a different purpose, same-repo cross-file
+# call-graph resolution, and is never consulted when matching a `Pattern::Call` sink/sanitizer;
+# every existing rule in this corpus already has this same blind spot, e.g. `cursor.execute`
+# matches any variable literally named `cursor` regardless of its real type). This means the
+# sink patterns below deliberately use the fully-qualified `lxml.etree.fromstring`/
+# `lxml.etree.parse` form ONLY, not a bare `etree.fromstring`/`etree.parse` alias: the bare form
+# would collide with `import xml.etree.ElementTree as etree; etree.fromstring(...)`, which is
+# stdlib `xml.etree.ElementTree` — NOT vulnerable to XXE (it does not resolve external entities
+# by default, unlike `lxml.etree`) — and is one of the most common Python XML idioms. Choosing
+# precision over recall here (consistent with the plan's binding precision floor): a real
+# `from lxml import etree; etree.fromstring(...)` call (the vulnerable library, imported under
+# the same conventional bare alias) will NOT be flagged by this rule pack. Only the
+# fully-qualified `lxml.etree.fromstring`/`lxml.etree.parse` form is covered.
 
 - cwe_id: CWE-611
   kind: source
@@ -30,23 +46,6 @@
   description: >
     lxml.etree.parse parses an XML stream/file, the same unhardened-external-entity-resolution
     XXE shape (CWE-611) as lxml.etree.fromstring when the input is untrusted.
-
-- cwe_id: CWE-611
-  kind: sink
-  pattern:
-    call: etree.fromstring
-  description: >
-    lxml.etree.fromstring, called via the conventional `from lxml import etree` import (so the
-    dotted call is rooted at `etree`, not `lxml.etree`), the same CWE-611 shape as
-    lxml.etree.fromstring.
-
-- cwe_id: CWE-611
-  kind: sink
-  pattern:
-    call: etree.parse
-  description: >
-    lxml.etree.parse, called via the conventional `from lxml import etree` import, the same
-    CWE-611 shape as lxml.etree.parse.
 
 - cwe_id: CWE-611
   kind: sink

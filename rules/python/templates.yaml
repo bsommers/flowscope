@@ -11,13 +11,25 @@
 # (contracts/detection-rule-schema.md), so a second identical source entry would be redundant.
 #
 # Known, disclosed over-approximation, same shape as CWE-502's yaml.load/pickle.loads rules:
-# `env.from_string`/`template.render`-style sinks match on conventional variable names
-# (`env`, `environment`, `template`, `tpl`) rather than resolved object types (Principle I's
-# structural-not-type-resolved matching, used identically by CWE-089's `cursor.execute` and the
-# JS pack's `db.query`/`client.query`). A codebase that happens to name an unrelated object
-# `template` and calls a same-named `.render()` method on it would be a false positive under
-# this rule; this is the same class of tradeoff already accepted throughout this rule corpus in
-# exchange for detecting the real vulnerable shape without full type inference.
+# `env.from_string`-style sinks match on conventional variable names (`env`, `environment`,
+# `jinja_env`) rather than resolved object types (Principle I's structural-not-type-resolved
+# matching, used identically by CWE-089's `cursor.execute` and the JS pack's `db.query`/
+# `client.query`).
+#
+# Deliberately NOT modeled as a sink here: `Template.render()` / `.render(**context)` (task-3
+# review finding 2). Mako's and Jinja2's `.render()` signature never takes the template *source*
+# as an argument at all — by the time `.render()` is called, the template was already compiled
+# from a fixed template object (at `Template(...)`/`Environment.from_string(...)`, both already
+# modeled as sinks above); `.render()`'s only arguments are render-time *context* data (e.g.
+# `template.render(request.form)`, the standard, safe auto-escaping idiom: trusted template,
+# untrusted context data — never code). Any-argument taint matching on `.render()` would flag
+# that safe idiom as CWE-094, since it can't distinguish "the template source was tainted at
+# construction" from "the context passed to render is tainted", and there is no "first argument
+# is the template source" convention to restrict to (unlike CWE-089's `cursor.execute(query,
+# params)` or CWE-943's `redis.eval(script, numkeys, *keys_and_args)`, both genuinely
+# code-argument-first shapes). The constructor-time sinks above already catch a genuinely
+# tainted template source; a `.render()`-shaped sink would only ever add false positives, not
+# real recall, so it's intentionally omitted rather than hacked around.
 
 - cwe_id: CWE-094
   kind: sink
@@ -60,20 +72,3 @@
     mako.template.Template compiles its `text` argument as a Mako template; compiling untrusted
     input is Server-Side Template Injection (CWE-094).
 
-- cwe_id: CWE-094
-  kind: sink
-  pattern:
-    call: template.render
-  description: >
-    Rendering a template object (commonly bound to `template`) built from an untrusted template
-    *string* (e.g. `mako.template.Template(untrusted_text).render(...)`) executes that
-    untrusted template's embedded code; flagged at the render call since that is where
-    execution actually happens (CWE-094).
-
-- cwe_id: CWE-094
-  kind: sink
-  pattern:
-    call: tpl.render
-  description: >
-    Rendering a template object (commonly bound to `tpl`) built from an untrusted template
-    string, the same CWE-094 shape as `template.render`.

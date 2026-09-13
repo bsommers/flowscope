@@ -1231,6 +1231,27 @@ fn pattern_call_matches(pattern: &Pattern, name: &str) -> bool {
     matches!(pattern, Pattern::Call { call } if call == name || name.ends_with(&format!(".{call}")))
 }
 
+/// Restricts sink taint-checking to a call's *first* positional argument only — used for sinks
+/// whose real-world API genuinely puts the dangerous, code/query-carrying value first and
+/// treats every later argument as safe-by-design parameterization (redis-py/node-redis's
+/// `EVAL script numkeys key [key ...] arg [arg ...]`, where `script` is always first and the
+/// `KEYS`/`ARGV` that follow are data, not code — the identical shape to CWE-089's
+/// `cursor.execute(query, params)`).
+///
+/// `CWE-089` keeps its original unconditional (CWE-wide, not sink-specific) treatment exactly
+/// as before this function existed: every CWE-089 sink is `cursor.execute`-shaped in this
+/// corpus. The remaining cases are deliberately sink-*name*-specific, not CWE-wide, because nothing
+/// else in CWE-943 (e.g. `collection.find`, `db.command`) shares this shape — over-restricting
+/// the whole CWE would silently narrow sinks that have no such false-positive risk and no
+/// evidence justifying the restriction (constitution Principle IV).
+fn sink_taints_first_argument_only(cwe_id: &str, sink_call_name: &str) -> bool {
+    cwe_id == "CWE-089"
+        || matches!(
+            sink_call_name,
+            "redis.eval" | "redis_client.eval" | "redisClient.eval"
+        )
+}
+
 /// Restricts the `return_value` sink (CWE-079) to expressions that structurally *build an HTML
 /// string* — an f-string, or `+` concatenation containing HTML tag markers (`<...>`, `<h1>`, `<html>`, etc.).
 /// Without this, "the return value is tainted" would fire on any tainted return regardless of type
@@ -1843,7 +1864,7 @@ fn check_sinks_in_expr(expr: &Expr, tainted: &Tainted, ctx: &mut Ctx) {
                                 })
                     })
                     .cloned();
-                let tainted_arg = if ctx.cwe_id == "CWE-089" {
+                let tainted_arg = if sink_taints_first_argument_only(ctx.cwe_id, name) {
                     args.first().and_then(|a| eval_taint(a, tainted, ctx))
                 } else {
                     args.iter().find_map(|a| eval_taint(a, tainted, ctx))
