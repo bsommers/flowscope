@@ -403,6 +403,9 @@ fn generate_proposals_from_scan(
     // Phase 23 (design spec 3.2): built once per scan alongside `function_index` — see
     // `cli::mod`'s own call site for the full rationale (review finding #4).
     let class_index = crate::engine::propagate::build_class_index(&function_index);
+    // Phase 23, Task 4 (design spec 3.4): built once per scan alongside `class_index` — see
+    // `engine::naming::build_class_hierarchy_index` for the full rationale.
+    let class_hierarchy_index = crate::engine::naming::build_class_hierarchy_index(&source_files);
 
     for sf in &source_files {
         scan_run
@@ -422,6 +425,7 @@ fn generate_proposals_from_scan(
                     Some(&naming_env),
                     None,
                     Some(&class_index),
+                    Some(&class_hierarchy_index),
                 ));
         }
     }

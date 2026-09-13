@@ -367,6 +367,9 @@ fn run_scan(
     // #4: a per-function linear scan over `function_index` would cost O(total scanned functions)
     // *per function*, a latent perf risk against the plan's binding `<25ms` full-scan budget).
     let class_index = engine::propagate::build_class_index(&function_index);
+    // Phase 23, Task 4 (design spec 3.4): built once per scan alongside `class_index` — see
+    // `engine::naming::build_class_hierarchy_index` for the full rationale.
+    let class_hierarchy_index = engine::naming::build_class_hierarchy_index(&source_files);
 
     for source_file in &source_files {
         scan_run
@@ -387,6 +390,7 @@ fn run_scan(
                     Some(&naming_env),
                     Some(&api_contracts),
                     Some(&class_index),
+                    Some(&class_hierarchy_index),
                 ));
         }
     }

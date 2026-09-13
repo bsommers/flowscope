@@ -13,8 +13,8 @@ use tree_sitter::{Node, Parser};
 
 use crate::ir::parser::ParseError;
 use crate::ir::{
-    Binding, CallTarget, Expr, FStringPart, FrameworkType, FunctionIr, ImportIr, RouteInfo,
-    SourceFile, Stmt,
+    Binding, CallTarget, Expr, FStringPart, FrameworkType, FunctionIr, ImportIr, InterfaceIr,
+    RouteInfo, SourceFile, Stmt,
 };
 
 /// Parses a Go (.go) file into a `SourceFile` semantic IR representation.
@@ -39,6 +39,13 @@ pub fn parse_golang_file(path: &Path, source: &str) -> Result<SourceFile, ParseE
     let mut functions = Vec::new();
     let mut imports = Vec::new();
     let mut top_level_stmts = Vec::new();
+    // Phase 23, Task 4 (design spec 3.4): Go's `type X interface { ... }` declarations have no
+    // method bodies, so they never become `FunctionIr`s — collected separately and consulted by
+    // `engine::naming::build_class_hierarchy_index` to decide implicit structural satisfaction
+    // (a struct implements an interface iff it defines every one of its declared method names;
+    // Go has no `implements` keyword, unlike Python's ABC bases or TS's `implements` clause,
+    // both already carried on `FunctionIr::class_bases` instead).
+    let mut interfaces = Vec::new();
 
     let mut cursor = root.walk();
     for child in root.named_children(&mut cursor) {
@@ -48,6 +55,7 @@ pub fn parse_golang_file(path: &Path, source: &str) -> Result<SourceFile, ParseE
             &mut functions,
             &mut imports,
             &mut top_level_stmts,
+            &mut interfaces,
         );
     }
 
@@ -59,6 +67,7 @@ pub fn parse_golang_file(path: &Path, source: &str) -> Result<SourceFile, ParseE
         imports,
         top_level_stmts,
         comment_suppressions,
+        interfaces,
     })
 }
 
@@ -143,12 +152,14 @@ fn extract_go_comment_suppressions(source: &str) -> HashMap<usize, Vec<String>> 
     map
 }
 
+#[allow(clippy::too_many_arguments)]
 fn process_top_level_node(
     node: Node,
     src: &[u8],
     functions: &mut Vec<FunctionIr>,
     imports: &mut Vec<ImportIr>,
     top_level_stmts: &mut Vec<Stmt>,
+    interfaces: &mut Vec<InterfaceIr>,
 ) {
     match node.kind() {
         "import_declaration" => {
@@ -159,7 +170,7 @@ fn process_top_level_node(
                 .child_by_field_name("name")
                 .map(|n| text(n, src).to_string())
                 .unwrap_or_else(|| "anonymous".to_string());
-            let func_ir = parse_go_function(node, src, func_name, None, Vec::new());
+            let func_ir = parse_go_function(node, src, func_name, None, Vec::new(), None, None);
             functions.push(func_ir);
         }
         "method_declaration" => {
@@ -168,13 +179,31 @@ fn process_top_level_node(
                 .map(|n| text(n, src).to_string())
                 .unwrap_or_else(|| "anonymous".to_string());
             let receiver_type = extract_receiver_type(node, src);
-            let class_bases = if let Some(rcv) = receiver_type {
-                vec![rcv]
+            let receiver_var = extract_receiver_var_name(node, src);
+            let class_bases = if let Some(rcv) = &receiver_type {
+                vec![rcv.clone()]
             } else {
                 Vec::new()
             };
-            let func_ir = parse_go_function(node, src, func_name, None, class_bases);
+            // Phase 23, Task 4 (design spec 3.4): the struct's own name, so `resolve_class_method`
+            // can find this method the same bare-unqualified-name way it already resolves a
+            // Python method (Go methods keep their own unqualified name too — there's no
+            // `"Struct.Method"` qualified form anywhere in Go's `FunctionIndex` keys). Distinct
+            // from `class_bases` above (which, for Go, deliberately holds the receiver's own
+            // type too — a pre-existing Task 2 convention this task doesn't change).
+            let func_ir = parse_go_function(
+                node,
+                src,
+                func_name,
+                None,
+                class_bases,
+                receiver_type,
+                receiver_var,
+            );
             functions.push(func_ir);
+        }
+        "type_declaration" => {
+            parse_go_type_declaration(node, src, interfaces);
         }
         "var_declaration" | "const_declaration" => {
             let mut c = node.walk();
@@ -203,6 +232,61 @@ fn extract_receiver_type(node: Node, src: &[u8]) -> Option<String> {
         }
     }
     None
+}
+
+/// The receiver's own variable name (e.g. `w` in `func (w *T) M()`) — Phase 23, Task 4 (design
+/// spec 3.4): Go has no fixed `self`/`this` keyword, so `engine::propagate::receiver_field_name`
+/// needs each method's own actual receiver identifier to recognize `w.field` as a receiver-field
+/// read/write, the same role `self`/`this` play for Python/JS.
+fn extract_receiver_var_name(node: Node, src: &[u8]) -> Option<String> {
+    let rcv_node = node.child_by_field_name("receiver")?;
+    let mut c = rcv_node.walk();
+    for param in rcv_node.named_children(&mut c) {
+        if param.kind() == "parameter_declaration"
+            && let Some(name_node) = param.child_by_field_name("name")
+        {
+            let name = text(name_node, src).trim();
+            if !name.is_empty() {
+                return Some(name.to_string());
+            }
+        }
+    }
+    None
+}
+
+/// Parses `type X interface { M1(...); M2(...) }` into an `InterfaceIr` (Phase 23, Task 4,
+/// design spec 3.4) — every other `type_spec` shape (struct types, type aliases) is ignored here;
+/// structs are discovered generically from their methods' own receiver types instead (`class_name`
+/// on each `FunctionIr`), not from this declaration.
+fn parse_go_type_declaration(node: Node, src: &[u8], interfaces: &mut Vec<InterfaceIr>) {
+    let mut c = node.walk();
+    for spec in node.named_children(&mut c) {
+        if spec.kind() != "type_spec" {
+            continue;
+        }
+        let Some(name_node) = spec.child_by_field_name("name") else {
+            continue;
+        };
+        let Some(type_node) = spec.child_by_field_name("type") else {
+            continue;
+        };
+        if type_node.kind() != "interface_type" {
+            continue;
+        }
+        let mut methods = Vec::new();
+        let mut ic = type_node.walk();
+        for member in type_node.named_children(&mut ic) {
+            if member.kind() == "method_elem"
+                && let Some(mname) = member.child_by_field_name("name")
+            {
+                methods.push(text(mname, src).to_string());
+            }
+        }
+        interfaces.push(InterfaceIr {
+            name: text(name_node, src).to_string(),
+            methods,
+        });
+    }
 }
 
 fn parse_go_imports(node: Node, src: &[u8], imports: &mut Vec<ImportIr>) {
@@ -257,24 +341,39 @@ fn parse_single_import_spec(node: Node, src: &[u8], ln: usize, imports: &mut Vec
     });
 }
 
+#[allow(clippy::too_many_arguments)]
 fn parse_go_function(
     func_node: Node,
     src: &[u8],
     func_name: String,
     mut route_info: Option<RouteInfo>,
     class_bases: Vec<String>,
+    class_name: Option<String>,
+    receiver_var: Option<String>,
 ) -> FunctionIr {
     let start_line = line(func_node);
     let mut parameters = Vec::new();
+    // Phase 23, Task 4 (design spec 3.4): positionally parallel to `parameters`, mirroring
+    // `ir::parser`'s own Python convention — a Go `parameter_declaration` can name several
+    // parameters under one shared type (`a, b string`), so the type is read once per
+    // `parameter_declaration` and applied to every identifier it declares. Stripped of a leading
+    // `*` (`*Writer` -> `"Writer"`), matching `extract_receiver_type`'s own convention, so a
+    // pointer-typed interface/struct parameter still matches `ClassHierarchyIndex`/`class_name`'s
+    // bare-name keys.
+    let mut param_types: Vec<Option<String>> = Vec::new();
 
     if let Some(params_node) = func_node.child_by_field_name("parameters") {
         let mut c = params_node.walk();
         for p in params_node.named_children(&mut c) {
             if p.kind() == "parameter_declaration" {
+                let ty = p.child_by_field_name("type").map(|t| {
+                    text(t, src).trim().trim_start_matches('*').trim().to_string()
+                });
                 let mut c2 = p.walk();
                 for child in p.named_children(&mut c2) {
                     if child.kind() == "identifier" {
                         parameters.push(text(child, src).to_string());
+                        param_types.push(ty.clone());
                     }
                 }
             }
@@ -326,13 +425,15 @@ fn parse_go_function(
     FunctionIr {
         name: func_name,
         parameters,
+        param_types,
         body,
         start_line,
         decorators: Vec::new(),
         is_servicer_method: false,
         class_bases,
         route_info,
-        class_name: None,
+        class_name,
+        receiver_var,
     }
 }
 
@@ -958,5 +1059,7 @@ fn try_extract_route_call(call_node: Node, src: &[u8]) -> Option<FunctionIr> {
         synthesized_name,
         route_info,
         Vec::new(),
+        None,
+        None,
     ))
 }

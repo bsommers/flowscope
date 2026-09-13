@@ -111,6 +111,9 @@ pub fn parse_file(path: &Path, source: &str) -> Result<SourceFile, ParseError> {
         imports,
         top_level_stmts,
         comment_suppressions,
+        // Python's ABCs are nominal (`class Foo(SomeABC):`), already fully captured by
+        // `class_bases` on each method — no separate structural interface listing needed.
+        interfaces: Vec::new(),
     })
 }
 
@@ -331,18 +334,31 @@ fn parse_function(node: tree_sitter::Node, src: &[u8]) -> FunctionIr {
         .unwrap_or_default();
 
     let mut parameters = Vec::new();
+    // Phase 23, Task 4 (design spec 3.4): positionally parallel to `parameters` — each push to
+    // one is matched by a push to the other, so a caller can always `zip` them. `None` for an
+    // untyped parameter (`typed_parameter`'s `type` field is only present when annotated at all
+    // — `default_parameter`/plain `identifier` never carry one).
+    let mut param_types = Vec::new();
     if let Some(params) = node.child_by_field_name("parameters") {
         let mut c = params.walk();
         for p in params.named_children(&mut c) {
             match p.kind() {
-                "identifier" => parameters.push(text(p, src).to_string()),
+                "identifier" => {
+                    parameters.push(text(p, src).to_string());
+                    param_types.push(None);
+                }
                 "default_parameter" | "typed_parameter" | "typed_default_parameter" => {
+                    let ty = p
+                        .child_by_field_name("type")
+                        .map(|t| text(t, src).trim().to_string());
                     if let Some(n) = p.child_by_field_name("name") {
                         parameters.push(text(n, src).to_string());
+                        param_types.push(ty);
                     } else if let Some(n) = p.named_child(0)
                         && n.kind() == "identifier"
                     {
                         parameters.push(text(n, src).to_string());
+                        param_types.push(ty);
                     }
                 }
                 _ => {}
@@ -358,6 +374,7 @@ fn parse_function(node: tree_sitter::Node, src: &[u8]) -> FunctionIr {
     FunctionIr {
         name,
         parameters,
+        param_types,
         body,
         start_line: line(node),
         decorators: Vec::new(),
@@ -365,6 +382,9 @@ fn parse_function(node: tree_sitter::Node, src: &[u8]) -> FunctionIr {
         class_bases: Vec::new(),
         route_info: None,
         class_name: None,
+        // Python's fixed `self` receiver convention is already what `receiver_field_name`
+        // hardcodes — only Go's per-method arbitrary receiver identifier needs this set.
+        receiver_var: None,
     }
 }
 

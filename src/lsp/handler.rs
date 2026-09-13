@@ -101,6 +101,9 @@ impl LspHandler {
         // Phase 23 (design spec 3.2): built once alongside `function_index` — see `cli::mod`'s
         // own call site for the full rationale (review finding #4).
         let class_index = engine::propagate::build_class_index(&function_index);
+        // Phase 23, Task 4 (design spec 3.4): built once alongside `class_index` — see
+        // `engine::naming::build_class_hierarchy_index` for the full rationale.
+        let class_hierarchy_index = engine::naming::build_class_hierarchy_index(&parsed_files);
 
         let package_root = file_path.parent().unwrap_or(Path::new(".")).to_path_buf();
         let naming_env = engine::naming::build(&parsed_files, &[package_root]);
@@ -130,6 +133,7 @@ impl LspHandler {
                 Some(&naming_env),
                 None,
                 Some(&class_index),
+                Some(&class_hierarchy_index),
             ));
         }
 

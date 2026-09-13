@@ -670,6 +670,10 @@ name = "test_instance_field_mutation_summaries"
 path = "tests/integration/test_instance_field_mutation_summaries.rs"
 
 [[test]]
+name = "test_class_hierarchy_and_interfaces"
+path = "tests/integration/test_class_hierarchy_and_interfaces.rs"
+
+[[test]]
 name = "test_ecosystem_library_sinks"
 path = "tests/integration/test_ecosystem_library_sinks.rs"
 

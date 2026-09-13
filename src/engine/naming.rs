@@ -7,6 +7,7 @@
 //! and its Phase 4 addendum, `specs/007.../contracts/multi-root-resolution-addendum.md`, for the
 //! exact resolution rules this module implements.
 
+use std::collections::BTreeSet;
 use std::collections::HashMap;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -84,6 +85,91 @@ pub fn build(files: &[SourceFile], roots: &[PathBuf]) -> NamingEnvironment {
         }
     }
     NamingEnvironment { resolutions }
+}
+
+/// File -> every known interface/ABC name in that file -> the concrete classes/structs (also
+/// defined in that same file) that implement it (Phase 23, Task 4, design spec 3.4 "Class
+/// Hierarchy Analysis"). Per-file, mirroring `engine::propagate::ClassIndex`'s own scoping — the
+/// same same-file boundary Task 2's `resolve_class_method` already established for receiver
+/// chaining (`engine::propagate::chain_receiver_method_call`, which this index feeds): an
+/// interface implemented across file boundaries isn't resolved (a disclosed scope limit, not an
+/// oversight — see task-4-report.md).
+pub type ClassHierarchyIndex = HashMap<PathBuf, HashMap<String, BTreeSet<String>>>;
+
+/// Builds `ClassHierarchyIndex` once per whole scan (Pass 1, alongside `NamingEnvironment`
+/// itself) from every scanned file's own parsed `FunctionIr`/`InterfaceIr` data — never
+/// re-derived per function analyzed, mirroring `propagate::build_class_index`'s own
+/// once-per-scan rationale.
+///
+/// Two independent sources feed the same per-file `Interface -> Vec<ConcreteType>` map:
+///
+/// - **Nominal** (Python `class Circle(Shape):`, TS `class Circle implements Shape`/`extends
+///   Shape`): every method's own `FunctionIr::class_name` + `class_bases` already carries this —
+///   both frontends parse the class's base/interface list into `class_bases` on each of its
+///   methods (`ir::parser::parse_class_methods`, `ir::javascript`'s `class_declaration` handling)
+///   — so this is a direct read, no re-parsing.
+/// - **Structural** (Go's implicit interface satisfaction — no `implements` keyword at all): a
+///   struct implements an interface iff its own method-name set is a superset of the interface's
+///   declared method-name set (`SourceFile::interfaces`, `ir::golang`'s `type X interface {...}`
+///   parsing). Deliberately name-only, not signature-checked — a bounded, industry-standard CHA
+///   heuristic (disclosed in task-4-report.md), not a full type-checker.
+pub fn build_class_hierarchy_index(files: &[SourceFile]) -> ClassHierarchyIndex {
+    let mut out: ClassHierarchyIndex = HashMap::new();
+    for f in files {
+        let mut per_file: HashMap<String, BTreeSet<String>> = HashMap::new();
+
+        // Nominal: read straight off each method's own `class_name`/`class_bases`.
+        for func in &f.functions {
+            if let Some(class_name) = &func.class_name {
+                for base in &func.class_bases {
+                    per_file
+                        .entry(base.clone())
+                        .or_default()
+                        .insert(class_name.clone());
+                }
+            }
+        }
+
+        // Structural (Go): group every discovered class/struct's own method names, then check
+        // each declared interface's required method set against every struct's set.
+        if !f.interfaces.is_empty() {
+            let mut methods_by_type: HashMap<&str, BTreeSet<&str>> = HashMap::new();
+            for func in &f.functions {
+                if let Some(class_name) = &func.class_name {
+                    methods_by_type
+                        .entry(class_name.as_str())
+                        .or_default()
+                        .insert(func.name.as_str());
+                }
+            }
+            for iface in &f.interfaces {
+                // An interface with no declared methods (e.g. Go's empty `interface{}`/`any`) is
+                // trivially satisfied by everything — not a useful or actionable fan-out target,
+                // so deliberately skipped rather than registering every type in the file as an
+                // "implementer".
+                if iface.methods.is_empty() {
+                    continue;
+                }
+                for (type_name, methods) in &methods_by_type {
+                    if iface
+                        .methods
+                        .iter()
+                        .all(|m| methods.contains(m.as_str()))
+                    {
+                        per_file
+                            .entry(iface.name.clone())
+                            .or_default()
+                            .insert((*type_name).to_string());
+                    }
+                }
+            }
+        }
+
+        if !per_file.is_empty() {
+            out.insert(f.path.clone(), per_file);
+        }
+    }
+    out
 }
 
 /// The longest of `roots` that is a path-prefix of `file` — the Package Root `file` belongs to
@@ -269,6 +355,10 @@ mod tests {
 
     fn parse(path: &str, src: &str) -> SourceFile {
         parse_file(Path::new(path), src).expect("parses")
+    }
+
+    fn parse_go(path: &str, src: &str) -> SourceFile {
+        crate::ir::golang::parse_golang_file(Path::new(path), src).expect("parses")
     }
 
     fn one_root(root: &str) -> Vec<PathBuf> {
@@ -587,6 +677,130 @@ mod tests {
         assert_eq!(
             env.resolve(Path::new("app/entry.py"), "thing"),
             Some(&Resolution::Unresolved)
+        );
+    }
+
+    // --- Phase 23, Task 4 (`ClassHierarchyIndex`) ---
+
+    #[test]
+    fn nominal_python_abc_base_registers_the_subclass_as_an_implementer() {
+        let src = "\
+class Shape(ABC):
+    def render(self): pass
+
+class Circle(Shape):
+    def render(self): pass
+";
+        let f = parse("app.py", src);
+        let idx = build_class_hierarchy_index(&[f]);
+        let per_file = idx.get(Path::new("app.py")).expect("file has an entry");
+        assert_eq!(
+            per_file.get("Shape").cloned(),
+            Some(BTreeSet::from(["Circle".to_string()]))
+        );
+    }
+
+    #[test]
+    fn nominal_ts_implements_registers_the_class_as_an_implementer() {
+        let src = "\
+interface Writer {
+    write(): void;
+}
+
+class FileWriter implements Writer {
+    write() {}
+}
+";
+        let f = crate::ir::javascript::parse_javascript_file(Path::new("app.ts"), src, true)
+            .expect("parses");
+        let idx = build_class_hierarchy_index(&[f]);
+        let per_file = idx.get(Path::new("app.ts")).expect("file has an entry");
+        assert_eq!(
+            per_file.get("Writer").cloned(),
+            Some(BTreeSet::from(["FileWriter".to_string()]))
+        );
+    }
+
+    #[test]
+    fn go_structural_satisfaction_registers_a_struct_that_defines_every_method() {
+        let src = "\
+package main
+
+type Writer interface {
+    SetData(x string)
+    Write()
+}
+
+type UnsafeWriter struct {
+    raw string
+}
+
+func (w *UnsafeWriter) SetData(x string) {
+    w.raw = x
+}
+
+func (w *UnsafeWriter) Write() {
+}
+";
+        let f = parse_go("app.go", src);
+        let idx = build_class_hierarchy_index(&[f]);
+        let per_file = idx.get(Path::new("app.go")).expect("file has an entry");
+        assert_eq!(
+            per_file.get("Writer").cloned(),
+            Some(BTreeSet::from(["UnsafeWriter".to_string()]))
+        );
+    }
+
+    #[test]
+    fn go_struct_missing_one_interface_method_is_not_registered() {
+        // Structural satisfaction requires *every* declared method name — a struct with only
+        // `SetData` (no `Write`) doesn't implement `Writer`.
+        let src = "\
+package main
+
+type Writer interface {
+    SetData(x string)
+    Write()
+}
+
+type PartialWriter struct {
+    raw string
+}
+
+func (p *PartialWriter) SetData(x string) {
+    p.raw = x
+}
+";
+        let f = parse_go("app.go", src);
+        let idx = build_class_hierarchy_index(&[f]);
+        let implementers = idx
+            .get(Path::new("app.go"))
+            .and_then(|per_file| per_file.get("Writer"));
+        assert_eq!(implementers, None);
+    }
+
+    #[test]
+    fn empty_go_interface_registers_no_implementers() {
+        // `interface{}`/`any`-shaped declarations (no required methods) are trivially satisfied
+        // by everything — deliberately skipped rather than registering every type in the file.
+        let src = "\
+package main
+
+type Any interface {
+}
+
+type Foo struct {
+    x string
+}
+
+func (f *Foo) Bar() {}
+";
+        let f = parse_go("app.go", src);
+        let idx = build_class_hierarchy_index(&[f]);
+        let per_file = idx.get(Path::new("app.go"));
+        assert!(
+            per_file.is_none_or(|m| !m.contains_key("Any")),
+            "an interface with no required methods must not register any implementer, got {per_file:?}"
         );
     }
 }
