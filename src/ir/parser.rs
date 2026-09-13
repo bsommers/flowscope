@@ -12,8 +12,8 @@
 use std::path::{Path, PathBuf};
 
 use super::{
-    Binding, CallTarget, DecoratorIr, Expr, FStringPart, FrameworkType, FunctionIr, ImportIr,
-    RouteInfo, SourceFile, Stmt,
+    Binding, CallTarget, ClassFieldIr, ClassSchemaIr, DecoratorIr, Expr, FStringPart,
+    FrameworkType, FunctionIr, ImportIr, RouteInfo, SourceFile, Stmt,
 };
 
 #[derive(Debug)]
@@ -61,6 +61,12 @@ pub fn parse_file(path: &Path, source: &str) -> Result<SourceFile, ParseError> {
     let mut functions = Vec::new();
     let mut imports = Vec::new();
     let mut top_level_stmts = Vec::new();
+    // Phase 23, Task 5 (design spec 3.5): every class's own declared scalar field schema
+    // (dataclass/Pydantic-model/plain-typed-class annotated class-body fields) — collected
+    // alongside `functions` regardless of the class's own relevance to any other feature (the
+    // same "every class matters, not just servicer/Django-view ones" stance Task 2 established
+    // for `functions` itself).
+    let mut class_schemas = Vec::new();
     let mut cursor = root.walk();
     for child in root.named_children(&mut cursor) {
         match child.kind() {
@@ -92,11 +98,13 @@ pub fn parse_file(path: &Path, source: &str) -> Result<SourceFile, ParseError> {
                         // entirely (recall bottleneck #3: "Class Instance Field Mutations").
                         let class_decs = parse_decorators(child, src);
                         functions.extend(parse_class_methods(n, src, &class_decs));
+                        class_schemas.extend(extract_class_field_schema(n, src));
                     }
                 }
             }
             "class_definition" => {
                 functions.extend(parse_class_methods(child, src, &[]));
+                class_schemas.extend(extract_class_field_schema(child, src));
             }
             "import_statement" => imports.extend(parse_import_statement(child, src)),
             "import_from_statement" => imports.extend(parse_import_from_statement(child, src)),
@@ -114,6 +122,7 @@ pub fn parse_file(path: &Path, source: &str) -> Result<SourceFile, ParseError> {
         // Python's ABCs are nominal (`class Foo(SomeABC):`), already fully captured by
         // `class_bases` on each method — no separate structural interface listing needed.
         interfaces: Vec::new(),
+        class_schemas,
     })
 }
 
@@ -481,6 +490,55 @@ fn parse_class_methods(
         }
     }
     methods
+}
+
+/// Extracts a class's own *declared* scalar field schema (Phase 23, Task 5, design spec 3.5) —
+/// Python dataclass/Pydantic-model/plain-typed-class annotated class-body fields (`field: Type`
+/// / `field: Type = default`; tree-sitter's grammar parses both shapes to the same `assignment`
+/// node with a `type` field, whether or not `right` is also present). Deliberately does NOT walk
+/// method bodies here — a constructor-assigned `self.field = value` name is derived later,
+/// engine-side, from the already-parsed `__init__` method's own body (reusing
+/// `engine::propagate::collect_receiver_field_names`, the same helper a receiver-field pseudo
+/// source is already discovered with elsewhere) — this only captures what the class body itself
+/// annotates directly. Returns `None` (rather than an empty schema) when the class declares no
+/// annotated field at all, so `SourceFile::class_schemas` only ever carries real schema data.
+fn extract_class_field_schema(node: tree_sitter::Node, src: &[u8]) -> Option<ClassSchemaIr> {
+    let class_name = node
+        .child_by_field_name("name")
+        .map(|n| text(n, src).to_string())?;
+    let mut fields = Vec::new();
+    if let Some(body) = node.child_by_field_name("body") {
+        let mut c = body.walk();
+        for child in body.named_children(&mut c) {
+            if child.kind() != "expression_statement" {
+                continue;
+            }
+            let Some(inner) = child.named_child(0) else {
+                continue;
+            };
+            if inner.kind() != "assignment" {
+                continue;
+            }
+            let Some(left) = inner.child_by_field_name("left") else {
+                continue;
+            };
+            if left.kind() != "identifier" {
+                continue;
+            }
+            let Some(ty_node) = inner.child_by_field_name("type") else {
+                continue;
+            };
+            fields.push(ClassFieldIr {
+                name: text(left, src).to_string(),
+                type_name: Some(text(ty_node, src).trim().to_string()),
+            });
+        }
+    }
+    if fields.is_empty() {
+        None
+    } else {
+        Some(ClassSchemaIr { class_name, fields })
+    }
 }
 
 fn is_django_class_view(bases: &[String]) -> bool {

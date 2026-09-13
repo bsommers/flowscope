@@ -13,8 +13,8 @@ use tree_sitter::{Node, Parser};
 
 use crate::ir::parser::ParseError;
 use crate::ir::{
-    Binding, CallTarget, Expr, FStringPart, FrameworkType, FunctionIr, ImportIr, InterfaceIr,
-    RouteInfo, SourceFile, Stmt,
+    Binding, CallTarget, ClassFieldIr, ClassSchemaIr, Expr, FStringPart, FrameworkType,
+    FunctionIr, ImportIr, InterfaceIr, RouteInfo, SourceFile, Stmt,
 };
 
 /// Parses a Go (.go) file into a `SourceFile` semantic IR representation.
@@ -46,6 +46,10 @@ pub fn parse_golang_file(path: &Path, source: &str) -> Result<SourceFile, ParseE
     // Go has no `implements` keyword, unlike Python's ABC bases or TS's `implements` clause,
     // both already carried on `FunctionIr::class_bases` instead).
     let mut interfaces = Vec::new();
+    // Phase 23, Task 5 (design spec 3.5): each `type X struct { ... }` declaration's own field
+    // schema — struct fields, unlike interface methods, need no dedicated `FunctionIr`-based
+    // discovery (they have no bodies at all), so this is collected the same way `interfaces` is.
+    let mut class_schemas = Vec::new();
 
     let mut cursor = root.walk();
     for child in root.named_children(&mut cursor) {
@@ -56,6 +60,7 @@ pub fn parse_golang_file(path: &Path, source: &str) -> Result<SourceFile, ParseE
             &mut imports,
             &mut top_level_stmts,
             &mut interfaces,
+            &mut class_schemas,
         );
     }
 
@@ -68,6 +73,7 @@ pub fn parse_golang_file(path: &Path, source: &str) -> Result<SourceFile, ParseE
         top_level_stmts,
         comment_suppressions,
         interfaces,
+        class_schemas,
     })
 }
 
@@ -160,6 +166,7 @@ fn process_top_level_node(
     imports: &mut Vec<ImportIr>,
     top_level_stmts: &mut Vec<Stmt>,
     interfaces: &mut Vec<InterfaceIr>,
+    class_schemas: &mut Vec<ClassSchemaIr>,
 ) {
     match node.kind() {
         "import_declaration" => {
@@ -203,7 +210,7 @@ fn process_top_level_node(
             functions.push(func_ir);
         }
         "type_declaration" => {
-            parse_go_type_declaration(node, src, interfaces);
+            parse_go_type_declaration(node, src, interfaces, class_schemas);
         }
         "var_declaration" | "const_declaration" => {
             let mut c = node.walk();
@@ -255,10 +262,18 @@ fn extract_receiver_var_name(node: Node, src: &[u8]) -> Option<String> {
 }
 
 /// Parses `type X interface { M1(...); M2(...) }` into an `InterfaceIr` (Phase 23, Task 4,
-/// design spec 3.4) — every other `type_spec` shape (struct types, type aliases) is ignored here;
-/// structs are discovered generically from their methods' own receiver types instead (`class_name`
-/// on each `FunctionIr`), not from this declaration.
-fn parse_go_type_declaration(node: Node, src: &[u8], interfaces: &mut Vec<InterfaceIr>) {
+/// design spec 3.4), and `type X struct { F1 T1; F2 T2 }` into a `ClassSchemaIr` (Phase 23, Task
+/// 5, design spec 3.5) — every other `type_spec` shape (type aliases, non-struct/interface named
+/// types) is ignored. A struct's *methods* are still discovered generically from their own
+/// receiver types (`class_name` on each `FunctionIr`), not from this declaration — only a
+/// struct's own field schema needs to come from here, since fields have no bodies to parse a
+/// `FunctionIr` from at all.
+fn parse_go_type_declaration(
+    node: Node,
+    src: &[u8],
+    interfaces: &mut Vec<InterfaceIr>,
+    class_schemas: &mut Vec<ClassSchemaIr>,
+) {
     let mut c = node.walk();
     for spec in node.named_children(&mut c) {
         if spec.kind() != "type_spec" {
@@ -270,6 +285,39 @@ fn parse_go_type_declaration(node: Node, src: &[u8], interfaces: &mut Vec<Interf
         let Some(type_node) = spec.child_by_field_name("type") else {
             continue;
         };
+        if type_node.kind() == "struct_type" {
+            let mut fields = Vec::new();
+            let mut sc = type_node.walk();
+            for member in type_node.named_children(&mut sc) {
+                if member.kind() != "field_declaration_list" {
+                    continue;
+                }
+                let mut fc = member.walk();
+                for fd in member.named_children(&mut fc) {
+                    if fd.kind() != "field_declaration" {
+                        continue;
+                    }
+                    let Some(ty_node) = fd.child_by_field_name("type") else {
+                        continue;
+                    };
+                    let ty_text = text(ty_node, src).trim().trim_start_matches('*').to_string();
+                    let mut nc = fd.walk();
+                    for name_n in fd.children_by_field_name("name", &mut nc) {
+                        fields.push(ClassFieldIr {
+                            name: text(name_n, src).to_string(),
+                            type_name: Some(ty_text.clone()),
+                        });
+                    }
+                }
+            }
+            if !fields.is_empty() {
+                class_schemas.push(ClassSchemaIr {
+                    class_name: text(name_node, src).to_string(),
+                    fields,
+                });
+            }
+            continue;
+        }
         if type_node.kind() != "interface_type" {
             continue;
         }

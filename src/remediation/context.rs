@@ -253,6 +253,10 @@ pub fn scan_paths(
     // Phase 23, Task 4 (design spec 3.4): built once alongside `class_index` — see
     // `engine::naming::build_class_hierarchy_index` for the full rationale.
     let class_hierarchy_index = crate::engine::naming::build_class_hierarchy_index(&source_files);
+    // Phase 23, Task 5 (design spec 3.5): built once alongside `class_index`/
+    // `class_hierarchy_index` — see `engine::propagate::build_class_schema_index` for the full
+    // rationale.
+    let class_schema_index = crate::engine::propagate::build_class_schema_index(&source_files);
 
     let mut findings = Vec::new();
     for sf in &source_files {
@@ -270,6 +274,7 @@ pub fn scan_paths(
                 None,
                 Some(&class_index),
                 Some(&class_hierarchy_index),
+                Some(&class_schema_index),
             ));
         }
     }
