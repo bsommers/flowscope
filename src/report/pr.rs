@@ -682,6 +682,17 @@ pub struct PrPlan {
     pub patch_content: String,
 }
 
+fn parse_github_slug(url: &str) -> Option<String> {
+    let trimmed = url.trim().trim_end_matches(".git");
+    if let Some(pos) = trimmed.find("github.com/") {
+        return Some(trimmed[pos + "github.com/".len()..].to_string());
+    }
+    if let Some(pos) = trimmed.find("github.com:") {
+        return Some(trimmed[pos + "github.com:".len()..].to_string());
+    }
+    None
+}
+
 /// Emits a standalone, portable POSIX-compliant bash script (`gh_pr.sh`) for batch execution.
 pub fn generate_gh_script(plan: &PrPlan) -> String {
     let mut out = String::new();
@@ -705,16 +716,31 @@ pub fn generate_gh_script(plan: &PrPlan) -> String {
     out.push_str("    git checkout -b \"$BRANCH\"\n");
     out.push_str("fi\n\n");
 
+    let mut delim = "EOF".to_string();
+    let mut delim_idx = 1;
+    while plan.patch_content.contains(&format!("\n{delim}\n"))
+        || plan.patch_content.starts_with(&format!("{delim}\n"))
+        || plan.patch_content.ends_with(&format!("\n{delim}"))
+        || plan.patch_content == delim
+        || plan.pr_markdown.contains(&format!("\n{delim}\n"))
+        || plan.pr_markdown.starts_with(&format!("{delim}\n"))
+        || plan.pr_markdown.ends_with(&format!("\n{delim}"))
+        || plan.pr_markdown == delim
+    {
+        delim = format!("EOF_{delim_idx}");
+        delim_idx += 1;
+    }
+
     out.push_str("# 2. Patch application\n");
     if plan.patch_content.trim().is_empty() {
         out.push_str("echo \"==> No patch changes to apply\"\n\n");
     } else {
-        out.push_str("git apply << 'EOF'\n");
+        out.push_str(&format!("git apply << '{delim}'\n"));
         out.push_str(&plan.patch_content);
         if !plan.patch_content.ends_with('\n') {
             out.push('\n');
         }
-        out.push_str("EOF\n\n");
+        out.push_str(&format!("{delim}\n\n"));
     }
 
     out.push_str("# 3. Git commit\n");
@@ -726,12 +752,12 @@ pub fn generate_gh_script(plan: &PrPlan) -> String {
     out.push_str("# 5. GitHub PR creation\n");
     out.push_str("BODY_FILE=\"$(mktemp -t flowscope_pr_body.XXXXXX.md)\"\n");
     out.push_str("trap 'rm -f \"$BODY_FILE\"' EXIT\n\n");
-    out.push_str("cat << 'EOF' > \"$BODY_FILE\"\n");
+    out.push_str(&format!("cat << '{delim}' > \"$BODY_FILE\"\n"));
     out.push_str(&plan.pr_markdown);
     if !plan.pr_markdown.ends_with('\n') {
         out.push('\n');
     }
-    out.push_str("EOF\n\n");
+    out.push_str(&format!("{delim}\n\n"));
 
     out.push_str("if command -v gh >/dev/null 2>&1; then\n");
     out.push_str("    gh pr create --title \"$PR_TITLE\" --body-file \"$BODY_FILE\" --base \"$BASE_BRANCH\" --head \"$BRANCH\"\n");
@@ -857,6 +883,42 @@ pub fn execute_git_dispatch(plan: &PrPlan, repo_root: &std::path::Path) -> Resul
         .unwrap_or(false);
 
     if !gh_available {
+        let token_opt = std::env::var("GH_TOKEN").ok().or_else(|| std::env::var("GITHUB_TOKEN").ok());
+        if let Some(token) = token_opt {
+            let remote_url_out = Command::new("git")
+                .args(["config", "--get", "remote.origin.url"])
+                .current_dir(repo_root)
+                .output();
+            if let Ok(out) = remote_url_out
+                && let remote_str = String::from_utf8_lossy(&out.stdout).trim().to_string()
+                && let Some(repo_slug) = parse_github_slug(&remote_str)
+            {
+                let payload = serde_json::json!({
+                    "title": plan.pr_title,
+                    "body": plan.pr_markdown,
+                    "head": plan.branch_name,
+                    "base": if plan.base_branch.trim().is_empty() { "main" } else { &plan.base_branch },
+                });
+                let resp = ureq::post(&format!("https://api.github.com/repos/{repo_slug}/pulls"))
+                    .set("Authorization", &format!("Bearer {token}"))
+                    .set("Accept", "application/vnd.github+json")
+                    .set("User-Agent", "flowscope-sast")
+                    .send_json(payload);
+                match resp {
+                    Ok(r) => {
+                        if let Ok(json_val) = r.into_json::<serde_json::Value>()
+                            && let Some(html_url) = json_val.get("html_url").and_then(|v| v.as_str())
+                        {
+                            return Ok(html_url.to_string());
+                        }
+                        return Ok(format!("Pull request created for branch '{}'", plan.branch_name));
+                    }
+                    Err(e) => {
+                        return Err(format!("GitHub REST API PR creation failed: {e}"));
+                    }
+                }
+            }
+        }
         return Ok(format!(
             "Branch '{}' pushed to origin. Install GitHub CLI ('gh') to automatically open PRs.",
             plan.branch_name
