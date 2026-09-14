@@ -184,6 +184,45 @@ pub enum Command {
         #[arg(long = "models-dir")]
         models_dir: Option<PathBuf>,
     },
+    /// Automatically generate GitHub Pull Requests for detected vulnerabilities.
+    Pr {
+        /// Target directory or remote Git URL (e.g. `.` or `https://github.com/org/repo.git`).
+        #[arg(default_value = ".")]
+        target: PathBuf,
+        /// Directory to write PR artifacts (`PULL_REQUEST.md`, `remediation.patch`, `gh_pr.sh`).
+        #[arg(long = "output-dir", short = 'o')]
+        output_dir: Option<PathBuf>,
+        /// Emit a standalone POSIX-compliant bash script (`gh_pr.sh`) to execute PR creation.
+        #[arg(long)]
+        script: Option<PathBuf>,
+        /// Execute branch creation, commit, push, and create PR via GitHub CLI or API.
+        #[arg(long = "create-pr", default_value_t = false)]
+        create_pr: bool,
+        /// Perform scan and synthesis without altering Git state or making network calls.
+        #[arg(long = "dry-run", default_value_t = false)]
+        dry_run: bool,
+        /// Generate separate PRs/branches per vulnerability finding instead of a consolidated PR.
+        #[arg(long = "per-finding", default_value_t = false)]
+        per_finding: bool,
+        /// Filter findings to a specific CWE class (e.g. CWE-089, CWE-079).
+        #[arg(long)]
+        cwe: Option<String>,
+        /// Branch naming prefix.
+        #[arg(long = "branch-prefix", default_value = "flowscope/fix-")]
+        branch_prefix: String,
+        /// Base target branch on remote (default: auto-detected default branch).
+        #[arg(long = "base-branch")]
+        base_branch: Option<String>,
+        /// Enable AI-assisted contextual patch synthesis.
+        #[arg(long = "ai", default_value_t = false)]
+        ai: bool,
+        /// AI provider for --ai (mock, anthropic, openai, gemini, ollama).
+        #[arg(long)]
+        provider: Option<String>,
+        /// Model override for selected --provider.
+        #[arg(long)]
+        model: Option<String>,
+    },
 }
 
 #[derive(Subcommand, Debug)]
