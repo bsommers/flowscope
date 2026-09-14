@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v0.4.1] - 2026-09-14
+
+### Added
+- **Automated GitHub PR Security Remediation Generator (`flowscope pr`) (Phase 24)**:
+  - **CLI Subcommand (`flowscope pr`)**: New top-level CLI command for synthesizing and publishing automated GitHub security fix Pull Requests.
+  - **Standards-Compliant PR Markdown Synthesis (`src/report/pr.rs`)**: Generates rich GitHub Flavored Markdown PR bodies (`PULL_REQUEST.md`) containing executive vulnerability summaries, source-to-sink dataflow provenance tables, remediation explanations, reproduction guides, and unit test templates (`pytest`, `jest`, Go `testing`).
+  - **Authoritative Multi-Taxonomy Citation Engine**: Deterministic taxonomy cross-referencing across Flowscope canonical rules, MITRE CWE, CAPEC attack patterns, MITRE ATT&CK enterprise techniques, MITRE ATLAS adversarial AI threat matrices, and OWASP Top 10 categories.
+  - **Standalone Batch Script Generator (`gh_pr.sh`)**: POSIX-compliant script emission (`--script`) automating Git branch checkout, patch application, commit staging, and `gh pr create` invocation with environment token fallback for headless CI execution.
+  - **Direct Git Branch & PR Dispatch (`--create-pr`)**: Automated branch creation, commit creation, push, and Pull Request creation via GitHub CLI (`gh`) or GitHub REST API.
+  - **Per-Finding & Filtered Remediation**: Granular PR generation per vulnerability finding (`--per-finding`) and CWE class filtering (`--cwe`).
+  - **Remote Git Repository Ingestion**: Supports scanning and PR synthesis against remote Git URLs via ephemeral sandboxing with automatic RAII teardown.
+
+---
+
 ## [v0.4.0] - 2026-09-11
 
 - **Language Server Protocol (LSP) Live Linter Daemon & Cursor Plugin (Phase 22)**:

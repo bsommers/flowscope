@@ -1,4 +1,54 @@
-# Flowscope v0.4.0 Release Notes
+# Flowscope Release Notes
+
+## Flowscope v0.4.1 Release Notes
+
+**Release Version:** `v0.4.1`  
+**Release Date:** September 14, 2026  
+**License:** Apache-2.0  
+
+---
+
+## 🌟 Executive Summary
+
+**Flowscope v0.4.1** introduces the **Automated GitHub PR Security Remediation Generator (`flowscope pr`)** — empowering developers and security teams to automatically transform static taint analysis findings into production-ready, peer-reviewable GitHub Pull Requests complete with verified AST/AI patches, multi-step taint provenance tables, multi-taxonomy citations, reproduction guides, and unit test suites.
+
+---
+
+## 🚀 Key Highlights & New Capabilities
+
+### 1. Automated GitHub Pull Request Generation (`flowscope pr`)
+- **End-to-End Autonomous Pipeline**: Scans local workspaces or remote Git URLs (via shallow ephemeral clones), isolates vulnerabilities, synthesizes verified remediation patches, and publishes GitHub Pull Requests via `gh` CLI or REST API (`GH_TOKEN`).
+- **Flexible Execution Modes**:
+  - Direct PR creation (`flowscope pr --create-pr`).
+  - Standalone bash script generation (`flowscope pr --script gh_pr.sh`) for headless CI/CD execution.
+  - Dry-run markdown and patch generation (`flowscope pr --dry-run` or `-o .flowscope/remediations/`).
+
+### 2. Standards-Compliant PR Markdown Synthesis
+- **GitHub Flavored Markdown (GFM)**: Rich PR bodies (`PULL_REQUEST.md`) structured with executive vulnerability summaries, target component details, and actionable remediation notes.
+- **Step-by-Step Taint Dataflow Provenance**: Embedded tabular traces documenting exact `SOURCE -> PROPAGATE -> SINK` hops with file paths, line numbers, and symbol context.
+- **Language-Specific Unit Test Synthesis**: Automatically crafts reproduction test scaffolding for Python (`pytest`), JavaScript (`jest`), and Go (`testing`), enabling developers to verify patches and prevent regressions before merging.
+
+### 3. Authoritative Multi-Taxonomy Citations
+- **5-Dimension Taxonomy Cross-References**: Every generated Pull Request cross-links findings across:
+  1. Flowscope Canonical Rule Definitions
+  2. MITRE Common Weakness Enumeration (CWE)
+  3. MITRE Common Attack Pattern Enumeration and Classification (CAPEC)
+  4. MITRE ATT&CK Enterprise Techniques
+  5. MITRE ATLAS Adversarial Threat Matrix (AI / ML security)
+  6. OWASP Top 10 Security Risks
+
+### 4. Portable Batch Script Emission (`gh_pr.sh`)
+- **POSIX-Compliant Batch Script**: Standalone script containing complete Git workflows: branch creation, unified patch application, commit emission, remote push, and `gh pr create` invocation with environment token fallback.
+- **Headless CI/CD Ready**: Easily integrated into GitHub Actions, GitLab CI, or Jenkins pipelines without requiring Flowscope binary installation on PR dispatch runners.
+
+### 5. Granular Remediation Control
+- **Per-Finding PR Generation (`--per-finding`)**: Isolate distinct vulnerabilities into dedicated Git branches and discrete Pull Requests for granular team triage.
+- **CWE Class Filtering (`--cwe`)**: Target specific vulnerability classes (e.g. `flowscope pr --cwe CWE-089` for SQL injection).
+- **Custom Branch Naming & Targets**: Configure custom branch prefixes (`--branch-prefix`) and target base branches (`--base-branch`).
+
+---
+
+## Flowscope v0.4.0 Release Notes
 
 **Release Version:** `v0.4.0`  
 **Release Date:** September 11, 2026  

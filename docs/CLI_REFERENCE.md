@@ -23,6 +23,7 @@ flowscope [COMMAND] [OPTIONS]
 | [`flowscope diagram`](#7-flowscope-diagram) | Render ASCII or Mermaid dataflow diagrams from findings | `--input`, `--finding`, `--format` |
 | [`flowscope compare`](#8-flowscope-compare) | Multi-scanner comparative benchmark report generation | `--format`, `--output` |
 | [`flowscope lsp`](#9-flowscope-lsp) | Language Server Protocol (LSP 3.17) daemon for IDE live linting | `--models-dir` |
+| [`flowscope pr`](#10-flowscope-pr) | Automatically generate GitHub Pull Requests and verified patches for detected vulnerabilities | `--output-dir`, `--script`, `--create-pr`, `--dry-run`, `--per-finding`, `--cwe` |
 
 ---
 
@@ -338,7 +339,80 @@ flowscope lsp [OPTIONS]
 
 ---
 
-## 10. Environment Variables
+## 10. `flowscope pr`
+
+Automatically generate GitHub Pull Requests, verified remediation patches, multi-step taint dataflow provenance tables, and authoritative taxonomy citations for detected vulnerabilities.
+
+### Syntax
+```bash
+flowscope pr [TARGET] [OPTIONS]
+```
+
+### Positional Arguments
+- `[TARGET]` *(optional, default: `.`)*: Target directory, local repository path, or remote Git URL (e.g. `https://github.com/org/repo.git`). When a remote Git URL is specified, Flowscope shallow-clones the repository into an ephemeral sandbox, executes the analysis and synthesis pipeline, and cleans up upon exit with zero disk trace.
+
+### Options and Flags
+
+| Option | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `-o, --output-dir <DIR>` | Path | `None` | Directory to write generated PR artifacts (`PULL_REQUEST.md`, `remediation.patch`, `gh_pr.sh`). |
+| `--script [PATH]` | Path | `None` | Emit a standalone POSIX-compliant bash script (`gh_pr.sh` by default) to execute branch checkout, patch application, and GitHub PR creation. |
+| `--create-pr` | Flag | `false` | Execute branch creation, commit, push, and create PR via GitHub CLI (`gh`) or GitHub REST API (`GH_TOKEN`). |
+| `--dry-run` | Flag | `false` | Perform scan and synthesis without altering Git state or making network calls. Emits PR markdown body to stdout if no `--output-dir` is specified. |
+| `--per-finding` | Flag | `false` | Generate separate PRs/branches per vulnerability finding instead of a consolidated single PR. |
+| `--cwe <CWE_ID>` | String | `None` | Filter findings to a specific CWE class (e.g. `CWE-089`, `CWE-079`, `CWE-022`). |
+| `--branch-prefix <PREFIX>` | String | `flowscope/fix-` | Branch naming prefix for newly generated remediation branches. |
+| `--base-branch <BRANCH>` | String | Auto-detected | Base target branch on remote (defaults to repository default branch). |
+| `--ai` | Flag | `false` | Enable AI-assisted contextual patch synthesis (defaults to deterministic AST sanitizers). |
+| `--provider <PROVIDER>` | String | `None` | AI provider for `--ai` (`mock`, `anthropic`, `openai`, `gemini`, `ollama`). |
+| `--model <MODEL>` | String | `None` | Model override for selected `--provider`. |
+| `--no-banner` | Flag | `false` | Suppress ASCII logo banner output. |
+| `-h, --help` | Flag | — | Print command-line help and options. |
+
+### Generated Artifacts
+When executed with `-o, --output-dir <DIR>` or `--script`, `flowscope pr` produces:
+1. **`PULL_REQUEST.md`**: Comprehensive GitHub Flavored Markdown PR body featuring:
+   - Executive vulnerability summary, affected components, and risk levels.
+   - Authoritative taxonomy cross-references: MITRE CWE, CAPEC, ATT&CK, ATLAS, and OWASP Top 10.
+   - Step-by-step source-to-sink taint provenance trace tables (`SOURCE -> PROPAGATE -> SINK`).
+   - Remediation rationale and patch explanation.
+   - Language-specific reproduction guide and unit test templates (`pytest`, `jest`, Go `testing`).
+2. **`remediation.patch`**: Clean, unified diff file containing verified vulnerability fixes.
+3. **`gh_pr.sh`**: Standalone executable bash script automating Git branch checkout, staging, commit creation, and GitHub CLI / API dispatch with token authentication fallback.
+
+### Exit Codes
+- `0`: Success (PR created, script emitted, or clean scan with no vulnerabilities requiring remediation).
+- `1`: Vulnerabilities detected or PR generation/dispatch error.
+- `2`: Execution or Git error (invalid target, corrupted repository, missing dependencies).
+
+### Examples
+
+```bash
+# Dry-run PR markdown generation to stdout for review
+flowscope pr . --dry-run
+
+# Generate PR markdown and patch files into a target directory
+flowscope pr src/ --output-dir .flowscope/remediations/
+
+# Emit standalone POSIX shell script for headless CI pipelines
+flowscope pr . --output-dir .flowscope/remediations/ --script
+
+# Automatically branch, commit, push, and open PR via GitHub CLI
+flowscope pr . --create-pr --branch-prefix "flowscope/fix-"
+
+# Generate separate branches and PRs for each individual finding
+flowscope pr . --per-finding --output-dir .flowscope/remediations/
+
+# Target a specific CWE class (e.g., SQL Injection)
+flowscope pr . --cwe CWE-089 --output-dir .flowscope/remediations/ --create-pr
+
+# Scan a remote Git repository and emit remediation artifacts
+flowscope pr https://github.com/org/payment-service --output-dir /tmp/pr-artifacts/
+```
+
+---
+
+## 11. Environment Variables
 
 | Variable | Description |
 | :--- | :--- |
@@ -350,7 +424,7 @@ flowscope lsp [OPTIONS]
 
 ---
 
-## 10. Exit Codes
+## 12. Exit Codes
 
 | Exit Code | Meaning |
 | :---: | :--- |
