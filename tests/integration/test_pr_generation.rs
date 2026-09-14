@@ -2,6 +2,8 @@ use std::path::PathBuf;
 use clap::Parser;
 use flowscope::cli::args::{Cli, Command};
 
+static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 #[test]
 fn test_cli_pr_args_parsing() {
     let args = vec![
@@ -304,6 +306,7 @@ fn test_generate_gh_script_emission() {
 
 #[test]
 fn test_execute_git_dispatch_dry_or_mock() {
+    let _lock = ENV_LOCK.lock().unwrap();
     use flowscope::report::pr::{execute_git_dispatch, PrPlan};
     use std::fs;
     use std::os::unix::fs::PermissionsExt;
@@ -455,4 +458,368 @@ exit 1
         std::env::remove_var("FLOWSCOPE_GH_BIN");
     }
 }
+
+#[test]
+fn test_e2e_pr_command_dry_run() {
+    use std::fs;
+    use tempfile::tempdir;
+
+    let dir = tempdir().unwrap();
+    let src_file = dir.path().join("vuln.py");
+    fs::write(
+        &src_file,
+        r#"import os
+from flask import request
+
+def handler():
+    cmd = request.args.get("cmd")
+    os.system(cmd)
+"#,
+    ).unwrap();
+
+    let out_dir = dir.path().join("pr_output");
+
+    let status = flowscope::cli::run_with_args(vec![
+        "flowscope".to_string(),
+        "pr".to_string(),
+        dir.path().to_str().unwrap().to_string(),
+        "-o".to_string(),
+        out_dir.to_str().unwrap().to_string(),
+        "--script".to_string(),
+        out_dir.join("gh_pr.sh").to_str().unwrap().to_string(),
+        "--dry-run".to_string(),
+    ]);
+
+    assert_eq!(status, 0);
+    assert!(out_dir.join("PULL_REQUEST.md").exists());
+    assert!(out_dir.join("remediation.patch").exists());
+    assert!(out_dir.join("gh_pr.sh").exists());
+
+    let md = fs::read_to_string(out_dir.join("PULL_REQUEST.md")).unwrap();
+    assert!(md.contains("CWE-078"));
+    assert!(md.contains("Command Injection"));
+
+    let patch = fs::read_to_string(out_dir.join("remediation.patch")).unwrap();
+    assert!(patch.contains("shlex"));
+
+    let script = fs::read_to_string(out_dir.join("gh_pr.sh")).unwrap();
+    assert!(script.contains("#!/usr/bin/env bash"));
+    assert!(script.contains("git apply"));
+}
+
+#[test]
+fn test_e2e_pr_command_script_output() {
+    use std::fs;
+    use tempfile::tempdir;
+
+    let dir = tempdir().unwrap();
+    let src_file = dir.path().join("vuln.py");
+    fs::write(
+        &src_file,
+        r#"import os
+from flask import request
+
+def handler():
+    cmd = request.args.get("cmd")
+    os.system(cmd)
+"#,
+    ).unwrap();
+
+    let script_path = dir.path().join("custom_gh_pr.sh");
+
+    let status = flowscope::cli::run_with_args(vec![
+        "flowscope".to_string(),
+        "pr".to_string(),
+        dir.path().to_str().unwrap().to_string(),
+        "--script".to_string(),
+        script_path.to_str().unwrap().to_string(),
+        "--dry-run".to_string(),
+    ]);
+
+    assert_eq!(status, 0);
+    assert!(script_path.exists());
+
+    let script = fs::read_to_string(&script_path).unwrap();
+    assert!(script.starts_with("#!/usr/bin/env bash"));
+    assert!(script.contains("set -euo pipefail"));
+    assert!(script.contains("git checkout"));
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let perms = fs::metadata(&script_path).unwrap().permissions();
+        assert_ne!(perms.mode() & 0o111, 0, "script should be executable");
+    }
+}
+
+#[test]
+fn test_e2e_pr_command_per_finding() {
+    use std::fs;
+    use tempfile::tempdir;
+
+    let dir = tempdir().unwrap();
+    let src_file = dir.path().join("vuln_multi.py");
+    fs::write(
+        &src_file,
+        r#"import os
+from flask import request
+
+def handler1():
+    cmd = request.args.get("cmd")
+    os.system(cmd)
+
+def handler2():
+    raw_html = request.args.get("html")
+    return raw_html
+"#,
+    ).unwrap();
+
+    let out_dir = dir.path().join("per_finding_output");
+
+    let status = flowscope::cli::run_with_args(vec![
+        "flowscope".to_string(),
+        "pr".to_string(),
+        dir.path().to_str().unwrap().to_string(),
+        "-o".to_string(),
+        out_dir.to_str().unwrap().to_string(),
+        "--per-finding".to_string(),
+        "--dry-run".to_string(),
+    ]);
+
+    assert_eq!(status, 0);
+    assert!(out_dir.exists());
+    assert!(out_dir.join("PULL_REQUEST_1.md").exists());
+    assert!(out_dir.join("remediation_1.patch").exists());
+}
+
+#[test]
+fn test_e2e_pr_command_no_vulnerabilities() {
+    use std::fs;
+    use tempfile::tempdir;
+
+    let dir = tempdir().unwrap();
+    let src_file = dir.path().join("safe.py");
+    fs::write(
+        &src_file,
+        r#"def add(a, b):
+    return a + b
+"#,
+    ).unwrap();
+
+    let out_dir = dir.path().join("safe_output");
+
+    let status = flowscope::cli::run_with_args(vec![
+        "flowscope".to_string(),
+        "pr".to_string(),
+        dir.path().to_str().unwrap().to_string(),
+        "-o".to_string(),
+        out_dir.to_str().unwrap().to_string(),
+        "--dry-run".to_string(),
+    ]);
+
+    assert_eq!(status, 0);
+    // When no findings are detected, no PR artifacts should be written
+    assert!(!out_dir.join("PULL_REQUEST.md").exists());
+}
+
+#[test]
+fn test_e2e_pr_command_cwe_filter() {
+    use std::fs;
+    use tempfile::tempdir;
+
+    let dir = tempdir().unwrap();
+    let src_file = dir.path().join("vuln.py");
+    fs::write(
+        &src_file,
+        r#"import os
+from flask import request
+
+def handler():
+    cmd = request.args.get("cmd")
+    os.system(cmd)
+"#,
+    ).unwrap();
+
+    let out_dir = dir.path().join("filtered_output");
+
+    // Filter by non-matching CWE
+    let status_none = flowscope::cli::run_with_args(vec![
+        "flowscope".to_string(),
+        "pr".to_string(),
+        dir.path().to_str().unwrap().to_string(),
+        "-o".to_string(),
+        out_dir.to_str().unwrap().to_string(),
+        "--cwe".to_string(),
+        "CWE-089".to_string(),
+        "--dry-run".to_string(),
+    ]);
+    assert_eq!(status_none, 0);
+    assert!(!out_dir.join("PULL_REQUEST.md").exists());
+
+    // Filter by matching CWE
+    let status_match = flowscope::cli::run_with_args(vec![
+        "flowscope".to_string(),
+        "pr".to_string(),
+        dir.path().to_str().unwrap().to_string(),
+        "-o".to_string(),
+        out_dir.to_str().unwrap().to_string(),
+        "--cwe".to_string(),
+        "CWE-078".to_string(),
+        "--dry-run".to_string(),
+    ]);
+    assert_eq!(status_match, 0);
+    assert!(out_dir.join("PULL_REQUEST.md").exists());
+}
+
+#[test]
+fn test_generate_unified_diff_unit() {
+    let old_text = "def hello():\n    print('old')\n";
+    let new_text = "def hello():\n    print('new')\n";
+    let diff = flowscope::cli::pr::generate_unified_diff("hello.py", old_text, new_text);
+    assert!(diff.contains("--- a/hello.py"));
+    assert!(diff.contains("+++ b/hello.py"));
+    assert!(diff.contains("-    print('old')"));
+    assert!(diff.contains("+    print('new')"));
+}
+
+#[test]
+fn test_e2e_pr_command_create_pr_dispatch() {
+    let _lock = ENV_LOCK.lock().unwrap();
+    use std::fs;
+    #[cfg(unix)]
+    use std::os::unix::fs::PermissionsExt;
+    use tempfile::tempdir;
+
+    let repo_dir = tempdir().unwrap();
+    let _ = std::process::Command::new("git")
+        .args(["init", "-b", "main"])
+        .current_dir(repo_dir.path())
+        .output();
+    let _ = std::process::Command::new("git")
+        .args(["config", "user.name", "Flowscope Tester"])
+        .current_dir(repo_dir.path())
+        .output();
+    let _ = std::process::Command::new("git")
+        .args(["config", "user.email", "tester@flowscope.dev"])
+        .current_dir(repo_dir.path())
+        .output();
+
+    let vuln_file = repo_dir.path().join("app.py");
+    fs::write(
+        &vuln_file,
+        r#"import os
+from flask import request
+
+def handler():
+    cmd = request.args.get("cmd")
+    os.system(cmd)
+"#,
+    ).unwrap();
+
+    let _ = std::process::Command::new("git")
+        .args(["add", "app.py"])
+        .current_dir(repo_dir.path())
+        .output();
+    let _ = std::process::Command::new("git")
+        .args(["commit", "-m", "initial commit"])
+        .current_dir(repo_dir.path())
+        .output();
+
+    // Mock gh script
+    let bin_dir = tempdir().unwrap();
+    let mock_gh = bin_dir.path().join("gh");
+    fs::write(
+        &mock_gh,
+        r#"#!/bin/sh
+if [ "$1" = "--version" ]; then
+    echo "gh version 2.50.0 (mock)"
+    exit 0
+fi
+if [ "$1" = "pr" ] && [ "$2" = "create" ]; then
+    echo "https://github.com/nonontic/flowscope/pull/99"
+    exit 0
+fi
+exit 0
+"#,
+    ).unwrap();
+    #[cfg(unix)]
+    {
+        let mut perms = fs::metadata(&mock_gh).unwrap().permissions();
+        perms.set_mode(0o755);
+        fs::set_permissions(&mock_gh, perms).unwrap();
+    }
+
+    unsafe {
+        std::env::set_var("FLOWSCOPE_GH_BIN", mock_gh.to_str().unwrap());
+    }
+
+    // Set up mock remote origin so git push -u origin doesn't fail
+    let remote_dir = tempdir().unwrap();
+    let _ = std::process::Command::new("git")
+        .args(["init", "--bare"])
+        .current_dir(remote_dir.path())
+        .output();
+    let _ = std::process::Command::new("git")
+        .args(["remote", "add", "origin", remote_dir.path().to_str().unwrap()])
+        .current_dir(repo_dir.path())
+        .output();
+    let _ = std::process::Command::new("git")
+        .args(["push", "-u", "origin", "main"])
+        .current_dir(repo_dir.path())
+        .output();
+
+    let status = flowscope::cli::run_with_args(vec![
+        "flowscope".to_string(),
+        "pr".to_string(),
+        repo_dir.path().to_str().unwrap().to_string(),
+        "--create-pr".to_string(),
+        "--base-branch".to_string(),
+        "main".to_string(),
+    ]);
+
+    unsafe {
+        std::env::remove_var("FLOWSCOPE_GH_BIN");
+    }
+
+    assert_eq!(status, 0);
+}
+
+#[test]
+fn test_e2e_pr_command_ai_mode() {
+    use std::fs;
+    use tempfile::tempdir;
+
+    let dir = tempdir().unwrap();
+    let src_file = dir.path().join("vuln.py");
+    fs::write(
+        &src_file,
+        r#"import os
+from flask import request
+
+def handler():
+    cmd = request.args.get("cmd")
+    os.system(cmd)
+"#,
+    ).unwrap();
+
+    let out_dir = dir.path().join("ai_output");
+
+    let status = flowscope::cli::run_with_args(vec![
+        "flowscope".to_string(),
+        "pr".to_string(),
+        dir.path().to_str().unwrap().to_string(),
+        "-o".to_string(),
+        out_dir.to_str().unwrap().to_string(),
+        "--ai".to_string(),
+        "--provider".to_string(),
+        "mock".to_string(),
+        "--dry-run".to_string(),
+    ]);
+
+    assert_eq!(status, 0);
+    assert!(out_dir.join("PULL_REQUEST.md").exists());
+}
+
+
+
 
