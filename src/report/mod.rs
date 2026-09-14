@@ -6,6 +6,8 @@ pub mod diagram;
 pub mod escape;
 pub mod html;
 pub mod pdf;
+pub mod pr;
+
 
 pub use compare::{
     BenchmarkSuite, DepthResilienceEntry, GOLD_MATCH_LINE_TOLERANCE, GoldStandardMetrics,
