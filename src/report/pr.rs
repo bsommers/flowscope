@@ -651,6 +651,251 @@ pub fn generate_consolidated_pr_markdown(findings: &[FindingDetail]) -> String {
     out
 }
 
+fn escape_bash_double_quote(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for c in s.chars() {
+        match c {
+            '"' | '\\' | '$' | '`' => {
+                out.push('\\');
+                out.push(c);
+            }
+            _ => out.push(c),
+        }
+    }
+    out
+}
+
+/// Execution plan and metadata for automated GitHub Pull Request creation and dispatch.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PrPlan {
+    /// Target branch name to create and push (e.g., "flowscope/fix-cwe-089").
+    pub branch_name: String,
+    /// Base branch to target for PR merge (e.g., "main").
+    pub base_branch: String,
+    /// Pull request title.
+    pub pr_title: String,
+    /// Git commit message.
+    pub commit_message: String,
+    /// Full GitHub Flavored Markdown PR description.
+    pub pr_markdown: String,
+    /// Unified diff patch content to apply.
+    pub patch_content: String,
+}
+
+/// Emits a standalone, portable POSIX-compliant bash script (`gh_pr.sh`) for batch execution.
+pub fn generate_gh_script(plan: &PrPlan) -> String {
+    let mut out = String::new();
+    out.push_str("#!/usr/bin/env bash\n");
+    out.push_str("set -euo pipefail\n\n");
+
+    let branch_escaped = escape_bash_double_quote(&plan.branch_name);
+    let base_escaped = escape_bash_double_quote(&plan.base_branch);
+    let title_escaped = escape_bash_double_quote(&plan.pr_title);
+    let commit_escaped = escape_bash_double_quote(&plan.commit_message);
+
+    out.push_str(&format!("BRANCH=\"{branch_escaped}\"\n"));
+    out.push_str(&format!("BASE_BRANCH=\"{base_escaped}\"\n"));
+    out.push_str(&format!("PR_TITLE=\"{title_escaped}\"\n"));
+    out.push_str(&format!("COMMIT_MSG=\"{commit_escaped}\"\n\n"));
+
+    out.push_str("# 1. Branch creation / checkout\n");
+    out.push_str("if git show-ref --verify --quiet \"refs/heads/$BRANCH\"; then\n");
+    out.push_str("    git checkout \"$BRANCH\"\n");
+    out.push_str("else\n");
+    out.push_str("    git checkout -b \"$BRANCH\"\n");
+    out.push_str("fi\n\n");
+
+    out.push_str("# 2. Patch application\n");
+    if plan.patch_content.trim().is_empty() {
+        out.push_str("echo \"==> No patch changes to apply\"\n\n");
+    } else {
+        out.push_str("git apply << 'EOF'\n");
+        out.push_str(&plan.patch_content);
+        if !plan.patch_content.ends_with('\n') {
+            out.push('\n');
+        }
+        out.push_str("EOF\n\n");
+    }
+
+    out.push_str("# 3. Git commit\n");
+    out.push_str("git add -u && git commit -m \"$COMMIT_MSG\"\n\n");
+
+    out.push_str("# 4. Git push\n");
+    out.push_str("git push -u origin \"$BRANCH\"\n\n");
+
+    out.push_str("# 5. GitHub PR creation\n");
+    out.push_str("BODY_FILE=\"$(mktemp -t flowscope_pr_body.XXXXXX.md)\"\n");
+    out.push_str("trap 'rm -f \"$BODY_FILE\"' EXIT\n\n");
+    out.push_str("cat << 'EOF' > \"$BODY_FILE\"\n");
+    out.push_str(&plan.pr_markdown);
+    if !plan.pr_markdown.ends_with('\n') {
+        out.push('\n');
+    }
+    out.push_str("EOF\n\n");
+
+    out.push_str("if command -v gh >/dev/null 2>&1; then\n");
+    out.push_str("    gh pr create --title \"$PR_TITLE\" --body-file \"$BODY_FILE\" --base \"$BASE_BRANCH\" --head \"$BRANCH\"\n");
+    out.push_str("else\n");
+    out.push_str("    echo \"Notice: GitHub CLI ('gh') is not installed. Branch '$BRANCH' has been pushed to origin.\" >&2\n");
+    out.push_str("fi\n");
+
+    out
+}
+
+/// Dispatches git branch creation, patch application, commit, push, and GitHub PR creation.
+pub fn execute_git_dispatch(plan: &PrPlan, repo_root: &std::path::Path) -> Result<String, String> {
+    use std::io::Write;
+    use std::process::Command;
+
+    // 1. Create or checkout branch
+    let branch_check = Command::new("git")
+        .args(["checkout", "-b", &plan.branch_name])
+        .current_dir(repo_root)
+        .output()
+        .map_err(|e| format!("Failed to execute git checkout -b: {e}"))?;
+
+    if !branch_check.status.success() {
+        let checkout_existing = Command::new("git")
+            .args(["checkout", &plan.branch_name])
+            .current_dir(repo_root)
+            .output()
+            .map_err(|e| format!("Failed to execute git checkout: {e}"))?;
+
+        if !checkout_existing.status.success() {
+            return Err(format!(
+                "Failed to checkout branch '{}': {}",
+                plan.branch_name,
+                String::from_utf8_lossy(&checkout_existing.stderr).trim()
+            ));
+        }
+    }
+
+    // 2. Apply patch if non-empty
+    if !plan.patch_content.trim().is_empty() {
+        let mut child = Command::new("git")
+            .args(["apply", "--whitespace=nowarn", "-"])
+            .current_dir(repo_root)
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+            .map_err(|e| format!("Failed to spawn git apply: {e}"))?;
+
+        if let Some(mut stdin) = child.stdin.take() {
+            stdin
+                .write_all(plan.patch_content.as_bytes())
+                .map_err(|e| format!("Failed to write patch to git apply stdin: {e}"))?;
+        }
+
+        let output = child
+            .wait_with_output()
+            .map_err(|e| format!("Failed to wait for git apply: {e}"))?;
+
+        if !output.status.success() {
+            return Err(format!(
+                "git apply failed: {}",
+                String::from_utf8_lossy(&output.stderr).trim()
+            ));
+        }
+    }
+
+    // 3. Stage tracked modified files and commit
+    let add_output = Command::new("git")
+        .args(["add", "-u"])
+        .current_dir(repo_root)
+        .output()
+        .map_err(|e| format!("Failed to execute git add -u: {e}"))?;
+
+    if !add_output.status.success() {
+        return Err(format!(
+            "git add -u failed: {}",
+            String::from_utf8_lossy(&add_output.stderr).trim()
+        ));
+    }
+
+    let diff_cached = Command::new("git")
+        .args(["diff", "--cached", "--quiet"])
+        .current_dir(repo_root)
+        .status()
+        .map_err(|e| format!("Failed to check git diff --cached: {e}"))?;
+
+    if !diff_cached.success() {
+        let commit_output = Command::new("git")
+            .args(["commit", "-m", &plan.commit_message])
+            .current_dir(repo_root)
+            .output()
+            .map_err(|e| format!("Failed to execute git commit: {e}"))?;
+
+        if !commit_output.status.success() {
+            return Err(format!(
+                "git commit failed: {}",
+                String::from_utf8_lossy(&commit_output.stderr).trim()
+            ));
+        }
+    }
+
+    // 4. Push to remote origin
+    let push_output = Command::new("git")
+        .args(["push", "-u", "origin", &plan.branch_name])
+        .current_dir(repo_root)
+        .output()
+        .map_err(|e| format!("Failed to execute git push: {e}"))?;
+
+    if !push_output.status.success() {
+        return Err(format!(
+            "git push failed: {}",
+            String::from_utf8_lossy(&push_output.stderr).trim()
+        ));
+    }
+
+    // 5. GitHub PR creation via gh CLI
+    let gh_bin = std::env::var("FLOWSCOPE_GH_BIN").unwrap_or_else(|_| "gh".to_string());
+    let gh_available = Command::new(&gh_bin)
+        .arg("--version")
+        .output()
+        .map(|o| o.status.success())
+        .unwrap_or(false);
+
+    if !gh_available {
+        return Ok(format!(
+            "Branch '{}' pushed to origin. Install GitHub CLI ('gh') to automatically open PRs.",
+            plan.branch_name
+        ));
+    }
+
+    let mut gh_cmd = Command::new(&gh_bin);
+    gh_cmd
+        .current_dir(repo_root)
+        .arg("pr")
+        .arg("create")
+        .arg("--title")
+        .arg(&plan.pr_title)
+        .arg("--body")
+        .arg(&plan.pr_markdown)
+        .arg("--head")
+        .arg(&plan.branch_name);
+
+    if !plan.base_branch.trim().is_empty() {
+        gh_cmd.arg("--base").arg(&plan.base_branch);
+    }
+
+    let gh_res = gh_cmd
+        .output()
+        .map_err(|e| format!("Failed to execute gh: {e}"))?;
+
+    if gh_res.status.success() {
+        let output_str = String::from_utf8_lossy(&gh_res.stdout).trim().to_string();
+        if output_str.is_empty() {
+            Ok(format!("Pull request created for branch '{}'", plan.branch_name))
+        } else {
+            Ok(output_str)
+        }
+    } else {
+        let stderr = String::from_utf8_lossy(&gh_res.stderr).trim().to_string();
+        Err(format!("gh pr create failed: {stderr}"))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -718,6 +963,32 @@ mod tests {
         };
         let md = generate_consolidated_pr_markdown(&[detail]);
         assert!(md.contains("# 🛡️ [Security Fix] Resolve OS Command Injection (CWE-078)"));
+    }
+
+    #[test]
+    fn test_escape_bash_double_quote() {
+        assert_eq!(
+            escape_bash_double_quote(r#"echo "hello $USER" `date` \test"#),
+            r#"echo \"hello \$USER\" \`date\` \\test"#
+        );
+    }
+
+    #[test]
+    fn test_generate_gh_script_basic() {
+        let plan = PrPlan {
+            branch_name: "fix/test".to_string(),
+            base_branch: "dev".to_string(),
+            pr_title: "Title \"with quotes\"".to_string(),
+            commit_message: "commit message".to_string(),
+            pr_markdown: "markdown".to_string(),
+            patch_content: "diff content".to_string(),
+        };
+        let script = generate_gh_script(&plan);
+        assert!(script.contains("BRANCH=\"fix/test\""));
+        assert!(script.contains("BASE_BRANCH=\"dev\""));
+        assert!(script.contains("PR_TITLE=\"Title \\\"with quotes\\\"\""));
+        assert!(script.contains("git apply << 'EOF'"));
+        assert!(script.contains("diff content"));
     }
 }
 
