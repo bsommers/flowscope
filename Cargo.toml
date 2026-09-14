@@ -685,3 +685,7 @@ path = "tests/integration/test_dto_and_entrypoint_inference.rs"
 name = "test_benchmark_scoring_gate"
 path = "tests/contract/test_benchmark_scoring_gate.rs"
 
+[[test]]
+name = "test_pr_generation"
+path = "tests/integration/test_pr_generation.rs"
+

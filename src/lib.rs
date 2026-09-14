@@ -10,7 +10,7 @@
 //! `crate::cli::compute_package_roots`/`crate::rules::loader::load_rules`/etc. work unchanged.
 //! `src/main.rs` is a separate crate (the bin target) that only sees this crate's actual public
 //! API, so it gets a narrow `pub use cli::run;` re-export instead of the whole `cli` module.
-mod cli;
+pub mod cli;
 mod contracts;
 mod engine;
 pub mod git;

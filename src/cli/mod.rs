@@ -183,6 +183,7 @@ pub fn run() -> ExitCode {
             }
         }
         Command::Lsp { models_dir } => run_lsp(models_dir),
+        Command::Pr { .. } => todo!("flowscope pr command handler will be implemented in Task 4"),
     }
 }
 
