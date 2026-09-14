@@ -6,6 +6,9 @@ pub mod args;
 pub mod fix;
 pub mod init;
 pub mod model;
+pub mod pr;
+
+pub use pr::run_pr;
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -27,7 +30,7 @@ use args::{Cli, Command, ModelCommand};
 /// e.g. `tests/integration/phase0_smoke.rs` running from inside the cloned synth corpus so its
 /// SARIF URIs match `gold.sarif.json`'s). A fully packaged, location-independent binary would
 /// need embedded rule data — out of scope for this phase.
-fn default_rules_dir() -> PathBuf {
+pub(crate) fn default_rules_dir() -> PathBuf {
     if let Ok(dir) = std::env::var("FLOWSCOPE_RULES_DIR") {
         return PathBuf::from(dir);
     }
@@ -47,7 +50,7 @@ fn default_mappings_path() -> PathBuf {
     PathBuf::from("rules/mappings/mitre.json")
 }
 
-fn default_invariants_dir() -> PathBuf {
+pub(crate) fn default_invariants_dir() -> PathBuf {
     if let Ok(dir) = std::env::var("FLOWSCOPE_INVARIANTS_DIR") {
         return PathBuf::from(dir);
     }
@@ -77,6 +80,31 @@ pub fn run() -> ExitCode {
     if !cli.no_banner && std::env::var("FLOWSCOPE_NO_BANNER").is_err() {
         eprintln!("{}", args::BANNER);
     }
+    run_cli(cli)
+}
+
+pub fn run_with_args<I, T>(args: I) -> i32
+where
+    I: IntoIterator<Item = T>,
+    T: Into<std::ffi::OsString> + Clone,
+{
+    match Cli::try_parse_from(args) {
+        Ok(cli) => {
+            let code = run_cli(cli);
+            if code == ExitCode::SUCCESS {
+                0
+            } else {
+                1
+            }
+        }
+        Err(e) => {
+            eprintln!("{e}");
+            2
+        }
+    }
+}
+
+pub fn run_cli(cli: Cli) -> ExitCode {
     match cli.command {
         Command::Scan {
             paths,
@@ -183,7 +211,33 @@ pub fn run() -> ExitCode {
             }
         }
         Command::Lsp { models_dir } => run_lsp(models_dir),
-        Command::Pr { .. } => todo!("flowscope pr command handler will be implemented in Task 4"),
+        Command::Pr {
+            target,
+            output_dir,
+            script,
+            create_pr,
+            dry_run,
+            per_finding,
+            cwe,
+            branch_prefix,
+            base_branch,
+            ai,
+            provider,
+            model,
+        } => run_pr(
+            target,
+            output_dir,
+            script,
+            create_pr,
+            dry_run,
+            per_finding,
+            cwe,
+            branch_prefix,
+            base_branch,
+            ai,
+            provider,
+            model,
+        ),
     }
 }
 
