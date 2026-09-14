@@ -13,7 +13,7 @@
 
 # Flowscope: Sub-Second Interprocedural SAST Engine
 
-[![Version](https://img.shields.io/badge/version-v0.4.0-blue.svg)](Cargo.toml)
+[![Version](https://img.shields.io/badge/version-v0.4.1-blue.svg)](Cargo.toml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 [![Scan Latency](https://img.shields.io/badge/Scan%20Latency-~21ms-brightgreen.svg)](docs/BENCHMARK_REPORT.md)
 [![Precision](https://img.shields.io/badge/Precision-87.9%25-brightgreen.svg)](docs/BENCHMARK_REPORT.md)
@@ -122,6 +122,19 @@ flowscope lsp
 ```
 *Install the Cursor / VS Code extension from [`editors/cursor-vscode`](editors/cursor-vscode) for sub-15ms live keystroke taint analysis and one-click quickfixes.*
 
+### 5. Automated GitHub PR Security Remediation Generator
+
+```bash
+# Generate remediation PR markdown files, patches, and create GitHub Pull Request
+flowscope pr src/ --output-dir .flowscope/remediations/ --create-pr
+
+# Emit standalone POSIX bash script (gh_pr.sh) for headless CI pipeline dispatch
+flowscope pr src/ --output-dir .flowscope/remediations/ --script
+
+# Perform dry-run PR synthesis filtered by CWE class
+flowscope pr src/ --cwe CWE-089 --dry-run
+```
+
 ---
 
 ## 🛡️ Core Capabilities
@@ -135,6 +148,7 @@ flowscope lsp
 - **🎯 Wave 1–4 Precision Engine**: Field-sensitive dictionary taint, scalar type neutralization, branch guard pruning, entrypoint-aware sourcing, and comment suppressions (`# flowscope: ignore`).
 - **🧩 Declarative Framework Models**: Built-in and user-extensible YAML models for FastAPI, Django, Flask, Celery, and Redis/RQ task queues.
 - **🛠️ Automated Fixes & CI Integrations**: Pre-commit hooks, GitHub Actions workflows, project scaffolding (`flowscope init`), and auto-remediation (`flowscope fix`).
+- **🤖 Automated GitHub PR Remediation Generator (`flowscope pr`)**: Synthesizes production-ready pull requests and patches with multi-step taint provenance, authoritative taxonomy citations (CWE, CAPEC, ATT&CK, ATLAS, OWASP), unit test templates, and headless Git dispatch.
 
 ---
 
@@ -161,12 +175,12 @@ cargo install --git https://github.com/bsommers/flowscope.git
 
 | Document | Description |
 | :--- | :--- |
-| 📖 **[`docs/CLI_REFERENCE.md`](docs/CLI_REFERENCE.md)** | **Complete CLI Reference Manual** — All subcommands (`scan`, `report`, `coverage`, `init`, `fix`, `model`, `diagram`), arguments, and flags. |
+| 📖 **[`docs/CLI_REFERENCE.md`](docs/CLI_REFERENCE.md)** | **Complete CLI Reference Manual** — All subcommands (`scan`, `report`, `pr`, `coverage`, `init`, `fix`, `lsp`, `model`, `diagram`, `compare`), arguments, and flags. |
 | 🔄 **[`docs/INTEGRATIONS.md`](docs/INTEGRATIONS.md)** | **CI/CD & Developer Workflows** — Pre-commit hooks, GitHub Actions, baseline CI gating, and comment suppressions. |
 | 📊 **[`docs/BENCHMARK_REPORT.md`](docs/BENCHMARK_REPORT.md)** | **Benchmark Matrix** — Detailed performance & accuracy scores vs CodeQL, Semgrep, Bearer, Bandit, gosec, flawfinder. |
 | 🔬 **[`docs/SCANNER_COMPARISON.md`](docs/SCANNER_COMPARISON.md)** | **Competitive & Architectural Comparison** — Deep dive into taint analysis depth and trade-offs. |
 | 📑 **[`docs/competitive_analysis_and_dashboard_design.md`](docs/competitive_analysis_and_dashboard_design.md)** | **Strategic Market Positioning & Dashboard Spec** — Commercial SAST analysis and UI architecture. |
-| 🚀 **[`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md)** | **v0.4.0 Release Notes** — Highlights and summary of v0.4.0 capabilities. |
+| 🚀 **[`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md)** | **Release Notes** — Highlights and summary of v0.4.1 capabilities. |
 | 🔌 **[`docs/LSP_HOWTO.md`](docs/LSP_HOWTO.md)** | **LSP Daemon & Editor How-To** — Setup guides for Cursor, VS Code, Neovim, Zed, and Helix. |
 | 🗺️ **[`docs/BACKLOG.md`](docs/BACKLOG.md)** | **Project Roadmap & Pipeline** — Completed milestones and upcoming feature roadmap. |
 | 📋 **[`docs/CHANGELOG.md`](docs/CHANGELOG.md)** | **Release Changelog** — Comprehensive version history and shipped capabilities. |

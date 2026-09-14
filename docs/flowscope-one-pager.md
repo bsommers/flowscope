@@ -1,23 +1,23 @@
 # Flowscope — One-Page Overview
 
-*For security architects and security-focused executives. All figures below are sourced from this repository (code, `README.md`, `docs/BENCHMARK_REPORT.md`) as of 2026-09-11.*
+*For security architects and security-focused executives. All figures below are sourced from this repository (code, `README.md`, `docs/BENCHMARK_REPORT.md`) as of 2026-09-14.*
 
 ## What it is
 
-Flowscope is a static application security testing (SAST) engine, written in Rust, that traces how untrusted data moves through a codebase — from an input source (e.g., a web request parameter) to a dangerous sink (e.g., a database query, a shell command, a file write) — across asynchronous boundaries, function calls, and file imports. It compiles to a single binary with zero external dependencies, produces deterministic SARIF v2.1.0 findings by default, and provides real-time Language Server Protocol (LSP) linting.
+Flowscope is a static application security testing (SAST) engine, written in Rust, that traces how untrusted data moves through a codebase — from an input source (e.g., a web request parameter) to a dangerous sink (e.g., a database query, a shell command, a file write) — across asynchronous boundaries, function calls, and file imports. It compiles to a single binary with zero external dependencies, produces deterministic SARIF v2.1.0 findings by default, provides real-time Language Server Protocol (LSP) linting, and automates GitHub Pull Request remediation.
 
 ## At a glance
 
 | Dimension | Specification |
 |---|---|
-| Version | 0.4.0 |
+| Version | 0.4.1 |
 | License | Apache-2.0 |
 | Language / distribution | Pure Rust; single compiled binary, universal installer, Homebrew tap |
 | Network dependency (core scan) | None — taint-analysis and LSP daemon run entirely local and air-gapped |
 | Languages scanned | Python, JavaScript, TypeScript, Go |
 | Framework-aware rule models | Django, FastAPI, Flask, SQLAlchemy, Celery, RQ (Python); Express, Next.js (JS/TS); Net/HTTP, Gin, Chi, Fiber, Echo, GORM (Go) |
 | Vulnerability classes covered | 26 recognized CWE IDs with 100% CAPEC, ATT&CK, and ATLAS taxonomies |
-| Output formats | SARIF v2.1.0, Markdown, HTML, PDF, JSON, plus real-time LSP 3.17 daemon |
+| Output formats | SARIF v2.1.0, Markdown, HTML, PDF, JSON, GitHub PR Markdown/Patches, plus real-time LSP 3.17 daemon |
 | Automated test suites | 89 test suites / 150+ integration & contract tests |
 | IDE & Editor support | Cursor, VS Code, Neovim, Zed, Helix, Emacs |
 
@@ -46,6 +46,7 @@ Flowscope delivers ~3× higher recall than Bandit (10 TP), ~1.7× higher recall 
 - **Deterministic, not probabilistic.** The same code always produces the same finding — essential for audit trails and non-flaky CI/PR gating.
 - **Air-gapped by design.** Core analysis and LSP daemon run entirely offline on local hardware with zero telemetry.
 - **Real-time IDE Linting.** Sub-15ms keystroke latency with one-click quickfix comment suppressions.
+- **Automated GitHub PR Remediation.** Direct generation of production-ready Pull Requests (`flowscope pr`) with multi-step dataflow provenance tables, taxonomy citations, and unit test suites.
 - **Multi-Page Vector PDF & HTML Dashboards.** Standalone reports with interactive filtering and visual dataflow graphs.
 - **Single-binary distribution.** Pre-compiled cross-platform binaries, universal curl installer, and Homebrew tap.
 

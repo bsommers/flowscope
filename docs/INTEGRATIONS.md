@@ -109,3 +109,63 @@ flowscope lsp
 - **Cursor & VS Code**: Install the extension in [`editors/cursor-vscode`](../editors/cursor-vscode).
 - **Neovim, Zed, Helix, Emacs**: See complete configuration examples in the **[LSP How-To Guide](LSP_HOWTO.md)**.
 
+---
+
+## 7. Automated Remediation Pull Request Generation (GitHub Actions)
+
+Flowscope can automatically create ready-to-merge Pull Requests containing verified security patches, taint provenance traces, taxonomy citations, and unit test guides.
+
+### Headless CI Recipe with `flowscope pr --create-pr`
+
+```yaml
+name: "Flowscope Automated Remediation PRs"
+
+on:
+  schedule:
+    - cron: "0 2 * * 1" # Run weekly security audit
+  workflow_dispatch:
+
+jobs:
+  auto-remediate:
+    name: "Generate Security PRs"
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install Flowscope
+        run: |
+          curl -sSL https://raw.githubusercontent.com/bsommers/flowscope/master/scripts/install.sh | bash
+
+      - name: Run Flowscope PR Generator
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          flowscope pr . \
+            --output-dir .flowscope/remediations/ \
+            --create-pr \
+            --branch-prefix "flowscope/security-fix-"
+```
+
+### Portable Shell Script Recipe with `flowscope pr --script`
+
+```yaml
+      - name: Emit Remediation Script & Artifacts
+        run: |
+          flowscope pr . \
+            --output-dir .flowscope/remediations/ \
+            --script .flowscope/remediations/gh_pr.sh
+
+      - name: Execute PR Script
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -f .flowscope/remediations/gh_pr.sh ]; then
+            bash .flowscope/remediations/gh_pr.sh
+          fi
+```
+

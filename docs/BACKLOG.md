@@ -1,12 +1,12 @@
 # Flowscope Backlog & Strategic Pipeline
 
-**Last Updated**: 2026-09-11  
-**Current Release**: `v0.4.0`  
+**Last Updated**: 2026-09-14  
+**Current Release**: `v0.4.1`  
 **Status**: Active Backlog & Strategic Roadmap  
 
 ---
 
-## 1. Completed Milestones (Shipped in v0.3.0 through v0.4.0)
+## 1. Completed Milestones (Shipped in v0.3.0 through v0.4.1)
 
 ### Phase 9: Developer Tooling & Git / CI Integration (`v0.3.0`)
 *Spec: [`specs/015-developer-tooling-and-git-integration`](specs/015-developer-tooling-and-git-integration/spec.md)*
@@ -182,6 +182,22 @@
   - LanguageClient wrapper with status bar monitoring, automatic binary detection, and workspace scan commands.
 - [x] **Editor Support Documentation**:
   - Ready-to-use configuration snippets for Cursor, VS Code, Neovim (`nvim-lspconfig`), Zed, and Helix.
+
+### Phase 24: Automated GitHub PR Security Remediation Generator (`v0.4.1`)
+*Spec: [`docs/superpowers/specs/2026-09-13-github-pr-remediation-generator-design.md`](superpowers/specs/2026-09-13-github-pr-remediation-generator-design.md)*  
+*Plan: [`docs/superpowers/plans/2026-09-13-github-pr-remediation-generator.md`](superpowers/plans/2026-09-13-github-pr-remediation-generator.md)*
+- [x] **CLI Subcommand & Argument Parser (`flowscope pr`)**:
+  - Top-level `flowscope pr` subcommand with target path / Git URL support, output directory selection, script emission, `--create-pr`, `--dry-run`, `--per-finding`, and `--cwe` filtering.
+- [x] **Standards-Compliant PR Markdown Synthesis (`src/report/pr.rs`)**:
+  - Synthesizes GitHub Flavored Markdown PR bodies (`PULL_REQUEST.md`) with executive summaries, affected files, risk levels, and source-to-sink dataflow provenance tables (`SOURCE -> PROPAGATE -> SINK`).
+- [x] **Authoritative Multi-Taxonomy Citation Engine**:
+  - Deterministic taxonomy cross-referencing across Flowscope canonical rules, MITRE CWE, CAPEC attack patterns, MITRE ATT&CK enterprise techniques, MITRE ATLAS adversarial AI threats, and OWASP Top 10 categories.
+- [x] **Actionable Unit Test Guide Synthesis**:
+  - Synthesizes language-specific unit test scaffolding for Python (`pytest`), JavaScript (`jest`), and Go (`testing`) to verify patch correctness and prevent regressions.
+- [x] **Standalone POSIX Batch Script Generator (`gh_pr.sh`)**:
+  - Generates portable bash script orchestrating patch application, git branching, commit creation, and GitHub CLI / API dispatch with token authentication fallback for headless CI execution.
+- [x] **Automated Git Branching & PR Dispatch (`src/cli/pr.rs`, `src/git/pr.rs`)**:
+  - Automated branch management, patch application, commit emission, and direct Pull Request creation via `gh pr create` or GitHub REST API.
 
 ---
 
