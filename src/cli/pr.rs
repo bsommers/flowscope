@@ -13,6 +13,7 @@ use crate::report::pr::{
 };
 
 /// Generates a unified diff between `old_str` and `new_str` for `file_path`.
+#[allow(clippy::needless_range_loop)]
 pub fn generate_unified_diff(file_path: &str, old_str: &str, new_str: &str) -> String {
     if old_str == new_str {
         return String::new();
@@ -20,11 +21,23 @@ pub fn generate_unified_diff(file_path: &str, old_str: &str, new_str: &str) -> S
     let old_lines: Vec<&str> = old_str.lines().collect();
     let new_lines: Vec<&str> = new_str.lines().collect();
 
-    let n = old_lines.len();
-    let m = new_lines.len();
+    let mut prefix = 0;
+    while prefix < old_lines.len() && prefix < new_lines.len() && old_lines[prefix] == new_lines[prefix] {
+        prefix += 1;
+    }
+    let mut suffix = 0;
+    while suffix < old_lines.len() - prefix && suffix < new_lines.len() - prefix && old_lines[old_lines.len() - 1 - suffix] == new_lines[new_lines.len() - 1 - suffix] {
+        suffix += 1;
+    }
+
+    let old_mid = &old_lines[prefix..old_lines.len() - suffix];
+    let new_mid = &new_lines[prefix..new_lines.len() - suffix];
+
+    let n = old_mid.len();
+    let m = new_mid.len();
     let mut dp = vec![vec![0u32; m + 1]; n + 1];
-    for (i, old_line) in old_lines.iter().enumerate() {
-        for (j, new_line) in new_lines.iter().enumerate() {
+    for (i, old_line) in old_mid.iter().enumerate() {
+        for (j, new_line) in new_mid.iter().enumerate() {
             if old_line == new_line {
                 dp[i + 1][j + 1] = dp[i][j] + 1;
             } else {
@@ -33,64 +46,97 @@ pub fn generate_unified_diff(file_path: &str, old_str: &str, new_str: &str) -> S
         }
     }
 
-    enum DiffOp<'a> {
-        Equal(&'a str),
-        Delete(&'a str),
-        Insert(&'a str),
+    #[derive(Debug, Clone, Copy, PartialEq)]
+    enum DiffOp {
+        Equal,
+        Delete,
+        Insert,
     }
 
-    let mut ops = Vec::new();
+    let mut mid_ops = Vec::new();
     let mut i = n;
     let mut j = m;
     while i > 0 || j > 0 {
-        if i > 0 && j > 0 && old_lines[i - 1] == new_lines[j - 1] {
-            ops.push(DiffOp::Equal(old_lines[i - 1]));
+        if i > 0 && j > 0 && old_mid[i - 1] == new_mid[j - 1] {
+            mid_ops.push((DiffOp::Equal, prefix + i - 1, prefix + j - 1, old_mid[i - 1]));
             i -= 1;
             j -= 1;
         } else if j > 0 && (i == 0 || dp[i][j - 1] >= dp[i - 1][j]) {
-            ops.push(DiffOp::Insert(new_lines[j - 1]));
+            mid_ops.push((DiffOp::Insert, 0, prefix + j - 1, new_mid[j - 1]));
             j -= 1;
         } else if i > 0 && (j == 0 || dp[i][j - 1] < dp[i - 1][j]) {
-            ops.push(DiffOp::Delete(old_lines[i - 1]));
+            mid_ops.push((DiffOp::Delete, prefix + i - 1, 0, old_mid[i - 1]));
             i -= 1;
         }
     }
-    ops.reverse();
+    mid_ops.reverse();
 
-    let clean_path = file_path.trim_start_matches('/');
-    let mut diff = String::new();
-    diff.push_str(&format!("--- a/{clean_path}\n+++ b/{clean_path}\n"));
-    let old_hunk = if old_lines.is_empty() {
-        "0,0".to_string()
-    } else {
-        format!("1,{}", old_lines.len())
-    };
-    let new_hunk = if new_lines.is_empty() {
-        "0,0".to_string()
-    } else {
-        format!("1,{}", new_lines.len())
-    };
-    diff.push_str(&format!("@@ -{old_hunk} +{new_hunk} @@\n"));
-    for op in ops {
-        match op {
-            DiffOp::Equal(line) => {
-                diff.push(' ');
-                diff.push_str(line);
-                diff.push('\n');
-            }
-            DiffOp::Delete(line) => {
-                diff.push('-');
-                diff.push_str(line);
-                diff.push('\n');
-            }
-            DiffOp::Insert(line) => {
-                diff.push('+');
-                diff.push_str(line);
-                diff.push('\n');
+    #[allow(clippy::needless_range_loop)]
+    let mut all_ops = Vec::new();
+    for idx in 0..prefix {
+        all_ops.push((DiffOp::Equal, idx, idx, old_lines[idx]));
+    }
+    all_ops.extend(mid_ops);
+    for idx in 0..suffix {
+        all_ops.push((DiffOp::Equal, old_lines.len() - suffix + idx, new_lines.len() - suffix + idx, old_lines[old_lines.len() - suffix + idx]));
+    }
+
+    let mut in_hunk = vec![false; all_ops.len()];
+    for (idx, (op, _, _, _)) in all_ops.iter().enumerate() {
+        if *op != DiffOp::Equal {
+            let start = idx.saturating_sub(3);
+            let end = (idx + 3).min(all_ops.len() - 1);
+            for item in in_hunk.iter_mut().take(end + 1).skip(start) {
+                *item = true;
             }
         }
     }
-    diff
+
+    let mut out = String::new();
+    let clean_path = file_path.trim_start_matches('/');
+    out.push_str(&format!("--- a/{clean_path}\n+++ b/{clean_path}\n"));
+
+    let mut idx = 0;
+    while idx < all_ops.len() {
+        if !in_hunk[idx] {
+            idx += 1;
+            continue;
+        }
+        
+        let mut end_idx = idx;
+        while end_idx < all_ops.len() && in_hunk[end_idx] {
+            end_idx += 1;
+        }
+        
+        let hunk_ops = &all_ops[idx..end_idx];
+        
+        let mut old_len = 0;
+        let mut new_len = 0;
+        for (op, _, _, _) in hunk_ops {
+            if *op == DiffOp::Equal || *op == DiffOp::Delete {
+                old_len += 1;
+            }
+            if *op == DiffOp::Equal || *op == DiffOp::Insert {
+                new_len += 1;
+            }
+        }
+        
+        let old_start_calc = hunk_ops.iter().find_map(|(op, o, _, _)| if *op != DiffOp::Insert { Some(*o + 1) } else { None }).unwrap_or(0);
+        let new_start_calc = hunk_ops.iter().find_map(|(op, _, n, _)| if *op != DiffOp::Delete { Some(*n + 1) } else { None }).unwrap_or(0);
+
+        out.push_str(&format!("@@ -{},{} +{},{} @@\n", old_start_calc, old_len, new_start_calc, new_len));
+        for (op, _, _, line) in hunk_ops {
+            match op {
+                DiffOp::Equal => out.push_str(&format!(" {line}\n")),
+                DiffOp::Delete => out.push_str(&format!("-{line}\n")),
+                DiffOp::Insert => out.push_str(&format!("+{line}\n")),
+            }
+        }
+        
+        idx = end_idx;
+    }
+    
+    out
 }
 
 fn detect_base_branch(repo_root: &Path) -> String {
@@ -413,13 +459,17 @@ pub fn run_pr(
                     return ExitCode::from(1);
                 }
                 let idx = i + 1;
+                let cwe = &detail.cwe_id;
                 let _ = fs::write(out_dir.join(format!("PULL_REQUEST_{idx}.md")), &plan.pr_markdown);
-                let _ = fs::write(out_dir.join(format!("PULL_REQUEST_{}.md", detail.cwe_id)), &plan.pr_markdown);
+                let _ = fs::write(out_dir.join(format!("PULL_REQUEST_{idx}_{cwe}.md")), &plan.pr_markdown);
                 let _ = fs::write(out_dir.join(format!("remediation_{idx}.patch")), &plan.patch_content);
-                let _ = fs::write(out_dir.join(format!("remediation_{}.patch", detail.cwe_id)), &plan.patch_content);
+                let _ = fs::write(out_dir.join(format!("remediation_{idx}_{cwe}.patch")), &plan.patch_content);
                 let script_file = out_dir.join(format!("gh_pr_{idx}.sh"));
                 let _ = fs::write(&script_file, &script_body);
                 make_executable(&script_file);
+                let script_file_cwe = out_dir.join(format!("gh_pr_{idx}_{cwe}.sh"));
+                let _ = fs::write(&script_file_cwe, &script_body);
+                make_executable(&script_file_cwe);
             }
 
             if let Some(ref script_path) = script
