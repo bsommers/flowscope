@@ -1,6 +1,6 @@
 [package]
 name = "flowscope"
-version = "0.4.0"
+version = "0.4.2"
 edition = "2024"
 license = "Apache-2.0"
 description = "Sub-second interprocedural static application security testing (SAST) engine in pure Rust"
@@ -688,4 +688,16 @@ path = "tests/contract/test_benchmark_scoring_gate.rs"
 [[test]]
 name = "test_pr_generation"
 path = "tests/integration/test_pr_generation.rs"
+
+[[test]]
+name = "work_budget_scaling"
+path = "tests/integration/work_budget_scaling.rs"
+
+[[test]]
+name = "cwe_022_zipslip"
+path = "tests/integration/cwe_022_zipslip.rs"
+
+[[test]]
+name = "cwe_078_shell_true"
+path = "tests/integration/cwe_078_shell_true.rs"
 

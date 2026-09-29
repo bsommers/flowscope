@@ -13,7 +13,7 @@
 
 # Flowscope: Sub-Second Interprocedural SAST Engine
 
-[![Version](https://img.shields.io/badge/version-v0.4.1-blue.svg)](Cargo.toml)
+[![Version](https://img.shields.io/badge/version-v0.4.2-blue.svg)](Cargo.toml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 [![Scan Latency](https://img.shields.io/badge/Scan%20Latency-~21ms-brightgreen.svg)](docs/BENCHMARK_REPORT.md)
 [![Precision](https://img.shields.io/badge/Precision-87.9%25-brightgreen.svg)](docs/BENCHMARK_REPORT.md)

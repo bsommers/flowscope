@@ -52,6 +52,7 @@ flowscope scan <PATH_OR_GIT_URL>... [OPTIONS]
 | `--models-dir <DIR>` | Path | `None` | Directory containing custom YAML framework model packs (`*.yaml`). |
 | `--model <FILE>` | Path | `None` | Path to a specific custom framework model pack YAML file (repeatable). |
 | `--contract <FILE>` | Path | `None` | Path to an OpenAPI (JSON/YAML) or Protobuf (`.proto`) microservice contract linking cross-service calls (repeatable). |
+| `--work-budget <NUM>` | Integer | `auto` | Maximum interprocedural work budget iterations for summary fixed-point computation (Phase 25). Defaults to `max(1000, functions * 15 * cwes)`. |
 | `-h, --help` | Flag | — | Print command-line help and options. |
 
 ### Examples

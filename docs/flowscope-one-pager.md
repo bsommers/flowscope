@@ -1,6 +1,6 @@
 # Flowscope — One-Page Overview
 
-*For security architects and security-focused executives. All figures below are sourced from this repository (code, `README.md`, `docs/BENCHMARK_REPORT.md`) as of 2026-09-14.*
+*For security architects and security-focused executives. All figures below are sourced from this repository (code, `README.md`, `docs/BENCHMARK_REPORT.md`) as of 2026-09-29.*
 
 ## What it is
 
@@ -10,7 +10,7 @@ Flowscope is a static application security testing (SAST) engine, written in Rus
 
 | Dimension | Specification |
 |---|---|
-| Version | 0.4.1 |
+| Version | 0.4.2 |
 | License | Apache-2.0 |
 | Language / distribution | Pure Rust; single compiled binary, universal installer, Homebrew tap |
 | Network dependency (core scan) | None — taint-analysis and LSP daemon run entirely local and air-gapped |

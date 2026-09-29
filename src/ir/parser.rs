@@ -846,6 +846,41 @@ fn parse_block(block: tree_sitter::Node, src: &[u8]) -> Vec<Stmt> {
         if stmt_node.kind() == "comment" {
             continue;
         }
+        if stmt_node.kind() == "try_statement" {
+            if let Some(body) = stmt_node.child_by_field_name("body") {
+                out.extend(parse_block(body, src));
+            }
+            let mut tc = stmt_node.walk();
+            for child in stmt_node.named_children(&mut tc) {
+                if matches!(child.kind(), "except_clause" | "finally_clause" | "else_clause")
+                    && let Some(clause_body) = child.child_by_field_name("body")
+                {
+                    out.extend(parse_block(clause_body, src));
+                }
+            }
+            continue;
+        }
+        if stmt_node.kind() == "for_statement" {
+            let binding = stmt_node
+                .child_by_field_name("left")
+                .map(|l| binding_from_pattern(l, src))
+                .unwrap_or_else(|| Binding::Name(String::new()));
+            let iterable = stmt_node
+                .child_by_field_name("right")
+                .map(|r| parse_expr(r, src))
+                .unwrap_or(Expr::Other { line: line(stmt_node) });
+            let body = stmt_node
+                .child_by_field_name("body")
+                .map(|b| parse_block(b, src))
+                .unwrap_or_default();
+            out.push(Stmt::ForEach {
+                iterable,
+                binding,
+                body,
+                line: line(stmt_node),
+            });
+            continue;
+        }
         out.push(parse_stmt(stmt_node, src));
     }
     out
@@ -1270,6 +1305,21 @@ fn parse_expr(node: tree_sitter::Node, src: &[u8]) -> Expr {
                 parse_expr(inner, src)
             } else {
                 Expr::Other { line: ln }
+            }
+        }
+        "conditional_expression" => {
+            let body = node.named_child(0).map(|n| parse_expr(n, src));
+            let alt = node.named_child(2).map(|n| parse_expr(n, src));
+            match (body, alt) {
+                (Some(b), Some(a)) => Expr::BinOp {
+                    left: Box::new(b),
+                    op: "if_else".to_string(),
+                    right: Box::new(a),
+                    line: ln,
+                },
+                (Some(b), None) => b,
+                (None, Some(a)) => a,
+                _ => Expr::Other { line: ln },
             }
         }
         _ => Expr::Other { line: ln },
