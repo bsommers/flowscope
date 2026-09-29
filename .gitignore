@@ -40,6 +40,7 @@ tests/fixtures/synth/
 
 # Evaluation ad-hoc run results
 eval/results/benchmark-*.json
+eval/results/**/*.sarif
 
 # CodeGraph index and planning scratch
 .codegraph/
