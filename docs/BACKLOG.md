@@ -225,12 +225,13 @@
 *Plan: [`docs/improvement_plan_004.md`](improvement_plan_004.md)*  
 *Benchmark Data: [`eval/results/redacted-external-scan/`](../eval/results/redacted-external-scan/)*
 
-- [ ] **Archive Extraction Sinks (Zip Slip / CWE-022)**:
-  - Add `tarfile.extractall`, `tarfile.extract`, `zipfile.ZipFile.extractall`, `zipfile.ZipFile.extract` to `rules/python/cwe-022.yaml` with `filter="data"` sanitizer recognition.
-- [ ] **Structural Keyword Argument Sinks (`shell=True` for CWE-078)**:
-  - Extend IR `Call` with keyword arguments map and add structural audit support for `subprocess.Popen(..., shell=True)` to `rules/python/cwe-078.yaml`.
-- [ ] **Dynamic Worklist Budget Scaling**:
-  - Scale iteration budget dynamically by AST node count and add `--work-budget` CLI flag to eliminate the 47,510 work-budget-exceeded coverage drops on medium-large repos.
-- [ ] **Dynamic Transport & Scheme Audit Rules**:
-  - Add unconstrained scheme checking to `rules/python/cwe-918.yaml` for dynamic `urllib.request.urlopen` calls.
+- [x] **Archive Extraction Sinks (Zip Slip / CWE-022)**:
+  - Added `tarfile.TarFile.extractall`, `tarfile.TarFile.extract`, `extractall`, `extract`, `zipfile.ZipFile.extractall`, `zipfile.ZipFile.extract` to `rules/python/cwe-022.yaml` with Python 3.12+ `filter="data"` / `filter="tar"` sanitizer recognition.
+- [x] **Structural Keyword Argument Sinks (`shell=True` for CWE-078)**:
+  - Extended IR pattern matching with `keyword_args` support on `Pattern::Call` and added `subprocess.Popen(..., shell=True)`, `subprocess.run(..., shell=True)`, and subprocess helper sinks to `rules/python/cwe-078.yaml`.
+- [x] **Dynamic Worklist Budget Scaling & Fixed-Point Convergence**:
+  - Replaced chaotic hash-key lattice comparison with true security-fact lattice equality in `src/engine/summary.rs`, eliminating 47,510 false coverage gaps (reduced by 100% to 0 on a private Python service).
+  - Scaled summary work budget dynamically by function and CWE count, added deduplication per function, and added `--work-budget` CLI flag to `flowscope scan`.
+- [x] **Dynamic Transport & Scheme Audit Rules (SSRF / CWE-918)**:
+  - Expanded `rules/python/cwe-918.yaml` with sinks for `urlopen`, `urllib.request.Request`, `requests.get/post/request`, and `httpx.get/post`.
 

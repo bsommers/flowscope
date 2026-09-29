@@ -34,6 +34,51 @@
     (CWE-078).
 
 - cwe_id: CWE-078
+  kind: sink
+  pattern:
+    call: subprocess.Popen
+    keyword_args:
+      shell: "True"
+  description: >
+    subprocess.Popen with shell=True executes command strings via system shell,
+    inviting OS Command Injection (CWE-078).
+
+- cwe_id: CWE-078
+  kind: sink
+  pattern:
+    call: subprocess.Popen
+  description: >
+    subprocess.Popen executes command strings via external process; untrusted input
+    reaching the command argument allows OS Command Injection (CWE-078).
+
+- cwe_id: CWE-078
+  kind: sink
+  pattern:
+    call: subprocess.call
+    keyword_args:
+      shell: "True"
+  description: >
+    subprocess.call with shell=True allows OS Command Injection (CWE-078).
+
+- cwe_id: CWE-078
+  kind: sink
+  pattern:
+    call: subprocess.check_call
+    keyword_args:
+      shell: "True"
+  description: >
+    subprocess.check_call with shell=True allows OS Command Injection (CWE-078).
+
+- cwe_id: CWE-078
+  kind: sink
+  pattern:
+    call: subprocess.check_output
+    keyword_args:
+      shell: "True"
+  description: >
+    subprocess.check_output with shell=True allows OS Command Injection (CWE-078).
+
+- cwe_id: CWE-078
   kind: sanitizer
   pattern:
     call: shlex.quote

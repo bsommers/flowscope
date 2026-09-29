@@ -37,3 +37,50 @@ fn vuln_variant_3_flagged_subprocess_run_shell_true() {
     let outcome = run_scan(&[&dir().join("vuln_variant_3.py")]);
     assert!(contains_rule(&outcome.sarif, "CWE-078"));
 }
+
+#[test]
+fn subprocess_popen_shell_true_flagged() {
+    let dir = tempfile::tempdir().expect("create temp dir");
+    let file_path = dir.path().join("executor.py");
+    let py_code = r#"
+import subprocess
+
+def execute(command):
+    proc = subprocess.Popen(
+        command,
+        shell=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+    return proc.communicate()
+"#;
+    std::fs::write(&file_path, py_code).expect("write python file");
+    let outcome = run_scan(&[&file_path]);
+    assert!(
+        contains_rule(&outcome.sarif, "CWE-078"),
+        "subprocess.Popen with shell=True should be flagged as CWE-078"
+    );
+}
+
+#[test]
+fn subprocess_popen_list_args_shell_false_not_flagged() {
+    let dir = tempfile::tempdir().expect("create temp dir");
+    let file_path = dir.path().join("safe_executor.py");
+    let py_code = r#"
+import subprocess
+
+def execute_safe(target):
+    proc = subprocess.Popen(
+        ["ping", "-c", "1", target],
+        shell=False,
+        stdout=subprocess.PIPE,
+    )
+    return proc.communicate()
+"#;
+    std::fs::write(&file_path, py_code).expect("write python file");
+    let outcome = run_scan(&[&file_path]);
+    assert!(
+        !contains_rule(&outcome.sarif, "CWE-078"),
+        "subprocess.Popen with list literal and shell=False should NOT be flagged as CWE-078"
+    );
+}

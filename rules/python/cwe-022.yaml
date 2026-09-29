@@ -31,6 +31,54 @@
     Traversal).
 
 - cwe_id: CWE-022
+  kind: sink
+  pattern:
+    call: tarfile.TarFile.extractall
+  description: >
+    Extracting archive members without path validation allows arbitrary file overwrite
+    via directory traversal (Zip Slip / CWE-22).
+
+- cwe_id: CWE-022
+  kind: sink
+  pattern:
+    call: extractall
+  description: >
+    Extracting archive members without path validation allows arbitrary file overwrite
+    via directory traversal (Zip Slip / CWE-22).
+
+- cwe_id: CWE-022
+  kind: sink
+  pattern:
+    call: tarfile.TarFile.extract
+  description: >
+    Extracting archive members without path validation allows arbitrary file overwrite
+    via directory traversal (Zip Slip / CWE-22).
+
+- cwe_id: CWE-022
+  kind: sink
+  pattern:
+    call: extract
+  description: >
+    Extracting archive members without path validation allows arbitrary file overwrite
+    via directory traversal (Zip Slip / CWE-22).
+
+- cwe_id: CWE-022
+  kind: sink
+  pattern:
+    call: zipfile.ZipFile.extractall
+  description: >
+    Extracting archive members without path validation allows arbitrary file overwrite
+    via directory traversal (Zip Slip / CWE-22).
+
+- cwe_id: CWE-022
+  kind: sink
+  pattern:
+    call: zipfile.ZipFile.extract
+  description: >
+    Extracting archive members without path validation allows arbitrary file overwrite
+    via directory traversal (Zip Slip / CWE-22).
+
+- cwe_id: CWE-022
   kind: sanitizer
   pattern:
     call: os.path.basename

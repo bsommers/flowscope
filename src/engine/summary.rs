@@ -108,7 +108,7 @@ pub fn compute_summaries_with_budget(
 
     let mut summaries: SummaryTable = HashMap::new();
     let mut coverage_gaps = Vec::new();
-    let mut work_used = 0usize;
+    let mut seen_gaps = std::collections::HashSet::new();
     // Tracks, per (file, function, CWE), whether the most recent assignment came from the cache —
     // a function can be revisited across multiple fixed-point rounds, so this is recorded per
     // key and summed once at the end (SC-004), not incremented per round.
@@ -119,7 +119,14 @@ pub fn compute_summaries_with_budget(
     // every scanned file's functions, not one file's, research.md #4-5 here).
     let bound = all_functions.len() + 1;
 
+    let effective_budget = if work_budget == DEFAULT_WORK_BUDGET {
+        work_budget.max(all_functions.len() * 15 * IN_SCOPE_CWES.len())
+    } else {
+        work_budget
+    };
+
     for cwe_id in IN_SCOPE_CWES {
+        let mut work_used = 0usize;
         for (file, name) in &all_functions {
             summaries
                 .entry((file.clone(), name.clone(), cwe_id.to_string()))
@@ -137,19 +144,21 @@ pub fn compute_summaries_with_budget(
             let mut changed = false;
             for (file, name) in &all_functions {
                 work_used += 1;
-                if work_used > work_budget {
-                    coverage_gaps.push(CoverageGapFinding {
-                        function: name.clone(),
-                        file: file.clone(),
-                        reason:
-                            "summary computation work budget exceeded; cross-function facts for \
-                             this function may be incomplete"
-                                .to_string(),
-                        line: function_index
-                            .get(&(file.clone(), name.clone()))
-                            .map(|f| f.start_line)
-                            .unwrap_or(1),
-                    });
+                if work_used > effective_budget {
+                    if seen_gaps.insert((file.clone(), name.clone())) {
+                        coverage_gaps.push(CoverageGapFinding {
+                            function: name.clone(),
+                            file: file.clone(),
+                            reason:
+                                "summary computation work budget exceeded; cross-function facts for \
+                                 this function may be incomplete"
+                                    .to_string(),
+                            line: function_index
+                                .get(&(file.clone(), name.clone()))
+                                .map(|f| f.start_line)
+                                .unwrap_or(1),
+                        });
+                    }
                     continue;
                 }
                 let Some(&func) = function_index.get(&(file.clone(), name.clone())) else {
@@ -176,6 +185,13 @@ pub fn compute_summaries_with_budget(
                 .collect();
                 let cache_key = cache::compute_key(func, file, cwe_id, &callee_keys);
                 let key_of = (file.clone(), name.clone(), cwe_id.to_string());
+
+                if let Some(existing) = summaries.get(&key_of)
+                    && !existing.cache_key.is_empty()
+                    && existing.cache_key == cache_key
+                {
+                    continue;
+                }
 
                 let new_summary = if let Some(cached) = persisted.get(&cache_key) {
                     served_from_cache.insert(key_of.clone(), true);
@@ -211,7 +227,10 @@ pub fn compute_summaries_with_budget(
                     // argument-position match.
                     for hit in &hits {
                         for id in &hit.params {
-                            match super::propagate::receiver_field_name(id, func.receiver_var.as_deref()) {
+                            match super::propagate::receiver_field_name(
+                                id,
+                                func.receiver_var.as_deref(),
+                            ) {
                                 Some(field) => {
                                     s.field_sink_paths
                                         .entry(field.to_string())
@@ -229,8 +248,11 @@ pub fn compute_summaries_with_budget(
                     }
                     for hit in &return_hits {
                         for id in &hit.params {
-                            if super::propagate::receiver_field_name(id, func.receiver_var.as_deref())
-                                .is_none()
+                            if super::propagate::receiver_field_name(
+                                id,
+                                func.receiver_var.as_deref(),
+                            )
+                            .is_none()
                             {
                                 s.param_return_path
                                     .entry(id.clone())
@@ -244,7 +266,18 @@ pub fn compute_summaries_with_budget(
                     s
                 };
 
-                if summaries.get(&key_of) != Some(&new_summary) {
+                let facts_differ = match summaries.get(&key_of) {
+                    Some(old) => {
+                        old.param_sink_paths != new_summary.param_sink_paths
+                            || old.param_return_path != new_summary.param_return_path
+                            || old.field_sink_paths != new_summary.field_sink_paths
+                            || old.field_mutation_paths != new_summary.field_mutation_paths
+                            || old.instance_state_in != new_summary.instance_state_in
+                            || old.instance_state_out != new_summary.instance_state_out
+                    }
+                    None => true,
+                };
+                if facts_differ {
                     changed = true;
                 }
                 summaries.insert(key_of, new_summary);
@@ -394,9 +427,7 @@ fn collect_calls_in_stmts(
             // loop can itself contain a same-file call (e.g. its body calling a sanitizing
             // helper) — descend into both the iterated collection expression and the body so
             // that call still contributes to this function's summary.
-            Stmt::ForEach {
-                iterable, body, ..
-            } => {
+            Stmt::ForEach { iterable, body, .. } => {
                 collect_calls_in_expr(
                     iterable,
                     file,

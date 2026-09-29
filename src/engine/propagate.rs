@@ -80,7 +80,9 @@ pub fn build_class_index(function_index: &FunctionIndex) -> ClassIndex {
     let mut out: ClassIndex = HashMap::new();
     for ((file, _), fir) in function_index {
         if let Some(class_name) = &fir.class_name {
-            out.entry(file.clone()).or_default().insert(class_name.clone());
+            out.entry(file.clone())
+                .or_default()
+                .insert(class_name.clone());
         }
     }
     out
@@ -305,7 +307,12 @@ fn analyze_for_cwe(
     class_index: Option<&ClassIndex>,
     class_hierarchy: Option<&ClassHierarchyIndex>,
     class_schemas: Option<&ClassSchemaIndex>,
-) -> (Vec<Finding>, Vec<SinkHit>, Vec<ReturnHit>, FieldMutationPaths) {
+) -> (
+    Vec<Finding>,
+    Vec<SinkHit>,
+    Vec<ReturnHit>,
+    FieldMutationPaths,
+) {
     let mut dfg = Dfg::new();
     let mut tainted: Tainted = HashMap::new();
     // Sources are data-driven, not hardcoded: the loader (contracts/detection-rule-schema.md)
@@ -368,7 +375,7 @@ fn analyze_for_cwe(
                     );
                 }
             }
-            Pattern::Call { call } => {
+            Pattern::Call { call, .. } => {
                 if call.starts_with("request.") && !tainted.contains_key("request") {
                     let node = dfg.record(
                         None,
@@ -517,10 +524,12 @@ fn analyze_for_cwe(
                 && let Some(candidates) = impls.get(ty)
                 && !candidates.is_empty()
             {
-                ctx.receiver_state.entry(pname.clone()).or_insert_with(|| ReceiverState {
-                    candidate_classes: candidates.iter().cloned().collect(),
-                    fields: HashMap::new(),
-                });
+                ctx.receiver_state
+                    .entry(pname.clone())
+                    .or_insert_with(|| ReceiverState {
+                        candidate_classes: candidates.iter().cloned().collect(),
+                        fields: HashMap::new(),
+                    });
             }
         }
     }
@@ -553,7 +562,10 @@ fn analyze_for_cwe(
 /// seeding above and the final-state scan agree on what counts as a receiver field, so they
 /// can't drift out of sync with each other or with `engine::summary`'s own `param`-vs-`field`
 /// split of `SinkHit`/`ReturnHit`.
-pub(crate) fn receiver_field_name<'a>(name: &'a str, receiver_var: Option<&str>) -> Option<&'a str> {
+pub(crate) fn receiver_field_name<'a>(
+    name: &'a str,
+    receiver_var: Option<&str>,
+) -> Option<&'a str> {
     name.strip_prefix("self.")
         .or_else(|| name.strip_prefix("this."))
         .or_else(|| receiver_var.and_then(|r| name.strip_prefix(&format!("{r}."))))
@@ -612,7 +624,11 @@ fn collect_receiver_field_names(
     }
 }
 
-fn collect_receiver_field_names_expr(expr: &Expr, receiver_var: Option<&str>, out: &mut BTreeSet<String>) {
+fn collect_receiver_field_names_expr(
+    expr: &Expr,
+    receiver_var: Option<&str>,
+    out: &mut BTreeSet<String>,
+) {
     match expr {
         Expr::Name { name, .. } => {
             if receiver_field_name(name, receiver_var).is_some() {
@@ -771,8 +787,11 @@ fn bind_constructor_call(
     let mut fields: Tainted = HashMap::new();
     if let (Some(fi), Some(sums)) = (ctx.function_index, ctx.summaries)
         && let Some(ctor) = resolve_constructor(class_name, ctx.file, fi)
-        && let Some(summary) =
-            sums.get(&(ctx.file.to_path_buf(), ctor.name.clone(), ctx.cwe_id.to_string()))
+        && let Some(summary) = sums.get(&(
+            ctx.file.to_path_buf(),
+            ctor.name.clone(),
+            ctx.cwe_id.to_string(),
+        ))
         && !summary.field_mutation_paths.is_empty()
         && let Some(prefix) = args.iter().find_map(|a| eval_taint(a, tainted, ctx))
     {
@@ -887,7 +906,11 @@ fn chain_receiver_method_call(
         .iter()
         .filter_map(|class_name| {
             let callee = resolve_class_method(class_name, method_name, ctx.file, fi)?;
-            sums.get(&(ctx.file.to_path_buf(), callee.name.clone(), ctx.cwe_id.to_string()))
+            sums.get(&(
+                ctx.file.to_path_buf(),
+                callee.name.clone(),
+                ctx.cwe_id.to_string(),
+            ))
         })
         .collect();
     if resolved.is_empty() {
@@ -1181,7 +1204,14 @@ fn walk_block(stmts: &[Stmt], tainted: &mut Tainted, ctx: &mut Ctx) -> bool {
                 else_branch,
                 ..
             } => {
-                if walk_if(cond, cond_identifiers, then_branch, else_branch, tainted, ctx) {
+                if walk_if(
+                    cond,
+                    cond_identifiers,
+                    then_branch,
+                    else_branch,
+                    tainted,
+                    ctx,
+                ) {
                     return true;
                 }
             }
@@ -1280,7 +1310,9 @@ fn bind_pattern(
 
 fn extract_sanitized_var_from_cond(cond: &Expr, tainted: &Tainted) -> Option<String> {
     match cond {
-        Expr::BinOp { left, op, right, .. } => {
+        Expr::BinOp {
+            left, op, right, ..
+        } => {
             if op == "in" {
                 if let Expr::Name { name, .. } = &**left
                     && tainted.contains_key(name)
@@ -1312,7 +1344,11 @@ fn extract_sanitized_var_from_cond(cond: &Expr, tainted: &Tainted) -> Option<Str
                         || d.starts_with("regexp.")
                 }
                 CallTarget::Name(n) => {
-                    n == "contains" || n == "has" || n == "includes" || n == "is_match" || n == "match"
+                    n == "contains"
+                        || n == "has"
+                        || n == "includes"
+                        || n == "is_match"
+                        || n == "match"
                 }
             };
             if is_containment {
@@ -1477,8 +1513,62 @@ fn resolve_call<'a>(
     Some((callee_file, name, callee, effective_args))
 }
 
+fn call_name_matches(call: &str, name: &str) -> bool {
+    if call == name {
+        return true;
+    }
+    if call == "open" {
+        return matches!(
+            name,
+            "builtins.open" | "io.open" | "os.open" | "aiofiles.open"
+        );
+    }
+    if name.ends_with(&format!(".{call}")) {
+        return true;
+    }
+    // Handle method calls on archive extractor objects, e.g. call = "tarfile.TarFile.extractall" or "zipfile.ZipFile.extractall",
+    // while name in code is "tar.extractall" or "zf.extractall".
+    if let Some(suffix) = call.rsplit('.').next()
+        && matches!(suffix, "extractall" | "extract")
+        && (name == suffix || name.ends_with(&format!(".{suffix}")))
+    {
+        return true;
+    }
+    false
+}
+
 fn pattern_call_matches(pattern: &Pattern, name: &str) -> bool {
-    matches!(pattern, Pattern::Call { call } if call == name || name.ends_with(&format!(".{call}")))
+    matches!(pattern, Pattern::Call { call, .. } if call_name_matches(call, name))
+}
+
+fn pattern_matches_call(pattern: &Pattern, name: &str, keyword_args: &[(String, String)]) -> bool {
+    match pattern {
+        Pattern::Call {
+            call,
+            keyword_args: required_kwargs,
+        } => {
+            if !call_name_matches(call, name) {
+                return false;
+            }
+            if let Some(req_kwargs) = required_kwargs {
+                for (k, v) in req_kwargs {
+                    let found = keyword_args.iter().any(|(act_k, act_v)| {
+                        if act_k != k {
+                            return false;
+                        }
+                        let v_norm = v.trim_matches(['\'', '"']);
+                        let act_norm = act_v.trim_matches(['\'', '"']);
+                        act_norm.eq_ignore_ascii_case(v_norm)
+                    });
+                    if !found {
+                        return false;
+                    }
+                }
+            }
+            true
+        }
+        _ => false,
+    }
 }
 
 /// Restricts sink taint-checking to a call's *first* positional argument only — used for sinks
@@ -2113,8 +2203,8 @@ fn check_sinks_in_expr(expr: &Expr, tainted: &Tainted, ctx: &mut Ctx) {
         Expr::Call {
             target,
             args,
+            keyword_args,
             line: call_line,
-            ..
         } => {
             // Skip for a return-value-shaped sink (CWE-079): there, "reaches a sink" and
             // "reaches the return value" are the *same* fact (the return statement itself is
@@ -2193,12 +2283,12 @@ fn check_sinks_in_expr(expr: &Expr, tainted: &Tainted, ctx: &mut Ctx) {
                     .sinks()
                     .find(|r| {
                         r.cwe_id == ctx.cwe_id
-                            && (pattern_call_matches(&r.pattern, name)
+                            && (pattern_matches_call(&r.pattern, name, keyword_args)
                                 || match target {
                                     CallTarget::MethodOnExpr { object, attr } => {
                                         if let Expr::Name { name: obj_name, .. } = object.as_ref() {
                                             let full = format!("{obj_name}.{attr}");
-                                            pattern_call_matches(&r.pattern, &full)
+                                            pattern_matches_call(&r.pattern, &full, keyword_args)
                                         } else {
                                             false
                                         }
@@ -2212,12 +2302,20 @@ fn check_sinks_in_expr(expr: &Expr, tainted: &Tainted, ctx: &mut Ctx) {
                 } else {
                     args.iter().find_map(|a| eval_taint(a, tainted, ctx))
                 };
+                let is_archive_extraction = matches!(name, "extractall" | "extract")
+                    || name.ends_with(".extractall")
+                    || name.ends_with(".extract");
+                let has_safe_filter = is_archive_extraction
+                    && keyword_args
+                        .iter()
+                        .any(|(k, v)| k == "filter" && (v.contains("data") || v.contains("tar")));
                 if let Some(sink) = matched_sink
                     && let Some(tv) = tainted_arg
                     && (ctx.cwe_id != "CWE-434"
                         || name != "open"
                         || is_cwe_434_upload_open(args, ctx.func_name, tainted, ctx))
                     && (ctx.cwe_id != "CWE-022" || name != "open" || !is_write_mode_open(args))
+                    && (ctx.cwe_id != "CWE-022" || !has_safe_filter)
                 {
                     emit_finding(ctx, tv, *call_line, sink.description.clone());
                 }

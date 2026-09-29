@@ -91,11 +91,7 @@ where
     match Cli::try_parse_from(args) {
         Ok(cli) => {
             let code = run_cli(cli);
-            if code == ExitCode::SUCCESS {
-                0
-            } else {
-                1
-            }
+            if code == ExitCode::SUCCESS { 0 } else { 1 }
         }
         Err(e) => {
             eprintln!("{e}");
@@ -117,6 +113,7 @@ pub fn run_cli(cli: Cli) -> ExitCode {
             fail_on_findings,
             git_ref,
             subpath,
+            work_budget,
         } => run_scan(
             paths,
             output,
@@ -128,6 +125,7 @@ pub fn run_cli(cli: Cli) -> ExitCode {
             fail_on_findings,
             git_ref,
             subpath,
+            work_budget,
         ),
         Command::Init { path, force } => init::run_init(path, force),
         Command::Fix {
@@ -266,6 +264,7 @@ fn run_scan(
     fail_on_findings: bool,
     git_ref: Option<String>,
     subpath: Option<PathBuf>,
+    cli_work_budget: Option<usize>,
 ) -> ExitCode {
     // Phase 18 (specs/018-remote-git-url-ingestion-and-sandboxed-scanning):
     // Check if a single remote Git URL was provided as the scan target.
@@ -410,7 +409,7 @@ fn run_scan(
         &naming_env,
         &rule_set,
         &cache_dir,
-        work_budget(),
+        cli_work_budget.unwrap_or_else(work_budget),
         Some(&api_contracts),
     );
     if std::env::var("FLOWSCOPE_DEBUG_CACHE").is_ok() {
