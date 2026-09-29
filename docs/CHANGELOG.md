@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v0.4.2] - 2026-09-29
+
+### Added
+- **Empirical SAST Parity & Enterprise Scalability (Phase 25)**:
+  - **Archive Extraction Sinks (Zip Slip / CWE-022)**: Expanded `rules/python/cwe-022.yaml` with sink patterns for `tarfile.extractall`, `tarfile.extract`, `zipfile.ZipFile.extractall`, and `zipfile.ZipFile.extract`, recognizing Python 3.12+ `filter="data"` / `filter="tar"` sanitizers.
+  - **Structural Keyword Argument Sinks (CWE-078)**: Extended IR pattern matching with `keyword_args` support on `Pattern::Call`, enabling structural detection of dangerous literal flags like `subprocess.Popen(..., shell=True)` and subprocess runner variants without requiring direct entrypoint taint.
+  - **AST Traversal for Try Blocks & For Loops**: Enhanced Python IR statement parser to traverse `try:` / `except:` / `finally:` suites and lower `for` loops to `Stmt::ForEach`, preventing blind spots in real-world control-flow pipelines.
+  - **Ternary Conditional Expression Lowering**: Added `conditional_expression` (`A if C else B`) lowering in `parse_expr`, preserving taint propagation across inline conditional value selections.
+  - **Dynamic Worklist Budget Scaling & Fixpoint Convergence**: Scaled interprocedural summary iteration budget dynamically based on function and CWE counts, added fixpoint cache deduplication, and introduced the `--work-budget` CLI flag to eliminate false coverage gaps on large enterprise repositories.
+  - **Dynamic Transport & Scheme Audit Rules (SSRF / CWE-918)**: Added sinks for `urlopen` and `urllib.request.Request` to flag unvalidated network transport invocations.
+
+---
+
 ## [v0.4.1] - 2026-09-14
 
 ### Added
