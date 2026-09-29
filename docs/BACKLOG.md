@@ -220,3 +220,17 @@
 - [ ] **Dimension 6: Continuous Scoring Re-evaluation Engine**:
   - Automated benchmark regression harness asserting precision >= 85%, recall >= 85%, and latency < 25ms whenever new languages or features are introduced (Core Architectural Principle VI).
 
+### Phase 25: Empirical SAST Parity & Enterprise Scalability (`v0.4.2`)
+*Report: [`docs/comparative_audit_darkos.md`](comparative_audit_darkos.md)*  
+*Plan: [`docs/improvement_plan_004.md`](improvement_plan_004.md)*  
+*Benchmark Data: [`eval/results/darkos-scan-comparison-20260928/`](../eval/results/darkos-scan-comparison-20260928/)*
+
+- [ ] **Archive Extraction Sinks (Zip Slip / CWE-022)**:
+  - Add `tarfile.extractall`, `tarfile.extract`, `zipfile.ZipFile.extractall`, `zipfile.ZipFile.extract` to `rules/python/cwe-022.yaml` with `filter="data"` sanitizer recognition.
+- [ ] **Structural Keyword Argument Sinks (`shell=True` for CWE-078)**:
+  - Extend IR `Call` with keyword arguments map and add structural audit support for `subprocess.Popen(..., shell=True)` to `rules/python/cwe-078.yaml`.
+- [ ] **Dynamic Worklist Budget Scaling**:
+  - Scale iteration budget dynamically by AST node count and add `--work-budget` CLI flag to eliminate the 47,510 work-budget-exceeded coverage drops on medium-large repos.
+- [ ] **Dynamic Transport & Scheme Audit Rules**:
+  - Add unconstrained scheme checking to `rules/python/cwe-918.yaml` for dynamic `urllib.request.urlopen` calls.
+

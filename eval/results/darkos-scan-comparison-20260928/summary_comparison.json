@@ -1,0 +1,44 @@
+{
+  "benchmark_date": "2026-09-28",
+  "target_codebase": "bsommers/factory_instructions (DarkOS)",
+  "target_loc": 34665,
+  "target_files": 254,
+  "tools": {
+    "flowscope": {
+      "version": "0.4.0",
+      "findings_count": 0,
+      "coverage_gap_notifications": 47510,
+      "findings_by_cwe": {}
+    },
+    "bandit": {
+      "version": "1.9.4",
+      "findings_count": 180,
+      "severity_breakdown": {
+        "HIGH": 1,
+        "MEDIUM": 15,
+        "LOW": 164
+      },
+      "high_severity_items": [
+        {
+          "test_id": "B202",
+          "issue_text": "tarfile.extractall used without any validation. Please check and discard dangerous members.",
+          "filename": "/home/bill/ecosystem/autonomous-ai/factory_instructions/src/darkos/quarantine/archiver.py",
+          "line_number": 185,
+          "cwe": {
+            "id": 22,
+            "link": "https://cwe.mitre.org/data/definitions/22.html"
+          }
+        }
+      ]
+    },
+    "semgrep": {
+      "version": "1.178.0",
+      "ruleset": "p/security-audit",
+      "findings_count": 19,
+      "findings_by_rule": {
+        "python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected": 18,
+        "python.lang.security.audit.subprocess-shell-true.subprocess-shell-true": 1
+      }
+    }
+  }
+}
