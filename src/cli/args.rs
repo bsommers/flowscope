@@ -70,6 +70,9 @@ pub enum Command {
         /// Optional subpath within a remote Git repository to restrict the scan to (Phase 18).
         #[arg(long)]
         subpath: Option<PathBuf>,
+        /// Work budget for interprocedural summary computation fixpoint loop (Phase 25).
+        #[arg(long = "work-budget")]
+        work_budget: Option<usize>,
     },
     /// Initialize Flowscope configuration and sample model templates in a repository (Phase 9).
     Init {

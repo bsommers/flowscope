@@ -106,7 +106,7 @@ pub fn validate_rule(rule: &DetectionRule, file: Option<&Path>) -> Result<(), Va
     }
 
     match &rule.pattern {
-        Pattern::Call { call } => {
+        Pattern::Call { call, .. } => {
             if call.trim().is_empty() {
                 return Err(ValidationError {
                     file: file.map(Path::to_path_buf),

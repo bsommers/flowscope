@@ -418,7 +418,7 @@ fn find_weak_crypto_in_expr(
             keyword_args,
             line,
         } => {
-            if let Pattern::Call { call } = &inv_rule.target_action
+            if let Pattern::Call { call, .. } = &inv_rule.target_action
                 && let Some(matched_name) = matches_call_pattern(target, call)
             {
                 let is_exempt = keyword_args.iter().any(|(k, v)| {
@@ -545,7 +545,7 @@ fn find_sensitive_call_in_expr(
         Expr::Call {
             target, args, line, ..
         } => {
-            if let Pattern::Call { call } = target_action
+            if let Pattern::Call { call, .. } = target_action
                 && let Some(matched_name) = matches_call_pattern(target, call)
             {
                 *out = Some((matched_name, *line));
@@ -677,6 +677,7 @@ mod tests {
             description: "Sensitive state-mutating operation executed in public route without authorization guard".to_string(),
             target_action: Pattern::Call {
                 call: "Model.delete".to_string(),
+                keyword_args: None,
             },
             required_guards: vec![
                 GuardPattern::Decorator {
@@ -800,6 +801,7 @@ def delete_user(user_id: int):
         let mut rule = sample_cwe862_rule();
         rule.target_action = Pattern::Call {
             call: "db_delete_user".to_string(),
+            keyword_args: None,
         };
         let rules = RuleSet {
             rules: vec![],
@@ -910,6 +912,7 @@ API_KEY = "changeme"
                 description: "Use of broken cryptographic hashing algorithm (MD5)".to_string(),
                 target_action: Pattern::Call {
                     call: "hashlib.md5".to_string(),
+                    keyword_args: None,
                 },
                 required_guards: vec![],
             },
@@ -918,6 +921,7 @@ API_KEY = "changeme"
                 description: "Use of broken cryptographic hashing algorithm (SHA1)".to_string(),
                 target_action: Pattern::Call {
                     call: "hashlib.sha1".to_string(),
+                    keyword_args: None,
                 },
                 required_guards: vec![],
             },
@@ -926,6 +930,7 @@ API_KEY = "changeme"
                 description: "Use of broken legacy cipher algorithm (DES)".to_string(),
                 target_action: Pattern::Call {
                     call: "Crypto.Cipher.DES.new".to_string(),
+                    keyword_args: None,
                 },
                 required_guards: vec![],
             },

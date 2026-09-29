@@ -54,7 +54,11 @@ pub enum Pattern {
     /// Matches a call whose flattened dotted name equals `call` (e.g. `"os.system"`,
     /// `"eval"`). Used by every `source`... no — used by every `sink`/`sanitizer` rule in this
     /// corpus except CWE-020's and CWE-079's sinks.
-    Call { call: String },
+    Call {
+        call: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        keyword_args: Option<std::collections::BTreeMap<String, String>>,
+    },
     /// Matches any function parameter. Phase 1's only source pattern: per
     /// BETTER_SCANNER.md #5.3's own framing ("given tainted parameter X..."), a function's
     /// parameters are the taint source, not a named API call — this corpus never calls
@@ -118,7 +122,11 @@ pub struct TaxonomyDefinition {
     pub organization: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub guid: Option<String>,
-    #[serde(rename = "informationUri", default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "informationUri",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
     pub information_uri: Option<String>,
 }
 

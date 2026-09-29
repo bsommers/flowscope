@@ -33,3 +33,60 @@ fn vuln_variant_2_flagged() {
     let outcome = run_scan(&[&dir().join("vuln_variant_2.py")]);
     assert!(contains_rule(&outcome.sarif, "CWE-022"));
 }
+
+#[test]
+fn archive_extraction_tar_extractall_flagged() {
+    let dir = tempfile::tempdir().expect("create temp dir");
+    let file_path = dir.path().join("archiver.py");
+    let py_code = r#"
+import tarfile
+
+def restore(dest, arc):
+    with tarfile.open(arc, "r:gz") as tar:
+        tar.extractall(dest)
+"#;
+    std::fs::write(&file_path, py_code).expect("write python file");
+    let outcome = run_scan(&[&file_path]);
+    assert!(
+        contains_rule(&outcome.sarif, "CWE-022"),
+        "tar.extractall without filter should be flagged as CWE-022"
+    );
+}
+
+#[test]
+fn archive_extraction_tar_extractall_filter_data_not_flagged() {
+    let dir = tempfile::tempdir().expect("create temp dir");
+    let file_path = dir.path().join("safe_archiver.py");
+    let py_code = r#"
+import tarfile
+
+def restore(dest):
+    with tarfile.open("safe.tar.gz", "r:gz") as tar:
+        tar.extractall(dest, filter="data")
+"#;
+    std::fs::write(&file_path, py_code).expect("write python file");
+    let outcome = run_scan(&[&file_path]);
+    assert!(
+        !contains_rule(&outcome.sarif, "CWE-022"),
+        "tar.extractall with filter='data' should NOT be flagged as CWE-022"
+    );
+}
+
+#[test]
+fn archive_extraction_zipfile_extractall_flagged() {
+    let dir = tempfile::tempdir().expect("create temp dir");
+    let file_path = dir.path().join("zip_archiver.py");
+    let py_code = r#"
+import zipfile
+
+def extract_zip(dest, arc):
+    with zipfile.ZipFile(arc, "r") as zf:
+        zf.extractall(dest)
+"#;
+    std::fs::write(&file_path, py_code).expect("write python file");
+    let outcome = run_scan(&[&file_path]);
+    assert!(
+        contains_rule(&outcome.sarif, "CWE-022"),
+        "zipfile.extractall should be flagged as CWE-022"
+    );
+}

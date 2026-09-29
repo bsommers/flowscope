@@ -32,3 +32,52 @@
     urllib.request.urlopen fetches whatever URL it's given; fetching a URL built from
     untrusted input with no host allowlist/validation allows Server-Side Request Forgery
     (CWE-918).
+
+- cwe_id: CWE-918
+  kind: sink
+  pattern:
+    call: urlopen
+  description: >
+    urlopen fetches arbitrary URLs; unvalidated dynamic input allows SSRF (CWE-918).
+
+- cwe_id: CWE-918
+  kind: sink
+  pattern:
+    call: urllib.request.Request
+  description: >
+    urllib.request.Request constructs HTTP requests from unvalidated URLs (CWE-918).
+
+- cwe_id: CWE-918
+  kind: sink
+  pattern:
+    call: requests.get
+  description: >
+    requests.get fetches arbitrary URLs; dynamic URLs without scheme/host validation allow SSRF (CWE-918).
+
+- cwe_id: CWE-918
+  kind: sink
+  pattern:
+    call: requests.post
+  description: >
+    requests.post sends requests to arbitrary URLs; dynamic URLs allow SSRF (CWE-918).
+
+- cwe_id: CWE-918
+  kind: sink
+  pattern:
+    call: requests.request
+  description: >
+    requests.request executes arbitrary HTTP requests without URL validation (CWE-918).
+
+- cwe_id: CWE-918
+  kind: sink
+  pattern:
+    call: httpx.get
+  description: >
+    httpx.get fetches arbitrary URLs without host validation (CWE-918).
+
+- cwe_id: CWE-918
+  kind: sink
+  pattern:
+    call: httpx.post
+  description: >
+    httpx.post sends requests to arbitrary URLs without host validation (CWE-918).
