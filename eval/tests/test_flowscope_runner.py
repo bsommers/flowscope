@@ -18,7 +18,10 @@ def test_scan_parses_a_known_cross_file_finding():
     # flowscope reports one finding per function whose own analysis reaches a sink - both the
     # cross-file finding rooted at entry() and run_ping()'s own direct finding are expected here.
     result = flowscope_runner.scan(FLOWSCOPE_BIN, FIXTURE_DIR)
-    cross_file = [f for f in result.findings if f.uri.endswith("entry.py")]
+    cross_file = [
+        f for f in result.findings
+        if (f.source_step and f.source_step.uri.endswith("entry.py")) or f.uri.endswith("entry.py")
+    ]
     assert len(cross_file) == 1
     finding = cross_file[0]
     assert finding.rule_id == "CWE-078"

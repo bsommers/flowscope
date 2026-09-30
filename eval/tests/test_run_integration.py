@@ -41,6 +41,23 @@ def _make_synthetic_cvefixes_db(path: str) -> None:
     conn.close()
 
 
+def _assert_accuracy_metrics(report: dict) -> None:
+    """Validate overall precision, recall, F1, and outcome counts."""
+    metrics_overall = report["metrics"]["overall"]
+    assert metrics_overall["precision"] == 1.0
+    assert metrics_overall["recall"] == 1.0
+    assert metrics_overall["f1"] == 1.0
+    assert report["dataset"]["version"] == "test-slice-1"
+    assert report["sample_outcome_counts"]["true_positive"] == 1
+    assert report["sample_outcome_counts"]["true_negative"] == 1
+
+
+def _assert_safe_code_rates(report: dict) -> None:
+    """Validate safe_code_false_positive_rate is present in overall and per-CWE scopes."""
+    assert "safe_code_false_positive_rate" in report["metrics"]["overall"]
+    assert "safe_code_false_positive_rate" in report["metrics"]["by_cwe"]["CWE-078"]
+
+
 def test_run_end_to_end_produces_populated_accuracy_metrics(tmp_path):
     db_path = str(tmp_path / "cvefixes.db")
     _make_synthetic_cvefixes_db(db_path)
@@ -66,19 +83,8 @@ def test_run_end_to_end_produces_populated_accuracy_metrics(tmp_path):
     with open(out_path) as f:
         report = json.load(f)
 
-    # The vulnerable sample (os.system(cmd), no sanitizer) should be a true positive; the safe
-    # sample (shlex.quote applied) should be a true negative -> perfect precision/recall here.
-    assert report["metrics"]["overall"]["precision"] == 1.0
-    assert report["metrics"]["overall"]["recall"] == 1.0
-    assert report["metrics"]["overall"]["f1"] == 1.0
-    assert report["dataset"]["version"] == "test-slice-1"
-    assert report["sample_outcome_counts"]["true_positive"] == 1
-    assert report["sample_outcome_counts"]["true_negative"] == 1
-
-    # User Story 2: safe_code_false_positive_rate is its own reported field, distinct from
-    # precision - present both overall and per CWE (contracts/evaluation-report-schema.md).
-    assert "safe_code_false_positive_rate" in report["metrics"]["overall"]
-    assert "safe_code_false_positive_rate" in report["metrics"]["by_cwe"]["CWE-078"]
+    _assert_accuracy_metrics(report)
+    _assert_safe_code_rates(report)
 
 
 def test_run_is_deterministic_across_two_identical_invocations(tmp_path):
