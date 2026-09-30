@@ -184,6 +184,7 @@ cargo install --git https://github.com/bsommers/flowscope.git
 | 🔌 **[`docs/LSP_HOWTO.md`](docs/LSP_HOWTO.md)** | **LSP Daemon & Editor How-To** — Setup guides for Cursor, VS Code, Neovim, Zed, and Helix. |
 | 🗺️ **[`docs/BACKLOG.md`](docs/BACKLOG.md)** | **Project Roadmap & Pipeline** — Completed milestones and upcoming feature roadmap. |
 | 📋 **[`docs/CHANGELOG.md`](docs/CHANGELOG.md)** | **Release Changelog** — Comprehensive version history and shipped capabilities. |
+| 🛡️ **[`audit/`](audit/)** | **Audit & Peer-Review Reports** — OmniReview academic assessments, benchmark power audits, and telemetry. |
 | 📐 **[`specs/`](specs)** | **Engineering Specifications** — Formal specifications for all architecture phases. |
 
 ---
@@ -200,6 +201,24 @@ cargo clippy --all-targets -- -D warnings
 # Verify code formatting
 cargo fmt --check
 ```
+
+---
+
+## 📖 Citation
+
+If you use Flowscope in your academic research or benchmarking evaluations, please cite our research artifact:
+
+```bibtex
+@software{flowscope2026,
+  author = {Sommers, Bill},
+  title = {Flowscope: Sub-Second Polyglot Static Taint Analysis with SARIF Flow Fidelity},
+  year = {2026},
+  url = {https://github.com/bsommers/flowscope},
+  version = {0.4.0}
+}
+```
+
+See [`CITATION.cff`](CITATION.cff) for complete metadata.
 
 ---
 

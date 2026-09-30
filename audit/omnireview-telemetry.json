@@ -1,0 +1,4074 @@
+{
+  "target_directory": "/home/bill/src/security/testing/flowscope",
+  "timestamp": "2026-09-12T22:36:14.989633+00:00",
+  "execution_telemetry": {
+    "statistics_module_status": "SUCCESS",
+    "code_quality_module_status": "SUCCESS",
+    "architecture_module_status": "SUCCESS",
+    "scientific_claims_module_status": "SUCCESS",
+    "errors": {}
+  },
+  "analysis_data": {
+    "statistics": {
+      "descriptive_metrics": {
+        "Flowscope_Latency_ms": {
+          "n": 15,
+          "mean": 21.4533,
+          "median": 21.4,
+          "std": 0.3399,
+          "variance": 0.1155,
+          "p95": 21.93,
+          "p99": 21.986,
+          "coefficient_of_variation": 0.0158,
+          "is_normal": true,
+          "normality_p_value": 0.792537
+        },
+        "Bearer_Latency_ms": {
+          "n": 15,
+          "mean": 1248.7533,
+          "median": 1248.6,
+          "std": 11.132,
+          "variance": 123.9212,
+          "p95": 1264.59,
+          "p99": 1269.238,
+          "coefficient_of_variation": 0.0089,
+          "is_normal": true,
+          "normality_p_value": 0.978823
+        },
+        "Bandit_Latency_ms": {
+          "n": 15,
+          "mean": 127.24,
+          "median": 127.4,
+          "std": 0.8741,
+          "variance": 0.764,
+          "p95": 128.36,
+          "p99": 128.472,
+          "coefficient_of_variation": 0.0069,
+          "is_normal": true,
+          "normality_p_value": 0.495152
+        },
+        "Semgrep_Latency_ms": {
+          "n": 15,
+          "mean": 1935.3333,
+          "median": 1935.6,
+          "std": 11.7362,
+          "variance": 137.7381,
+          "p95": 1951.57,
+          "p99": 1954.314,
+          "coefficient_of_variation": 0.0061,
+          "is_normal": true,
+          "normality_p_value": 0.975464
+        },
+        "Flowscope_Precision": {
+          "n": 15,
+          "mean": 0.8788,
+          "median": 0.8788,
+          "std": 0.0,
+          "variance": 0.0,
+          "p95": 0.8788,
+          "p99": 0.8788,
+          "coefficient_of_variation": 0.0,
+          "is_normal": true,
+          "normality_p_value": 1.0
+        },
+        "Bearer_Precision": {
+          "n": 15,
+          "mean": 0.4722,
+          "median": 0.4722,
+          "std": 0.0,
+          "variance": 0.0,
+          "p95": 0.4722,
+          "p99": 0.4722,
+          "coefficient_of_variation": 0.0,
+          "is_normal": true,
+          "normality_p_value": 1.0
+        },
+        "Bandit_Precision": {
+          "n": 15,
+          "mean": 0.303,
+          "median": 0.303,
+          "std": 0.0,
+          "variance": 0.0,
+          "p95": 0.303,
+          "p99": 0.303,
+          "coefficient_of_variation": 0.0,
+          "is_normal": true,
+          "normality_p_value": 1.0
+        },
+        "Semgrep_Precision": {
+          "n": 15,
+          "mean": 0.8,
+          "median": 0.8,
+          "std": 0.0,
+          "variance": 0.0,
+          "p95": 0.8,
+          "p99": 0.8,
+          "coefficient_of_variation": 0.0,
+          "is_normal": true,
+          "normality_p_value": 1.0
+        }
+      },
+      "normality_p_value": 0.495152,
+      "significance_tests": [
+        {
+          "baseline": "Flowscope_Latency_ms",
+          "treatment": "Bearer_Latency_ms",
+          "test_type": "Welch's t-test (parametric)",
+          "p_value": 0.0,
+          "statistically_significant": true,
+          "effect_size_metric": "cohens_d",
+          "effect_size": 155.8442
+        },
+        {
+          "baseline": "Flowscope_Latency_ms",
+          "treatment": "Bandit_Latency_ms",
+          "test_type": "Welch's t-test (parametric)",
+          "p_value": 0.0,
+          "statistically_significant": true,
+          "effect_size_metric": "cohens_d",
+          "effect_size": 159.5226
+        },
+        {
+          "baseline": "Flowscope_Latency_ms",
+          "treatment": "Semgrep_Latency_ms",
+          "test_type": "Welch's t-test (parametric)",
+          "p_value": 0.0,
+          "statistically_significant": true,
+          "effect_size_metric": "cohens_d",
+          "effect_size": 230.5264
+        },
+        {
+          "baseline": "Flowscope_Latency_ms",
+          "treatment": "Flowscope_Precision",
+          "test_type": "Welch's t-test (parametric)",
+          "p_value": 0.0,
+          "statistically_significant": true,
+          "effect_size_metric": "cohens_d",
+          "effect_size": -85.607
+        },
+        {
+          "baseline": "Flowscope_Latency_ms",
+          "treatment": "Bearer_Precision",
+          "test_type": "Welch's t-test (parametric)",
+          "p_value": 0.0,
+          "statistically_significant": true,
+          "effect_size_metric": "cohens_d",
+          "effect_size": -87.2988
+        },
+        {
+          "baseline": "Flowscope_Latency_ms",
+          "treatment": "Bandit_Precision",
+          "test_type": "Welch's t-test (parametric)",
+          "p_value": 0.0,
+          "statistically_significant": true,
+          "effect_size_metric": "cohens_d",
+          "effect_size": -88.0028
+        },
+        {
+          "baseline": "Flowscope_Latency_ms",
+          "treatment": "Semgrep_Precision",
+          "test_type": "Welch's t-test (parametric)",
+          "p_value": 0.0,
+          "statistically_significant": true,
+          "effect_size_metric": "cohens_d",
+          "effect_size": -85.9349
+        }
+      ],
+      "instability_candidates": [],
+      "threats_to_statistical_validity": []
+    },
+    "code_quality": {
+      "high_complexity_functions": [],
+      "oversized_files": [
+        {
+          "file": "dashboard-flowscope.html",
+          "total_lines": 5319,
+          "code_lines": 5200,
+          "comment_or_blank_lines": 119
+        },
+        {
+          "file": "docs/flowscope-one-pager.pdf",
+          "total_lines": 3076,
+          "code_lines": 3061,
+          "comment_or_blank_lines": 15
+        },
+        {
+          "file": "audit/omnireview-telemetry.json",
+          "total_lines": 2090,
+          "code_lines": 2090,
+          "comment_or_blank_lines": 0
+        },
+        {
+          "file": "src/report/pdf.rs",
+          "total_lines": 1547,
+          "code_lines": 1387,
+          "comment_or_blank_lines": 160
+        },
+        {
+          "file": "src/report/html.rs",
+          "total_lines": 1438,
+          "code_lines": 1223,
+          "comment_or_blank_lines": 215
+        },
+        {
+          "file": "src/engine/propagate.rs",
+          "total_lines": 1432,
+          "code_lines": 1214,
+          "comment_or_blank_lines": 218
+        },
+        {
+          "file": "src/ir/parser.rs",
+          "total_lines": 1404,
+          "code_lines": 1250,
+          "comment_or_blank_lines": 154
+        },
+        {
+          "file": "src/report/compare.rs",
+          "total_lines": 1278,
+          "code_lines": 1124,
+          "comment_or_blank_lines": 154
+        },
+        {
+          "file": "Cargo.lock",
+          "total_lines": 1116,
+          "code_lines": 989,
+          "comment_or_blank_lines": 127
+        },
+        {
+          "file": "src/ir/javascript.rs",
+          "total_lines": 1107,
+          "code_lines": 1033,
+          "comment_or_blank_lines": 74
+        },
+        {
+          "file": "src/engine/invariants.rs",
+          "total_lines": 1016,
+          "code_lines": 943,
+          "comment_or_blank_lines": 73
+        },
+        {
+          "file": "src/cli/mod.rs",
+          "total_lines": 929,
+          "code_lines": 830,
+          "comment_or_blank_lines": 99
+        },
+        {
+          "file": ".specify/scripts/bash/common.sh",
+          "total_lines": 926,
+          "code_lines": 713,
+          "comment_or_blank_lines": 213
+        },
+        {
+          "file": "src/ir/golang.rs",
+          "total_lines": 910,
+          "code_lines": 839,
+          "comment_or_blank_lines": 71
+        },
+        {
+          "file": "src/report/coverage.rs",
+          "total_lines": 875,
+          "code_lines": 765,
+          "comment_or_blank_lines": 110
+        },
+        {
+          "file": "docs/superpowers/plans/2026-09-09-ai-assisted-code-remediation.md",
+          "total_lines": 816,
+          "code_lines": 623,
+          "comment_or_blank_lines": 193
+        },
+        {
+          "file": "benchmark-compare.html",
+          "total_lines": 725,
+          "code_lines": 676,
+          "comment_or_blank_lines": 49
+        },
+        {
+          "file": "Cargo.toml",
+          "total_lines": 669,
+          "code_lines": 504,
+          "comment_or_blank_lines": 165
+        },
+        {
+          "file": "src/engine/summary.rs",
+          "total_lines": 646,
+          "code_lines": 560,
+          "comment_or_blank_lines": 86
+        },
+        {
+          "file": "coverage-matrix.html",
+          "total_lines": 645,
+          "code_lines": 597,
+          "comment_or_blank_lines": 48
+        },
+        {
+          "file": "coverage-flowscope.html",
+          "total_lines": 644,
+          "code_lines": 597,
+          "comment_or_blank_lines": 47
+        },
+        {
+          "file": "src/sarif/serialize.rs",
+          "total_lines": 634,
+          "code_lines": 573,
+          "comment_or_blank_lines": 61
+        },
+        {
+          "file": "src/cli/fix.rs",
+          "total_lines": 606,
+          "code_lines": 532,
+          "comment_or_blank_lines": 74
+        },
+        {
+          "file": "src/engine/naming.rs",
+          "total_lines": 592,
+          "code_lines": 440,
+          "comment_or_blank_lines": 152
+        },
+        {
+          "file": "tests/integration/us14_capec_attack_taxonomy_expansion.rs",
+          "total_lines": 520,
+          "code_lines": 422,
+          "comment_or_blank_lines": 98
+        }
+      ],
+      "technical_debt_markers": [
+        {
+          "marker": "TODO",
+          "file": "audit/github_issues_recommendations_and_roadmap.md",
+          "line": 54,
+          "context": "TODO and BUG Markers Across Tests and Specs`"
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/github_issues_recommendations_and_roadmap.md",
+          "line": 61,
+          "context": "BUG` and `TODO` comment tags:"
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/github_issues_recommendations_and_roadmap.md",
+          "line": 67,
+          "context": "bug in `us5_ai_remediation_verification_correctness.rs` is resolved and remove/clarify the comment."
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/academic-peer-review.md",
+          "line": 31,
+          "context": "TODO] TODO and BUG Markers Across Tests and Specs`"
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/academic-peer-review.md",
+          "line": 32,
+          "context": "BUG] BUG` and `TODO` comment tags:"
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/academic-peer-review.md",
+          "line": 33,
+          "context": "BUG] bug in `us5_ai_remediation_verification_correctness.rs` is resolved and remove/clarify the comment."
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/academic-peer-review.md",
+          "line": 34,
+          "context": "BUG] BUG] BUG] bug: each slice's line must be paired with its OWN file, never a line number"
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/academic-peer-review.md",
+          "line": 35,
+          "context": "BUG] BUG] BUG] bug\")"
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/academic-peer-review.md",
+          "line": 51,
+          "context": "TODO` / `FIXME` / `BUG` comment markers before public artifact release."
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 344,
+          "context": "TODO\","
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 347,
+          "context": "TODO and BUG Markers Across Tests and Specs`\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 350,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 353,
+          "context": "BUG` and `TODO` comment tags:\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 356,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 359,
+          "context": "bug in `us5_ai_remediation_verification_correctness.rs` is resolved and remove/clarify the comment.\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 362,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 365,
+          "context": "BUG] BUG] bug: each slice's line must be paired with its OWN file, never a line number\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 368,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 371,
+          "context": "BUG] BUG] bug\\\")\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 374,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 377,
+          "context": "BUG] BUG] bug\\\" \\u2192 \\\"fix-payment-timeout\\\"\""
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 380,
+          "context": "TODO\","
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 383,
+          "context": "TODO] TODO] TODO markers / unresolved decisions\""
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 386,
+          "context": "TODO\","
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 389,
+          "context": "TODO] TODO] TODO), `LAST_AMENDED_DATE` is today if changes are made, otherwise keep previous.\""
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 392,
+          "context": "TODO\","
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 395,
+          "context": "TODO` / `FIXME` / `BUG` comment markers before public artifact release.\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 398,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 401,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 404,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 407,
+          "context": "BUG] bug: each slice's line must be paired with its OWN file, never a line number\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 410,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 413,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 416,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 419,
+          "context": "BUG] bug\\\\\\\")\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 422,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 425,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 428,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 431,
+          "context": "BUG] bug\\\\\\\" \\\\u2192 \\\\\\\"fix-payment-timeout\\\\\\\"\\\"\""
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 434,
+          "context": "TODO\","
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 437,
+          "context": "TODO\\\",\""
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 440,
+          "context": "TODO\","
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 443,
+          "context": "TODO] TODO markers / unresolved decisions\\\"\""
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 446,
+          "context": "TODO\","
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 449,
+          "context": "TODO\\\",\""
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 452,
+          "context": "TODO\","
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 455,
+          "context": "TODO] TODO), `LAST_AMENDED_DATE` is today if changes are made, otherwise keep previous.\\\"\""
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 458,
+          "context": "TODO\","
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 461,
+          "context": "TODO\\\",\""
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 464,
+          "context": "TODO\","
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 467,
+          "context": "TODO` / `FIXME` / `BUG` comment markers before public artifact release.\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 470,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 473,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 476,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 479,
+          "context": "BUG\\\\\\\",\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 482,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 485,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 488,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 491,
+          "context": "bug: each slice's line must be paired with its OWN file, never a line number\\\\\\\"\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 494,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 497,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 500,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 503,
+          "context": "BUG\\\\\\\",\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 506,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 509,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 512,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 515,
+          "context": "bug\\\\\\\\\\\\\\\")\\\\\\\"\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 518,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 521,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 524,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 527,
+          "context": "BUG\\\\\\\",\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 530,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 533,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 536,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 539,
+          "context": "bug\\\\\\\\\\\\\\\" \\\\\\\\u2192 \\\\\\\\\\\\\\\"fix-payment-timeout\\\\\\\\\\\\\\\"\\\\\\\"\\\"\""
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 542,
+          "context": "TODO\","
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 545,
+          "context": "TODO\\\",\""
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 548,
+          "context": "TODO\","
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 551,
+          "context": "TODO\\\\\\\",\\\"\""
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 554,
+          "context": "TODO\","
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 557,
+          "context": "TODO\\\",\""
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 560,
+          "context": "TODO\","
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 563,
+          "context": "TODO markers / unresolved decisions\\\\\\\"\\\"\""
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 566,
+          "context": "TODO\","
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 569,
+          "context": "TODO\\\",\""
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 572,
+          "context": "TODO\","
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 575,
+          "context": "TODO\\\\\\\",\\\"\""
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 578,
+          "context": "TODO\","
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 581,
+          "context": "TODO\\\",\""
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 584,
+          "context": "TODO\","
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 587,
+          "context": "TODO), `LAST_AMENDED_DATE` is today if changes are made, otherwise keep previous.\\\\\\\"\\\"\""
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 590,
+          "context": "TODO\","
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 593,
+          "context": "TODO\\\",\""
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 596,
+          "context": "TODO\","
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 599,
+          "context": "TODO\\\\\\\",\\\"\""
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 602,
+          "context": "TODO\","
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 605,
+          "context": "TODO\\\",\""
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 608,
+          "context": "TODO\","
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 611,
+          "context": "TODO placeholders or deferred items requiring manual follow-up.\\\\\\\"\\\"\""
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 614,
+          "context": "TODO\","
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 617,
+          "context": "TODO\\\",\""
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 620,
+          "context": "TODO\","
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 623,
+          "context": "TODO\\\\\\\",\\\"\""
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 626,
+          "context": "TODO\","
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 629,
+          "context": "TODO\\\",\""
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 632,
+          "context": "TODO\","
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 635,
+          "context": "TODO(<FIELD_NAME>): explanation` and include in the Sync Impact Report under deferred items.\\\\\\\"\\\"\""
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 638,
+          "context": "TODO\","
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 641,
+          "context": "TODO\\\",\""
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 644,
+          "context": "TODO\","
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 647,
+          "context": "TODO\\\\\\\",\\\"\""
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 650,
+          "context": "TODO\","
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 653,
+          "context": "TODO\\\",\""
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 656,
+          "context": "TODO\","
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 659,
+          "context": "TODO, TKTK, ???, `<placeholder>`, etc.)\\\\\\\"\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 662,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 665,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 668,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 671,
+          "context": "BUG\\\\\\\",\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 674,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 677,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 680,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 683,
+          "context": "bug.\\\\\\\"\\\"\""
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 686,
+          "context": "TODO\","
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 689,
+          "context": "TODO\\\",\""
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 692,
+          "context": "TODO\","
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 695,
+          "context": "TODO\\\\\\\",\\\"\""
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 698,
+          "context": "TODO\","
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 701,
+          "context": "TODO\\\",\""
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 704,
+          "context": "TODO\","
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 707,
+          "context": "todo\\\\\\\\\\\\\\\")\\\\\\\"\\\"\""
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 710,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 713,
+          "context": "XXX\\\",\""
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 716,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 719,
+          "context": "XXX\\\\\\\",\\\"\""
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 722,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 725,
+          "context": "XXX\\\",\""
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 728,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 731,
+          "context": "XXX]` or `// flowscope: ignore[CWE-XXX]` comments above flagged lines.\\\\\\\"\\\"\""
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 734,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 737,
+          "context": "XXX\\\",\""
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 740,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 743,
+          "context": "XXX\\\\\\\",\\\"\""
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 746,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 749,
+          "context": "XXX\\\",\""
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 752,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 755,
+          "context": "XXX` (e.g. `CWE-078`, `CWE-089`, `CWE-022`)\\\\\\\"\\\"\""
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 758,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 761,
+          "context": "XXX\\\",\""
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 764,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 767,
+          "context": "XXX\\\\\\\",\\\"\""
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 770,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 773,
+          "context": "XXX\\\",\""
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 776,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 779,
+          "context": "XXX]` quick-fix suppressions.\\\\\\\"\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 782,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 785,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 788,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 791,
+          "context": "BUG\\\\\\\",\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 794,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 797,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 800,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 803,
+          "context": "bug detector for the JVM. |\\\\\\\"\\\"\""
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 806,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 809,
+          "context": "XXX\\\",\""
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 812,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 815,
+          "context": "XXX\\\\\\\",\\\"\""
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 818,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 821,
+          "context": "XXX\\\",\""
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 824,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 827,
+          "context": "XXX]`, `[TXXXX]`, `[AML.TXXXX]`) directly on individual finding cards in PDF reports and un-caps the Tier 3 Taxonomy Ali"
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 830,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 833,
+          "context": "XXX\\\",\""
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 836,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 839,
+          "context": "XXX\\\\\\\",\\\"\""
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 842,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 845,
+          "context": "XXX\\\",\""
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 848,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 851,
+          "context": "XXX]` or `// flowscope: ignore[CWE-XXX]`) via LSP code actions.\\\\\\\"\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 854,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 857,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 860,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 863,
+          "context": "BUG\\\\\\\",\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 866,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 869,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 872,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 875,
+          "context": "bug) as much as an architecture walkthrough.\\\\\\\"\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 878,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 881,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 884,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 887,
+          "context": "BUG\\\\\\\",\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 890,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 893,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 896,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 899,
+          "context": "bug: a SQL injection rule that looks for `cursor.execute(...)` \\\\\\\\u2014 but only matches when the variable is literally"
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 902,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 905,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 908,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 911,
+          "context": "BUG\\\\\\\",\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 914,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 917,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 920,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 923,
+          "context": "bug is written down, justified, and deliberately left unfixed, tracked for later.\\\\\\\"\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 926,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 929,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 932,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 935,
+          "context": "BUG\\\\\\\",\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 938,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 941,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 944,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 947,
+          "context": "bug \\\\\\\\u2014 tracked, justified, unscheduled.\\\\\\\"\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 950,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 953,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 956,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 959,
+          "context": "BUG\\\\\\\",\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 962,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 965,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 968,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 971,
+          "context": "bug-fix video \\\\\\\\u2014 the actual finding (CWE-089) is a supporting example, not the main subject. The main subject is "
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 974,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 977,
+          "context": "XXX\\\",\""
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 980,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 983,
+          "context": "XXX\\\\\\\",\\\"\""
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 986,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 989,
+          "context": "XXX\\\",\""
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 992,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 995,
+          "context": "XXX]` (Python) and `// flowscope: ignore[CWE-XXX]` (JS/TS/Go) quickfixes via `textDocument/codeAction`.\\\\\\\"\\\"\""
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 998,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1001,
+          "context": "XXX\\\",\""
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1004,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1007,
+          "context": "XXX\\\\\\\",\\\"\""
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1010,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1013,
+          "context": "XXX\\\",\""
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1016,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1019,
+          "context": "XXX]` (Python) and `// flowscope: ignore[CWE-XXX]` (JS/TS/Go) comment annotations.\\\\\\\"\\\"\""
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1022,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1025,
+          "context": "XXX\\\",\""
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1028,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1031,
+          "context": "XXX\\\\\\\",\\\"\""
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1034,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1037,
+          "context": "XXX\\\",\""
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1040,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1043,
+          "context": "XXX, TXXXX, AML.TXXXX).\\\\\\\"\\\"\""
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1046,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1049,
+          "context": "XXX\\\",\""
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1052,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1055,
+          "context": "XXX\\\\\\\",\\\"\""
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1058,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1061,
+          "context": "XXX\\\",\""
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1064,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1067,
+          "context": "XXX]` code action proposals.\\\\\\\"\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1070,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1073,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1076,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1079,
+          "context": "BUG\\\\\\\",\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1082,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1085,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1088,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1091,
+          "context": "bug.\\\\\\\"\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1094,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1097,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1100,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1103,
+          "context": "BUG\\\\\\\",\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1106,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1109,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1112,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1115,
+          "context": "bug, not a\\\\\\\"\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1118,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1121,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1124,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1127,
+          "context": "BUG\\\\\\\",\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1130,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1133,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1136,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1139,
+          "context": "bug the current\\\\\\\"\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1142,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1145,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1148,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1151,
+          "context": "BUG\\\\\\\",\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1154,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1157,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1160,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1163,
+          "context": "bug this change exposed in\\\\\\\"\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1166,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1169,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1172,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1175,
+          "context": "BUG\\\\\\\",\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1178,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1181,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1184,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1187,
+          "context": "bug-fix-shaped correction to an existing, already-decided component's key derivation, not a new\\\\\\\"\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1190,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1193,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1196,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1199,
+          "context": "BUG\\\\\\\",\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1202,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1205,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1208,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1211,
+          "context": "bug in Phase 2's spec. Tightened\\\\\\\"\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1214,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1217,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1220,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1223,
+          "context": "BUG\\\\\\\",\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1226,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1229,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1232,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1235,
+          "context": "bug\\\\\\\"\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1238,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1241,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1244,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1247,
+          "context": "BUG\\\\\\\",\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1250,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1253,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1256,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1259,
+          "context": "bug.\\\\\\\"\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1262,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1265,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1268,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1271,
+          "context": "BUG\\\\\\\",\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1274,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1277,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1280,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1283,
+          "context": "bug *was* found and\\\\\\\"\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1286,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1289,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1292,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1295,
+          "context": "BUG\\\\\\\",\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1298,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1301,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1304,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1307,
+          "context": "bug fixes with no change to detection coverage or the CLI/output contract.\\\\\\\"\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1310,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1313,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1316,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1319,
+          "context": "BUG\\\\\\\",\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1322,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1325,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1328,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1331,
+          "context": "bug.\\\\\\\"\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1334,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1337,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1340,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1343,
+          "context": "BUG\\\\\\\",\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1346,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1349,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1352,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1355,
+          "context": "bug (see tests/integration/cwe_434.rs).\\\\\\\"\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1358,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1361,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1364,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1367,
+          "context": "BUG\\\\\\\",\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1370,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1373,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1376,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1379,
+          "context": "bug, and is exactly the kind\\\\\\\"\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1382,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1385,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1388,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1391,
+          "context": "bug: each slice's line must be paired with its OWN file, never a line number\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1394,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1397,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1400,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1403,
+          "context": "bug\\\\\\\")\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1406,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1409,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1412,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1415,
+          "context": "bug\\\\\\\" \\\\u2192 \\\\\\\"fix-payment-timeout\\\\\\\"\\\"\""
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1418,
+          "context": "TODO\","
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1421,
+          "context": "TODO\\\",\""
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1424,
+          "context": "TODO\","
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1427,
+          "context": "TODO markers / unresolved decisions\\\"\""
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1430,
+          "context": "TODO\","
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1433,
+          "context": "TODO\\\",\""
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1436,
+          "context": "TODO\","
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1439,
+          "context": "TODO), `LAST_AMENDED_DATE` is today if changes are made, otherwise keep previous.\\\"\""
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1442,
+          "context": "TODO\","
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1445,
+          "context": "TODO\\\",\""
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1448,
+          "context": "TODO\","
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1451,
+          "context": "TODO placeholders or deferred items requiring manual follow-up.\\\"\""
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1454,
+          "context": "TODO\","
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1457,
+          "context": "TODO\\\",\""
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1460,
+          "context": "TODO\","
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1463,
+          "context": "TODO(<FIELD_NAME>): explanation` and include in the Sync Impact Report under deferred items.\\\"\""
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1466,
+          "context": "TODO\","
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1469,
+          "context": "TODO\\\",\""
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1472,
+          "context": "TODO\","
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1475,
+          "context": "TODO, TKTK, ???, `<placeholder>`, etc.)\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1478,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1481,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1484,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1487,
+          "context": "bug.\\\"\""
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1490,
+          "context": "TODO\","
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1493,
+          "context": "TODO\\\",\""
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1496,
+          "context": "TODO\","
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1499,
+          "context": "todo\\\\\\\")\\\"\""
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1502,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1505,
+          "context": "XXX\\\",\""
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1508,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1511,
+          "context": "XXX]` or `// flowscope: ignore[CWE-XXX]` comments above flagged lines.\\\"\""
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1514,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1517,
+          "context": "XXX\\\",\""
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1520,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1523,
+          "context": "XXX` (e.g. `CWE-078`, `CWE-089`, `CWE-022`)\\\"\""
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1526,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1529,
+          "context": "XXX\\\",\""
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1532,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1535,
+          "context": "XXX]` quick-fix suppressions.\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1538,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1541,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1544,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1547,
+          "context": "bug detector for the JVM. |\\\"\""
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1550,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1553,
+          "context": "XXX\\\",\""
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1556,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1559,
+          "context": "XXX]`, `[TXXXX]`, `[AML.TXXXX]`) directly on individual finding cards in PDF reports and un-caps the Tier 3 Taxonomy Ali"
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1562,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1565,
+          "context": "XXX\\\",\""
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1568,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1571,
+          "context": "XXX]` or `// flowscope: ignore[CWE-XXX]`) via LSP code actions.\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1574,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1577,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1580,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1583,
+          "context": "bug) as much as an architecture walkthrough.\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1586,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1589,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1592,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1595,
+          "context": "bug: a SQL injection rule that looks for `cursor.execute(...)` \\\\u2014 but only matches when the variable is literally n"
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1598,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1601,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1604,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1607,
+          "context": "bug is written down, justified, and deliberately left unfixed, tracked for later.\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1610,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1613,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1616,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1619,
+          "context": "bug \\\\u2014 tracked, justified, unscheduled.\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1622,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1625,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1628,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1631,
+          "context": "bug-fix video \\\\u2014 the actual finding (CWE-089) is a supporting example, not the main subject. The main subject is *t"
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1634,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1637,
+          "context": "XXX\\\",\""
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1640,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1643,
+          "context": "XXX]` (Python) and `// flowscope: ignore[CWE-XXX]` (JS/TS/Go) quickfixes via `textDocument/codeAction`.\\\"\""
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1646,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1649,
+          "context": "XXX\\\",\""
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1652,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1655,
+          "context": "XXX]` (Python) and `// flowscope: ignore[CWE-XXX]` (JS/TS/Go) comment annotations.\\\"\""
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1658,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1661,
+          "context": "XXX\\\",\""
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1664,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1667,
+          "context": "XXX, TXXXX, AML.TXXXX).\\\"\""
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1670,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1673,
+          "context": "XXX\\\",\""
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1676,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1679,
+          "context": "XXX]` code action proposals.\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1682,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1685,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1688,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1691,
+          "context": "bug.\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1694,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1697,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1700,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1703,
+          "context": "bug, not a\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1706,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1709,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1712,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1715,
+          "context": "bug the current\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1718,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1721,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1724,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1727,
+          "context": "bug this change exposed in\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1730,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1733,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1736,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1739,
+          "context": "bug-fix-shaped correction to an existing, already-decided component's key derivation, not a new\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1742,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1745,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1748,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1751,
+          "context": "bug in Phase 2's spec. Tightened\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1754,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1757,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1760,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1763,
+          "context": "bug\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1766,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1769,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1772,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1775,
+          "context": "bug.\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1778,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1781,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1784,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1787,
+          "context": "bug *was* found and\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1790,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1793,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1796,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1799,
+          "context": "bug fixes with no change to detection coverage or the CLI/output contract.\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1802,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1805,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1808,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1811,
+          "context": "bug.\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1814,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1817,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1820,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1823,
+          "context": "bug (see tests/integration/cwe_434.rs).\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1826,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1829,
+          "context": "BUG\\\",\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1832,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1835,
+          "context": "bug, and is exactly the kind\\\"\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1838,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1841,
+          "context": "bug\\\")\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1844,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1847,
+          "context": "bug\\\" \\u2192 \\\"fix-payment-timeout\\\"\""
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1850,
+          "context": "TODO\","
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1853,
+          "context": "TODO markers / unresolved decisions\""
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1856,
+          "context": "TODO\","
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1859,
+          "context": "TODO), `LAST_AMENDED_DATE` is today if changes are made, otherwise keep previous.\""
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1862,
+          "context": "TODO\","
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1865,
+          "context": "TODO placeholders or deferred items requiring manual follow-up.\""
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1868,
+          "context": "TODO\","
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1871,
+          "context": "TODO(<FIELD_NAME>): explanation` and include in the Sync Impact Report under deferred items.\""
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1874,
+          "context": "TODO\","
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1877,
+          "context": "TODO, TKTK, ???, `<placeholder>`, etc.)\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1880,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1883,
+          "context": "bug.\""
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1886,
+          "context": "TODO\","
+        },
+        {
+          "marker": "TODO",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1889,
+          "context": "todo\\\")\""
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1892,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1895,
+          "context": "XXX]` or `// flowscope: ignore[CWE-XXX]` comments above flagged lines.\""
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1898,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1901,
+          "context": "XXX` (e.g. `CWE-078`, `CWE-089`, `CWE-022`)\""
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1904,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1907,
+          "context": "XXX]` quick-fix suppressions.\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1910,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1913,
+          "context": "bug detector for the JVM. |\""
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1916,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1919,
+          "context": "XXX]`, `[TXXXX]`, `[AML.TXXXX]`) directly on individual finding cards in PDF reports and un-caps the Tier 3 Taxonomy Ali"
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1922,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1925,
+          "context": "XXX]` or `// flowscope: ignore[CWE-XXX]`) via LSP code actions.\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1928,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1931,
+          "context": "bug) as much as an architecture walkthrough.\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1934,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1937,
+          "context": "bug: a SQL injection rule that looks for `cursor.execute(...)` \\u2014 but only matches when the variable is literally na"
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1940,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1943,
+          "context": "bug is written down, justified, and deliberately left unfixed, tracked for later.\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1946,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1949,
+          "context": "bug \\u2014 tracked, justified, unscheduled.\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1952,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1955,
+          "context": "bug-fix video \\u2014 the actual finding (CWE-089) is a supporting example, not the main subject. The main subject is *th"
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1958,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1961,
+          "context": "XXX]` (Python) and `// flowscope: ignore[CWE-XXX]` (JS/TS/Go) quickfixes via `textDocument/codeAction`.\""
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1964,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1967,
+          "context": "XXX]` (Python) and `// flowscope: ignore[CWE-XXX]` (JS/TS/Go) comment annotations.\""
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1970,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1973,
+          "context": "XXX, TXXXX, AML.TXXXX).\""
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1976,
+          "context": "XXX\","
+        },
+        {
+          "marker": "XXX",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1979,
+          "context": "XXX]` code action proposals.\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1982,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1985,
+          "context": "bug.\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1988,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1991,
+          "context": "bug, not a\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1994,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 1997,
+          "context": "bug the current\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 2000,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 2003,
+          "context": "bug this change exposed in\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 2006,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 2009,
+          "context": "bug-fix-shaped correction to an existing, already-decided component's key derivation, not a new\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 2012,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 2015,
+          "context": "bug in Phase 2's spec. Tightened\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 2018,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 2021,
+          "context": "bug\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 2024,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 2027,
+          "context": "bug.\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 2030,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 2033,
+          "context": "bug *was* found and\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 2036,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 2039,
+          "context": "bug fixes with no change to detection coverage or the CLI/output contract.\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 2042,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 2045,
+          "context": "bug.\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 2048,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 2051,
+          "context": "bug (see tests/integration/cwe_434.rs).\""
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 2054,
+          "context": "BUG\","
+        },
+        {
+          "marker": "BUG",
+          "file": "audit/omnireview-telemetry.json",
+          "line": 2057,
+          "context": "bug, and is exactly the kind\""
+        },
+        {
+          "marker": "BUG",
+          "file": ".claude/skills/speckit-specify/SKILL.md",
+          "line": 67,
+          "context": "bug\")"
+        },
+        {
+          "marker": "BUG",
+          "file": ".claude/skills/speckit-specify/SKILL.md",
+          "line": 74,
+          "context": "bug\" \u2192 \"fix-payment-timeout\""
+        },
+        {
+          "marker": "TODO",
+          "file": ".claude/skills/speckit-clarify/SKILL.md",
+          "line": 124,
+          "context": "TODO markers / unresolved decisions"
+        },
+        {
+          "marker": "TODO",
+          "file": ".claude/skills/speckit-constitution/SKILL.md",
+          "line": 101,
+          "context": "TODO), `LAST_AMENDED_DATE` is today if changes are made, otherwise keep previous."
+        },
+        {
+          "marker": "TODO",
+          "file": ".claude/skills/speckit-constitution/SKILL.md",
+          "line": 131,
+          "context": "TODO placeholders or deferred items requiring manual follow-up."
+        },
+        {
+          "marker": "TODO",
+          "file": ".claude/skills/speckit-constitution/SKILL.md",
+          "line": 144,
+          "context": "TODO(<FIELD_NAME>): explanation` and include in the Sync Impact Report under deferred items."
+        },
+        {
+          "marker": "TODO",
+          "file": ".claude/skills/speckit-analyze/SKILL.md",
+          "line": 133,
+          "context": "TODO, TKTK, ???, `<placeholder>`, etc.)"
+        },
+        {
+          "marker": "BUG",
+          "file": "src/remediation/interactive.rs",
+          "line": 78,
+          "context": "bug."
+        },
+        {
+          "marker": "TODO",
+          "file": "src/engine/invariants.rs",
+          "line": 252,
+          "context": "todo\")"
+        },
+        {
+          "marker": "XXX",
+          "file": "docs/LSP_HOWTO.md",
+          "line": 12,
+          "context": "XXX]` or `// flowscope: ignore[CWE-XXX]` comments above flagged lines."
+        },
+        {
+          "marker": "XXX",
+          "file": "docs/LSP_HOWTO.md",
+          "line": 196,
+          "context": "XXX` (e.g. `CWE-078`, `CWE-089`, `CWE-022`)"
+        },
+        {
+          "marker": "XXX",
+          "file": "docs/CLI_REFERENCE.md",
+          "line": 334,
+          "context": "XXX]` quick-fix suppressions."
+        },
+        {
+          "marker": "BUG",
+          "file": "docs/competitive_analysis_and_dashboard_design.md",
+          "line": 57,
+          "context": "bug detector for the JVM. |"
+        },
+        {
+          "marker": "XXX",
+          "file": "docs/BACKLOG.md",
+          "line": 156,
+          "context": "XXX]`, `[TXXXX]`, `[AML.TXXXX]`) directly on individual finding cards in PDF reports and un-caps the Tier 3 Taxonomy Ali"
+        },
+        {
+          "marker": "XXX",
+          "file": "docs/BACKLOG.md",
+          "line": 180,
+          "context": "XXX]` or `// flowscope: ignore[CWE-XXX]`) via LSP code actions."
+        },
+        {
+          "marker": "BUG",
+          "file": "docs/explainer-video-script-evaluation-harness.md",
+          "line": 4,
+          "context": "bug) as much as an architecture walkthrough."
+        },
+        {
+          "marker": "BUG",
+          "file": "docs/explainer-video-script-evaluation-harness.md",
+          "line": 61,
+          "context": "bug: a SQL injection rule that looks for `cursor.execute(...)` \u2014 but only matches when the variable is literally named `"
+        },
+        {
+          "marker": "BUG",
+          "file": "docs/explainer-video-script-evaluation-harness.md",
+          "line": 71,
+          "context": "bug is written down, justified, and deliberately left unfixed, tracked for later."
+        },
+        {
+          "marker": "BUG",
+          "file": "docs/explainer-video-script-evaluation-harness.md",
+          "line": 81,
+          "context": "bug \u2014 tracked, justified, unscheduled."
+        },
+        {
+          "marker": "BUG",
+          "file": "docs/explainer-video-script-evaluation-harness.md",
+          "line": 97,
+          "context": "bug-fix video \u2014 the actual finding (CWE-089) is a supporting example, not the main subject. The main subject is *the dis"
+        },
+        {
+          "marker": "XXX",
+          "file": "docs/CHANGELOG.md",
+          "line": 21,
+          "context": "XXX]` (Python) and `// flowscope: ignore[CWE-XXX]` (JS/TS/Go) quickfixes via `textDocument/codeAction`."
+        },
+        {
+          "marker": "XXX",
+          "file": "docs/RELEASE_NOTES.md",
+          "line": 28,
+          "context": "XXX]` (Python) and `// flowscope: ignore[CWE-XXX]` (JS/TS/Go) comment annotations."
+        },
+        {
+          "marker": "XXX",
+          "file": "docs/superpowers/plans/2026-09-10-capec-attack-taxonomy-expansion.md",
+          "line": 13,
+          "context": "XXX, TXXXX, AML.TXXXX)."
+        },
+        {
+          "marker": "XXX",
+          "file": "editors/cursor-vscode/README.md",
+          "line": 9,
+          "context": "XXX]` code action proposals."
+        },
+        {
+          "marker": "BUG",
+          "file": "specs/006-evaluation-harness/research.md",
+          "line": 253,
+          "context": "bug."
+        },
+        {
+          "marker": "BUG",
+          "file": "specs/005-cross-file-interprocedural-taint/research.md",
+          "line": 93,
+          "context": "bug, not a"
+        },
+        {
+          "marker": "BUG",
+          "file": "specs/005-cross-file-interprocedural-taint/research.md",
+          "line": 114,
+          "context": "bug the current"
+        },
+        {
+          "marker": "BUG",
+          "file": "specs/005-cross-file-interprocedural-taint/tasks.md",
+          "line": 218,
+          "context": "bug this change exposed in"
+        },
+        {
+          "marker": "BUG",
+          "file": "specs/005-cross-file-interprocedural-taint/plan.md",
+          "line": 88,
+          "context": "bug-fix-shaped correction to an existing, already-decided component's key derivation, not a new"
+        },
+        {
+          "marker": "BUG",
+          "file": "specs/005-cross-file-interprocedural-taint/checklists/requirements.md",
+          "line": 48,
+          "context": "bug in Phase 2's spec. Tightened"
+        },
+        {
+          "marker": "BUG",
+          "file": "specs/008-cross-service-http-taint/research.md",
+          "line": 208,
+          "context": "bug"
+        },
+        {
+          "marker": "BUG",
+          "file": "specs/008-cross-service-http-taint/research.md",
+          "line": 232,
+          "context": "bug."
+        },
+        {
+          "marker": "BUG",
+          "file": "specs/004-intrafile-function-summaries/tasks.md",
+          "line": 230,
+          "context": "bug *was* found and"
+        },
+        {
+          "marker": "BUG",
+          "file": "specs/001-single-function-taint/research.md",
+          "line": 112,
+          "context": "bug fixes with no change to detection coverage or the CLI/output contract."
+        },
+        {
+          "marker": "BUG",
+          "file": "rules/python/cwe-022.yaml",
+          "line": 13,
+          "context": "bug."
+        },
+        {
+          "marker": "BUG",
+          "file": "rules/python/cwe-434.yaml",
+          "line": 6,
+          "context": "bug (see tests/integration/cwe_434.rs)."
+        },
+        {
+          "marker": "BUG",
+          "file": "rules/python/cwe-079.yaml",
+          "line": 16,
+          "context": "bug, and is exactly the kind"
+        }
+      ],
+      "fair_software_compliance": {
+        "findability": true,
+        "accessibility_open_license": true,
+        "interoperability_dependency_manifest": false,
+        "reusability_tests_present": true,
+        "docstring_coverage_ratio": 0.1255,
+        "fair_compliance_score": 0.5314
+      }
+    },
+    "architecture": {
+      "layer_violations": [],
+      "circular_dependencies": [],
+      "outdated_dependencies": []
+    },
+    "scientific_claims": {
+      "toulmin_structures": [
+        {
+          "claim_id": "CLAIM-001",
+          "claim_text": "**Unrivaled Depth Resilience**: As detailed in **Table 2** (Section 3), while conventional AST scanners drop to 0% recall across function/file boundaries, Flowscope achieves **88.9% interprocedural** and **75.0% cross-file** recall.",
+          "grounds": "Table 2** (Section 3), while conventional AST scanners drop to 0% recall across function/file boundaries, Flowscope achieves **88.9% interprocedural** and **75.0% cross-file** recall.",
+          "warrant": "Empirical comparison against baseline experimental results.",
+          "backing": "Peer-reviewed experimental methodology.",
+          "qualifier": "",
+          "rebuttal": ""
+        }
+      ],
+      "argument_completeness_score": 0.7,
+      "data_grounding_discrepancies": []
+    }
+  }
+}

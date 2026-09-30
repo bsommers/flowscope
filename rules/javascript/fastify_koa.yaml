@@ -1,0 +1,79 @@
+# Fastify & Koa Framework Model Pack (specs/020-multilanguage-frontend-javascript-typescript)
+
+- cwe_id: CWE-089
+  kind: source
+  pattern:
+    parameter: request.query
+  description: Fastify request.query parameters
+
+- cwe_id: CWE-089
+  kind: source
+  pattern:
+    parameter: request.body
+  description: Fastify request.body payload
+
+- cwe_id: CWE-089
+  kind: source
+  pattern:
+    parameter: request.params
+  description: Fastify request.params route parameters
+
+- cwe_id: CWE-078
+  kind: source
+  pattern:
+    parameter: request.query
+  description: Fastify request.query parameters
+
+- cwe_id: CWE-078
+  kind: source
+  pattern:
+    parameter: request.body
+  description: Fastify request.body payload
+
+- cwe_id: CWE-078
+  kind: source
+  pattern:
+    parameter: request.params
+  description: Fastify request.params route parameters
+
+- cwe_id: CWE-022
+  kind: source
+  pattern:
+    parameter: request.query
+  description: Fastify request.query parameters
+
+- cwe_id: CWE-022
+  kind: source
+  pattern:
+    parameter: request.params
+  description: Fastify request.params route parameters
+
+- cwe_id: CWE-089
+  kind: source
+  pattern:
+    parameter: ctx.query
+  description: Koa ctx.query parameters
+
+- cwe_id: CWE-089
+  kind: source
+  pattern:
+    parameter: ctx.request.body
+  description: Koa ctx.request.body payload
+
+- cwe_id: CWE-078
+  kind: source
+  pattern:
+    parameter: ctx.query
+  description: Koa ctx.query parameters
+
+- cwe_id: CWE-078
+  kind: source
+  pattern:
+    parameter: ctx.request.body
+  description: Koa ctx.request.body payload
+
+- cwe_id: CWE-022
+  kind: source
+  pattern:
+    parameter: ctx.query
+  description: Koa ctx.query parameters
