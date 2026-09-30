@@ -1,0 +1,1 @@
+CREATE (d:Domain {name: 'SystemsProgramming'})-[:SUBCLASS_OF]->(b:BFO:Continuant:GenericallyDependentContinuant)
