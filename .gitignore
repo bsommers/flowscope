@@ -46,3 +46,8 @@ eval/results/**/*.sarif
 .codegraph/
 .superpowers/
 
+# Packaging and distribution artifacts
+dist/
+release-assets/
+flowscope-v*
+
