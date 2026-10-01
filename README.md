@@ -159,6 +159,9 @@ flowscope pr src/ --cwe CWE-089 --dry-run
 curl -sSL https://raw.githubusercontent.com/bsommers/flowscope/master/scripts/install.sh | sh
 ```
 
+### Standalone Pre-Built Binaries (GitHub Releases)
+Download pre-compiled release bundles with standalone binaries, rules, and checksums from [GitHub Releases](https://github.com/bsommers/flowscope/releases). See [`docs/DISTRIBUTION.md`](docs/DISTRIBUTION.md) for multi-platform packaging details.
+
 ### Homebrew (macOS & Linux)
 ```bash
 brew install nonontic/tap/flowscope
@@ -177,10 +180,11 @@ cargo install --git https://github.com/bsommers/flowscope.git
 | :--- | :--- |
 | 📖 **[`docs/CLI_REFERENCE.md`](docs/CLI_REFERENCE.md)** | **Complete CLI Reference Manual** — All subcommands (`scan`, `report`, `pr`, `coverage`, `init`, `fix`, `lsp`, `model`, `diagram`, `compare`), arguments, and flags. |
 | 🔄 **[`docs/INTEGRATIONS.md`](docs/INTEGRATIONS.md)** | **CI/CD & Developer Workflows** — Pre-commit hooks, GitHub Actions, baseline CI gating, and comment suppressions. |
+| 📦 **[`docs/DISTRIBUTION.md`](docs/DISTRIBUTION.md)** | **Binary Distribution & Packaging Guide** — Multi-platform release packaging for Linux, macOS (Apple Silicon / Intel), and Windows. |
 | 📊 **[`docs/BENCHMARK_REPORT.md`](docs/BENCHMARK_REPORT.md)** | **Benchmark Matrix** — Detailed performance & accuracy scores vs CodeQL, Semgrep, Bearer, Bandit, gosec, flawfinder. |
 | 🔬 **[`docs/SCANNER_COMPARISON.md`](docs/SCANNER_COMPARISON.md)** | **Competitive & Architectural Comparison** — Deep dive into taint analysis depth and trade-offs. |
 | 📑 **[`docs/competitive_analysis_and_dashboard_design.md`](docs/competitive_analysis_and_dashboard_design.md)** | **Strategic Market Positioning & Dashboard Spec** — Commercial SAST analysis and UI architecture. |
-| 🚀 **[`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md)** | **Release Notes** — Highlights and summary of v0.4.1 capabilities. |
+| 🚀 **[`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md)** | **Release Notes** — Highlights and summary of v0.4.2 capabilities. |
 | 🔌 **[`docs/LSP_HOWTO.md`](docs/LSP_HOWTO.md)** | **LSP Daemon & Editor How-To** — Setup guides for Cursor, VS Code, Neovim, Zed, and Helix. |
 | 🗺️ **[`docs/BACKLOG.md`](docs/BACKLOG.md)** | **Project Roadmap & Pipeline** — Completed milestones and upcoming feature roadmap. |
 | 📋 **[`docs/CHANGELOG.md`](docs/CHANGELOG.md)** | **Release Changelog** — Comprehensive version history and shipped capabilities. |

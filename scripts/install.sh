@@ -79,7 +79,13 @@ mkdir -p "$INSTALL_DIR"
 
 # Resolve version
 if [ -z "$VERSION" ]; then
-    VERSION="v0.4.0"
+    # Dynamically resolve latest release tag from GitHub API
+    LATEST_TAG="$(curl -sSL -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${REPO_AUTHORITATIVE}/releases/latest" 2>/dev/null | grep '"tag_name":' | head -n1 | cut -d '"' -f 4 || true)"
+    if [ -n "$LATEST_TAG" ]; then
+        VERSION="$LATEST_TAG"
+    else
+        VERSION="v0.4.2"
+    fi
 fi
 
 case "$VERSION" in
@@ -107,19 +113,43 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 echo "==> Downloading ${ARCHIVE_NAME}..."
-if command -v curl >/dev/null 2>&1; then
-    if ! curl -fsSL "$DOWNLOAD_URL" -o "${TEMP_DIR}/${ARCHIVE_NAME}"; then
-        # Try fallback repo
-        FALLBACK_URL="https://github.com/${REPO_FALLBACK}/releases/download/${TAG_NAME}/${ARCHIVE_NAME}"
-        curl -fsSL "$FALLBACK_URL" -o "${TEMP_DIR}/${ARCHIVE_NAME}"
+DOWNLOADED=false
+
+# 1. Try GitHub CLI if authenticated (handles private repos)
+if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
+    if gh release download "$TAG_NAME" --repo "$REPO_AUTHORITATIVE" -p "$ARCHIVE_NAME" --dir "$TEMP_DIR" 2>/dev/null || \
+       gh release download "$TAG_NAME" --repo "$REPO_FALLBACK" -p "$ARCHIVE_NAME" --dir "$TEMP_DIR" 2>/dev/null; then
+        DOWNLOADED=true
     fi
-elif command -v wget >/dev/null 2>&1; then
-    if ! wget -q "$DOWNLOAD_URL" -O "${TEMP_DIR}/${ARCHIVE_NAME}"; then
-        FALLBACK_URL="https://github.com/${REPO_FALLBACK}/releases/download/${TAG_NAME}/${ARCHIVE_NAME}"
-        wget -q "$FALLBACK_URL" -O "${TEMP_DIR}/${ARCHIVE_NAME}"
+fi
+
+# 2. Try curl
+if [ "$DOWNLOADED" = "false" ] && command -v curl >/dev/null 2>&1; then
+    TOKEN="${GH_TOKEN:-${GITHUB_TOKEN:-}}"
+    if [ -n "$TOKEN" ]; then
+        if curl -fsSL -H "Authorization: token $TOKEN" "$DOWNLOAD_URL" -o "${TEMP_DIR}/${ARCHIVE_NAME}" 2>/dev/null || \
+           curl -fsSL -H "Authorization: token $TOKEN" "https://github.com/${REPO_FALLBACK}/releases/download/${TAG_NAME}/${ARCHIVE_NAME}" -o "${TEMP_DIR}/${ARCHIVE_NAME}" 2>/dev/null; then
+            DOWNLOADED=true
+        fi
+    else
+        if curl -fsSL "$DOWNLOAD_URL" -o "${TEMP_DIR}/${ARCHIVE_NAME}" 2>/dev/null || \
+           curl -fsSL "https://github.com/${REPO_FALLBACK}/releases/download/${TAG_NAME}/${ARCHIVE_NAME}" -o "${TEMP_DIR}/${ARCHIVE_NAME}" 2>/dev/null; then
+            DOWNLOADED=true
+        fi
     fi
-else
-    echo "Error: curl or wget required to download Flowscope." >&2
+fi
+
+# 3. Try wget
+if [ "$DOWNLOADED" = "false" ] && command -v wget >/dev/null 2>&1; then
+    if wget -q "$DOWNLOAD_URL" -O "${TEMP_DIR}/${ARCHIVE_NAME}" 2>/dev/null || \
+       wget -q "https://github.com/${REPO_FALLBACK}/releases/download/${TAG_NAME}/${ARCHIVE_NAME}" -O "${TEMP_DIR}/${ARCHIVE_NAME}" 2>/dev/null; then
+        DOWNLOADED=true
+    fi
+fi
+
+if [ "$DOWNLOADED" = "false" ]; then
+    echo "Error: Failed to download ${ARCHIVE_NAME} from GitHub Releases." >&2
+    echo "       If the repository is private, ensure 'gh auth login' or GITHUB_TOKEN is configured." >&2
     exit 1
 fi
 
