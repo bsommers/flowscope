@@ -15,7 +15,7 @@ concurrency:
 jobs:
   benchmark-stability:
     name: Benchmark Latency & Flakiness Check
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, vm]  # self-hosted runner in a KVM guest
     timeout-minutes: 20
     steps:
       - name: Checkout Code

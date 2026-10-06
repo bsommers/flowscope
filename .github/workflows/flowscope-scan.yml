@@ -22,7 +22,7 @@ concurrency:
 jobs:
   flowscope-scan:
     name: Security Scan & SARIF Upload
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, vm]  # self-hosted runner in a KVM guest
     timeout-minutes: 20
     steps:
       - name: Checkout code
