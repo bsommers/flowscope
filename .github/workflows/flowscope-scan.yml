@@ -2,8 +2,10 @@ name: Flowscope Security Scan
 
 on:
   push:
+    paths-ignore: ['**.md', 'docs/**']
     branches: [ master, main ]
   pull_request:
+    paths-ignore: ['**.md', 'docs/**']
     branches: [ master, main ]
   schedule:
     - cron: '0 4 * * 1'
@@ -13,10 +15,15 @@ permissions:
   security-events: write
   actions: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   flowscope-scan:
     name: Security Scan & SARIF Upload
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
