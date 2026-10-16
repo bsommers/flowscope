@@ -8,8 +8,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::contracts::ApiContract;
-use crate::engine::model::{CoverageGapFinding, Finding, GitProvenance, ScanError, ScanRun};
+use crate::engine::model::{CoverageGapFinding, GitProvenance};
 use crate::engine::summary::{DEFAULT_WORK_BUDGET, SummaryMap};
+use crate::engine::{Finding, ScanError, ScanRun};
 use crate::ir::SourceFile;
 use crate::ir::parser as ir_parser;
 use crate::rules::{self, RuleSet};

@@ -118,57 +118,19 @@ impl LspHandler {
         };
 
         let mut diagnostics = Vec::new();
-        let parsed_files = vec![source_file.clone()];
-
-        let mut function_index = HashMap::new();
-        for sf in &parsed_files {
-            for func in &sf.functions {
-                function_index.insert((sf.path.clone(), func.name.clone()), func);
-            }
-        }
-        // Phase 23 (design spec 3.2): built once alongside `function_index` — see `cli::mod`'s
-        // own call site for the full rationale (review finding #4).
-        let class_index = engine::propagate::build_class_index(&function_index);
-        // Phase 23, Task 4 (design spec 3.4): built once alongside `class_index` — see
-        // `engine::naming::build_class_hierarchy_index` for the full rationale.
-        let class_hierarchy_index = engine::naming::build_class_hierarchy_index(&parsed_files);
-        // Phase 23, Task 5 (design spec 3.5): built once alongside `class_index`/
-        // `class_hierarchy_index` — see `engine::propagate::build_class_schema_index` for the
-        // full rationale.
-        let class_schema_index = engine::propagate::build_class_schema_index(&parsed_files);
-
+        let parsed_files = vec![source_file];
         let package_root = file_path.parent().unwrap_or(Path::new(".")).to_path_buf();
-        let naming_env = engine::naming::build(&parsed_files, &[package_root]);
 
-        let computation = engine::summary::compute_summaries_in_memory(
-            &parsed_files,
-            &naming_env,
-            &self.rule_set,
-            local_cache,
-            10000,
-            None,
-        );
-
-        let mut findings = Vec::new();
-        findings.extend(engine::invariants::check_invariants_for_file(
-            &source_file,
-            &self.rule_set,
-        ));
-
-        for func in &source_file.functions {
-            findings.extend(engine::propagate::analyze_function_composed(
-                &source_file.path,
-                func,
+        let (findings, _coverage_gaps, _reused, _fresh) =
+            engine::pipeline::ScanPipeline::analyze_source_files(
+                &parsed_files,
+                &[package_root],
                 &self.rule_set,
-                Some(&function_index),
-                Some(&computation.summaries),
-                Some(&naming_env),
                 None,
-                Some(&class_index),
-                Some(&class_hierarchy_index),
-                Some(&class_schema_index),
-            ));
-        }
+                None,
+                Some(local_cache),
+                10000,
+            );
 
         for finding in findings {
             let sink_line = finding
