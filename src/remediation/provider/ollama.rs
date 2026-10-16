@@ -3,8 +3,8 @@
 //! return a sensible `Err` when the request fails. Unlike the cloud providers, Ollama needs no
 //! API key; `OLLAMA_HOST` is optional and defaults to `http://localhost:11434`.
 use super::{
-    LlmPatchResponse, LlmProvider, RemediationPromptRequest, redact_secrets,
-    unparsed_response_error,
+    LlmPatchResponse, LlmProvider, RemediationPromptRequest, build_remediation_prompt,
+    parse_llm_patch_response, redact_secrets,
 };
 
 pub struct OllamaProvider {
@@ -22,6 +22,14 @@ impl OllamaProvider {
     }
 }
 
+pub(crate) fn extract_ollama_response(res: &serde_json::Value) -> Result<LlmPatchResponse, String> {
+    let text = res
+        .get("response")
+        .and_then(|r| r.as_str())
+        .ok_or_else(|| "Ollama response missing \"response\" string".to_string())?;
+    parse_llm_patch_response("ollama", text)
+}
+
 impl LlmProvider for OllamaProvider {
     fn name(&self) -> &str {
         "ollama"
@@ -30,12 +38,7 @@ impl LlmProvider for OllamaProvider {
         &self,
         request: &RemediationPromptRequest,
     ) -> Result<LlmPatchResponse, String> {
-        let prompt = format!(
-            "Fix finding {} in {}: {}",
-            request.context.cwe_id,
-            request.context.target_files[0].display(),
-            request.context.message
-        );
+        let prompt = build_remediation_prompt(request);
         let body = serde_json::json!({
             "model": self.model,
             "prompt": prompt,
@@ -57,7 +60,32 @@ impl LlmProvider for OllamaProvider {
             .into_json()
             .map_err(|e| redact_secrets(format!("Failed to parse response: {e}"), &[]))?;
 
-        let text = res["response"].as_str().unwrap_or_default().to_string();
-        Err(unparsed_response_error("ollama", &text))
+        extract_ollama_response(&res)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+
+    #[test]
+    fn extracts_ollama_generate_response() {
+        let payload = serde_json::json!({
+            "response": r#"{"explanation": "Use safe yaml loader", "patches": [{"file": "config.py", "original_snippet": "yaml.load(data)", "replacement_snippet": "yaml.safe_load(data)"}]}"#
+        });
+        let parsed = extract_ollama_response(&payload).expect("should parse Ollama response");
+        assert_eq!(parsed.explanation, "Use safe yaml loader");
+        assert_eq!(parsed.patches.len(), 1);
+        assert_eq!(parsed.patches[0].file, PathBuf::from("config.py"));
+    }
+
+    #[test]
+    fn errors_on_missing_or_invalid_ollama_response_field() {
+        let missing = serde_json::json!({});
+        assert!(extract_ollama_response(&missing).is_err());
+
+        let invalid = serde_json::json!({"response": ""});
+        assert!(extract_ollama_response(&invalid).is_err());
     }
 }

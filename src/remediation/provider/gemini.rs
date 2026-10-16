@@ -2,8 +2,8 @@
 //! this plan (no API key is set in the test environment) — it only needs to compile cleanly and
 //! return a sensible `Err` when `GEMINI_API_KEY` is absent.
 use super::{
-    LlmPatchResponse, LlmProvider, RemediationPromptRequest, redact_secrets,
-    unparsed_response_error,
+    LlmPatchResponse, LlmProvider, RemediationPromptRequest, build_remediation_prompt,
+    parse_llm_patch_response, redact_secrets,
 };
 
 pub struct GeminiProvider {
@@ -20,6 +20,20 @@ impl GeminiProvider {
     }
 }
 
+pub(crate) fn extract_gemini_response(res: &serde_json::Value) -> Result<LlmPatchResponse, String> {
+    let text = res["candidates"]
+        .get(0)
+        .and_then(|c| c.get("content"))
+        .and_then(|c| c.get("parts"))
+        .and_then(|p| p.get(0))
+        .and_then(|p| p.get("text"))
+        .and_then(|t| t.as_str())
+        .ok_or_else(|| {
+            "Gemini response missing candidates[0].content.parts[0].text string".to_string()
+        })?;
+    parse_llm_patch_response("gemini", text)
+}
+
 impl LlmProvider for GeminiProvider {
     fn name(&self) -> &str {
         "gemini"
@@ -32,12 +46,7 @@ impl LlmProvider for GeminiProvider {
             .api_key
             .as_ref()
             .ok_or("GEMINI_API_KEY environment variable not set")?;
-        let prompt = format!(
-            "Fix finding {} in {}: {}",
-            request.context.cwe_id,
-            request.context.target_files[0].display(),
-            request.context.message
-        );
+        let prompt = build_remediation_prompt(request);
         let body = serde_json::json!({
             "contents": [{"parts": [{"text": prompt}]}]
         });
@@ -58,10 +67,40 @@ impl LlmProvider for GeminiProvider {
             .into_json()
             .map_err(|e| redact_secrets(format!("Failed to parse response: {e}"), &[key]))?;
 
-        let text = res["candidates"][0]["content"]["parts"][0]["text"]
-            .as_str()
-            .unwrap_or_default()
-            .to_string();
-        Err(unparsed_response_error("gemini", &text))
+        extract_gemini_response(&res)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+
+    #[test]
+    fn extracts_gemini_generate_content_response() {
+        let payload = serde_json::json!({
+            "candidates": [{
+                "content": {
+                    "parts": [{
+                        "text": r#"[{"file": "handler.go", "original_snippet": "exec.Command(cmd)", "replacement_snippet": "exec.Command(\"ls\")", "explanation": "avoid shell injection"}]"#
+                    }]
+                }
+            }]
+        });
+        let parsed = extract_gemini_response(&payload).expect("should parse Gemini response");
+        assert_eq!(parsed.explanation, "avoid shell injection");
+        assert_eq!(parsed.patches.len(), 1);
+        assert_eq!(parsed.patches[0].file, PathBuf::from("handler.go"));
+    }
+
+    #[test]
+    fn errors_on_missing_or_invalid_gemini_candidates() {
+        let missing = serde_json::json!({"candidates": []});
+        assert!(extract_gemini_response(&missing).is_err());
+
+        let invalid = serde_json::json!({
+            "candidates": [{"content": {"parts": [{"text": "{}"}]}}]
+        });
+        assert!(extract_gemini_response(&invalid).is_err());
     }
 }
