@@ -50,6 +50,11 @@ pub fn parse_javascript_file(
         })?;
 
     let root = tree.root_node();
+    if root.has_error() {
+        return Err(ParseError {
+            message: format!("syntax error in {}", path.display()),
+        });
+    }
     let src = source.as_bytes();
     let comment_suppressions = extract_js_comment_suppressions(source);
 
@@ -1384,5 +1389,21 @@ export default function handler(req: NextApiRequest, res: NextApiResponse) {
             FrameworkType::NextJs
         );
         assert_eq!(file.imports.len(), 3); // NextApiRequest, NextApiResponse, exec
+    }
+
+    #[test]
+    fn test_parse_javascript_rejects_syntax_error() {
+        let broken = "function broken( { return 1;";
+        let err = parse_javascript_file(Path::new("broken.js"), broken, false)
+            .expect_err("broken JS should fail syntax check");
+        assert!(err.message.contains("syntax error"));
+    }
+
+    #[test]
+    fn test_parse_typescript_rejects_syntax_error() {
+        let broken = "export function f(x: string { return x;";
+        let err = parse_javascript_file(Path::new("broken.ts"), broken, true)
+            .expect_err("broken TS should fail syntax check");
+        assert!(err.message.contains("syntax error"));
     }
 }
