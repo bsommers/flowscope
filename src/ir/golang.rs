@@ -33,6 +33,11 @@ pub fn parse_golang_file(path: &Path, source: &str) -> Result<SourceFile, ParseE
         })?;
 
     let root = tree.root_node();
+    if root.has_error() {
+        return Err(ParseError {
+            message: format!("syntax error in {}", path.display()),
+        });
+    }
     let src = source.as_bytes();
     let comment_suppressions = extract_go_comment_suppressions(source);
 
@@ -1110,4 +1115,17 @@ fn try_extract_route_call(call_node: Node, src: &[u8]) -> Option<FunctionIr> {
         None,
         None,
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_parse_golang_rejects_syntax_error() {
+        let broken = "package main\nfunc main( { fmt.Println(1) }";
+        let err = parse_golang_file(Path::new("broken.go"), broken)
+            .expect_err("broken Go should fail syntax check");
+        assert!(err.message.contains("syntax error"));
+    }
 }

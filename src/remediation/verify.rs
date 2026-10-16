@@ -393,14 +393,11 @@ fn write_sandbox(
 /// Parses `content` as `file`'s language, returning the parser's message on failure. Used for
 /// design spec §3.3 step 3's syntax gate, which must NOT go through `scan_paths` — that function
 /// silently drops unparseable files instead of reporting them.
-///
-/// Caveat (pre-existing, deliberately not changed here): `ir::javascript::parse_javascript_file`
-/// does not currently reject a tree-sitter tree containing error nodes the way
-/// `ir::parser::parse_file` does for Python, so this gate is effectively Python-only today.
 fn check_syntax(file: &Path, content: &str) -> Result<(), String> {
     let result = match crate::remediation::context::detect_language(file).as_str() {
         "typescript" => crate::ir::javascript::parse_javascript_file(file, content, true),
         "javascript" => crate::ir::javascript::parse_javascript_file(file, content, false),
+        "go" => crate::ir::golang::parse_golang_file(file, content),
         _ => crate::ir::parser::parse_file(file, content),
     };
     result.map(|_| ()).map_err(|e| e.message)
@@ -419,4 +416,27 @@ fn generate_diff(target_files: &[PathBuf], patched: &HashMap<PathBuf, String>) -
         }
     }
     diff
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_check_syntax_rejects_malformed_polyglot_inputs() {
+        assert!(check_syntax(Path::new("app.py"), "def broken(:\n    pass").is_err());
+        assert!(check_syntax(Path::new("app.js"), "function broken( { return 1;").is_err());
+        assert!(check_syntax(Path::new("app.ts"), "export function f(x: string { return x;").is_err());
+        assert!(check_syntax(Path::new("app.tsx"), "export const C = () => <div><span></div>;").is_err());
+        assert!(check_syntax(Path::new("main.go"), "package main\nfunc main( { }").is_err());
+    }
+
+    #[test]
+    fn test_check_syntax_accepts_valid_polyglot_inputs() {
+        assert!(check_syntax(Path::new("app.py"), "def ok(x):\n    return x\n").is_ok());
+        assert!(check_syntax(Path::new("app.js"), "function ok(x) { return x; }\n").is_ok());
+        assert!(check_syntax(Path::new("app.ts"), "export function ok(x: string): string { return x; }\n").is_ok());
+        assert!(check_syntax(Path::new("app.tsx"), "export const C = () => <div><span>ok</span></div>;\n").is_ok());
+        assert!(check_syntax(Path::new("main.go"), "package main\nfunc main() {}\n").is_ok());
+    }
 }
