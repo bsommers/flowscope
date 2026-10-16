@@ -25,11 +25,11 @@ This roadmap executes the four-phase architectural improvement plan from `docs/A
   3. All 4 LLM remediation providers (`openai`, `anthropic`, `gemini`, `ollama`) parse structured JSON responses into `Vec<FilePatchCandidate>` with unit tests covering valid, markdown-fenced, and malformed payloads.
   4. `LspHandler` loads all polyglot rules (`rules/`), emits `// flowscope: ignore` for `.go` files, caps `Content-Length` at 32 MiB, and stores its summary cache in memory rather than `/tmp/summary-cache.json`.
 
-**Plans**: 2/3 plans executed
+**Plans**: 3/3 plans executed
 
 - [x] 01-01-PLAN.md
 - [x] 01-02-PLAN.md
-- [ ] 01-03-PLAN.md
+- [x] 01-03-PLAN.md
 
 ### Phase 2: High-Impact Engine Modular Refactoring (P1)
 
@@ -77,7 +77,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Critical Architectural & Correctness Fixes (P0) | 2/3 | In Progress|  |
+| 1. Critical Architectural & Correctness Fixes (P0) | 3/3 | In Progress|  |
 | 2. High-Impact Engine Modular Refactoring (P1) | 0/TBD | Not started | - |
 | 3. Maintainability, DRY Consolidation & Sandbox Hardening (P2) | 0/TBD | Not started | - |
 | 4. Polyglot Extensibility & Standalone Packaging (P3) | 0/TBD | Not started | - |
