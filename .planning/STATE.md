@@ -10,27 +10,27 @@ See: .planning/PROJECT.md (updated 2026-10-16)
 ## Current Position
 
 Phase: 1 of 4 (Critical Architectural & Correctness Fixes (P0))
-Plan: 2 of 3 in current phase
-Status: In progress
-Last activity: 2026-10-16 — Completed 01-02-PLAN.md (REMD-01)
+Plan: 3 of 3 in current phase
+Status: Complete
+Last activity: 2026-10-16 — Completed 01-03-PLAN.md (PIPE-01)
 
-Progress: [████░░░░░░] 40%
+Progress: [██████░░░░] 60%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 2
-- Average duration: 5 min
-- Total execution time: 0.17 hours
+- Total plans completed: 3
+- Average duration: 8 min
+- Total execution time: 0.38 hours
 
 **By Phase:**
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
-| 01 | 2/3 | 10 min | 5 min |
+| 01 | 3/3 | 23 min | 8 min |
 
 **Recent Trend:**
-- Last 5 plans: 01-01 (6 min), 01-02 (4 min)
+- Last 5 plans: 01-01 (6 min), 01-02 (4 min), 01-03 (13 min)
 - Trend: steady
 
 *Updated after each plan completion*
@@ -46,6 +46,7 @@ Recent decisions affecting current work:
 - Plan 01-01: Separated `compute_summaries_in_memory` from filesystem persistence in `src/engine/summary.rs` so `LspHandler` caches function summaries in memory (`Option<SummaryMap>`) with zero `/tmp` disk I/O.
 - Plan 01-01: Enforced `root.has_error()` syntax gates in `parse_javascript_file` and `parse_golang_file` and added Go dispatch to `remediation::verify::check_syntax`.
 - Plan 01-02: Implemented `strip_markdown_code_fence`, `parse_patch_candidates_from_text`, and `parse_llm_patch_response` in `src/remediation/provider/mod.rs` and wired `openai`, `anthropic`, `gemini`, and `ollama` providers with vendor envelope extractors.
+- Plan 01-03: Extracted unified `ScanPipeline` into `src/engine/pipeline.rs`, refactored `cli`, `fix`, `remediation`, and `lsp` to delegate to it, and eliminated all `crate::cli` imports in `src/remediation/`.
 
 ### Pending Todos
 
@@ -58,5 +59,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-10-16
-Stopped at: Completed 01-02-PLAN.md (`01-02-SUMMARY.md` committed)
-Resume file: `.planning/phases/01-critical-architectural-correctness-fixes-p0/01-03-PLAN.md`
+Stopped at: Completed 01-03-PLAN.md (`01-03-SUMMARY.md` committed)
+Resume file: `.planning/ROADMAP.md`
