@@ -4,6 +4,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use crate::engine;
+use crate::engine::summary::SummaryMap;
 use crate::ir::parser::parse_file;
 use crate::lsp::protocol::{
     CodeAction, CodeActionParams, Diagnostic, DiagnosticRelatedInformation, Location, Position,
@@ -21,22 +22,33 @@ pub struct DocumentState {
 pub struct LspHandler {
     pub documents: HashMap<String, DocumentState>,
     pub rule_set: RuleSet,
+    pub summary_cache: Option<SummaryMap>,
 }
 
 impl LspHandler {
     pub fn new(rules_path: Option<&Path>) -> Self {
-        let rules_dir = rules_path.unwrap_or_else(|| Path::new("rules/python"));
+        let rules_dir = rules_path.unwrap_or_else(|| Path::new("rules"));
         let mut rule_set = load_rules(rules_dir).unwrap_or_default();
 
         let parent_dir = rules_dir.parent().unwrap_or(rules_dir);
-        let mappings_path = parent_dir.join("mappings/mitre.json");
+        let direct_mappings = rules_dir.join("mappings/mitre.json");
+        let mappings_path = if direct_mappings.exists() {
+            direct_mappings
+        } else {
+            parent_dir.join("mappings/mitre.json")
+        };
         if mappings_path.exists()
             && let Ok(mappings) = load_attack_mappings(&mappings_path)
         {
             rule_set.attack_mappings = Some(mappings);
         }
 
-        let invariants_dir = parent_dir.join("invariants");
+        let direct_invariants = rules_dir.join("invariants");
+        let invariants_dir = if direct_invariants.exists() {
+            direct_invariants
+        } else {
+            parent_dir.join("invariants")
+        };
         if invariants_dir.exists()
             && let Ok(invs) = load_invariant_rules(&invariants_dir)
         {
@@ -46,11 +58,14 @@ impl LspHandler {
         Self {
             documents: HashMap::new(),
             rule_set,
+            summary_cache: Some(HashMap::new()),
         }
     }
 
     pub fn open_document(&mut self, item: TextDocumentItem) -> Vec<Diagnostic> {
-        let diags = self.analyze_text(&item.uri, &item.text);
+        let mut cache = self.summary_cache.take().unwrap_or_default();
+        let diags = self.analyze_text_with_cache(&item.uri, &item.text, &mut cache);
+        self.summary_cache = Some(cache);
         self.documents.insert(
             item.uri.clone(),
             DocumentState {
@@ -72,7 +87,10 @@ impl LspHandler {
         let doc = self.documents.get_mut(uri)?;
         doc.content = new_text.to_string();
         doc.version = version;
-        Some(self.analyze_text(uri, new_text))
+        let mut cache = self.summary_cache.take().unwrap_or_default();
+        let diags = self.analyze_text_with_cache(uri, new_text, &mut cache);
+        self.summary_cache = Some(cache);
+        Some(diags)
     }
 
     pub fn close_document(&mut self, uri: &str) {
@@ -84,6 +102,16 @@ impl LspHandler {
     }
 
     pub fn analyze_text(&self, uri: &str, content: &str) -> Vec<Diagnostic> {
+        let mut local_cache = self.summary_cache.clone().unwrap_or_default();
+        self.analyze_text_with_cache(uri, content, &mut local_cache)
+    }
+
+    fn analyze_text_with_cache(
+        &self,
+        uri: &str,
+        content: &str,
+        local_cache: &mut SummaryMap,
+    ) -> Vec<Diagnostic> {
         let file_path = uri_to_path(uri);
         let Ok(source_file) = parse_file(&file_path, content) else {
             return Vec::new();
@@ -112,11 +140,11 @@ impl LspHandler {
         let package_root = file_path.parent().unwrap_or(Path::new(".")).to_path_buf();
         let naming_env = engine::naming::build(&parsed_files, &[package_root]);
 
-        let computation = engine::summary::compute_summaries_with_budget(
+        let computation = engine::summary::compute_summaries_in_memory(
             &parsed_files,
             &naming_env,
             &self.rule_set,
-            &PathBuf::from("/tmp"),
+            local_cache,
             10000,
             None,
         );
@@ -200,17 +228,20 @@ impl LspHandler {
     pub fn code_actions(&self, params: CodeActionParams) -> Vec<CodeAction> {
         let uri = &params.text_document.uri;
         let mut actions = Vec::new();
-        let is_js = uri.ends_with(".js")
+        let uses_slash_comments = uri.ends_with(".js")
             || uri.ends_with(".ts")
             || uri.ends_with(".jsx")
-            || uri.ends_with(".tsx");
+            || uri.ends_with(".tsx")
+            || uri.ends_with(".mjs")
+            || uri.ends_with(".cjs")
+            || uri.ends_with(".go");
 
         for diag in &params.context.diagnostics {
             let Some(code) = &diag.code else {
                 continue;
             };
 
-            let comment_prefix = if is_js { "//" } else { "#" };
+            let comment_prefix = if uses_slash_comments { "//" } else { "#" };
             let ignore_comment = format!("{comment_prefix} flowscope: ignore[{code}]\n");
 
             let mut changes = HashMap::new();
