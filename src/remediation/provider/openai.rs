@@ -2,8 +2,8 @@
 //! (no API key is set in the test environment) — it only needs to compile cleanly and return a
 //! sensible `Err` when `OPENAI_API_KEY` is absent.
 use super::{
-    LlmPatchResponse, LlmProvider, RemediationPromptRequest, redact_secrets,
-    unparsed_response_error,
+    LlmPatchResponse, LlmProvider, RemediationPromptRequest, build_remediation_prompt,
+    parse_llm_patch_response, redact_secrets,
 };
 
 pub struct OpenAiProvider {
@@ -20,6 +20,16 @@ impl OpenAiProvider {
     }
 }
 
+pub(crate) fn extract_openai_response(res: &serde_json::Value) -> Result<LlmPatchResponse, String> {
+    let text = res["choices"]
+        .get(0)
+        .and_then(|c| c.get("message"))
+        .and_then(|m| m.get("content"))
+        .and_then(|c| c.as_str())
+        .ok_or_else(|| "OpenAI response missing choices[0].message.content string".to_string())?;
+    parse_llm_patch_response("openai", text)
+}
+
 impl LlmProvider for OpenAiProvider {
     fn name(&self) -> &str {
         "openai"
@@ -32,12 +42,7 @@ impl LlmProvider for OpenAiProvider {
             .api_key
             .as_ref()
             .ok_or("OPENAI_API_KEY environment variable not set")?;
-        let prompt = format!(
-            "Fix finding {} in {}: {}",
-            request.context.cwe_id,
-            request.context.target_files[0].display(),
-            request.context.message
-        );
+        let prompt = build_remediation_prompt(request);
         let body = serde_json::json!({
             "model": self.model,
             "messages": [{"role": "user", "content": prompt}]
@@ -50,10 +55,51 @@ impl LlmProvider for OpenAiProvider {
             .into_json()
             .map_err(|e| redact_secrets(format!("Failed to parse response: {e}"), &[key]))?;
 
-        let text = res["choices"][0]["message"]["content"]
-            .as_str()
-            .unwrap_or_default()
-            .to_string();
-        Err(unparsed_response_error("openai", &text))
+        extract_openai_response(&res)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+
+    #[test]
+    fn extracts_raw_and_markdown_fenced_openai_chat_completion_responses() {
+        let payload = serde_json::json!({
+            "choices": [{
+                "message": {
+                    "role": "assistant",
+                    "content": r#"{"explanation": "Parameterized SQL query", "patches": [{"file": "app.py", "original_snippet": "cursor.execute(f\"SELECT {x}\")", "replacement_snippet": "cursor.execute(\"SELECT ?\", (x,))", "explanation": "Use parameter binding"}]}"#
+                }
+            }]
+        });
+        let parsed = extract_openai_response(&payload).expect("should parse OpenAI response");
+        assert_eq!(parsed.explanation, "Parameterized SQL query");
+        assert_eq!(parsed.patches.len(), 1);
+        assert_eq!(parsed.patches[0].file, PathBuf::from("app.py"));
+
+        let fenced_payload = serde_json::json!({
+            "choices": [{
+                "message": {
+                    "content": "```json\n[{\"file\": \"app.py\", \"original_snippet\": \"old\", \"replacement_snippet\": \"new\", \"explanation\": \"fix\"}]\n```"
+                }
+            }]
+        });
+        let fenced_parsed =
+            extract_openai_response(&fenced_payload).expect("should parse fenced OpenAI response");
+        assert_eq!(fenced_parsed.patches.len(), 1);
+        assert_eq!(fenced_parsed.explanation, "fix");
+    }
+
+    #[test]
+    fn errors_when_choices_content_is_missing_or_malformed() {
+        let empty_choices = serde_json::json!({"choices": []});
+        assert!(extract_openai_response(&empty_choices).is_err());
+
+        let bad_json = serde_json::json!({
+            "choices": [{"message": {"content": "I cannot fix this code."}}]
+        });
+        assert!(extract_openai_response(&bad_json).is_err());
     }
 }
