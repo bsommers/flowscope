@@ -133,3 +133,90 @@ fn test_flowscope_fix_from_sarif() {
 
     let _ = fs::remove_dir_all(&temp_dir);
 }
+
+#[test]
+fn test_flowscope_fix_honors_inline_ignore_suppression() {
+    let temp_dir = std::env::temp_dir().join(format!(
+        "flowscope_test_fix_suppression_{}",
+        std::process::id()
+    ));
+    let _ = fs::create_dir_all(&temp_dir);
+
+    let suppressed_file = temp_dir.join("suppressed_cmd.py");
+    let code = r#"import os
+
+def execute_suppressed(query):
+    os.system(query)  # flowscope: ignore[CWE-078]
+"#;
+    fs::write(&suppressed_file, code).expect("write suppressed file");
+
+    let findings = flowscope::remediation::context::scan_paths(
+        std::slice::from_ref(&suppressed_file),
+        std::path::Path::new("rules/python"),
+        std::path::Path::new("rules/invariants"),
+        Some(&temp_dir),
+    )
+    .expect("scan_paths should succeed");
+    assert!(
+        findings.is_empty(),
+        "remediation::context::scan_paths must filter inline-suppressed findings, got: {findings:?}"
+    );
+
+    let fix_outcome = run_raw(&["fix", suppressed_file.to_str().unwrap()]);
+    assert_eq!(fix_outcome.exit_code, 0);
+    assert!(
+        fix_outcome
+            .stdout
+            .contains("No security findings requiring remediation were detected."),
+        "flowscope fix should report zero findings when suppressed, got: {}",
+        fix_outcome.stdout
+    );
+
+    let _ = fs::remove_dir_all(&temp_dir);
+}
+
+#[test]
+fn test_flowscope_fix_deduplicates_findings_at_same_sink_line() {
+    let temp_dir =
+        std::env::temp_dir().join(format!("flowscope_test_fix_dedup_{}", std::process::id()));
+    let _ = fs::create_dir_all(&temp_dir);
+
+    let multi_caller_file = temp_dir.join("multi_caller_cmd.py");
+    let code = r#"import os
+
+def run_sink(cmd):
+    os.system(cmd)
+
+def caller_one(user_input):
+    run_sink(user_input)
+
+def caller_two(other_input):
+    step = other_input.strip()
+    run_sink(step)
+"#;
+    fs::write(&multi_caller_file, code).expect("write multi caller file");
+
+    let findings = flowscope::remediation::context::scan_paths(
+        std::slice::from_ref(&multi_caller_file),
+        std::path::Path::new("rules/python"),
+        std::path::Path::new("rules/invariants"),
+        Some(&temp_dir),
+    )
+    .expect("scan_paths should succeed");
+    assert_eq!(
+        findings.len(),
+        1,
+        "findings reaching the same physical sink line must be deduplicated, got: {findings:?}"
+    );
+
+    let fix_outcome = run_raw(&["fix", multi_caller_file.to_str().unwrap()]);
+    assert_eq!(fix_outcome.exit_code, 0);
+    assert!(
+        fix_outcome.stdout.contains("Found 1 remediable finding(s):"),
+        "flowscope fix should propose exactly 1 deduplicated remediation, got: {}",
+        fix_outcome.stdout
+    );
+
+    let _ = fs::remove_dir_all(&temp_dir);
+}
+

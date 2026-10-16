@@ -17,8 +17,10 @@ use std::process::ExitCode;
 use clap::Parser;
 
 use crate::contracts;
-use crate::engine::{self, ScanError, ScanRun};
-use crate::ir::parser as ir_parser;
+use crate::engine;
+pub use crate::engine::pipeline::{
+    collect_python_files, collect_source_files, compute_package_roots,
+};
 use crate::report;
 use crate::rules;
 use crate::sarif;
@@ -349,211 +351,25 @@ fn run_scan(
         }
     }
 
-    let mut rule_set = match rules::load_rules(&default_rules_dir()) {
-        Ok(r) => r,
-        Err(e) => {
-            eprintln!("error: failed to load detection rules: {e}");
-            return ExitCode::from(2);
-        }
-    };
-
-    let mappings_path = default_mappings_path();
-    if mappings_path.exists() {
-        match rules::load_attack_mappings(&mappings_path) {
-            Ok(mappings) => {
-                rule_set.attack_mappings = Some(mappings);
-            }
-            Err(e) => {
-                eprintln!(
-                    "warning: skipping unparseable attack mapping file: {} ({e})",
-                    mappings_path.display()
-                );
-            }
-        }
-    }
-
-    let invariants_dir = default_invariants_dir();
-    if invariants_dir.exists() {
-        match rules::load_invariant_rules(&invariants_dir) {
-            Ok(invs) => {
-                rule_set.invariant_rules = invs;
-            }
-            Err(e) => {
-                eprintln!(
-                    "warning: skipping unparseable invariant rules dir: {} ({e})",
-                    invariants_dir.display()
-                );
-            }
-        }
-    }
-
-    let package_roots = compute_package_roots(&effective_paths);
-
-    // Phase 8 (specs/014-declarative-framework-schema): Discover and load dynamic framework model packs
     let custom_dirs: Vec<PathBuf> = models_dir.into_iter().collect();
-    match rules::loader::discover_and_load_models(&package_roots, &custom_dirs, &model_files) {
-        Ok(models) => {
-            rules::loader::merge_models_into_ruleset(&mut rule_set, models);
-        }
-        Err(e) => {
-            eprintln!("warning: skipping unparseable framework model pack: {e}");
-        }
-    }
-
-    let files = collect_python_files(&effective_paths);
-
-    let mut scan_run = ScanRun {
-        tool_version: env!("CARGO_PKG_VERSION").to_string(),
-        git_provenance,
-        ..Default::default()
-    };
-
-    // Phase 3 (specs/005-cross-file-interprocedural-taint, research.md #5): pass 1 parses every
-    // requested file first — a file's own summary can't be resolved into by an *earlier* file in
-    // iteration order otherwise, since cross-file composition needs the whole scanned set visible
-    // before any function is analyzed. A file that fails to parse or read is isolated exactly as
-    // Phase 1 always has (FR-008) — it simply can't be resolved into by an import, which falls
-    // through to the naming environment's existing unresolved-import handling.
-    let mut source_files = Vec::new();
-    for file in &files {
-        match fs::read_to_string(file) {
-            Ok(source) => match ir_parser::parse_file(file, &source) {
-                Ok(source_file) => source_files.push(source_file),
-                Err(e) => {
-                    eprintln!(
-                        "warning: skipping unparseable file: {} ({})",
-                        file.display(),
-                        e.message
-                    );
-                    scan_run.errors.push(ScanError {
-                        file: file.clone(),
-                        reason: e.message,
-                    });
-                }
-            },
+    let (mut scan_run, rule_set, package_roots, total_files_count) =
+        match engine::pipeline::ScanPipeline::new(effective_paths)
+            .with_rules_dir(default_rules_dir())
+            .with_invariants_dir(default_invariants_dir())
+            .with_mappings_path(default_mappings_path())
+            .with_models(custom_dirs, model_files)
+            .with_contracts(api_contracts)
+            .with_work_budget(cli_work_budget.unwrap_or_else(work_budget))
+            .with_git_provenance(git_provenance)
+            .with_warnings(true)
+            .execute()
+        {
+            Ok(res) => res,
             Err(e) => {
-                eprintln!("warning: could not read file: {} ({e})", file.display());
-                scan_run.errors.push(ScanError {
-                    file: file.clone(),
-                    reason: e.to_string(),
-                });
+                eprintln!("error: {e}");
+                return ExitCode::from(2);
             }
-        }
-    }
-
-    // Pass 2: build the naming environment and the whole-scan call graph across every
-    // successfully-parsed file, run one summary-computation pass, then analyze every function in
-    // every file against the shared, multi-file `SummaryTable`.
-    let naming_env = engine::naming::build(&source_files, &package_roots);
-    let cache_dir = engine::summary::default_cache_dir();
-    let computation = engine::summary::compute_summaries_with_budget(
-        &source_files,
-        &naming_env,
-        &rule_set,
-        &cache_dir,
-        cli_work_budget.unwrap_or_else(work_budget),
-        Some(&api_contracts),
-    );
-    if std::env::var("FLOWSCOPE_DEBUG_CACHE").is_ok() {
-        eprintln!(
-            "debug: {} summaries reused from cache, {} computed fresh",
-            computation.reused_from_cache, computation.computed_fresh
-        );
-    }
-    scan_run.coverage_gaps.extend(computation.coverage_gaps);
-
-    let function_index: engine::propagate::FunctionIndex = source_files
-        .iter()
-        .flat_map(|sf| {
-            sf.functions
-                .iter()
-                .map(move |f| ((sf.path.clone(), f.name.clone()), f))
-        })
-        .collect();
-    // Phase 23 (design spec 3.2): built once per scan, alongside `function_index` itself, and
-    // reused across every function analyzed below — not recomputed per function (review finding
-    // #4: a per-function linear scan over `function_index` would cost O(total scanned functions)
-    // *per function*, a latent perf risk against the plan's binding `<25ms` full-scan budget).
-    let class_index = engine::propagate::build_class_index(&function_index);
-    // Phase 23, Task 4 (design spec 3.4): built once per scan alongside `class_index` — see
-    // `engine::naming::build_class_hierarchy_index` for the full rationale.
-    let class_hierarchy_index = engine::naming::build_class_hierarchy_index(&source_files);
-    // Phase 23, Task 5 (design spec 3.5): built once per scan alongside `class_index`/
-    // `class_hierarchy_index` — see `engine::propagate::build_class_schema_index` for the full
-    // rationale.
-    let class_schema_index = engine::propagate::build_class_schema_index(&source_files);
-
-    for source_file in &source_files {
-        scan_run
-            .findings
-            .extend(engine::invariants::check_invariants_for_file(
-                source_file,
-                &rule_set,
-            ));
-        for func in &source_file.functions {
-            scan_run
-                .findings
-                .extend(engine::propagate::analyze_function_composed(
-                    &source_file.path,
-                    func,
-                    &rule_set,
-                    Some(&function_index),
-                    Some(&computation.summaries),
-                    Some(&naming_env),
-                    Some(&api_contracts),
-                    Some(&class_index),
-                    Some(&class_hierarchy_index),
-                    Some(&class_schema_index),
-                ));
-        }
-    }
-
-    // Phase 12 / Improvement Plan 003: Deduplicate multi-path/multi-caller findings at the same physical sink line
-    let mut deduped_findings: Vec<crate::engine::Finding> = Vec::new();
-    let mut finding_map: std::collections::HashMap<(String, PathBuf, usize), usize> =
-        std::collections::HashMap::new();
-
-    for finding in scan_run.findings {
-        let sink_line = finding.code_flow.last().map(|s| s.line).unwrap_or(0);
-        let key = (finding.cwe_id.clone(), finding.file.clone(), sink_line);
-        if let Some(&existing_idx) = finding_map.get(&key) {
-            // If the existing finding has a shorter path and new has a longer interprocedural path, prefer the richer path
-            if finding.code_flow.len() > deduped_findings[existing_idx].code_flow.len() {
-                deduped_findings[existing_idx] = finding;
-            }
-        } else {
-            finding_map.insert(key, deduped_findings.len());
-            deduped_findings.push(finding);
-        }
-    }
-    scan_run.findings = deduped_findings;
-
-    // Phase 12 / Wave 3: Inline comment suppression filtering (# flowscope: ignore, # noqa, # nosec)
-    scan_run.findings.retain(|f| {
-        let sink_line = f.code_flow.last().map(|s| s.line).unwrap_or(0);
-        let is_suppressed = source_files.iter().any(|sf| {
-            if sf.path == f.file || sf.path.file_name() == f.file.file_name() {
-                if let Some(rules) = sf.comment_suppressions.get(&sink_line)
-                    && rules.iter().any(|r| r == "*" || r == &f.cwe_id)
-                {
-                    return true;
-                }
-                if sink_line > 1
-                    && let Some(rules) = sf.comment_suppressions.get(&(sink_line - 1))
-                    && rules.iter().any(|r| r == "*" || r == &f.cwe_id)
-                {
-                    return true;
-                }
-                if let Some(rules) = sf.comment_suppressions.get(&(sink_line + 1))
-                    && rules.iter().any(|r| r == "*" || r == &f.cwe_id)
-                {
-                    return true;
-                }
-            }
-            false
-        });
-        !is_suppressed
-    });
+        };
 
     // Phase 12 / Wave 3: Baseline suppression mode (--baseline <sarif_file>)
     let mut baseline_signatures = std::collections::HashSet::new();
@@ -670,7 +486,7 @@ fn run_scan(
         return ExitCode::from(1);
     }
 
-    if !files.is_empty() && scan_run.errors.len() == files.len() {
+    if total_files_count > 0 && scan_run.errors.len() == total_files_count {
         // Every requested file failed to parse or resolve.
         return ExitCode::from(1);
     }
@@ -1013,98 +829,4 @@ fn run_compare(format: &str, output: Option<PathBuf>) -> ExitCode {
         }
     }
     ExitCode::from(0)
-}
-
-/// Each top-level requested path becomes its own Package Root for import resolution
-/// (Phase 4, `specs/007-cross-module-interprocedural-taint`, research.md #1;
-/// `contracts/multi-root-resolution-addendum.md`) — a directory path is used as-is; a single bare
-/// file's own parent directory is used (mirrors Phase 1-3's existing single-file fallback).
-/// Unlike Phase 3's `compute_scan_root`, multiple requested paths are **not** collapsed into one
-/// shared common-ancestor directory — each remains an independent root the naming environment
-/// tries in turn, never guessing between them (data-model.md's `Package Root`).
-pub(crate) fn compute_package_roots(paths: &[PathBuf]) -> Vec<PathBuf> {
-    paths
-        .iter()
-        .map(|p| {
-            if p.is_dir() {
-                p.clone()
-            } else {
-                p.parent().map(Path::to_path_buf).unwrap_or_default()
-            }
-        })
-        .collect()
-}
-
-/// Expands each requested path into a flat list of `.py` files (directories scanned
-/// recursively), per `contracts/cli-interface.md`. A path that doesn't exist becomes a scan
-/// error at read time above, rather than being silently dropped here.
-pub(crate) fn collect_python_files(paths: &[PathBuf]) -> Vec<PathBuf> {
-    let mut out = Vec::new();
-    for path in paths {
-        collect_python_files_into(path, &mut out);
-    }
-    out
-}
-
-fn is_supported_source_file(path: &Path) -> bool {
-    if let Some(ext) = path.extension().and_then(|e| e.to_str()) {
-        matches!(
-            ext,
-            "py" | "js" | "jsx" | "mjs" | "cjs" | "ts" | "tsx" | "go"
-        )
-    } else {
-        false
-    }
-}
-
-fn is_ignored_directory(name: &str) -> bool {
-    matches!(
-        name,
-        ".git"
-            | "node_modules"
-            | "venv"
-            | ".venv"
-            | "env"
-            | ".env"
-            | "vendor"
-            | "site-packages"
-            | "__pycache__"
-            | ".tox"
-            | ".mypy_cache"
-            | ".pytest_cache"
-            | ".turbo"
-            | ".next"
-            | ".nuxt"
-            | "target"
-            | "dist"
-            | "build"
-    )
-}
-
-fn collect_python_files_into(path: &Path, out: &mut Vec<PathBuf>) {
-    if path.is_dir() {
-        let Ok(entries) = fs::read_dir(path) else {
-            return;
-        };
-        let mut children: Vec<PathBuf> = entries
-            .filter_map(|e| e.ok().map(|e| e.path()))
-            .filter(|p| {
-                if p.is_dir() {
-                    !p.file_name()
-                        .and_then(|n| n.to_str())
-                        .is_some_and(is_ignored_directory)
-                } else {
-                    true
-                }
-            })
-            .collect();
-        children.sort(); // deterministic order (FR-007)
-        for child in children {
-            collect_python_files_into(&child, out);
-        }
-    } else if is_supported_source_file(path) {
-        out.push(path.to_path_buf());
-    } else if !path.exists() {
-        out.push(path.to_path_buf()); // surfaced as a read error, not silently dropped
-    }
 }

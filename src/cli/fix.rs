@@ -5,9 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use crate::engine::ScanRun;
-use crate::ir::parser as ir_parser;
-use crate::rules;
+use crate::engine::ScanPipeline;
 
 #[derive(Debug, Clone)]
 pub struct RemediationProposal {
@@ -352,88 +350,11 @@ fn generate_proposals_from_scan(
     default_rules_dir: &Path,
     default_invariants_dir: &Path,
 ) -> Result<Vec<RemediationProposal>, String> {
-    let mut rule_set =
-        rules::load_rules(default_rules_dir).map_err(|e| format!("loading rules: {e}"))?;
-
-    if default_invariants_dir.exists()
-        && let Ok(invs) = rules::load_invariant_rules(default_invariants_dir)
-    {
-        rule_set.invariant_rules = invs;
-    }
-
-    let package_roots = crate::cli::compute_package_roots(paths);
-    let custom_dirs: Vec<PathBuf> = Vec::new();
-    let model_files: Vec<PathBuf> = Vec::new();
-    if let Ok(models) =
-        rules::loader::discover_and_load_models(&package_roots, &custom_dirs, &model_files)
-    {
-        rules::loader::merge_models_into_ruleset(&mut rule_set, models);
-    }
-
-    let files = crate::cli::collect_python_files(paths);
-    let mut source_files = Vec::new();
-    for file in &files {
-        if let Ok(src) = fs::read_to_string(file)
-            && let Ok(sf) = ir_parser::parse_file(file, &src)
-        {
-            source_files.push(sf);
-        }
-    }
-
-    let naming_env = crate::engine::naming::build(&source_files, &package_roots);
-    let cache_dir = crate::engine::summary::default_cache_dir();
-    let computation = crate::engine::summary::compute_summaries_with_budget(
-        &source_files,
-        &naming_env,
-        &rule_set,
-        &cache_dir,
-        crate::engine::summary::DEFAULT_WORK_BUDGET,
-        None,
-    );
-
-    let mut scan_run = ScanRun::default();
-    let function_index: crate::engine::propagate::FunctionIndex = source_files
-        .iter()
-        .flat_map(|sf| {
-            sf.functions
-                .iter()
-                .map(move |f| ((sf.path.clone(), f.name.clone()), f))
-        })
-        .collect();
-    // Phase 23 (design spec 3.2): built once per scan alongside `function_index` — see
-    // `cli::mod`'s own call site for the full rationale (review finding #4).
-    let class_index = crate::engine::propagate::build_class_index(&function_index);
-    // Phase 23, Task 4 (design spec 3.4): built once per scan alongside `class_index` — see
-    // `engine::naming::build_class_hierarchy_index` for the full rationale.
-    let class_hierarchy_index = crate::engine::naming::build_class_hierarchy_index(&source_files);
-    // Phase 23, Task 5 (design spec 3.5): built once per scan alongside `class_index`/
-    // `class_hierarchy_index` — see `engine::propagate::build_class_schema_index` for the full
-    // rationale.
-    let class_schema_index = crate::engine::propagate::build_class_schema_index(&source_files);
-
-    for sf in &source_files {
-        scan_run
-            .findings
-            .extend(crate::engine::invariants::check_invariants_for_file(
-                sf, &rule_set,
-            ));
-        for func in &sf.functions {
-            scan_run
-                .findings
-                .extend(crate::engine::propagate::analyze_function_composed(
-                    &sf.path,
-                    func,
-                    &rule_set,
-                    Some(&function_index),
-                    Some(&computation.summaries),
-                    Some(&naming_env),
-                    None,
-                    Some(&class_index),
-                    Some(&class_hierarchy_index),
-                    Some(&class_schema_index),
-                ));
-        }
-    }
+    let (scan_run, _rule_set, _package_roots, _total_files) =
+        ScanPipeline::new(paths.to_vec())
+            .with_rules_dir(default_rules_dir)
+            .with_invariants_dir(default_invariants_dir)
+            .execute()?;
 
     let mut proposals = Vec::new();
     for finding in &scan_run.findings {

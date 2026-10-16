@@ -2,8 +2,8 @@
 //!
 //! `extract_finding_context` slices out just the vulnerable code region and its dataflow trace
 //! from a `Finding` — never a whole file or repo — so later tasks can hand a small, bounded
-//! context to an LLM provider. `scan_paths` is a reusable in-process scan pipeline (mirroring
-//! `crate::cli::fix::generate_proposals_from_scan`'s scanning portion) that turns a list of file
+//! context to an LLM provider. `scan_paths` is a reusable in-process scan pipeline (backed by
+//! `crate::engine::pipeline::ScanPipeline`) that turns a list of file
 //! paths into real `Finding`s; this task's own integration test needs it to produce a `Finding`
 //! to feed into `extract_finding_context`, and Tasks 3/4's re-verification logic will reuse it
 //! to re-scan a patched file in-memory.
@@ -175,12 +175,10 @@ pub fn extract_finding_context(
     })
 }
 
-/// Turns a list of file/directory paths into real `Finding`s by running the same scanning
-/// pipeline as `flowscope scan`/`flowscope fix`. Mirrors the scanning portion of
-/// `crate::cli::fix::generate_proposals_from_scan` (stopping before that function's
-/// fix-specific `RemediationProposal` conversion), extracted here so this task's test and
-/// later tasks' in-memory re-verification can both reuse it. `pub` (not `pub(crate)`) because
-/// integration tests live in a separate crate that only sees the `flowscope` lib's public API.
+/// Turns a list of file/directory paths into real `Finding`s by running the unified
+/// [`crate::engine::pipeline::ScanPipeline`] used by `flowscope scan` and `flowscope fix`.
+/// `pub` (not `pub(crate)`) because integration tests live in a separate crate that only sees
+/// the `flowscope` lib's public API.
 ///
 /// `cache_dir`: `None` preserves the original behavior (`summary::default_cache_dir()`, i.e.
 /// `.flowscope/` under the process's current working directory). `Some(dir)` writes/reads the
@@ -194,90 +192,11 @@ pub fn scan_paths(
     invariants_dir: &Path,
     cache_dir: Option<&Path>,
 ) -> Result<Vec<Finding>, String> {
-    let mut rule_set = crate::rules::loader::load_rules(rules_dir).map_err(|e| e.to_string())?;
-
-    if invariants_dir.exists()
-        && let Ok(invs) = crate::rules::loader::load_invariant_rules(invariants_dir)
-    {
-        rule_set.invariant_rules = invs;
-    }
-
-    let package_roots = crate::cli::compute_package_roots(paths);
-    let custom_dirs: Vec<PathBuf> = Vec::new();
-    let model_files: Vec<PathBuf> = Vec::new();
-    if let Ok(models) =
-        crate::rules::loader::discover_and_load_models(&package_roots, &custom_dirs, &model_files)
-    {
-        crate::rules::loader::merge_models_into_ruleset(&mut rule_set, models);
-    }
-
-    let files = crate::cli::collect_python_files(paths);
-    let mut source_files = Vec::new();
-    for file in &files {
-        if let Ok(src) = fs::read_to_string(file)
-            && let Ok(sf) = crate::ir::parser::parse_file(file, &src)
-        {
-            source_files.push(sf);
-        }
-    }
-
-    let naming_env = crate::engine::naming::build(&source_files, &package_roots);
-    let owned_default_cache_dir;
-    let effective_cache_dir: &Path = match cache_dir {
-        Some(dir) => dir,
-        None => {
-            owned_default_cache_dir = crate::engine::summary::default_cache_dir();
-            &owned_default_cache_dir
-        }
-    };
-    let computation = crate::engine::summary::compute_summaries_with_budget(
-        &source_files,
-        &naming_env,
-        &rule_set,
-        effective_cache_dir,
-        crate::engine::summary::DEFAULT_WORK_BUDGET,
-        None,
-    );
-
-    let function_index: crate::engine::propagate::FunctionIndex = source_files
-        .iter()
-        .flat_map(|sf| {
-            sf.functions
-                .iter()
-                .map(move |f| ((sf.path.clone(), f.name.clone()), f))
-        })
-        .collect();
-    // Phase 23 (design spec 3.2): built once alongside `function_index` — see `cli::mod`'s own
-    // call site for the full rationale (review finding #4).
-    let class_index = crate::engine::propagate::build_class_index(&function_index);
-    // Phase 23, Task 4 (design spec 3.4): built once alongside `class_index` — see
-    // `engine::naming::build_class_hierarchy_index` for the full rationale.
-    let class_hierarchy_index = crate::engine::naming::build_class_hierarchy_index(&source_files);
-    // Phase 23, Task 5 (design spec 3.5): built once alongside `class_index`/
-    // `class_hierarchy_index` — see `engine::propagate::build_class_schema_index` for the full
-    // rationale.
-    let class_schema_index = crate::engine::propagate::build_class_schema_index(&source_files);
-
-    let mut findings = Vec::new();
-    for sf in &source_files {
-        findings.extend(crate::engine::invariants::check_invariants_for_file(
-            sf, &rule_set,
-        ));
-        for func in &sf.functions {
-            findings.extend(crate::engine::propagate::analyze_function_composed(
-                &sf.path,
-                func,
-                &rule_set,
-                Some(&function_index),
-                Some(&computation.summaries),
-                Some(&naming_env),
-                None,
-                Some(&class_index),
-                Some(&class_hierarchy_index),
-                Some(&class_schema_index),
-            ));
-        }
-    }
-
-    Ok(findings)
+    let (scan_run, _rule_set, _package_roots, _total_files) =
+        crate::engine::pipeline::ScanPipeline::new(paths.to_vec())
+            .with_rules_dir(rules_dir)
+            .with_invariants_dir(invariants_dir)
+            .with_cache_dir(cache_dir.map(Path::to_path_buf))
+            .execute()?;
+    Ok(scan_run.findings)
 }
