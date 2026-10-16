@@ -25,15 +25,16 @@ pub struct RemediationPromptRequest {
     pub custom_instructions: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FilePatchCandidate {
     pub file: PathBuf,
     pub original_snippet: String,
     pub replacement_snippet: String,
+    #[serde(default)]
     pub explanation: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LlmPatchResponse {
     pub explanation: String,
     pub patches: Vec<FilePatchCandidate>,
@@ -71,21 +72,143 @@ pub(crate) fn redact_secrets(message: String, secrets: &[&str]) -> String {
     out
 }
 
-/// The shared "this provider can't turn model output into a patch yet" error.
-///
-/// All four network-backed providers capture the model's raw text but have no per-vendor
-/// response parser, so they can never produce a `FilePatchCandidate`. Returning
-/// `Ok(LlmPatchResponse { patches: vec![], .. })` made that indistinguishable from "the model
-/// declined to propose a fix" and burned every retry (and every billed API call) before
-/// reporting a generic failure. Failing fast with an actionable message is honest about a
-/// documented CLI flag that isn't finished, and costs the user exactly one API call.
-pub(crate) fn unparsed_response_error(provider: &str, raw_response: &str) -> String {
+/// Formats a structured remediation prompt containing the target finding metadata, code slices,
+/// and strict JSON response schema instructions.
+pub(crate) fn build_remediation_prompt(request: &RemediationPromptRequest) -> String {
+    let target_file = request
+        .context
+        .target_files
+        .first()
+        .map(|p| p.display().to_string())
+        .unwrap_or_default();
+    let snippets = request
+        .context
+        .code_snippets
+        .iter()
+        .map(|slice| {
+            format!(
+                "// File: {} (lines {}-{})\n{}",
+                slice.file.display(),
+                slice.start_line,
+                slice.end_line,
+                slice.content
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("\n\n");
+
+    let custom = request
+        .custom_instructions
+        .as_deref()
+        .filter(|s| !s.trim().is_empty())
+        .map(|s| format!("\nAdditional instructions: {s}"))
+        .unwrap_or_default();
+
     format!(
-        "provider '{provider}' does not yet parse patches from model output; raw response was \
-         captured ({} chars) but not converted to a patch — use --provider mock for automated \
-         verification",
-        raw_response.len()
+        "Fix finding {} in {}: {}\n\nCode context:\n{}\n{}\nRespond with JSON matching \
+         {{\"explanation\": \"...\", \"patches\": [{{\"file\": \"...\", \"original_snippet\": \"...\", \
+         \"replacement_snippet\": \"...\", \"explanation\": \"...\"}}]}}.",
+        request.context.cwe_id, target_file, request.context.message, snippets, custom
     )
+}
+
+/// Strips optional markdown code fences (` ```json ... ``` ` or ` ``` ... ``` `) and surrounding
+/// prose from raw LLM output, returning the inner JSON payload slice.
+pub fn strip_markdown_code_fence(raw_text: &str) -> &str {
+    let trimmed = raw_text.trim();
+    if (trimmed.starts_with('{') && trimmed.ends_with('}'))
+        || (trimmed.starts_with('[') && trimmed.ends_with(']'))
+    {
+        return trimmed;
+    }
+    if let Some(fence_start) = trimmed.find("```") {
+        let after_fence = &trimmed[fence_start + 3..];
+        let body_start = if let Some(newline_pos) = after_fence.find('\n') {
+            let lang_tag = after_fence[..newline_pos].trim();
+            if lang_tag.is_empty()
+                || lang_tag
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+            {
+                newline_pos + 1
+            } else {
+                0
+            }
+        } else {
+            0
+        };
+        let content_after_open = &after_fence[body_start..];
+        if let Some(fence_end) = content_after_open.find("```") {
+            return content_after_open[..fence_end].trim();
+        }
+    }
+    trimmed
+}
+
+/// Parses structured `Vec<FilePatchCandidate>` from raw LLM text, supporting direct JSON arrays
+/// (`[...]`), object wrappers (`{"patches": [...]}`), and markdown-fenced JSON blocks.
+pub fn parse_patch_candidates_from_text(raw_text: &str) -> Result<Vec<FilePatchCandidate>, String> {
+    let cleaned = strip_markdown_code_fence(raw_text);
+    if cleaned.is_empty() {
+        return Err("LLM response is empty".to_string());
+    }
+
+    let value: serde_json::Value = serde_json::from_str(cleaned)
+        .map_err(|e| format!("Failed to parse LLM response as JSON: {e}"))?;
+
+    match value {
+        serde_json::Value::Array(_) => serde_json::from_value::<Vec<FilePatchCandidate>>(value)
+            .map_err(|e| format!("Failed to deserialize patch candidate array: {e}")),
+        serde_json::Value::Object(mut map) => {
+            let patches_val = map.remove("patches").ok_or_else(|| {
+                "Expected JSON schema {\"patches\": [...]} or [...] in LLM response".to_string()
+            })?;
+            serde_json::from_value::<Vec<FilePatchCandidate>>(patches_val)
+                .map_err(|e| format!("Failed to deserialize \"patches\" field: {e}"))
+        }
+        _ => Err("Expected JSON schema {\"patches\": [...]} or [...] in LLM response".to_string()),
+    }
+}
+
+/// Parses raw LLM text from `provider_name` into a full `LlmPatchResponse` with populated
+/// `Vec<FilePatchCandidate>` and a synthesized or extracted top-level explanation.
+pub fn parse_llm_patch_response(
+    provider_name: &str,
+    raw_text: &str,
+) -> Result<LlmPatchResponse, String> {
+    let patches = parse_patch_candidates_from_text(raw_text)?;
+    let cleaned = strip_markdown_code_fence(raw_text);
+    let top_level_explanation = serde_json::from_str::<serde_json::Value>(cleaned)
+        .ok()
+        .and_then(|v| {
+            v.as_object()
+                .and_then(|obj| obj.get("explanation"))
+                .and_then(|exp| exp.as_str())
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(ToOwned::to_owned)
+        });
+
+    let explanation = top_level_explanation
+        .or_else(|| {
+            patches
+                .first()
+                .map(|p| p.explanation.trim())
+                .filter(|s| !s.is_empty())
+                .map(ToOwned::to_owned)
+        })
+        .unwrap_or_else(|| {
+            format!(
+                "Parsed {} patch candidate(s) from {provider_name}",
+                patches.len()
+            )
+        });
+
+    Ok(LlmPatchResponse {
+        explanation,
+        patches,
+        raw_response: raw_text.to_string(),
+    })
 }
 
 pub fn create_provider(name: &str, model: Option<&str>) -> Result<Box<dyn LlmProvider>, String> {
@@ -96,5 +219,76 @@ pub fn create_provider(name: &str, model: Option<&str>) -> Result<Box<dyn LlmPro
         "gemini" | "google" => Ok(Box::new(gemini::GeminiProvider::new(model))),
         "ollama" => Ok(Box::new(ollama::OllamaProvider::new(model))),
         unknown => Err(format!("Unknown LLM provider: {unknown}")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_direct_json_array_of_patch_candidates() {
+        let raw = r#"[{"file": "app.py", "original_snippet": "a", "replacement_snippet": "b", "explanation": "fix"}]"#;
+        let patches = parse_patch_candidates_from_text(raw).expect("should parse direct array");
+        assert_eq!(
+            patches,
+            vec![FilePatchCandidate {
+                file: PathBuf::from("app.py"),
+                original_snippet: "a".to_string(),
+                replacement_snippet: "b".to_string(),
+                explanation: "fix".to_string(),
+            }]
+        );
+    }
+
+    #[test]
+    fn parses_object_wrapper_with_default_patch_explanation() {
+        let raw = r#"{"explanation": "overall", "patches": [{"file": "app.py", "original_snippet": "a", "replacement_snippet": "b"}]}"#;
+        let response = parse_llm_patch_response("openai", raw).expect("should parse object");
+        assert_eq!(response.explanation, "overall");
+        assert_eq!(
+            response.patches,
+            vec![FilePatchCandidate {
+                file: PathBuf::from("app.py"),
+                original_snippet: "a".to_string(),
+                replacement_snippet: "b".to_string(),
+                explanation: String::new(),
+            }]
+        );
+    }
+
+    #[test]
+    fn parses_markdown_fenced_json_and_plain_fences_with_surrounding_prose() {
+        let fenced_json = "Here is the remediation patch:\n```json\n{\"patches\": [{\"file\": \"db.py\", \"original_snippet\": \"old\", \"replacement_snippet\": \"new\", \"explanation\": \"parameterize\"}]}\n```\nApply this change.";
+        let patches =
+            parse_patch_candidates_from_text(fenced_json).expect("should parse ```json fence");
+        assert_eq!(patches.len(), 1);
+        assert_eq!(patches[0].file, PathBuf::from("db.py"));
+        assert_eq!(patches[0].explanation, "parameterize");
+
+        let plain_fence = "```\n[{\"file\": \"main.go\", \"original_snippet\": \"x\", \"replacement_snippet\": \"y\"}]\n```";
+        let patches2 =
+            parse_patch_candidates_from_text(plain_fence).expect("should parse plain ``` fence");
+        assert_eq!(patches2.len(), 1);
+        assert_eq!(patches2[0].file, PathBuf::from("main.go"));
+    }
+
+    #[test]
+    fn rejects_empty_invalid_and_schema_mismatch_inputs() {
+        assert!(parse_patch_candidates_from_text("   ").is_err());
+        assert!(parse_patch_candidates_from_text("```\n   \n```").is_err());
+        assert!(parse_patch_candidates_from_text("not json at all").is_err());
+        assert!(parse_patch_candidates_from_text(r#"{"explanation": "no patches key"}"#).is_err());
+        assert!(parse_patch_candidates_from_text("42").is_err());
+    }
+
+    #[test]
+    fn redact_secrets_replaces_long_secrets_and_ignores_short_ones() {
+        let msg = "failed calling https://example.com?key=supersecretkey123 and short=abc".to_string();
+        let redacted = redact_secrets(msg, &["supersecretkey123", "abc"]);
+        assert_eq!(
+            redacted,
+            "failed calling https://example.com?key=[REDACTED] and short=abc"
+        );
     }
 }
