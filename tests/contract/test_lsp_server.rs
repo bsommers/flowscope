@@ -187,3 +187,15 @@ def vulnerable_handler(user_input):
         0
     );
 }
+
+#[test]
+fn test_lsp_read_message_rejects_oversized_frame() {
+    let oversized_len = flowscope::lsp::MAX_LSP_MESSAGE_BYTES + 1;
+    let raw = format!("Content-Length: {oversized_len}\r\n\r\n{{}}");
+    let mut reader = Cursor::new(raw.into_bytes());
+
+    let err = flowscope::lsp::read_message(&mut reader)
+        .expect_err("Content-Length exceeding 32 MiB must return Err before allocating");
+    assert_eq!(err.kind(), std::io::ErrorKind::InvalidData);
+    assert!(err.to_string().contains("exceeds maximum allowed size"));
+}

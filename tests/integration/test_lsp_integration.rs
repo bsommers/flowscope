@@ -128,3 +128,107 @@ export function execHandler(cmd: string) {
     let edit = &actions[0].edit.as_ref().unwrap().changes.as_ref().unwrap()["file:///app/server.ts"][0];
     assert_eq!(edit.new_text, "// flowscope: ignore[CWE-078]\n");
 }
+
+#[test]
+fn test_lsp_handler_default_polyglot_rules_and_in_memory_cache() {
+    let mut handler = LspHandler::new(None);
+    assert!(handler.summary_cache.is_some());
+
+    // 1. Go vulnerable file with default polyglot rules
+    let go_doc = TextDocumentItem {
+        uri: "file:///app/main.go".to_string(),
+        language_id: "go".to_string(),
+        version: 1,
+        text: r#"package main
+
+import (
+    "database/sql"
+    "net/http"
+)
+
+func handler(w http.ResponseWriter, r *http.Request, db *sql.DB) {
+    user := r.URL.Query().Get("user")
+    query := "SELECT * FROM users WHERE name = '" + user + "'"
+    db.Query(query)
+}
+"#
+        .to_string(),
+    };
+
+    let go_diags = handler.open_document(go_doc);
+    assert!(
+        !go_diags.is_empty(),
+        "Expected SQLi finding for Go file with default LspHandler::new(None) rules"
+    );
+    assert!(
+        handler
+            .summary_cache
+            .as_ref()
+            .is_some_and(|c| !c.is_empty()),
+        "Expected summary_cache to be populated in memory after document analysis"
+    );
+
+    // 2. TypeScript vulnerable file with default polyglot rules
+    let ts_doc = TextDocumentItem {
+        uri: "file:///app/route.ts".to_string(),
+        language_id: "typescript".to_string(),
+        version: 1,
+        text: r#"import { exec } from "child_process";
+
+export function run(req: any, res: any) {
+    const cmd = req.query.cmd;
+    exec(cmd);
+}
+"#
+        .to_string(),
+    };
+
+    let ts_diags = handler.open_document(ts_doc);
+    assert!(
+        !ts_diags.is_empty(),
+        "Expected command injection finding for TypeScript file with default rules"
+    );
+}
+
+#[test]
+fn test_lsp_handler_go_and_mjs_and_python_code_action_prefixes() {
+    let handler = LspHandler::new(None);
+    let diag = Diagnostic {
+        range: Range {
+            start: Position {
+                line: 10,
+                character: 0,
+            },
+            end: Position {
+                line: 10,
+                character: 20,
+            },
+        },
+        severity: Some(1),
+        code: Some("CWE-089".to_string()),
+        source: Some("flowscope".to_string()),
+        message: "SQL injection".to_string(),
+        related_information: None,
+    };
+
+    for (uri, expected_text) in [
+        ("file:///app/main.go", "// flowscope: ignore[CWE-089]\n"),
+        ("file:///app/index.mjs", "// flowscope: ignore[CWE-089]\n"),
+        ("file:///app/index.cjs", "// flowscope: ignore[CWE-089]\n"),
+        ("file:///app/views.py", "# flowscope: ignore[CWE-089]\n"),
+    ] {
+        let params = CodeActionParams {
+            text_document: TextDocumentIdentifier {
+                uri: uri.to_string(),
+            },
+            range: diag.range,
+            context: flowscope::lsp::protocol::CodeActionContext {
+                diagnostics: vec![diag.clone()],
+            },
+        };
+        let actions = handler.code_actions(params);
+        assert_eq!(actions.len(), 1);
+        let edit = &actions[0].edit.as_ref().unwrap().changes.as_ref().unwrap()[uri][0];
+        assert_eq!(edit.new_text, expected_text, "mismatch for {uri}");
+    }
+}

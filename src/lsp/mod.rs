@@ -10,6 +10,10 @@ use std::path::Path;
 use self::handler::LspHandler;
 use self::protocol::*;
 
+/// Maximum allowed JSON-RPC payload size (32 MiB) to guard against malformed or adversarial
+/// `Content-Length` headers causing unbounded allocation.
+pub const MAX_LSP_MESSAGE_BYTES: usize = 32 * 1024 * 1024;
+
 /// Reads a Content-Length framed JSON-RPC message from an input stream.
 pub fn read_message<R: BufRead>(reader: &mut R) -> std::io::Result<Option<String>> {
     let mut content_length: Option<usize> = None;
@@ -37,6 +41,15 @@ pub fn read_message<R: BufRead>(reader: &mut R) -> std::io::Result<Option<String
     let Some(len) = content_length else {
         return Ok(None);
     };
+
+    if len > MAX_LSP_MESSAGE_BYTES {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            format!(
+                "LSP message Content-Length ({len} bytes) exceeds maximum allowed size ({MAX_LSP_MESSAGE_BYTES} bytes)"
+            ),
+        ));
+    }
 
     let mut body = vec![0u8; len];
     reader.read_exact(&mut body)?;

@@ -28,6 +28,8 @@ use super::tasks;
 /// trigger on real code, but explicit and reported (never a silent skip) if it ever is hit.
 pub const DEFAULT_WORK_BUDGET: usize = 100_000;
 
+pub type SummaryMap = HashMap<String, FunctionSummary>;
+
 pub struct SummaryComputation {
     pub summaries: SummaryTable,
     pub coverage_gaps: Vec<CoverageGapFinding>,
@@ -72,6 +74,30 @@ pub fn compute_summaries_with_budget(
     work_budget: usize,
     contracts: Option<&[ApiContract]>,
 ) -> SummaryComputation {
+    let mut persisted = cache::load(cache_dir);
+    let computation = compute_summaries_in_memory(
+        files,
+        naming_env,
+        rules,
+        &mut persisted,
+        work_budget,
+        contracts,
+    );
+    cache::save(cache_dir, &computation.summaries);
+    computation
+}
+
+/// Computes `FunctionSummary` entries to a fixed point using an in-memory `SummaryMap` without
+/// performing any filesystem reads or writes. Used by interactive callers (such as `LspHandler`)
+/// to avoid disk I/O contention while still reusing cached function summaries across keystrokes.
+pub fn compute_summaries_in_memory(
+    files: &[SourceFile],
+    naming_env: &NamingEnvironment,
+    rules: &RuleSet,
+    cache_map: &mut SummaryMap,
+    work_budget: usize,
+    contracts: Option<&[ApiContract]>,
+) -> SummaryComputation {
     let function_index: FunctionIndex = files
         .iter()
         .flat_map(|sf| {
@@ -104,7 +130,6 @@ pub fn compute_summaries_with_budget(
                 .map(move |f| (sf.path.clone(), f.name.clone()))
         })
         .collect();
-    let persisted = cache::load(cache_dir);
 
     let mut summaries: SummaryTable = HashMap::new();
     let mut coverage_gaps = Vec::new();
@@ -193,7 +218,7 @@ pub fn compute_summaries_with_budget(
                     continue;
                 }
 
-                let new_summary = if let Some(cached) = persisted.get(&cache_key) {
+                let new_summary = if let Some(cached) = cache_map.get(&cache_key) {
                     served_from_cache.insert(key_of.clone(), true);
                     cached.clone()
                 } else {
@@ -288,7 +313,12 @@ pub fn compute_summaries_with_budget(
         }
     }
 
-    cache::save(cache_dir, &summaries);
+    for summary in summaries.values() {
+        if !summary.cache_key.is_empty() {
+            cache_map.insert(summary.cache_key.clone(), summary.clone());
+        }
+    }
+
     let reused_from_cache = served_from_cache.values().filter(|v| **v).count();
     let computed_fresh = served_from_cache.values().filter(|v| !**v).count();
     SummaryComputation {
