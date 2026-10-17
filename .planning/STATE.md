@@ -4,17 +4,17 @@ milestone: v0.4.3
 milestone_name: milestone
 current_phase: 04
 current_phase_name: Polyglot Extensibility & Standalone Packaging (P3
-status: planning
-stopped_at: Completed 03-02-PLAN.md (`03-02-SUMMARY.md` committed)
-last_updated: "2026-10-17T01:35:47.094Z"
+status: in_progress
+stopped_at: Completed 04-01-PLAN.md (`04-01-SUMMARY.md` committed)
+last_updated: "2026-10-17T01:52:00.000Z"
 last_activity: 2026-10-16
-last_activity_desc: Phase 03 complete, transitioned to Phase 04
+last_activity_desc: Completed Plan 04-01 (compile-time embedded rule packs and standalone fallback)
 progress:
   total_phases: 4
   completed_phases: 3
-  total_plans: 7
-  completed_plans: 7
-  percent: 75
+  total_plans: 9
+  completed_plans: 8
+  percent: 89
 ---
 
 # Project State
@@ -24,24 +24,24 @@ progress:
 See: .planning/PROJECT.md (updated 2026-10-16)
 
 **Core value:** Deliver sub-25ms, zero-build interprocedural taint analysis with 100% SARIF dataflow trace fidelity and >85% precision across Python, JavaScript/TypeScript, and Go while upholding strict modular boundaries and zero-telemetry local execution.
-**Current focus:** Phase 3 — Maintainability, DRY Consolidation & Sandbox Hardening (P2)
+**Current focus:** Phase 4 — Polyglot Extensibility & Standalone Packaging (P3)
 
 ## Current Position
 
 Phase: 04 of 4 (Polyglot Extensibility & Standalone Packaging (P3))
-Plan: Not started
-Status: Ready to plan
-Last activity: 2026-10-16 — Phase 03 complete, transitioned to Phase 04
+Plan: 01 of 02 complete
+Status: In progress
+Last activity: 2026-10-16 — Completed Plan 04-01 (`EXT-01`)
 
-Progress: [██████████] 100%
+Progress: [█████████░] 89%
 
 ## Performance Metrics
 
 **Velocity:**
 
-- Total plans completed: 7
+- Total plans completed: 8
 - Average duration: 8.5 min
-- Total execution time: 1.00 hours
+- Total execution time: 1.13 hours
 
 **By Phase:**
 
@@ -49,11 +49,12 @@ Progress: [██████████] 100%
 |-------|-------|-------|----------|
 | 01 | 3 | 23 min | 8 min |
 | 02 | 2 | 23 min | 12 min |
-| 03 | 2 | - | - |
+| 03 | 2 | 14 min | 7 min |
+| 04 | 1 | 8 min | 8 min |
 
 **Recent Trend:**
 
-- Last 5 plans: 01-03 (13 min), 02-01 (10 min), 02-02 (13 min), 03-01 (9 min), 03-02 (5 min)
+- Last 5 plans: 02-01 (10 min), 02-02 (13 min), 03-01 (9 min), 03-02 (5 min), 04-01 (8 min)
 - Trend: steady
 
 *Updated after each plan completion*
@@ -75,6 +76,7 @@ Recent decisions affecting current work:
 - Plan 02-02: Introduced `WorldIndex<'a>` (`AnalysisContext<'a>`) in `src/engine/propagate/context.rs`, decomposed `src/engine/propagate.rs` (2,439 LOC) into 7 focused submodules under `src/engine/propagate/` (each <= 510 LOC), and wired `ScanPipeline::analyze_source_files` and `compute_summaries_in_memory` to `WorldIndex` (`MOD-01`).
 - Plan 03-01: Unified comment suppression extraction in `src/ir/mod.rs` using Tree-sitter CST `comment`/`line_comment`/`block_comment` nodes (`DRY-01`), and consolidated duplicate MITRE lookup tables in `src/report/pr.rs` into `src/report/mitre.rs` backed by `rules/mappings/mitre.json` (`DRY-02`).
 - Plan 03-02: Preserved sanitized relative directory structure in `src/remediation/verify.rs::write_sandbox` with `Component::ParentDir` (`..`) rejection, and refactored `src/git/mod.rs` to use `tempfile::TempDir` RAII sandboxes and `"--"` git argument separators (`SNDX-01`).
+- Plan 04-01: Embedded all built-in Python, JavaScript/TypeScript, and Go YAML detection rule packs, security invariant packs, and `rules/mappings/mitre.json` at compile time via `include_str!` in `src/rules/loader.rs` with automatic fallback across `load_rules`, `load_attack_mappings` (`load_cwe_attack_mappings`), `load_invariant_rules`, `discover_and_load_models`, and `ScanPipeline::execute` (`EXT-01`).
 
 ### Pending Todos
 
@@ -87,5 +89,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-10-16
-Stopped at: Completed 03-02-PLAN.md (`03-02-SUMMARY.md` committed)
-Resume file: `.planning/ROADMAP.md`
+Stopped at: Completed 04-01-PLAN.md (`04-01-SUMMARY.md` committed)
+Resume file: `.planning/phases/04-polyglot-extensibility-standalone-packaging-p3/04-02-PLAN.md`
