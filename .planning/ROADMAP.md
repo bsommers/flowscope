@@ -42,10 +42,10 @@ This roadmap executes the four-phase architectural improvement plan from `docs/A
   2. `IN_SCOPE_CWES` is replaced by dynamic `RuleSet::active_cwes()` discovery in `propagate.rs` and `summary.rs`, verified by a test showing a custom CWE rule (e.g., `CWE-601`) propagating across function boundaries.
   3. `compute_summaries_with_budget` processes call-graph SCCs in bottom-up topological order via `petgraph::algo::tarjan_scc` and uses precomputed `u64` structural hashes instead of `format!("{func:?}")`.
 
-**Plans**: 1/2 plans executed
+**Plans**: 2/2 plans executed
 
 - [x] 02-01-PLAN.md
-- [ ] 02-02-PLAN.md
+- [x] 02-02-PLAN.md
 
 ### Phase 3: Maintainability, DRY Consolidation & Sandbox Hardening (P2)
 
@@ -81,6 +81,6 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Critical Architectural & Correctness Fixes (P0) | 3/3 | Complete    | 2026-10-16 |
-| 2. High-Impact Engine Modular Refactoring (P1) | 1/2 | In Progress|  |
+| 2. High-Impact Engine Modular Refactoring (P1) | 2/2 | In Progress|  |
 | 3. Maintainability, DRY Consolidation & Sandbox Hardening (P2) | 0/TBD | Not started | - |
 | 4. Polyglot Extensibility & Standalone Packaging (P3) | 0/TBD | Not started | - |

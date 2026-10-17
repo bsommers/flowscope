@@ -5,16 +5,16 @@ milestone_name: milestone
 current_phase: 02
 current_phase_name: High-Impact Engine Modular Refactoring (P1
 status: in_progress
-stopped_at: Completed 02-01-PLAN.md (`02-01-SUMMARY.md` committed)
-last_updated: "2026-10-17T00:35:00.000Z"
+stopped_at: Completed 02-02-PLAN.md (`02-02-SUMMARY.md` committed)
+last_updated: "2026-10-17T00:50:30.000Z"
 last_activity: 2026-10-16
-last_activity_desc: Completed Plan 02-01 (Dynamic CWE discovery and Tarjan SCC summary convergence)
+last_activity_desc: Completed Plan 02-02 (WorldIndex context bundling and propagate.rs submodule decomposition)
 progress:
   total_phases: 4
-  completed_phases: 1
+  completed_phases: 2
   total_plans: 5
-  completed_plans: 4
-  percent: 80
+  completed_plans: 5
+  percent: 100
 ---
 
 # Project State
@@ -29,30 +29,30 @@ See: .planning/PROJECT.md (updated 2026-10-16)
 ## Current Position
 
 Phase: 02 of 4 (High-Impact Engine Modular Refactoring (P1))
-Plan: 1 of 2 complete
-Status: In progress
-Last activity: 2026-10-16 — Completed Plan 02-01 (MOD-02, PERF-01)
+Plan: 2 of 2 complete
+Status: Complete
+Last activity: 2026-10-16 — Completed Plan 02-02 (MOD-01)
 
-Progress: [████████░░] 80%
+Progress: [██████████] 100%
 
 ## Performance Metrics
 
 **Velocity:**
 
-- Total plans completed: 4
-- Average duration: 8 min
-- Total execution time: 0.55 hours
+- Total plans completed: 5
+- Average duration: 9 min
+- Total execution time: 0.77 hours
 
 **By Phase:**
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
 | 01 | 3 | 23 min | 8 min |
-| 02 | 1 | 10 min | 10 min |
+| 02 | 2 | 23 min | 11.5 min |
 
 **Recent Trend:**
 
-- Last 5 plans: 01-01 (6 min), 01-02 (4 min), 01-03 (13 min), 02-01 (10 min)
+- Last 5 plans: 01-01 (6 min), 01-02 (4 min), 01-03 (13 min), 02-01 (10 min), 02-02 (13 min)
 - Trend: steady
 
 *Updated after each plan completion*
@@ -71,6 +71,7 @@ Recent decisions affecting current work:
 - Plan 01-03: Extracted unified `ScanPipeline` into `src/engine/pipeline.rs`, refactored `cli`, `fix`, `remediation`, and `lsp` to delegate to it, and eliminated all `crate::cli` imports in `src/remediation/`.
 - Plan 02-01: Replaced hardcoded `IN_SCOPE_CWES` loops in `propagate.rs` and `summary.rs` with dynamic `RuleSet::active_cwes()` discovery (`MOD-02`).
 - Plan 02-01: Derived `Hash` across IR AST types, added `FunctionIr::structural_hash() -> u64` and `cache::compute_key_with_hash`, and refactored `compute_summaries_in_memory` to converge SCCs bottom-up via `petgraph::algo::tarjan_scc` (`PERF-01`).
+- Plan 02-02: Introduced `WorldIndex<'a>` (`AnalysisContext<'a>`) in `src/engine/propagate/context.rs`, decomposed `src/engine/propagate.rs` (2,439 LOC) into 7 focused submodules under `src/engine/propagate/` (each <= 510 LOC), and wired `ScanPipeline::analyze_source_files` and `compute_summaries_in_memory` to `WorldIndex` (`MOD-01`).
 
 ### Pending Todos
 
@@ -83,5 +84,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-10-16
-Stopped at: Completed 02-01-PLAN.md (`02-01-SUMMARY.md` committed)
-Resume file: `.planning/phases/02-high-impact-engine-modular-refactoring-p1/02-02-PLAN.md`
+Stopped at: Completed 02-02-PLAN.md (`02-02-SUMMARY.md` committed)
+Resume file: `.planning/phases/02-high-impact-engine-modular-refactoring-p1/02-02-SUMMARY.md`
