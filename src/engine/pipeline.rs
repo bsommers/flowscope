@@ -582,4 +582,62 @@ mod tests {
         assert_eq!(scan_run.findings.len(), 1);
         assert_eq!(scan_run.findings[0].function, "run");
     }
+
+    #[test]
+    fn test_scan_pipeline_standalone_without_on_disk_rules_dir() {
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let root = tmp.path();
+
+        let py_file = root.join("app.py");
+        fs::write(
+            &py_file,
+            "import os\ndef run_py(cmd):\n    os.system(cmd)\n",
+        )
+        .unwrap();
+
+        let ts_file = root.join("app.ts");
+        fs::write(
+            &ts_file,
+            "import { exec } from \"child_process\";\nfunction runTs(req: any) {\n    const cmd = req.query.cmd;\n    exec(cmd);\n}\n",
+        )
+        .unwrap();
+
+        let go_file = root.join("app.go");
+        fs::write(
+            &go_file,
+            "package main\nimport (\n    \"net/http\"\n    \"os/exec\"\n)\nfunc runGo(w http.ResponseWriter, r *http.Request) {\n    cmd := r.URL.Query().Get(\"cmd\")\n    exec.Command(cmd).Run()\n}\n",
+        )
+        .unwrap();
+
+        // Point rules_dir, invariants_dir, and mappings_path at non-existent paths under `root`
+        // matching the default rule directory structure so ScanPipeline exercises compile-time
+        // embedded rule, invariant, and MITRE mapping fallbacks with zero on-disk rule files.
+        let missing_rules = root.join("rules");
+        let missing_invariants = root.join("rules/invariants");
+        let missing_mappings = root.join("rules/mappings/mitre.json");
+        assert!(!missing_rules.exists());
+
+        let (scan_run, rule_set, _roots, total_files) =
+            crate::engine::ScanPipeline::new(vec![root.to_path_buf()])
+                .with_rules_dir(&missing_rules)
+                .with_invariants_dir(&missing_invariants)
+                .with_mappings_path(&missing_mappings)
+                .with_cache_dir(Some(root.join(".cache")))
+                .execute()
+                .expect("standalone ScanPipeline should succeed via embedded rules");
+
+        assert_eq!(total_files, 3);
+        assert!(scan_run.errors.is_empty());
+        assert!(rule_set.attack_mappings.is_some());
+        assert!(!rule_set.invariant_rules.is_empty());
+
+        let functions: std::collections::BTreeSet<_> = scan_run
+            .findings
+            .iter()
+            .map(|f| f.function.as_str())
+            .collect();
+        assert!(functions.contains("run_py"), "expected Python finding in {functions:?}");
+        assert!(functions.contains("runTs"), "expected TypeScript finding in {functions:?}");
+        assert!(functions.contains("runGo"), "expected Go finding in {functions:?}");
+    }
 }
