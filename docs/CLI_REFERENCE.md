@@ -49,7 +49,7 @@ flowscope scan <PATH_OR_GIT_URL>... [OPTIONS]
 | `--subpath <DIR>` | Path | `None` | Specific subdirectory within a remote Git repository to restrict the scan to (Phase 18). |
 | `--baseline <FILE>` | Path | `None` | Path to a baseline SARIF report. Pre-existing findings in the baseline will be suppressed, allowing CI gates to focus strictly on new vulnerabilities. |
 | `--fail-on-findings`, `--strict` | Flag | `false` | Return exit code `1` if any unsuppressed vulnerability is detected. Ideal for CI/CD pipelines and pre-commit hooks. |
-| `--models-dir <DIR>` | Path | `None` | Directory containing custom YAML framework model packs (`*.yaml`). |
+| `--models-dir <DIR>` | Path | `embedded` | Directory containing custom YAML framework model packs (`*.yaml`). When omitted and no local `rules/` checkout is present, Flowscope automatically loads its 28 compile-time embedded default YAML rule packs and MITRE taxonomy catalog (`v0.4.3+`). |
 | `--model <FILE>` | Path | `None` | Path to a specific custom framework model pack YAML file (repeatable). |
 | `--contract <FILE>` | Path | `None` | Path to an OpenAPI (JSON/YAML) or Protobuf (`.proto`) microservice contract linking cross-service calls (repeatable). |
 | `--work-budget <NUM>` | Integer | `auto` | Maximum interprocedural work budget iterations for summary fixed-point computation (Phase 25). Defaults to `max(1000, functions * 15 * cwes)`. |
