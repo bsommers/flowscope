@@ -9,7 +9,7 @@ This roadmap executes the four-phase architectural improvement plan from `docs/A
 - [x] **Phase 1: Critical Architectural & Correctness Fixes (P0)** - Unify `ScanPipeline`, enforce JS/TS/Go syntax error checks, parse LLM remediation JSON responses, and fix polyglot LSP handling. (completed 2026-10-16)
 - [x] **Phase 2: High-Impact Engine Modular Refactoring (P1)** - Introduce `WorldIndex<'a>`, decompose `propagate.rs`, dynamically discover CWEs from `RuleSet`, and optimize SCC summary convergence. (completed 2026-10-16)
 - [x] **Phase 3: Maintainability, DRY Consolidation & Sandbox Hardening (P2)** - Unify AST-aware comment suppression parsing, consolidate MITRE mappings, and harden remediation sandboxes and git CLI invocations. (completed 2026-10-16)
-- [ ] **Phase 4: Polyglot Extensibility & Standalone Packaging (P3)** - Embed default rule packs at compile time and extend cross-file class/DTO resolution across Python, JS/TS, and Go.
+- [x] **Phase 4: Polyglot Extensibility & Standalone Packaging (P3)** - Embed default rule packs at compile time and extend cross-file class/DTO resolution across Python, JS/TS, and Go. (completed 2026-10-16)
 
 ## Phase Details
 
@@ -74,10 +74,10 @@ This roadmap executes the four-phase architectural improvement plan from `docs/A
   2. `ClassHierarchyIndex`, `ClassIndex`, and `ClassSchemaIndex` resolve across file boundaries via `NamingEnvironment`, and `src/ir/javascript.rs` extracts TypeScript class/interface field schemas (`ClassFieldDefIr`) for automatic DTO entrypoint seeding.
   3. All 5 recall dimensions, >85% precision, 100% SARIF flow fidelity, `cargo clippy --all-targets -- -D warnings`, `cargo test`, and living documentation (`README.md`, `docs/CHANGELOG.md`, `docs/BACKLOG.md`, `docs/CLI_REFERENCE.md`) are verified and synchronized.
 
-**Plans**: 1/2 plans executed
+**Plans**: 2/2 plans executed
 
 - [x] 04-01-PLAN.md
-- [ ] 04-02-PLAN.md
+- [x] 04-02-PLAN.md
 
 ## Progress
 
@@ -89,4 +89,4 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 | 1. Critical Architectural & Correctness Fixes (P0) | 3/3 | Complete    | 2026-10-16 |
 | 2. High-Impact Engine Modular Refactoring (P1) | 2/2 | Complete    | 2026-10-16 |
 | 3. Maintainability, DRY Consolidation & Sandbox Hardening (P2) | 2/2 | Complete    | 2026-10-16 |
-| 4. Polyglot Extensibility & Standalone Packaging (P3) | 1/2 | In Progress|  |
+| 4. Polyglot Extensibility & Standalone Packaging (P3) | 2/2 | Complete    | 2026-10-16 |
