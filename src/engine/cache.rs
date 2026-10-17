@@ -43,22 +43,32 @@ fn cache_file_path(dir: &Path) -> PathBuf {
 
 /// research.md #6: a version-stable, non-cryptographic hash (`XxHash64` — not
 /// `std::hash::Hasher`'s default, which the standard library explicitly does not guarantee
-/// stable across compiler versions) of the function's own parsed shape — this IR doesn't retain
-/// a raw per-function source-text span, so a structural (`Debug`-formatted AST) hash is used as
-/// a sound proxy: any change big enough to affect analysis changes the parsed shape, and a
-/// comment-only change producing a stale-but-still-correct cache hit is a safe, not unsound,
-/// degradation — plus `cwe_id`, the function's own file path (Phase 3, research.md #4: without
-/// this, two different files' structurally identical functions would collide on the same key),
-/// and the already-computed cache keys of every function this one calls (`callee_keys`), so
-/// invalidation propagates correctly through callees (constitution Principle V).
+/// stable across compiler versions) of the function's own parsed shape via
+/// `FunctionIr::structural_hash()`, plus `cwe_id`, the function's own file path (Phase 3,
+/// research.md #4: without this, two different files' structurally identical functions would
+/// collide on the same key), and the already-computed cache keys of every function this one
+/// calls (`callee_keys`), so invalidation propagates correctly through callees (constitution
+/// Principle V).
+#[allow(dead_code)]
 pub fn compute_key(
     func: &FunctionIr,
     file: &Path,
     cwe_id: &str,
     callee_keys: &[(String, String)],
 ) -> String {
+    compute_key_with_hash(func.structural_hash(), file, cwe_id, callee_keys)
+}
+
+/// Computes a summary cache key from a precomputed `FunctionIr::structural_hash()` `u64` value,
+/// avoiding repeated AST hashing across CWEs and SCC convergence passes.
+pub fn compute_key_with_hash(
+    func_hash: u64,
+    file: &Path,
+    cwe_id: &str,
+    callee_keys: &[(String, String)],
+) -> String {
     let mut hasher = XxHash64::with_seed(0);
-    hasher.write(format!("{func:?}").as_bytes());
+    hasher.write(&func_hash.to_le_bytes());
     hasher.write(cwe_id.as_bytes());
     hasher.write(file.to_string_lossy().as_bytes());
     let mut sorted = callee_keys.to_vec();

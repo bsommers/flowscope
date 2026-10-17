@@ -60,7 +60,7 @@ pub struct SourceFile {
 /// Task 5). `type_name: None` for an unannotated field (never produced by the current frontends,
 /// which only ever collect a field when it *does* carry a type — kept `Option` for symmetry with
 /// `FunctionIr::param_types` and to leave room for a future frontend that can't always resolve one).
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct ClassFieldIr {
     pub name: String,
     pub type_name: Option<String>,
@@ -68,7 +68,7 @@ pub struct ClassFieldIr {
 
 /// A class/struct's own name plus its declared scalar fields (Phase 23, Task 5; see
 /// `SourceFile::class_schemas`).
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct ClassSchemaIr {
     pub class_name: String,
     pub fields: Vec<ClassFieldIr>,
@@ -79,7 +79,7 @@ pub struct ClassSchemaIr {
 /// `SourceFile::interfaces`). Deliberately name-only, not signature-checked: CHA is a
 /// name-and-arity-blind over-approximation industry-wide (disclosed scope limit, not an
 /// oversight — see task-4-report.md).
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct InterfaceIr {
     pub name: String,
     pub methods: Vec<String>,
@@ -88,7 +88,7 @@ pub struct InterfaceIr {
 /// A parsed `import` or `from ... import ...` statement (Phase 3, research.md #2) — new IR data
 /// this phase introduces; previously entirely unparsed (fell into the unrecognized-top-level-
 /// statement gap). See `data-model.md`'s `ImportIr` for full field semantics.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct ImportIr {
     /// The name usable in this file's own code after the import — the alias if `as` was used,
     /// otherwise the imported name itself (`from x import y` -> `y`; `import x as y` -> `y`).
@@ -107,7 +107,7 @@ pub struct ImportIr {
     pub line: usize,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum FrameworkType {
     FastApi,
     Django,
@@ -121,7 +121,7 @@ pub enum FrameworkType {
     GoEcho,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct RouteInfo {
     pub framework: FrameworkType,
     pub path: String,
@@ -129,7 +129,7 @@ pub struct RouteInfo {
     pub dependencies: Vec<String>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct FunctionIr {
     pub name: String,
     pub parameters: Vec<String>,
@@ -175,9 +175,19 @@ pub struct FunctionIr {
     pub receiver_var: Option<String>,
 }
 
+impl FunctionIr {
+    /// Computes a deterministic 64-bit structural hash of this function's IR using `XxHash64`.
+    pub fn structural_hash(&self) -> u64 {
+        use std::hash::{Hash, Hasher};
+        let mut hasher = twox_hash::XxHash64::with_seed(0);
+        self.hash(&mut hasher);
+        hasher.finish()
+    }
+}
+
 /// A decorator directly above a function definition (Phase 5, research.md #3). See
 /// `data-model.md`'s `DecoratorIr` for full field semantics.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct DecoratorIr {
     /// The decorator's callee name, flattened the same way `CallTarget::Dotted` already
     /// flattens a call (e.g. `app.route`, `router.post`).
@@ -192,7 +202,7 @@ pub struct DecoratorIr {
     pub keyword_args: Vec<(String, String)>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 #[allow(clippy::enum_variant_names)] // `ExprStmt` (expression statement) is the standard AST term.
 pub enum Stmt {
     Assign {
@@ -280,7 +290,7 @@ pub enum Stmt {
 /// (Principle I): every frontend lowers its own destructuring/comprehension-binding syntax into
 /// this same shape, so `engine::propagate` walks it with one generic function regardless of
 /// which language produced it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Binding {
     /// A single bound name (`for x in ...`, `(x) => ...`, `const x = ...`).
     Name(String),
@@ -296,7 +306,7 @@ pub enum Binding {
     Fields(Vec<(String, Binding)>),
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Expr {
     Name {
         name: String,
@@ -361,13 +371,13 @@ pub enum Expr {
     },
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum FStringPart {
     Literal(String),
     Interpolation(Expr),
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum CallTarget {
     /// A bare call, e.g. `eval(x)`, `open(x)`.
     Name(String),
