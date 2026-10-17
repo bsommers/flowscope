@@ -17,3 +17,15 @@ pub use schema::{
     ParsedModel, ValidationError, is_valid_cwe_id, parse_and_validate_str,
     validate_framework_model, validate_model_file,
 };
+
+impl RuleSet {
+    /// Returns all active CWE identifiers in deterministic sorted order: the union of
+    /// `loader::IN_SCOPE_CWES` and every `cwe_id` present in `self.rules`.
+    pub fn active_cwes(&self) -> Vec<&str> {
+        let mut set: std::collections::BTreeSet<&str> =
+            loader::IN_SCOPE_CWES.iter().copied().collect();
+        set.extend(self.rules.iter().map(|r| r.cwe_id.as_str()));
+        set.into_iter().collect()
+    }
+}
+
