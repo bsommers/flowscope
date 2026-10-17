@@ -67,10 +67,12 @@ pub fn load_rules(dir: &Path) -> Result<RuleSet, RuleLoadError> {
                 message: format!("parsing {}: {e}", path.display()),
             })?;
         for rule in &file_rules {
-            if !IN_SCOPE_CWES.contains(&rule.cwe_id.as_str()) {
+            if !IN_SCOPE_CWES.contains(&rule.cwe_id.as_str())
+                && !super::schema::is_valid_cwe_id(&rule.cwe_id)
+            {
                 return Err(RuleLoadError {
                     message: format!(
-                        "{}: rule declares out-of-scope cwe_id {} (scope: {:?})",
+                        "{}: rule declares invalid or out-of-scope cwe_id {} (scope: {:?})",
                         path.display(),
                         rule.cwe_id,
                         IN_SCOPE_CWES

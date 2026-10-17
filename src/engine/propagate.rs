@@ -41,7 +41,7 @@ use petgraph::graph::NodeIndex;
 use crate::contracts::ApiContract;
 use crate::ir::dfg::Dfg;
 use crate::ir::{Binding, CallTarget, Expr, FStringPart, FunctionIr, SourceFile, Stmt};
-use crate::rules::{Kind, Pattern, RuleSet, loader::IN_SCOPE_CWES};
+use crate::rules::{Kind, Pattern, RuleSet};
 
 use super::model::{CallSite, CodeFlowStep, FunctionSummary};
 use super::naming::{self, ClassHierarchyIndex, NamingEnvironment};
@@ -237,7 +237,7 @@ pub fn analyze_function_composed(
     class_schemas: Option<&ClassSchemaIndex>,
 ) -> Vec<Finding> {
     let mut findings = Vec::new();
-    for cwe_id in IN_SCOPE_CWES {
+    for cwe_id in rules.active_cwes() {
         let (f, _hits, _return_hits, _field_mutation_paths) = analyze_for_cwe(
             file,
             func,

@@ -12,7 +12,7 @@ use petgraph::graph::DiGraph;
 
 use crate::contracts::ApiContract;
 use crate::ir::{CallTarget, Expr, FStringPart, FunctionIr, SourceFile, Stmt};
-use crate::rules::{RuleSet, loader::IN_SCOPE_CWES};
+use crate::rules::RuleSet;
 
 use super::cache;
 use super::model::{CoverageGapFinding, FunctionSummary};
@@ -144,13 +144,14 @@ pub fn compute_summaries_in_memory(
     // every scanned file's functions, not one file's, research.md #4-5 here).
     let bound = all_functions.len() + 1;
 
+    let active_cwes = rules.active_cwes();
     let effective_budget = if work_budget == DEFAULT_WORK_BUDGET {
-        work_budget.max(all_functions.len() * 15 * IN_SCOPE_CWES.len())
+        work_budget.max(all_functions.len() * 15 * active_cwes.len().max(1))
     } else {
         work_budget
     };
 
-    for cwe_id in IN_SCOPE_CWES {
+    for cwe_id in active_cwes {
         let mut work_used = 0usize;
         for (file, name) in &all_functions {
             summaries
@@ -785,4 +786,102 @@ mod tests {
         assert_eq!(sccs.len(), 2, "entry and helper are not mutually recursive");
         assert!(sccs.iter().all(|scc| scc.len() == 1));
     }
+
+    #[test]
+    fn test_custom_cwe_601_propagates_across_function_boundaries() {
+        use crate::rules::model::DetectionRule;
+        use crate::rules::{Kind, Pattern};
+
+        let source = parse(
+            "def helper(target):\n    return redirect_to(target)\n\ndef handler(user_url):\n    return helper(user_url)\n",
+        );
+
+        let mut rules = RuleSet::default();
+        for cwe_id in ["CWE-601", "CWE-999"] {
+            rules.rules.push(DetectionRule {
+                cwe_id: cwe_id.to_string(),
+                kind: Kind::Source,
+                pattern: Pattern::Parameter {
+                    parameter: "any".to_string(),
+                },
+                description: format!("{cwe_id} untrusted parameter"),
+            });
+            rules.rules.push(DetectionRule {
+                cwe_id: cwe_id.to_string(),
+                kind: Kind::Sink,
+                pattern: Pattern::Call {
+                    call: "redirect_to".to_string(),
+                    keyword_args: None,
+                },
+                description: format!("{cwe_id} open redirect sink at redirect_to"),
+            });
+        }
+
+        assert!(rules.active_cwes().contains(&"CWE-601"));
+        assert!(rules.active_cwes().contains(&"CWE-999"));
+
+        let env = NamingEnvironment::default();
+        let mut cache_map = SummaryMap::new();
+        let files = [source];
+        let summary_comp = compute_summaries_in_memory(
+            &files,
+            &env,
+            &rules,
+            &mut cache_map,
+            DEFAULT_WORK_BUDGET,
+            None,
+        );
+
+        let function_index: FunctionIndex = files
+            .iter()
+            .flat_map(|sf| {
+                sf.functions
+                    .iter()
+                    .map(move |f| ((sf.path.clone(), f.name.clone()), f))
+            })
+            .collect();
+        let class_index = super::super::propagate::build_class_index(&function_index);
+        let class_hierarchy = naming::build_class_hierarchy_index(&files);
+        let class_schemas = super::super::propagate::build_class_schema_index(&files);
+
+        let handler_func = files[0]
+            .functions
+            .iter()
+            .find(|f| f.name == "handler")
+            .expect("handler function present");
+        let findings = super::super::propagate::analyze_function_composed(
+            &files[0].path,
+            handler_func,
+            &rules,
+            Some(&function_index),
+            Some(&summary_comp.summaries),
+            Some(&env),
+            None,
+            Some(&class_index),
+            Some(&class_hierarchy),
+            Some(&class_schemas),
+        );
+
+        for cwe_id in ["CWE-601", "CWE-999"] {
+            let finding = findings
+                .iter()
+                .find(|f| f.cwe_id == cwe_id)
+                .unwrap_or_else(|| panic!("expected interprocedural finding for {cwe_id}"));
+            assert!(
+                finding.code_flow.len() >= 2,
+                "expected multi-step interprocedural code_flow for {cwe_id}, got {:?}",
+                finding.code_flow
+            );
+            assert!(
+                finding.code_flow.iter().any(|step| {
+                    step.function == "helper"
+                        && step.line == 2
+                        && step.message.contains("redirect_to")
+                }),
+                "expected code_flow to reach sink redirect_to inside helper for {cwe_id}, got {:?}",
+                finding.code_flow
+            );
+        }
+    }
 }
+
