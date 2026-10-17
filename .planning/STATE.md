@@ -4,17 +4,17 @@ milestone: v0.4.3
 milestone_name: milestone
 current_phase: 02
 current_phase_name: High-Impact Engine Modular Refactoring (P1
-status: planning
-stopped_at: Completed 01-03-PLAN.md (`01-03-SUMMARY.md` committed)
-last_updated: "2026-10-17T00:17:44.970Z"
+status: in_progress
+stopped_at: Completed 02-01-PLAN.md (`02-01-SUMMARY.md` committed)
+last_updated: "2026-10-17T00:35:00.000Z"
 last_activity: 2026-10-16
-last_activity_desc: Phase 01 complete, transitioned to Phase 02
+last_activity_desc: Completed Plan 02-01 (Dynamic CWE discovery and Tarjan SCC summary convergence)
 progress:
   total_phases: 4
   completed_phases: 1
-  total_plans: 3
-  completed_plans: 3
-  percent: 25
+  total_plans: 5
+  completed_plans: 4
+  percent: 80
 ---
 
 # Project State
@@ -24,34 +24,35 @@ progress:
 See: .planning/PROJECT.md (updated 2026-10-16)
 
 **Core value:** Deliver sub-25ms, zero-build interprocedural taint analysis with 100% SARIF dataflow trace fidelity and >85% precision across Python, JavaScript/TypeScript, and Go while upholding strict modular boundaries and zero-telemetry local execution.
-**Current focus:** Phase 1 — Critical Architectural & Correctness Fixes (P0)
+**Current focus:** Phase 2 — High-Impact Engine Modular Refactoring (P1)
 
 ## Current Position
 
 Phase: 02 of 4 (High-Impact Engine Modular Refactoring (P1))
-Plan: Not started
-Status: Ready to plan
-Last activity: 2026-10-16 — Phase 01 complete, transitioned to Phase 02
+Plan: 1 of 2 complete
+Status: In progress
+Last activity: 2026-10-16 — Completed Plan 02-01 (MOD-02, PERF-01)
 
-Progress: [██████░░░░] 60%
+Progress: [████████░░] 80%
 
 ## Performance Metrics
 
 **Velocity:**
 
-- Total plans completed: 3
+- Total plans completed: 4
 - Average duration: 8 min
-- Total execution time: 0.38 hours
+- Total execution time: 0.55 hours
 
 **By Phase:**
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
-| 01 | 3 | - | - |
+| 01 | 3 | 23 min | 8 min |
+| 02 | 1 | 10 min | 10 min |
 
 **Recent Trend:**
 
-- Last 5 plans: 01-01 (6 min), 01-02 (4 min), 01-03 (13 min)
+- Last 5 plans: 01-01 (6 min), 01-02 (4 min), 01-03 (13 min), 02-01 (10 min)
 - Trend: steady
 
 *Updated after each plan completion*
@@ -68,6 +69,8 @@ Recent decisions affecting current work:
 - Plan 01-01: Enforced `root.has_error()` syntax gates in `parse_javascript_file` and `parse_golang_file` and added Go dispatch to `remediation::verify::check_syntax`.
 - Plan 01-02: Implemented `strip_markdown_code_fence`, `parse_patch_candidates_from_text`, and `parse_llm_patch_response` in `src/remediation/provider/mod.rs` and wired `openai`, `anthropic`, `gemini`, and `ollama` providers with vendor envelope extractors.
 - Plan 01-03: Extracted unified `ScanPipeline` into `src/engine/pipeline.rs`, refactored `cli`, `fix`, `remediation`, and `lsp` to delegate to it, and eliminated all `crate::cli` imports in `src/remediation/`.
+- Plan 02-01: Replaced hardcoded `IN_SCOPE_CWES` loops in `propagate.rs` and `summary.rs` with dynamic `RuleSet::active_cwes()` discovery (`MOD-02`).
+- Plan 02-01: Derived `Hash` across IR AST types, added `FunctionIr::structural_hash() -> u64` and `cache::compute_key_with_hash`, and refactored `compute_summaries_in_memory` to converge SCCs bottom-up via `petgraph::algo::tarjan_scc` (`PERF-01`).
 
 ### Pending Todos
 
@@ -80,5 +83,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-10-16
-Stopped at: Completed 01-03-PLAN.md (`01-03-SUMMARY.md` committed)
-Resume file: `.planning/ROADMAP.md`
+Stopped at: Completed 02-01-PLAN.md (`02-01-SUMMARY.md` committed)
+Resume file: `.planning/phases/02-high-impact-engine-modular-refactoring-p1/02-02-PLAN.md`
