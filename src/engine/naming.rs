@@ -115,6 +115,9 @@ pub type ClassHierarchyIndex = HashMap<PathBuf, HashMap<String, BTreeSet<String>
 ///   heuristic (disclosed in task-4-report.md), not a full type-checker.
 pub fn build_class_hierarchy_index(files: &[SourceFile]) -> ClassHierarchyIndex {
     let mut out: ClassHierarchyIndex = HashMap::new();
+    let mut global_hierarchy: HashMap<String, BTreeSet<String>> = HashMap::new();
+    let mut global_methods_by_type: HashMap<String, BTreeSet<String>> = HashMap::new();
+
     for f in files {
         let mut per_file: HashMap<String, BTreeSet<String>> = HashMap::new();
 
@@ -133,8 +136,21 @@ pub fn build_class_hierarchy_index(files: &[SourceFile]) -> ClassHierarchyIndex 
                     .entry(class_name.clone())
                     .or_default()
                     .insert(class_name.clone());
+                global_hierarchy
+                    .entry(class_name.clone())
+                    .or_default()
+                    .insert(class_name.clone());
+                let bare_method = func.name.rsplit('.').next().unwrap_or(func.name.as_str());
+                global_methods_by_type
+                    .entry(class_name.clone())
+                    .or_default()
+                    .insert(bare_method.to_string());
                 for base in &func.class_bases {
                     per_file
+                        .entry(base.clone())
+                        .or_default()
+                        .insert(class_name.clone());
+                    global_hierarchy
                         .entry(base.clone())
                         .or_default()
                         .insert(class_name.clone());
@@ -142,16 +158,17 @@ pub fn build_class_hierarchy_index(files: &[SourceFile]) -> ClassHierarchyIndex 
             }
         }
 
-        // Structural (Go): group every discovered class/struct's own method names, then check
+        // Structural (Go / TS): group every discovered class/struct's own method names, then check
         // each declared interface's required method set against every struct's set.
         if !f.interfaces.is_empty() {
             let mut methods_by_type: HashMap<&str, BTreeSet<&str>> = HashMap::new();
             for func in &f.functions {
                 if let Some(class_name) = &func.class_name {
+                    let bare_method = func.name.rsplit('.').next().unwrap_or(func.name.as_str());
                     methods_by_type
                         .entry(class_name.as_str())
                         .or_default()
-                        .insert(func.name.as_str());
+                        .insert(bare_method);
                 }
             }
             for iface in &f.interfaces {
@@ -172,6 +189,10 @@ pub fn build_class_hierarchy_index(files: &[SourceFile]) -> ClassHierarchyIndex 
                             .entry(iface.name.clone())
                             .or_default()
                             .insert((*type_name).to_string());
+                        global_hierarchy
+                            .entry(iface.name.clone())
+                            .or_default()
+                            .insert((*type_name).to_string());
                     }
                 }
             }
@@ -181,6 +202,66 @@ pub fn build_class_hierarchy_index(files: &[SourceFile]) -> ClassHierarchyIndex 
             out.insert(f.path.clone(), per_file);
         }
     }
+
+    // Cross-file structural interface satisfaction across scanned files (`EXT-02`).
+    if files.len() > 1 {
+        for f in files {
+            for iface in &f.interfaces {
+                if iface.methods.is_empty() {
+                    continue;
+                }
+                for (type_name, methods) in &global_methods_by_type {
+                    if iface.methods.iter().all(|m| methods.contains(m)) {
+                        global_hierarchy
+                            .entry(iface.name.clone())
+                            .or_default()
+                            .insert(type_name.clone());
+                    }
+                }
+            }
+        }
+
+        // Propagate cross-file implementers into any file that defines, imports, or annotates a
+        // parameter with a base class / interface (`EXT-02`).
+        for f in files {
+            let mut referenced_types: BTreeSet<String> = BTreeSet::new();
+            if let Some(existing) = out.get(&f.path) {
+                referenced_types.extend(existing.keys().cloned());
+            }
+            for iface in &f.interfaces {
+                if !iface.methods.is_empty() {
+                    referenced_types.insert(iface.name.clone());
+                }
+            }
+            for imp in &f.imports {
+                if !imp.local_name.is_empty() {
+                    referenced_types.insert(imp.local_name.clone());
+                }
+                if let Some(orig) = &imp.original_name {
+                    referenced_types.insert(orig.clone());
+                }
+            }
+            for func in &f.functions {
+                for pt in func.param_types.iter().flatten() {
+                    let bare = pt.rsplit('.').next().unwrap_or(pt.as_str());
+                    referenced_types.insert(bare.to_string());
+                }
+            }
+
+            for ty in referenced_types {
+                if let Some(impls) = global_hierarchy.get(&ty)
+                    && !impls.is_empty()
+                {
+                    out.entry(f.path.clone())
+                        .or_default()
+                        .entry(ty)
+                        .or_default()
+                        .extend(impls.iter().cloned());
+                }
+            }
+        }
+    }
+
     out
 }
 
@@ -197,6 +278,8 @@ pub fn owning_root<'a>(file: &Path, roots: &'a [PathBuf]) -> Option<&'a Path> {
 /// Resolves `module_path`, an absolute dotted path, against every root in `roots` — Rule 1 of
 /// `multi-root-resolution-addendum.md`. Returns the single scanned file it matches, or `None` if
 /// zero or more than one root/file combination matches (Rule 4 — never guessed).
+/// Supports Python (`.py`, `__init__.py`), TypeScript/JavaScript (`.ts`, `.tsx`, `.js`, `.jsx`,
+/// `.mjs`, `.cjs`, `index.*`), and Go (`.go`) module extensions (`EXT-02`).
 fn resolve_module_path<'a>(
     module_path: &[String],
     roots: &[PathBuf],
@@ -207,8 +290,26 @@ fn resolve_module_path<'a>(
         let joined: PathBuf = module_path
             .iter()
             .fold(root.clone(), |acc, part| acc.join(part));
-        let candidates = [joined.with_extension("py"), joined.join("__init__.py")];
-        matches.extend(files.iter().filter(|f| candidates.contains(&f.path)));
+        let candidates = [
+            joined.with_extension("py"),
+            joined.join("__init__.py"),
+            joined.with_extension("ts"),
+            joined.with_extension("tsx"),
+            joined.with_extension("js"),
+            joined.with_extension("jsx"),
+            joined.with_extension("mjs"),
+            joined.with_extension("cjs"),
+            joined.join("index.ts"),
+            joined.join("index.tsx"),
+            joined.join("index.js"),
+            joined.join("index.jsx"),
+            joined.with_extension("go"),
+        ];
+        for f in files {
+            if candidates.contains(&f.path) && !matches.iter().any(|m| m.path == f.path) {
+                matches.push(f);
+            }
+        }
     }
     let [only] = matches.as_slice() else {
         return None;
@@ -244,6 +345,16 @@ fn relative_to_absolute_module_path(
     let mut absolute = segments[..keep].to_vec();
     absolute.extend(imp.module_path.iter().cloned());
     Some(absolute)
+}
+
+/// Checks whether `sf` directly defines `name` as a top-level function, class, DTO schema, or
+/// interface (`EXT-02`).
+fn file_defines_symbol(sf: &SourceFile, name: &str) -> bool {
+    sf.functions
+        .iter()
+        .any(|f| f.name == name || f.class_name.as_deref() == Some(name))
+        || sf.class_schemas.iter().any(|s| s.class_name == name)
+        || sf.interfaces.iter().any(|i| i.name == name)
 }
 
 /// Implements `multi-root-resolution-addendum.md`'s resolution rules for one `ImportIr`,
@@ -292,11 +403,11 @@ fn resolve_import(
             target_file,
             target_name: None,
         },
-        // Rule 3 (Phase 4 extension of Phase 3's rule 4): a `from`-import must name an actual
-        // top-level function in the resolved file, directly defined or reached by following that
-        // file's own re-export of the same name.
+        // Rule 3 (Phase 4 + EXT-02): a `from`-import / named ES import must name an actual
+        // top-level function, class, DTO schema, or interface in the resolved file, directly
+        // defined or reached by following that file's own re-export of the same name.
         Some(name) => {
-            if only.functions.iter().any(|f| &f.name == name) {
+            if file_defines_symbol(only, name) {
                 Resolution::Resolved {
                     target_file,
                     target_name: Some(name.clone()),
@@ -834,6 +945,54 @@ func (f *Foo) Bar() {}
         assert!(
             per_file.is_none_or(|m| !m.contains_key("Any")),
             "an interface with no required methods must not register any implementer, got {per_file:?}"
+        );
+    }
+
+    #[test]
+    fn ts_named_import_resolves_dto_class_and_interface_across_files() {
+        let dto_file = crate::ir::javascript::parse_javascript_file(
+            Path::new("src/dto.ts"),
+            "export class CreateUserDto { cmd: string; }\nexport interface IRunner { run(x: string): void; }\n",
+            true,
+        )
+        .expect("parses dto.ts");
+        let impl_file = crate::ir::javascript::parse_javascript_file(
+            Path::new("src/impl.ts"),
+            "import { IRunner } from './dto';\nexport class ShellRunner implements IRunner { run(x: string) {} }\n",
+            true,
+        )
+        .expect("parses impl.ts");
+        let ctrl_file = crate::ir::javascript::parse_javascript_file(
+            Path::new("src/controller.ts"),
+            "import { CreateUserDto, IRunner } from './dto';\nexport function handle(dto: CreateUserDto, runner: IRunner) { runner.run(dto.cmd); }\n",
+            true,
+        )
+        .expect("parses controller.ts");
+
+        let files = vec![dto_file, impl_file, ctrl_file];
+        let env = build(&files, &one_root("src"));
+        assert_eq!(
+            env.resolve(Path::new("src/controller.ts"), "CreateUserDto"),
+            Some(&Resolution::Resolved {
+                target_file: PathBuf::from("src/dto.ts"),
+                target_name: Some("CreateUserDto".to_string()),
+            })
+        );
+        assert_eq!(
+            env.resolve(Path::new("src/controller.ts"), "IRunner"),
+            Some(&Resolution::Resolved {
+                target_file: PathBuf::from("src/dto.ts"),
+                target_name: Some("IRunner".to_string()),
+            })
+        );
+
+        let chi = build_class_hierarchy_index(&files);
+        let ctrl_impls = chi
+            .get(Path::new("src/controller.ts"))
+            .and_then(|m| m.get("IRunner"));
+        assert_eq!(
+            ctrl_impls,
+            Some(&BTreeSet::from(["ShellRunner".to_string()]))
         );
     }
 }

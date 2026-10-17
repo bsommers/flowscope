@@ -7,7 +7,7 @@ use crate::ir::{Binding, CallTarget, Expr, Stmt};
 
 use super::context::{Ctx, ReturnHit, TaintValue, Tainted};
 use super::expr::{eval_taint, maybe_bind_cli_flag_var};
-use super::receiver::{bind_constructor_call, maybe_chain_receiver_call};
+use super::receiver::{bind_constructor_call, is_known_class, maybe_chain_receiver_call};
 use super::sinks::{
     check_sinks_in_expr, emit_finding, is_string_building_shape, resolve_call, sink_is_return_value,
 };
@@ -84,13 +84,23 @@ pub(super) fn walk_block(stmts: &[Stmt], tainted: &mut Tainted, ctx: &mut Ctx) -
                     }
                 }
                 if let Expr::Call {
-                    target: CallTarget::Name(class_name),
+                    target: call_target,
                     args,
                     ..
                 } = value
-                    && ctx.known_classes.is_some_and(|s| s.contains(class_name))
                 {
-                    bind_constructor_call(target, class_name, args, *line, tainted, ctx);
+                    let ctor_class = match call_target {
+                        CallTarget::Name(class_name) if is_known_class(class_name, ctx) => {
+                            Some(class_name.as_str())
+                        }
+                        CallTarget::Dotted(class_name) if is_known_class(class_name, ctx) => {
+                            Some(class_name.as_str())
+                        }
+                        _ => None,
+                    };
+                    if let Some(class_name) = ctor_class {
+                        bind_constructor_call(target, class_name, args, *line, tainted, ctx);
+                    }
                 }
                 maybe_chain_receiver_call(value, *line, tainted, ctx);
             }
