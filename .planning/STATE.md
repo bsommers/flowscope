@@ -4,17 +4,17 @@ milestone: v0.4.3
 milestone_name: milestone
 current_phase: 03
 current_phase_name: Maintainability, DRY Consolidation & Sandbox Hardening (P2
-status: planning
-stopped_at: Completed 02-02-PLAN.md (`02-02-SUMMARY.md` committed)
-last_updated: "2026-10-17T01:05:12.245Z"
+status: in_progress
+stopped_at: Completed 03-01-PLAN.md (`03-01-SUMMARY.md` committed)
+last_updated: "2026-10-17T01:24:45Z"
 last_activity: 2026-10-16
-last_activity_desc: Phase 02 complete, transitioned to Phase 03
+last_activity_desc: Completed Plan 03-01 (CST comment suppression unification & MITRE taxonomy consolidation)
 progress:
   total_phases: 4
   completed_phases: 2
-  total_plans: 5
-  completed_plans: 5
-  percent: 50
+  total_plans: 7
+  completed_plans: 6
+  percent: 86
 ---
 
 # Project State
@@ -24,35 +24,36 @@ progress:
 See: .planning/PROJECT.md (updated 2026-10-16)
 
 **Core value:** Deliver sub-25ms, zero-build interprocedural taint analysis with 100% SARIF dataflow trace fidelity and >85% precision across Python, JavaScript/TypeScript, and Go while upholding strict modular boundaries and zero-telemetry local execution.
-**Current focus:** Phase 2 — High-Impact Engine Modular Refactoring (P1)
+**Current focus:** Phase 3 — Maintainability, DRY Consolidation & Sandbox Hardening (P2)
 
 ## Current Position
 
 Phase: 03 of 4 (Maintainability, DRY Consolidation & Sandbox Hardening (P2))
-Plan: Not started
-Status: Ready to plan
-Last activity: 2026-10-16 — Phase 02 complete, transitioned to Phase 03
+Plan: 1 of 2 in current phase (03-01 complete)
+Status: In progress
+Last activity: 2026-10-16 — Completed Plan 03-01 (`DRY-01`, `DRY-02`)
 
-Progress: [██████████] 100%
+Progress: [█████████░] 86%
 
 ## Performance Metrics
 
 **Velocity:**
 
-- Total plans completed: 5
+- Total plans completed: 6
 - Average duration: 9 min
-- Total execution time: 0.77 hours
+- Total execution time: 0.92 hours
 
 **By Phase:**
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
 | 01 | 3 | 23 min | 8 min |
-| 02 | 2 | - | - |
+| 02 | 2 | 23 min | 12 min |
+| 03 | 1 | 9 min | 9 min |
 
 **Recent Trend:**
 
-- Last 5 plans: 01-01 (6 min), 01-02 (4 min), 01-03 (13 min), 02-01 (10 min), 02-02 (13 min)
+- Last 5 plans: 01-02 (4 min), 01-03 (13 min), 02-01 (10 min), 02-02 (13 min), 03-01 (9 min)
 - Trend: steady
 
 *Updated after each plan completion*
@@ -72,6 +73,7 @@ Recent decisions affecting current work:
 - Plan 02-01: Replaced hardcoded `IN_SCOPE_CWES` loops in `propagate.rs` and `summary.rs` with dynamic `RuleSet::active_cwes()` discovery (`MOD-02`).
 - Plan 02-01: Derived `Hash` across IR AST types, added `FunctionIr::structural_hash() -> u64` and `cache::compute_key_with_hash`, and refactored `compute_summaries_in_memory` to converge SCCs bottom-up via `petgraph::algo::tarjan_scc` (`PERF-01`).
 - Plan 02-02: Introduced `WorldIndex<'a>` (`AnalysisContext<'a>`) in `src/engine/propagate/context.rs`, decomposed `src/engine/propagate.rs` (2,439 LOC) into 7 focused submodules under `src/engine/propagate/` (each <= 510 LOC), and wired `ScanPipeline::analyze_source_files` and `compute_summaries_in_memory` to `WorldIndex` (`MOD-01`).
+- Plan 03-01: Unified comment suppression extraction in `src/ir/mod.rs` using Tree-sitter CST `comment`/`line_comment`/`block_comment` nodes (`DRY-01`), and consolidated duplicate MITRE lookup tables in `src/report/pr.rs` into `src/report/mitre.rs` backed by `rules/mappings/mitre.json` (`DRY-02`).
 
 ### Pending Todos
 
@@ -84,5 +86,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-10-16
-Stopped at: Completed 02-02-PLAN.md (`02-02-SUMMARY.md` committed)
-Resume file: `.planning/phases/02-high-impact-engine-modular-refactoring-p1/02-02-SUMMARY.md`
+Stopped at: Completed 03-01-PLAN.md (`03-01-SUMMARY.md` committed)
+Resume file: `.planning/phases/03-maintainability-dry-consolidation-sandbox-hardening-p2/03-02-PLAN.md`

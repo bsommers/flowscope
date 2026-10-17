@@ -58,7 +58,10 @@ This roadmap executes the four-phase architectural improvement plan from `docs/A
   2. `src/report/pr.rs` queries the canonical `rules/mappings/mitre.json` loader in `src/report/mitre.rs` with zero duplicate hardcoded CWE/CAPEC/ATT&CK/ATLAS match arms.
   3. `remediation::verify::write_sandbox` preserves sanitized relative directory paths (preventing collisions between `src/a/handler.py` and `src/b/handler.py`), and `src/git/mod.rs` uses `tempfile::TempDir` and `--` path separators.
 
-**Plans**: TBD
+**Plans**: 1/2 plans executed
+
+- [x] 03-01-PLAN.md
+- [ ] 03-02-PLAN.md
 
 ### Phase 4: Polyglot Extensibility & Standalone Packaging (P3)
 
@@ -82,5 +85,5 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 |-------|----------------|--------|-----------|
 | 1. Critical Architectural & Correctness Fixes (P0) | 3/3 | Complete    | 2026-10-16 |
 | 2. High-Impact Engine Modular Refactoring (P1) | 2/2 | Complete    | 2026-10-16 |
-| 3. Maintainability, DRY Consolidation & Sandbox Hardening (P2) | 0/TBD | Not started | - |
+| 3. Maintainability, DRY Consolidation & Sandbox Hardening (P2) | 1/2 | In Progress|  |
 | 4. Polyglot Extensibility & Standalone Packaging (P3) | 0/TBD | Not started | - |
