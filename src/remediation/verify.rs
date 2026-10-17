@@ -76,7 +76,7 @@ impl RemediationCoordinator {
         // BASELINE SCAN (design spec §3.3 step 5's "baseline findings count", and the
         // precondition the whole verification rests on). Before proposing anything, prove the
         // target finding actually reproduces in the sandbox as it is built — same files, same
-        // `file_name()`-only flattening, same rules — with NO patch applied.
+        // sanitized relative path structure, same rules — with NO patch applied.
         //
         // Without this, "the target CWE is absent from the post-patch re-scan" is not evidence
         // of a fix at all: the sandbox may simply never have contained a working reproduction
@@ -84,7 +84,7 @@ impl RemediationCoordinator {
         // once the directory structure is flattened, a rule that needs package context, ...).
         // Absence-of-evidence was previously reported as `VerifiedResolved`.
         let (baseline_sandbox, baseline_paths) =
-            write_sandbox(&context.target_files, &original_files)?;
+            write_sandbox(&context.target_files, &original_files, Some(repo_root))?;
         let baseline_findings = scan_paths(
             &baseline_paths,
             &self.rules_dir,
@@ -227,9 +227,9 @@ impl RemediationCoordinator {
             last_syntax_error = None;
 
             // SAFETY: `write_sandbox` writes the candidate into a brand-new temp directory,
-            // keyed ONLY by each file's `file_name()` — see its doc comment.
+            // preserving only sanitized relative paths — see its doc comment.
             let (temp_sandbox, sandbox_paths) =
-                write_sandbox(&context.target_files, &in_memory_files)?;
+                write_sandbox(&context.target_files, &in_memory_files, Some(repo_root))?;
 
             // Re-verification's own summary-cache writes must land inside this same disposable
             // `temp_sandbox` (cleaned up when it's dropped at the end of this loop iteration),
@@ -345,24 +345,63 @@ impl RemediationCoordinator {
     }
 }
 
-/// SAFETY: writes `contents` into a brand-new temp directory, keyed ONLY by each file's
-/// `file_name()` — never by its original (possibly absolute) path. `PathBuf::join` with an
-/// absolute argument replaces the base entirely rather than nesting under it, so joining an
-/// absolute `target_file` directly onto the sandbox root could silently write outside the
-/// sandbox and overwrite a real file. Using only the file name guarantees every write stays
-/// inside the returned `TempDir`, satisfying this plan's "0 filesystem leakage" constraint
-/// regardless of whether a target file is absolute or repo-relative.
+/// Sanitizes a target file path into a relative path suitable for joining under a sandbox root.
 ///
-/// Files are written in `target_files` order (not `HashMap` iteration order) so the resulting
-/// scan input list is deterministic. Because the layout is flattened to bare file names, two
-/// target files sharing a base name would collide and silently clobber each other; that's
-/// rejected outright rather than allowed to produce a scan of the wrong bytes.
+/// Rejects any path containing `Component::ParentDir` (`..`) so sandbox writes can never escape
+/// the temporary directory. Strips `repo_root` when present and collects only `Component::Normal`
+/// segments so absolute paths never replace the sandbox base when joined.
+fn sanitize_sandbox_relative_path(
+    target_file: &Path,
+    repo_root: Option<&Path>,
+) -> Result<PathBuf, String> {
+    if target_file
+        .components()
+        .any(|c| matches!(c, std::path::Component::ParentDir))
+    {
+        return Err(format!(
+            "invalid target file path '{}': parent directory traversal ('..') is not allowed in sandbox",
+            target_file.display()
+        ));
+    }
+
+    let rel_candidate = if let Some(root) = repo_root {
+        target_file.strip_prefix(root).unwrap_or(target_file)
+    } else {
+        target_file
+    };
+
+    let mut sanitized = PathBuf::new();
+    for component in rel_candidate.components() {
+        if let std::path::Component::Normal(part) = component {
+            sanitized.push(part);
+        }
+    }
+
+    if sanitized.as_os_str().is_empty() {
+        let file_name = target_file.file_name().ok_or_else(|| {
+            format!(
+                "target file has no file name component: {}",
+                target_file.display()
+            )
+        })?;
+        sanitized.push(file_name);
+    }
+
+    Ok(sanitized)
+}
+
+/// SAFETY: writes `contents` into a brand-new temp directory, preserving sanitized relative
+/// directory structure under `sandbox.path()` while rejecting any `..` traversal components and
+/// stripping leading roots/prefixes. This guarantees every write stays inside the returned
+/// `TempDir` while allowing multi-file patches that touch identically named files in different
+/// directories (e.g., `src/a/handler.py` and `src/b/handler.py`) to coexist without collision.
 ///
 /// The `TempDir` is returned alongside the paths and must be kept alive by the caller — dropping
 /// it deletes the whole sandbox.
 fn write_sandbox(
     target_files: &[PathBuf],
     contents: &HashMap<PathBuf, String>,
+    repo_root: Option<&Path>,
 ) -> Result<(tempfile::TempDir, Vec<PathBuf>), String> {
     let sandbox = tempfile::tempdir().map_err(|e| e.to_string())?;
     let mut sandbox_paths: Vec<PathBuf> = Vec::new();
@@ -370,19 +409,17 @@ fn write_sandbox(
         let Some(content) = contents.get(target_file) else {
             continue;
         };
-        let file_name = target_file.file_name().ok_or_else(|| {
-            format!(
-                "target file has no file name component: {}",
-                target_file.display()
-            )
-        })?;
-        let sandboxed_file = sandbox.path().join(file_name);
+        let rel_path = sanitize_sandbox_relative_path(target_file, repo_root)?;
+        let sandboxed_file = sandbox.path().join(&rel_path);
         if sandbox_paths.contains(&sandboxed_file) {
             return Err(format!(
-                "cannot sandbox this finding: two of its files share the base name {} — \
-                 flattening them into one sandbox directory would clobber one with the other",
-                file_name.to_string_lossy()
+                "cannot sandbox this finding: two of its files resolve to the same sandbox path {} — \
+                 writing them into the sandbox directory would clobber one with the other",
+                rel_path.display()
             ));
+        }
+        if let Some(parent) = sandboxed_file.parent() {
+            fs::create_dir_all(parent).map_err(|e| e.to_string())?;
         }
         fs::write(&sandboxed_file, content).map_err(|e| e.to_string())?;
         sandbox_paths.push(sandboxed_file);
@@ -438,5 +475,48 @@ mod tests {
         assert!(check_syntax(Path::new("app.ts"), "export function ok(x: string): string { return x; }\n").is_ok());
         assert!(check_syntax(Path::new("app.tsx"), "export const C = () => <div><span>ok</span></div>;\n").is_ok());
         assert!(check_syntax(Path::new("main.go"), "package main\nfunc main() {}\n").is_ok());
+    }
+
+    #[test]
+    fn test_write_sandbox_preserves_relative_paths_for_same_basename_files() {
+        let file_a = PathBuf::from("src/a/handler.py");
+        let file_b = PathBuf::from("src/b/handler.py");
+        let target_files = vec![file_a.clone(), file_b.clone()];
+        let mut contents = HashMap::new();
+        contents.insert(file_a, "def handle_a():\n    return 'a'\n".to_string());
+        contents.insert(file_b, "def handle_b():\n    return 'b'\n".to_string());
+
+        let (sandbox, paths) =
+            write_sandbox(&target_files, &contents, None).expect("write_sandbox should succeed");
+        assert_eq!(paths.len(), 2);
+
+        let expected_a = sandbox.path().join("src/a/handler.py");
+        let expected_b = sandbox.path().join("src/b/handler.py");
+        assert!(expected_a.exists());
+        assert!(expected_b.exists());
+        assert_eq!(
+            fs::read_to_string(&expected_a).unwrap(),
+            "def handle_a():\n    return 'a'\n"
+        );
+        assert_eq!(
+            fs::read_to_string(&expected_b).unwrap(),
+            "def handle_b():\n    return 'b'\n"
+        );
+    }
+
+    #[test]
+    fn test_write_sandbox_rejects_parent_dir_traversal() {
+        for bad_path in [PathBuf::from("../escape.py"), PathBuf::from("src/../../escape.py")] {
+            let target_files = vec![bad_path.clone()];
+            let mut contents = HashMap::new();
+            contents.insert(bad_path, "print('escape')\n".to_string());
+
+            let err = write_sandbox(&target_files, &contents, None)
+                .expect_err("parent directory traversal should be rejected");
+            assert!(
+                err.contains(".."),
+                "expected error message to mention '..', got: {err}"
+            );
+        }
     }
 }
