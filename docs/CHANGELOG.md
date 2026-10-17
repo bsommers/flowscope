@@ -7,19 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [v0.4.3] - 2026-10-16
+## [v0.4.3] - 2026-10-17
 
 ### Added
-- **Architectural Remediation, Polyglot Extensibility & Standalone Packaging (Phases 01–04)**:
-  - **Unified Scan Pipeline (`PIPE-01`)**: Extracted `ScanPipeline` in `src/engine/pipeline.rs` to eliminate 4x duplicated orchestration across CLI, Fix, Remediation, and LSP, applying deduplication and inline suppressions uniformly and removing the `cli <-> remediation` circular dependency.
-  - **Polyglot Syntax Gate & Structured LLM Remediation (`SYNT-01`, `REMD-01`)**: Enforced Tree-sitter `root.has_error()` syntax validation for JavaScript/TypeScript and Go parsers in `remediation::verify::check_syntax`, and added structured JSON patch response parsing (`Vec<FilePatchCandidate>`) across `openai`, `anthropic`, `gemini`, and `ollama` LLM providers.
-  - **LSP Polyglot & Memory Hardening (`LSP-01`)**: Updated `LspHandler` to load polyglot detection rules across all languages, emit `//` suppression quickfixes for Go files, cap `Content-Length` frame allocation to 16 MiB, and eliminate per-keystroke `/tmp/summary-cache.json` disk writes.
-  - **Engine Decomposition & Dynamic CWE Discovery (`MOD-01`, `MOD-02`)**: Introduced `WorldIndex<'a>` in `src/engine/`, decomposed `src/engine/propagate/` into focused submodules (`mod.rs`, `expr.rs`, `stmt.rs`, `receiver.rs`, `schema.rs`, `sanitizer.rs`, `findings.rs`), and replaced hardcoded `IN_SCOPE_CWES` arrays with dynamic `RuleSet::active_cwes()` discovery.
-  - **Topological SCC Summary Convergence & Precomputed IR Hashing (`PERF-01`)**: Adopted `petgraph::algo::tarjan_scc` bottom-up topological SCC ordering in `compute_summaries_with_budget` and replaced `format!("{func:?}")` heap allocations with precomputed `u64` structural hashes.
-  - **String-Aware Comment Suppressions & Canonical MITRE Catalog (`DRY-01`, `DRY-02`)**: Unified string-literal-aware `//` and `#` inline suppression parsing across Python, JS/TS, and Go in `src/ir/mod.rs` (preventing URL literal false matches), and consolidated `src/report/pr.rs` taxonomy lookups with `rules/mappings/mitre.json`.
-  - **RAII Sandbox & Git Argument Hardening (`SNDX-01`)**: Preserved sanitized relative directory hierarchies in `remediation::verify::write_sandbox` and enforced `tempfile::TempDir` with `--` argument separators in `src/git/mod.rs`.
-  - **Embedded Rule & MITRE Fallback (`EXT-01`)**: Embedded all 28 default YAML rule packs (`rules/`) and `rules/mappings/mitre.json` into the compiled binary via `src/rules/embedded.rs`, enabling zero-configuration standalone execution from any working directory or container.
-  - **Cross-File Class Hierarchy, Receiver & TypeScript DTO Schema Resolution (`EXT-02`)**: Extended `NamingEnvironment`, `ClassHierarchyIndex`, `ClassIndex`, and `ClassSchemaIndex` across file boundaries for Python, JS/TS, and Go imports, and added TypeScript `class` property, `interface`, `type` alias, and NestJS/Angular parameter decorator DTO schema extraction in `src/ir/javascript.rs`.
+- **Compile-Time Embedded Rule Packs & MITRE Catalog (`EXT-01`)**: Embedded all built-in Python (`17` files), JavaScript/TypeScript (`10` files), and Go (`9` files) YAML detection rule packs, security invariant packs (`5` files), and `rules/mappings/mitre.json` into `src/rules/loader.rs` via `include_str!` (`load_embedded_rules`, `load_embedded_rules_for_subdir`, `load_cwe_attack_mappings`), enabling zero-configuration standalone execution from any working directory.
+- **Cross-File Class Hierarchy, Receiver & TypeScript DTO Schema Resolution (`EXT-02`)**: Extended `NamingEnvironment`, `ClassHierarchyIndex`, `ClassIndex`, and `ClassSchemaIndex` across file boundaries for Python, JS/TS, and Go imports, and added TypeScript `class` property, `interface`, `type` alias, and NestJS/Angular parameter decorator DTO schema extraction in `src/ir/javascript.rs`.
+- **Dynamic CWE Discovery (`MOD-02`)**: Added `RuleSet::active_cwes()` in `src/rules/mod.rs` so custom YAML detection rules with arbitrary CWE IDs automatically participate in interprocedural summary synthesis and taint propagation.
+- **Structured LLM Remediation Provider Parsing (`REMD-01`)**: Implemented `parse_patch_candidates_from_text` and `parse_llm_patch_response` in `src/remediation/provider/mod.rs` across `OpenAiProvider`, `AnthropicProvider`, `GeminiProvider`, and `OllamaProvider`.
+
+### Changed
+- **Unified Scan Pipeline (`PIPE-01`)**: Extracted `ScanPipeline` in `src/engine/pipeline.rs` to eliminate 4x duplicated orchestration across CLI, Fix, Remediation, and LSP, applying deduplication and inline suppressions uniformly and removing the `cli <-> remediation` circular dependency.
+- **Engine Modular Decomposition (`MOD-01`)**: Introduced `WorldIndex<'a>` (`AnalysisContext<'a>`) in `src/engine/propagate/context.rs` and decomposed the 2,439-line `src/engine/propagate.rs` monolith into 7 focused submodules (`mod.rs`, `context.rs`, `schema.rs`, `receiver.rs`, `stmt.rs`, `expr.rs`, `sinks.rs`), each $\le 510$ LOC.
+- **Topological SCC Summary Convergence & Precomputed IR Hashing (`PERF-01`)**: Adopted `petgraph::algo::tarjan_scc` bottom-up topological SCC ordering in `compute_summaries_with_budget` and replaced `format!("{func:?}")` heap allocations with precomputed `u64` `FunctionIr::structural_hash()` keys.
+- **Canonical MITRE Catalog Consolidation (`DRY-02`)**: Consolidated hardcoded CWE/CAPEC/ATT&CK/ATLAS/OWASP lookup tables in `src/report/pr.rs` into `src/report/mitre.rs` (`MitreMapper::global()`).
+
+### Fixed
+- **Polyglot Syntax Gate (`SYNT-01`)**: Enforced Tree-sitter `root.has_error()` syntax validation in `src/ir/javascript.rs::parse_javascript_file` and `src/ir/golang.rs::parse_golang_file` and wired `"go"` into `remediation::verify::check_syntax`.
+- **Tree-Sitter CST Comment Suppressions (`DRY-01`)**: Unified inline `flowscope: ignore` comment extraction across Python, JS/TS, and Go via Tree-sitter CST comment nodes (`extract_suppressions_from_tree` in `src/ir/mod.rs`), preventing `//` or `#` inside URL string literals from being misclassified as suppressions.
+- **LSP Polyglot Rules & In-Memory Summary Cache (`LSP-01`)**: Updated `LspHandler` to load all polyglot rules (`rules/`), emit `// flowscope: ignore` quickfixes for `.go`, `.mjs`, and `.cjs` files, and hold `SummaryMap` in memory instead of writing `/tmp/summary-cache.json` on every keystroke.
+
+### Security
+- **Remediation Sandbox & Git Subprocess Hardening (`SNDX-01`, `LSP-01`)**: Preserved sanitized relative directory hierarchies and rejected `..` traversal in `remediation::verify::write_sandbox`, enforced `tempfile::TempDir` RAII cleanup and `"--"` path separators across `git` invocations in `src/git/mod.rs`, and capped LSP `Content-Length` frame allocation at 32 MiB (`MAX_LSP_MESSAGE_BYTES`) in `src/lsp/mod.rs`.
 
 ---
 
