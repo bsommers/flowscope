@@ -7,7 +7,7 @@ This roadmap executes the four-phase architectural improvement plan from `docs/A
 ## Phases
 
 - [x] **Phase 1: Critical Architectural & Correctness Fixes (P0)** - Unify `ScanPipeline`, enforce JS/TS/Go syntax error checks, parse LLM remediation JSON responses, and fix polyglot LSP handling. (completed 2026-10-16)
-- [ ] **Phase 2: High-Impact Engine Modular Refactoring (P1)** - Introduce `WorldIndex<'a>`, decompose `propagate.rs`, dynamically discover CWEs from `RuleSet`, and optimize SCC summary convergence.
+- [x] **Phase 2: High-Impact Engine Modular Refactoring (P1)** - Introduce `WorldIndex<'a>`, decompose `propagate.rs`, dynamically discover CWEs from `RuleSet`, and optimize SCC summary convergence. (completed 2026-10-16)
 - [ ] **Phase 3: Maintainability, DRY Consolidation & Sandbox Hardening (P2)** - Unify AST-aware comment suppression parsing, consolidate MITRE mappings, and harden remediation sandboxes and git CLI invocations.
 - [ ] **Phase 4: Polyglot Extensibility & Standalone Packaging (P3)** - Embed default rule packs at compile time and extend cross-file class/DTO resolution across Python, JS/TS, and Go.
 
@@ -81,6 +81,6 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Critical Architectural & Correctness Fixes (P0) | 3/3 | Complete    | 2026-10-16 |
-| 2. High-Impact Engine Modular Refactoring (P1) | 2/2 | In Progress|  |
+| 2. High-Impact Engine Modular Refactoring (P1) | 2/2 | Complete    | 2026-10-16 |
 | 3. Maintainability, DRY Consolidation & Sandbox Hardening (P2) | 0/TBD | Not started | - |
 | 4. Polyglot Extensibility & Standalone Packaging (P3) | 0/TBD | Not started | - |
