@@ -197,7 +197,8 @@ impl ScanPipeline {
             .map_err(|e| format!("failed to load detection rules: {e}"))?;
 
         if let Some(mappings_path) = &self.mappings_path
-            && mappings_path.exists()
+            && (mappings_path.exists()
+                || rules::loader::is_default_mappings_path(mappings_path))
         {
             match rules::load_attack_mappings(mappings_path) {
                 Ok(mappings) => {
@@ -215,7 +216,8 @@ impl ScanPipeline {
         }
 
         if let Some(invariants_dir) = &self.invariants_dir
-            && invariants_dir.exists()
+            && (invariants_dir.exists()
+                || rules::loader::is_default_invariants_path(invariants_dir))
         {
             match rules::load_invariant_rules(invariants_dir) {
                 Ok(invs) => {

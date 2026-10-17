@@ -18,6 +18,61 @@ pub const IN_SCOPE_CWES: &[&str] = &[
     "CWE-798", "CWE-862", "CWE-863", "CWE-918", "CWE-943",
 ];
 
+const EMBEDDED_PYTHON_RULES: &[(&str, &str)] = &[
+    ("cwe-020.yaml", include_str!("../../rules/python/cwe-020.yaml")),
+    ("cwe-022.yaml", include_str!("../../rules/python/cwe-022.yaml")),
+    ("cwe-078.yaml", include_str!("../../rules/python/cwe-078.yaml")),
+    ("cwe-079.yaml", include_str!("../../rules/python/cwe-079.yaml")),
+    ("cwe-089.yaml", include_str!("../../rules/python/cwe-089.yaml")),
+    ("cwe-094.yaml", include_str!("../../rules/python/cwe-094.yaml")),
+    ("cwe-434.yaml", include_str!("../../rules/python/cwe-434.yaml")),
+    ("cwe-502.yaml", include_str!("../../rules/python/cwe-502.yaml")),
+    ("cwe-918.yaml", include_str!("../../rules/python/cwe-918.yaml")),
+    ("django.yaml", include_str!("../../rules/python/django.yaml")),
+    ("fastapi.yaml", include_str!("../../rules/python/fastapi.yaml")),
+    ("flask.yaml", include_str!("../../rules/python/flask.yaml")),
+    ("ldap.yaml", include_str!("../../rules/python/ldap.yaml")),
+    ("nosql.yaml", include_str!("../../rules/python/nosql.yaml")),
+    ("sqlalchemy.yaml", include_str!("../../rules/python/sqlalchemy.yaml")),
+    ("templates.yaml", include_str!("../../rules/python/templates.yaml")),
+    ("xxe.yaml", include_str!("../../rules/python/xxe.yaml")),
+];
+
+const EMBEDDED_JAVASCRIPT_RULES: &[(&str, &str)] = &[
+    ("cwe-022.yaml", include_str!("../../rules/javascript/cwe-022.yaml")),
+    ("cwe-078.yaml", include_str!("../../rules/javascript/cwe-078.yaml")),
+    ("cwe-079.yaml", include_str!("../../rules/javascript/cwe-079.yaml")),
+    ("cwe-089.yaml", include_str!("../../rules/javascript/cwe-089.yaml")),
+    ("cwe-094.yaml", include_str!("../../rules/javascript/cwe-094.yaml")),
+    ("express.yaml", include_str!("../../rules/javascript/express.yaml")),
+    ("fastify_koa.yaml", include_str!("../../rules/javascript/fastify_koa.yaml")),
+    ("nextjs.yaml", include_str!("../../rules/javascript/nextjs.yaml")),
+    ("nosql.yaml", include_str!("../../rules/javascript/nosql.yaml")),
+    ("templates.yaml", include_str!("../../rules/javascript/templates.yaml")),
+];
+
+const EMBEDDED_GO_RULES: &[(&str, &str)] = &[
+    ("cwe-022.yaml", include_str!("../../rules/go/cwe-022.yaml")),
+    ("cwe-078.yaml", include_str!("../../rules/go/cwe-078.yaml")),
+    ("cwe-079.yaml", include_str!("../../rules/go/cwe-079.yaml")),
+    ("cwe-089.yaml", include_str!("../../rules/go/cwe-089.yaml")),
+    ("cwe-601.yaml", include_str!("../../rules/go/cwe-601.yaml")),
+    ("fiber_echo.yaml", include_str!("../../rules/go/fiber_echo.yaml")),
+    ("frameworks.yaml", include_str!("../../rules/go/frameworks.yaml")),
+    ("gin.yaml", include_str!("../../rules/go/gin.yaml")),
+    ("nethttp.yaml", include_str!("../../rules/go/nethttp.yaml")),
+];
+
+const EMBEDDED_INVARIANT_RULES: &[(&str, &str)] = &[
+    ("cwe-287.yaml", include_str!("../../rules/invariants/cwe-287.yaml")),
+    ("cwe-327.yaml", include_str!("../../rules/invariants/cwe-327.yaml")),
+    ("cwe-352.yaml", include_str!("../../rules/invariants/cwe-352.yaml")),
+    ("cwe-798.yaml", include_str!("../../rules/invariants/cwe-798.yaml")),
+    ("cwe-862.yaml", include_str!("../../rules/invariants/cwe-862.yaml")),
+];
+
+const EMBEDDED_MITRE_JSON: &str = include_str!("../../rules/mappings/mitre.json");
+
 #[derive(Debug)]
 pub struct RuleLoadError {
     pub message: String,
@@ -29,7 +84,143 @@ impl std::fmt::Display for RuleLoadError {
     }
 }
 
+pub fn load_embedded_attack_mappings() -> Result<super::model::AttackMappingFile, RuleLoadError> {
+    serde_json::from_str(EMBEDDED_MITRE_JSON).map_err(|e| RuleLoadError {
+        message: format!("parsing embedded attack mapping file: {e}"),
+    })
+}
+
+pub fn load_embedded_invariant_rules() -> Result<Vec<super::model::InvariantRule>, RuleLoadError> {
+    let mut invariant_rules = Vec::new();
+    for (file_name, text) in EMBEDDED_INVARIANT_RULES {
+        let file_rules: Vec<super::model::InvariantRule> =
+            serde_yaml::from_str(text).map_err(|e| RuleLoadError {
+                message: format!("parsing embedded invariant rule {file_name}: {e}"),
+            })?;
+        invariant_rules.extend(file_rules);
+    }
+    Ok(invariant_rules)
+}
+
+fn parse_and_validate_embedded_packs(
+    packs: &[(&str, &[(&str, &str)])],
+) -> Result<RuleSet, RuleLoadError> {
+    let mut rules = Vec::new();
+    for (subdir, files) in packs {
+        for (file_name, text) in *files {
+            let virtual_path = format!("embedded://rules/{subdir}/{file_name}");
+            let file_rules: Vec<DetectionRule> =
+                serde_yaml::from_str(text).map_err(|e| RuleLoadError {
+                    message: format!("parsing {virtual_path}: {e}"),
+                })?;
+            for rule in &file_rules {
+                if !IN_SCOPE_CWES.contains(&rule.cwe_id.as_str())
+                    && !super::schema::is_valid_cwe_id(&rule.cwe_id)
+                {
+                    return Err(RuleLoadError {
+                        message: format!(
+                            "{virtual_path}: rule declares invalid or out-of-scope cwe_id {} (scope: {:?})",
+                            rule.cwe_id, IN_SCOPE_CWES
+                        ),
+                    });
+                }
+            }
+            rules.extend(file_rules);
+        }
+    }
+
+    let present_cwes: std::collections::BTreeSet<_> =
+        rules.iter().map(|r| r.cwe_id.as_str()).collect();
+    for cwe in present_cwes {
+        let has_source = rules
+            .iter()
+            .any(|r| r.cwe_id == cwe && r.kind == Kind::Source);
+        let has_sink = rules
+            .iter()
+            .any(|r| r.cwe_id == cwe && r.kind == Kind::Sink);
+        if !has_source {
+            return Err(RuleLoadError {
+                message: format!("{cwe}: no source rule defined"),
+            });
+        }
+        if !has_sink {
+            return Err(RuleLoadError {
+                message: format!("{cwe}: no sink rule defined"),
+            });
+        }
+    }
+
+    let attack_mappings = load_embedded_attack_mappings().ok();
+    let invariant_rules = load_embedded_invariant_rules().unwrap_or_default();
+
+    Ok(RuleSet {
+        rules,
+        invariant_rules,
+        attack_mappings,
+        ..Default::default()
+    })
+}
+
+pub fn load_embedded_rules_for_subdir(subdir: &str) -> Result<RuleSet, RuleLoadError> {
+    match subdir {
+        "python" => parse_and_validate_embedded_packs(&[("python", EMBEDDED_PYTHON_RULES)]),
+        "javascript" => {
+            parse_and_validate_embedded_packs(&[("javascript", EMBEDDED_JAVASCRIPT_RULES)])
+        }
+        "go" | "golang" => parse_and_validate_embedded_packs(&[("go", EMBEDDED_GO_RULES)]),
+        other => Err(RuleLoadError {
+            message: format!("unknown embedded rules subdirectory: {other}"),
+        }),
+    }
+}
+
+pub fn load_embedded_rules() -> Result<RuleSet, RuleLoadError> {
+    parse_and_validate_embedded_packs(&[
+        ("go", EMBEDDED_GO_RULES),
+        ("javascript", EMBEDDED_JAVASCRIPT_RULES),
+        ("python", EMBEDDED_PYTHON_RULES),
+    ])
+}
+
+fn default_embedded_subdir_for_path(dir: &Path) -> Option<Option<&'static str>> {
+    let comps: Vec<&str> = dir
+        .components()
+        .filter_map(|c| match c {
+            std::path::Component::Normal(s) => s.to_str(),
+            std::path::Component::CurDir => None,
+            _ => None,
+        })
+        .collect();
+    match comps.as_slice() {
+        [.., "rules", "python"] => Some(Some("python")),
+        [.., "rules", "javascript"] => Some(Some("javascript")),
+        [.., "rules", "go"] | [.., "rules", "golang"] => Some(Some("go")),
+        [.., "rules"] => Some(None),
+        _ => None,
+    }
+}
+
+pub(crate) fn is_default_mappings_path(path: &Path) -> bool {
+    path == Path::new("rules/mappings/mitre.json")
+        || path.ends_with("rules/mappings/mitre.json")
+        || path.ends_with("mappings/mitre.json")
+}
+
+pub(crate) fn is_default_invariants_path(dir: &Path) -> bool {
+    dir == Path::new("rules/invariants")
+        || dir.ends_with("rules/invariants")
+        || dir.ends_with("invariants")
+}
+
 pub fn load_rules(dir: &Path) -> Result<RuleSet, RuleLoadError> {
+    if !dir.exists() {
+        match default_embedded_subdir_for_path(dir) {
+            Some(None) => return load_embedded_rules(),
+            Some(Some(subdir)) => return load_embedded_rules_for_subdir(subdir),
+            None => {}
+        }
+    }
+
     let entries = fs::read_dir(dir).map_err(|e| RuleLoadError {
         message: format!("reading {}: {e}", dir.display()),
     })?;
@@ -104,23 +295,25 @@ pub fn load_rules(dir: &Path) -> Result<RuleSet, RuleLoadError> {
         }
     }
 
-    let mut attack_mappings = None;
     let mappings_candidate1 = dir.join("mappings/mitre.json");
     let mappings_candidate2 = dir.join("../mappings/mitre.json");
-    if mappings_candidate1.exists() {
-        attack_mappings = load_attack_mappings(&mappings_candidate1).ok();
+    let attack_mappings = if mappings_candidate1.exists() {
+        load_attack_mappings(&mappings_candidate1).ok()
     } else if mappings_candidate2.exists() {
-        attack_mappings = load_attack_mappings(&mappings_candidate2).ok();
-    }
+        load_attack_mappings(&mappings_candidate2).ok()
+    } else {
+        load_embedded_attack_mappings().ok()
+    };
 
-    let mut invariant_rules = Vec::new();
     let invariants_candidate1 = dir.join("invariants");
     let invariants_candidate2 = dir.join("../invariants");
-    if invariants_candidate1.is_dir() {
-        invariant_rules = load_invariant_rules(&invariants_candidate1).unwrap_or_default();
+    let invariant_rules = if invariants_candidate1.is_dir() {
+        load_invariant_rules(&invariants_candidate1).unwrap_or_default()
     } else if invariants_candidate2.is_dir() {
-        invariant_rules = load_invariant_rules(&invariants_candidate2).unwrap_or_default();
-    }
+        load_invariant_rules(&invariants_candidate2).unwrap_or_default()
+    } else {
+        load_embedded_invariant_rules().unwrap_or_default()
+    };
 
     Ok(RuleSet {
         rules,
@@ -132,6 +325,9 @@ pub fn load_rules(dir: &Path) -> Result<RuleSet, RuleLoadError> {
 
 pub fn load_invariant_rules(dir: &Path) -> Result<Vec<super::model::InvariantRule>, RuleLoadError> {
     if !dir.exists() {
+        if is_default_invariants_path(dir) {
+            return load_embedded_invariant_rules();
+        }
         return Ok(Vec::new());
     }
     let entries = fs::read_dir(dir).map_err(|e| RuleLoadError {
@@ -159,12 +355,21 @@ pub fn load_invariant_rules(dir: &Path) -> Result<Vec<super::model::InvariantRul
 }
 
 pub fn load_attack_mappings(path: &Path) -> Result<super::model::AttackMappingFile, RuleLoadError> {
+    if !path.exists() && is_default_mappings_path(path) {
+        return load_embedded_attack_mappings();
+    }
     let text = fs::read_to_string(path).map_err(|e| RuleLoadError {
         message: format!("reading attack mapping file {}: {e}", path.display()),
     })?;
     serde_json::from_str(&text).map_err(|e| RuleLoadError {
         message: format!("parsing attack mapping file {}: {e}", path.display()),
     })
+}
+
+pub fn load_cwe_attack_mappings(
+    path: &Path,
+) -> Result<super::model::AttackMappingFile, RuleLoadError> {
+    load_attack_mappings(path)
 }
 
 /// Loads and validates a single framework model YAML file (Phase 8, `specs/014-declarative-framework-schema`).
@@ -254,8 +459,47 @@ pub fn discover_and_load_models(
     custom_dirs: &[std::path::PathBuf],
     custom_files: &[std::path::PathBuf],
 ) -> Result<Vec<super::model::LoadedModel>, RuleLoadError> {
-    let files = discover_model_files(package_roots, custom_dirs, custom_files);
     let mut loaded = Vec::new();
+
+    if !Path::new("rules/go").is_dir() {
+        for (file_name, content) in EMBEDDED_GO_RULES {
+            let virtual_path = Path::new("rules/go").join(file_name);
+            let parsed = super::schema::parse_and_validate_str(content, Some(&virtual_path))
+                .map_err(|e| RuleLoadError {
+                    message: format!("validating embedded model {}: {e}", virtual_path.display()),
+                })?;
+            let fallback_name = virtual_path
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .unwrap_or("unnamed_model");
+            let model = parsed.into_framework_model(fallback_name);
+            loaded.push(super::model::LoadedModel {
+                source_path: virtual_path,
+                model,
+            });
+        }
+    }
+
+    if !Path::new("rules/javascript").is_dir() {
+        for (file_name, content) in EMBEDDED_JAVASCRIPT_RULES {
+            let virtual_path = Path::new("rules/javascript").join(file_name);
+            let parsed = super::schema::parse_and_validate_str(content, Some(&virtual_path))
+                .map_err(|e| RuleLoadError {
+                    message: format!("validating embedded model {}: {e}", virtual_path.display()),
+                })?;
+            let fallback_name = virtual_path
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .unwrap_or("unnamed_model");
+            let model = parsed.into_framework_model(fallback_name);
+            loaded.push(super::model::LoadedModel {
+                source_path: virtual_path,
+                model,
+            });
+        }
+    }
+
+    let files = discover_model_files(package_roots, custom_dirs, custom_files);
     for file in files {
         let model = load_framework_model_file(&file)?;
         loaded.push(model);

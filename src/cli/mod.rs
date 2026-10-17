@@ -643,14 +643,12 @@ fn run_coverage(
     };
 
     let mappings_path = default_mappings_path();
-    if mappings_path.exists()
-        && let Ok(mappings) = rules::load_attack_mappings(&mappings_path)
-    {
+    if let Ok(mappings) = rules::load_attack_mappings(&mappings_path) {
         rule_set.attack_mappings = Some(mappings);
     }
 
     let invariants_dir = default_invariants_dir();
-    if invariants_dir.exists()
+    if (invariants_dir.exists() || rules::loader::is_default_invariants_path(&invariants_dir))
         && let Ok(invs) = rules::load_invariant_rules(&invariants_dir)
     {
         rule_set.invariant_rules = invs;

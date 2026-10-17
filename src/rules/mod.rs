@@ -4,8 +4,9 @@ pub mod schema;
 
 #[allow(unused_imports)]
 pub use loader::{
-    discover_and_load_models, load_attack_mappings, load_framework_model_file,
-    load_invariant_rules, load_rules,
+    discover_and_load_models, load_attack_mappings, load_cwe_attack_mappings,
+    load_embedded_attack_mappings, load_embedded_invariant_rules, load_embedded_rules,
+    load_embedded_rules_for_subdir, load_framework_model_file, load_invariant_rules, load_rules,
 };
 #[allow(unused_imports)]
 pub use model::{
