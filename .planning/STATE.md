@@ -5,16 +5,16 @@ milestone_name: milestone
 current_phase: 03
 current_phase_name: Maintainability, DRY Consolidation & Sandbox Hardening (P2
 status: in_progress
-stopped_at: Completed 03-01-PLAN.md (`03-01-SUMMARY.md` committed)
-last_updated: "2026-10-17T01:24:45Z"
+stopped_at: Completed 03-02-PLAN.md (`03-02-SUMMARY.md` committed)
+last_updated: "2026-10-17T01:31:20Z"
 last_activity: 2026-10-16
-last_activity_desc: Completed Plan 03-01 (CST comment suppression unification & MITRE taxonomy consolidation)
+last_activity_desc: Completed Plan 03-02 (Remediation & Git sandbox hardening)
 progress:
   total_phases: 4
-  completed_phases: 2
+  completed_phases: 3
   total_plans: 7
-  completed_plans: 6
-  percent: 86
+  completed_plans: 7
+  percent: 100
 ---
 
 # Project State
@@ -29,19 +29,19 @@ See: .planning/PROJECT.md (updated 2026-10-16)
 ## Current Position
 
 Phase: 03 of 4 (Maintainability, DRY Consolidation & Sandbox Hardening (P2))
-Plan: 1 of 2 in current phase (03-01 complete)
-Status: In progress
-Last activity: 2026-10-16 — Completed Plan 03-01 (`DRY-01`, `DRY-02`)
+Plan: 2 of 2 in current phase (03-02 complete)
+Status: Phase 03 complete
+Last activity: 2026-10-16 — Completed Plan 03-02 (`SNDX-01`)
 
-Progress: [█████████░] 86%
+Progress: [██████████] 100%
 
 ## Performance Metrics
 
 **Velocity:**
 
-- Total plans completed: 6
-- Average duration: 9 min
-- Total execution time: 0.92 hours
+- Total plans completed: 7
+- Average duration: 8.5 min
+- Total execution time: 1.00 hours
 
 **By Phase:**
 
@@ -49,11 +49,11 @@ Progress: [█████████░] 86%
 |-------|-------|-------|----------|
 | 01 | 3 | 23 min | 8 min |
 | 02 | 2 | 23 min | 12 min |
-| 03 | 1 | 9 min | 9 min |
+| 03 | 2 | 14 min | 7 min |
 
 **Recent Trend:**
 
-- Last 5 plans: 01-02 (4 min), 01-03 (13 min), 02-01 (10 min), 02-02 (13 min), 03-01 (9 min)
+- Last 5 plans: 01-03 (13 min), 02-01 (10 min), 02-02 (13 min), 03-01 (9 min), 03-02 (5 min)
 - Trend: steady
 
 *Updated after each plan completion*
@@ -74,6 +74,7 @@ Recent decisions affecting current work:
 - Plan 02-01: Derived `Hash` across IR AST types, added `FunctionIr::structural_hash() -> u64` and `cache::compute_key_with_hash`, and refactored `compute_summaries_in_memory` to converge SCCs bottom-up via `petgraph::algo::tarjan_scc` (`PERF-01`).
 - Plan 02-02: Introduced `WorldIndex<'a>` (`AnalysisContext<'a>`) in `src/engine/propagate/context.rs`, decomposed `src/engine/propagate.rs` (2,439 LOC) into 7 focused submodules under `src/engine/propagate/` (each <= 510 LOC), and wired `ScanPipeline::analyze_source_files` and `compute_summaries_in_memory` to `WorldIndex` (`MOD-01`).
 - Plan 03-01: Unified comment suppression extraction in `src/ir/mod.rs` using Tree-sitter CST `comment`/`line_comment`/`block_comment` nodes (`DRY-01`), and consolidated duplicate MITRE lookup tables in `src/report/pr.rs` into `src/report/mitre.rs` backed by `rules/mappings/mitre.json` (`DRY-02`).
+- Plan 03-02: Preserved sanitized relative directory structure in `src/remediation/verify.rs::write_sandbox` with `Component::ParentDir` (`..`) rejection, and refactored `src/git/mod.rs` to use `tempfile::TempDir` RAII sandboxes and `"--"` git argument separators (`SNDX-01`).
 
 ### Pending Todos
 
@@ -86,5 +87,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-10-16
-Stopped at: Completed 03-01-PLAN.md (`03-01-SUMMARY.md` committed)
-Resume file: `.planning/phases/03-maintainability-dry-consolidation-sandbox-hardening-p2/03-02-PLAN.md`
+Stopped at: Completed 03-02-PLAN.md (`03-02-SUMMARY.md` committed)
+Resume file: `.planning/ROADMAP.md`
