@@ -17,7 +17,7 @@ use crate::rules::RuleSet;
 use super::cache;
 use super::model::{CoverageGapFinding, FunctionSummary};
 use super::naming::{self, NamingEnvironment};
-use super::propagate::{FunctionIndex, SummaryTable, collect_summary_facts};
+use super::propagate::{FunctionIndex, SummaryTable, WorldIndex, collect_summary_facts};
 use super::services;
 use super::tasks;
 
@@ -280,19 +280,16 @@ pub fn compute_summaries_in_memory(
                         cached.clone()
                     } else {
                         served_from_cache.insert(key_of.clone(), false);
-                        let (hits, return_hits, field_mutation_paths) = collect_summary_facts(
-                            file,
-                            func,
-                            cwe_id,
-                            rules,
-                            &function_index,
-                            &summaries,
-                            naming_env,
-                            contracts,
-                            &class_index,
-                            &class_hierarchy_index,
-                            &class_schema_index,
-                        );
+                        let world = WorldIndex::new(rules)
+                            .with_function_index(&function_index)
+                            .with_summaries(&summaries)
+                            .with_naming(naming_env)
+                            .with_contracts(contracts)
+                            .with_class_index(&class_index)
+                            .with_class_hierarchy(&class_hierarchy_index)
+                            .with_class_schemas(&class_schema_index);
+                        let (hits, return_hits, field_mutation_paths) =
+                            collect_summary_facts(file, func, cwe_id, &world);
                         let mut s = FunctionSummary {
                             function_name: name.clone(),
                             file: file.clone(),
