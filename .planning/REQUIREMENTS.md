@@ -21,9 +21,9 @@
 
 ### Engine Modularity & Performance (`MOD`, `PERF`)
 
-- [ ] **MOD-01**: Bundle the 11 interprocedural index parameters into a cohesive `WorldIndex<'a>` / `AnalysisContext<'a>` struct and decompose `src/engine/propagate.rs` (2,438 LOC) into focused submodules (`context.rs`, `stmt.rs`, `expr.rs`, `collections.rs`, `calls.rs`, `finding.rs`).
-- [ ] **MOD-02**: Replace hardcoded `IN_SCOPE_CWES` arrays in `src/engine/propagate.rs` and `src/engine/summary.rs` with dynamic `RuleSet::active_cwes()` discovery so custom YAML rules with arbitrary CWE IDs propagate interprocedurally.
-- [ ] **PERF-01**: Traverse call-graph SCCs in reverse topological order (`petgraph::algo::tarjan_scc`) inside `src/engine/summary.rs::compute_summaries_with_budget` and precompute structural `u64` hashes on `FunctionIr` instead of calling `format!("{func:?}")` inside the summary convergence loop.
+- [x] **MOD-01**: Bundle the 11 interprocedural index parameters into a cohesive `WorldIndex<'a>` / `AnalysisContext<'a>` struct and decompose `src/engine/propagate.rs` (2,438 LOC) into focused submodules (`context.rs`, `stmt.rs`, `expr.rs`, `collections.rs`, `calls.rs`, `finding.rs`).
+- [x] **MOD-02**: Replace hardcoded `IN_SCOPE_CWES` arrays in `src/engine/propagate.rs` and `src/engine/summary.rs` with dynamic `RuleSet::active_cwes()` discovery so custom YAML rules with arbitrary CWE IDs propagate interprocedurally.
+- [x] **PERF-01**: Traverse call-graph SCCs in reverse topological order (`petgraph::algo::tarjan_scc`) inside `src/engine/summary.rs::compute_summaries_with_budget` and precompute structural `u64` hashes on `FunctionIr` instead of calling `format!("{func:?}")` inside the summary convergence loop.
 
 ### Maintainability & DRY Consolidation (`DRY`)
 
@@ -58,9 +58,9 @@
 | SYNT-01 | Phase 1 | Complete |
 | REMD-01 | Phase 1 | Complete |
 | LSP-01 | Phase 1 | Complete |
-| MOD-01 | Phase 2 | Pending |
-| MOD-02 | Phase 2 | Pending |
-| PERF-01 | Phase 2 | Pending |
+| MOD-01 | Phase 2 | Complete |
+| MOD-02 | Phase 2 | Complete |
+| PERF-01 | Phase 2 | Complete |
 | DRY-01 | Phase 3 | Pending |
 | DRY-02 | Phase 3 | Pending |
 | SNDX-01 | Phase 3 | Pending |
