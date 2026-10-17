@@ -14,8 +14,8 @@ use tree_sitter::{Node, Parser};
 
 use crate::ir::parser::ParseError;
 use crate::ir::{
-    Binding, CallTarget, Expr, FStringPart, FrameworkType, FunctionIr, ImportIr, RouteInfo,
-    SourceFile, Stmt,
+    Binding, CallTarget, ClassFieldIr, ClassSchemaIr, DecoratorIr, Expr, FStringPart,
+    FrameworkType, FunctionIr, ImportIr, InterfaceIr, RouteInfo, SourceFile, Stmt,
 };
 
 /// Parses a JavaScript or TypeScript file into a `SourceFile` semantic IR representation.
@@ -60,6 +60,8 @@ pub fn parse_javascript_file(
     let mut functions = Vec::new();
     let mut imports = Vec::new();
     let mut top_level_stmts = Vec::new();
+    let mut interfaces = Vec::new();
+    let mut class_schemas = Vec::new();
 
     let is_nextjs_api_route = path
         .to_str()
@@ -79,7 +81,10 @@ pub fn parse_javascript_file(
             &mut functions,
             &mut imports,
             &mut top_level_stmts,
+            &mut interfaces,
+            &mut class_schemas,
             is_nextjs_api_route,
+            &[],
         );
     }
 
@@ -89,14 +94,8 @@ pub fn parse_javascript_file(
         imports,
         top_level_stmts,
         comment_suppressions,
-        // TS's `interface`/`implements`/`extends` relationships are nominal, already fully
-        // captured by `class_bases` on each implementing class's own methods (see
-        // `class_declaration` handling below) — no separate structural interface listing needed.
-        interfaces: Vec::new(),
-        // Phase 23, Task 5 (design spec 3.5): DTO/dataclass field-schema inference is scoped to
-        // Python and Go by the brief ("Typed DTO / Pydantic / Dataclass / Go struct
-        // parameters") — JS/TS class field declarations aren't parsed into this yet.
-        class_schemas: Vec::new(),
+        interfaces,
+        class_schemas,
     })
 }
 
@@ -108,13 +107,17 @@ fn line(node: Node) -> usize {
     node.start_position().row + 1
 }
 
+#[allow(clippy::too_many_arguments)]
 fn process_top_level_node(
     node: Node,
     src: &[u8],
     functions: &mut Vec<FunctionIr>,
     imports: &mut Vec<ImportIr>,
     top_level_stmts: &mut Vec<Stmt>,
+    interfaces: &mut Vec<InterfaceIr>,
+    class_schemas: &mut Vec<ClassSchemaIr>,
     is_nextjs_api_route: bool,
+    outer_decorators: &[DecoratorIr],
 ) {
     match node.kind() {
         "import_statement" => {
@@ -139,12 +142,16 @@ fn process_top_level_node(
             } else {
                 None
             };
-            functions.push(parse_function(node, src, func_name, route_info));
+            let mut f = parse_function(node, src, func_name, route_info);
+            f.decorators.extend(outer_decorators.iter().cloned());
+            functions.push(f);
         }
         "export_statement" => {
             let is_default = node
                 .children(&mut node.walk())
                 .any(|c| c.kind() == "default");
+            let mut export_decorators = outer_decorators.to_vec();
+            export_decorators.extend(parse_ts_decorators_on_node(node, src));
             if let Some(decl) = node.child_by_field_name("declaration") {
                 if decl.kind() == "function_declaration" {
                     let func_name = decl
@@ -171,7 +178,9 @@ fn process_top_level_node(
                     } else {
                         None
                     };
-                    functions.push(parse_function(decl, src, func_name, route_info));
+                    let mut f = parse_function(decl, src, func_name, route_info);
+                    f.decorators.extend(export_decorators);
+                    functions.push(f);
                 } else {
                     process_top_level_node(
                         decl,
@@ -179,7 +188,10 @@ fn process_top_level_node(
                         functions,
                         imports,
                         top_level_stmts,
+                        interfaces,
+                        class_schemas,
                         is_nextjs_api_route,
+                        &export_decorators,
                     );
                 }
             } else if let Some(val) = node.child_by_field_name("value")
@@ -200,7 +212,9 @@ fn process_top_level_node(
                 } else {
                     None
                 };
-                functions.push(parse_function(val, src, func_name, route_info));
+                let mut f = parse_function(val, src, func_name, route_info);
+                f.decorators.extend(export_decorators);
+                functions.push(f);
             }
         }
         "lexical_declaration" | "variable_declaration" => {
@@ -244,10 +258,11 @@ fn process_top_level_node(
                 }
             }
         }
-        "class_declaration" => {
+        "class_declaration" | "abstract_class_declaration" => {
             let class_name = node
                 .child_by_field_name("name")
-                .map(|n| text(n, src).to_string())
+                .map(|n| normalize_ts_type_annotation(text(n, src)))
+                .filter(|s| !s.is_empty())
                 .unwrap_or_else(|| "AnonymousClass".to_string());
             // Phase 23, Task 4 (design spec 3.4): `extends Base implements IFoo, IBar` — both
             // clauses feed the same `class_bases` shape Python's `class C(Base):` already
@@ -255,10 +270,21 @@ fn process_top_level_node(
             // `implements`/`extends` identically to Python's nominal inheritance, with no
             // per-language branching on the engine side.
             let class_bases = extract_ts_class_bases(node, src);
+            let mut class_decorators = outer_decorators.to_vec();
+            class_decorators.extend(parse_ts_decorators_on_node(node, src));
             if let Some(body) = node.child_by_field_name("body") {
                 let mut c = body.walk();
+                let mut pending_decorators: Vec<DecoratorIr> = Vec::new();
                 for member in body.named_children(&mut c) {
-                    if member.kind() == "method_definition" {
+                    if member.kind() == "decorator" {
+                        if let Some(dec) = parse_single_ts_decorator(member, src) {
+                            pending_decorators.push(dec);
+                        }
+                        continue;
+                    }
+                    if member.kind() == "method_definition"
+                        || member.kind() == "abstract_method_signature"
+                    {
                         let method_name = member
                             .child_by_field_name("name")
                             .map(|n| text(n, src).to_string())
@@ -271,9 +297,30 @@ fn process_top_level_node(
                         // class — the JS/TS analog of Python's `FunctionIr::class_name`.
                         f.class_name = Some(class_name.clone());
                         f.class_bases = class_bases.clone();
+                        f.decorators.extend(std::mem::take(&mut pending_decorators));
+                        f.decorators.extend(class_decorators.iter().cloned());
                         functions.push(f);
+                    } else {
+                        pending_decorators.clear();
                     }
                 }
+            }
+            if let Some(schema) = extract_ts_class_field_schema(node, &class_name, src) {
+                class_schemas.push(schema);
+            }
+        }
+        "interface_declaration" => {
+            let (schema, iface) = extract_ts_interface_schema(node, src);
+            if let Some(s) = schema {
+                class_schemas.push(s);
+            }
+            if let Some(i) = iface {
+                interfaces.push(i);
+            }
+        }
+        "type_alias_declaration" => {
+            if let Some(schema) = extract_ts_type_alias_schema(node, src) {
+                class_schemas.push(schema);
             }
         }
         "expression_statement" => {
@@ -297,6 +344,47 @@ fn process_top_level_node(
     }
 }
 
+/// Normalizes a TypeScript type annotation or type identifier (`: Readonly<CreateUserDto>[]` ->
+/// `"CreateUserDto"`, `Base<T>` -> `"Base"`, `: string` -> `"string"`).
+fn normalize_ts_type_annotation(raw: &str) -> String {
+    let mut s = raw
+        .trim()
+        .trim_start_matches(':')
+        .trim_start_matches('?')
+        .trim()
+        .trim_end_matches(';')
+        .trim_end_matches(',')
+        .trim();
+    while let Some(stripped) = s.strip_suffix("[]") {
+        s = stripped.trim();
+    }
+    loop {
+        let mut unwrapped = false;
+        for wrapper in ["Readonly<", "Partial<", "Required<", "Array<", "Promise<"] {
+            if let Some(rest) = s.strip_prefix(wrapper)
+                && let Some(inner) = rest.strip_suffix('>')
+            {
+                s = inner.trim();
+                unwrapped = true;
+                break;
+            }
+        }
+        if !unwrapped {
+            break;
+        }
+    }
+    while let Some(stripped) = s.strip_suffix("[]") {
+        s = stripped.trim();
+    }
+    if let Some((base, _)) = s.split_once('<') {
+        s = base.trim();
+    }
+    if let Some((first_union, _)) = s.split_once('|') {
+        s = first_union.trim();
+    }
+    s.to_string()
+}
+
 /// `class Foo extends Base implements IFoo, IBar { ... }` -> `["Base", "IFoo", "IBar"]` (Phase
 /// 23, Task 4, design spec 3.4). `class_heritage` isn't a named field on `class_declaration` in
 /// tree-sitter-typescript's grammar, so it's found by scanning `node`'s own named children; its
@@ -316,15 +404,292 @@ fn extract_ts_class_bases(node: Node, src: &[u8]) -> Vec<String> {
             if clause.kind() == "extends_clause" || clause.kind() == "implements_clause" {
                 let mut cc = clause.walk();
                 for ty in clause.named_children(&mut cc) {
-                    let name = text(ty, src).trim();
-                    if !name.is_empty() {
-                        bases.push(name.to_string());
+                    if ty.kind() == "type_arguments" {
+                        continue;
+                    }
+                    let name = normalize_ts_type_annotation(text(ty, src));
+                    if !name.is_empty() && !bases.contains(&name) {
+                        bases.push(name);
                     }
                 }
             }
         }
     }
     bases
+}
+
+/// Extracts declared fields from a TypeScript `class_declaration` or `abstract_class_declaration`
+/// (`public_field_definition`, `field_definition`, `property_signature`, and constructor
+/// parameter properties) into a `ClassSchemaIr` (`EXT-02`).
+fn extract_ts_class_field_schema(
+    node: Node,
+    class_name: &str,
+    src: &[u8],
+) -> Option<ClassSchemaIr> {
+    let body = node.child_by_field_name("body")?;
+    let mut fields: Vec<ClassFieldIr> = Vec::new();
+    let mut seen_names = std::collections::HashSet::new();
+
+    let mut c = body.walk();
+    let mut pending_field_decorator = false;
+    for member in body.named_children(&mut c) {
+        if member.kind() == "decorator" {
+            pending_field_decorator = true;
+            continue;
+        }
+        match member.kind() {
+            "public_field_definition" | "field_definition" | "property_signature" => {
+                let has_own_decorator = member
+                    .named_children(&mut member.walk())
+                    .any(|ch| ch.kind() == "decorator");
+                let ty_opt = member
+                    .child_by_field_name("type")
+                    .map(|t| normalize_ts_type_annotation(text(t, src)))
+                    .filter(|s| !s.is_empty());
+                if let Some(name_node) = member.child_by_field_name("name") {
+                    let field_name = text(name_node, src)
+                        .trim()
+                        .trim_end_matches('?')
+                        .trim_end_matches('!')
+                        .to_string();
+                    if !field_name.is_empty()
+                        && (ty_opt.is_some() || has_own_decorator || pending_field_decorator)
+                        && seen_names.insert(field_name.clone())
+                    {
+                        fields.push(ClassFieldIr {
+                            name: field_name,
+                            type_name: ty_opt,
+                        });
+                    }
+                }
+                pending_field_decorator = false;
+            }
+            "method_definition" => {
+                pending_field_decorator = false;
+                let method_name = member
+                    .child_by_field_name("name")
+                    .map(|n| text(n, src))
+                    .unwrap_or("");
+                if method_name == "constructor"
+                    && let Some(params_node) = member.child_by_field_name("parameters")
+                {
+                    let mut pc = params_node.walk();
+                    for p in params_node.named_children(&mut pc) {
+                        if p.kind() != "required_parameter" && p.kind() != "optional_parameter" {
+                            continue;
+                        }
+                        let is_param_property = p.children(&mut p.walk()).any(|ch| {
+                            matches!(
+                                ch.kind(),
+                                "accessibility_modifier"
+                                    | "readonly"
+                                    | "decorator"
+                                    | "public"
+                                    | "private"
+                                    | "protected"
+                            )
+                        });
+                        if !is_param_property {
+                            continue;
+                        }
+                        let Some(pattern) = p.child_by_field_name("pattern") else {
+                            continue;
+                        };
+                        let field_name = text(pattern, src).trim().to_string();
+                        let ty_opt = p
+                            .child_by_field_name("type")
+                            .map(|t| normalize_ts_type_annotation(text(t, src)))
+                            .filter(|s| !s.is_empty());
+                        if !field_name.is_empty() && seen_names.insert(field_name.clone()) {
+                            fields.push(ClassFieldIr {
+                                name: field_name,
+                                type_name: ty_opt,
+                            });
+                        }
+                    }
+                }
+            }
+            _ => {
+                pending_field_decorator = false;
+            }
+        }
+    }
+
+    if fields.is_empty() {
+        None
+    } else {
+        Some(ClassSchemaIr {
+            class_name: class_name.to_string(),
+            fields,
+        })
+    }
+}
+
+/// Extracts a TypeScript `interface_declaration`'s property signatures into `ClassSchemaIr` and
+/// method signatures into `InterfaceIr` (`EXT-02`).
+fn extract_ts_interface_schema(
+    node: Node,
+    src: &[u8],
+) -> (Option<ClassSchemaIr>, Option<InterfaceIr>) {
+    let Some(name_node) = node.child_by_field_name("name") else {
+        return (None, None);
+    };
+    let iface_name = normalize_ts_type_annotation(text(name_node, src));
+    if iface_name.is_empty() {
+        return (None, None);
+    }
+    let Some(body) = node.child_by_field_name("body") else {
+        return (None, None);
+    };
+
+    let mut fields = Vec::new();
+    let mut methods = Vec::new();
+    let mut c = body.walk();
+    for member in body.named_children(&mut c) {
+        match member.kind() {
+            "property_signature" => {
+                let Some(prop_name_node) = member.child_by_field_name("name") else {
+                    continue;
+                };
+                let prop_name = text(prop_name_node, src)
+                    .trim()
+                    .trim_end_matches('?')
+                    .to_string();
+                let ty_opt = member
+                    .child_by_field_name("type")
+                    .map(|t| normalize_ts_type_annotation(text(t, src)))
+                    .filter(|s| !s.is_empty());
+                if !prop_name.is_empty() {
+                    fields.push(ClassFieldIr {
+                        name: prop_name,
+                        type_name: ty_opt,
+                    });
+                }
+            }
+            "method_signature" => {
+                if let Some(m_name_node) = member.child_by_field_name("name") {
+                    let m_name = text(m_name_node, src).trim().to_string();
+                    if !m_name.is_empty() {
+                        methods.push(m_name);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    let schema = if fields.is_empty() {
+        None
+    } else {
+        Some(ClassSchemaIr {
+            class_name: iface_name.clone(),
+            fields,
+        })
+    };
+    let iface = if methods.is_empty() {
+        None
+    } else {
+        Some(InterfaceIr {
+            name: iface_name,
+            methods,
+        })
+    };
+    (schema, iface)
+}
+
+/// Extracts an object-type `type_alias_declaration` (`type UserDto = { cmd: string }`) into a
+/// `ClassSchemaIr` (`EXT-02`).
+fn extract_ts_type_alias_schema(node: Node, src: &[u8]) -> Option<ClassSchemaIr> {
+    let name_node = node.child_by_field_name("name")?;
+    let type_name = normalize_ts_type_annotation(text(name_node, src));
+    if type_name.is_empty() {
+        return None;
+    }
+    let value_node = node.child_by_field_name("value")?;
+    if value_node.kind() != "object_type" {
+        return None;
+    }
+    let mut fields = Vec::new();
+    let mut c = value_node.walk();
+    for member in value_node.named_children(&mut c) {
+        if member.kind() == "property_signature"
+            && let Some(prop_name_node) = member.child_by_field_name("name")
+        {
+            let prop_name = text(prop_name_node, src)
+                .trim()
+                .trim_end_matches('?')
+                .to_string();
+            let ty_opt = member
+                .child_by_field_name("type")
+                .map(|t| normalize_ts_type_annotation(text(t, src)))
+                .filter(|s| !s.is_empty());
+            if !prop_name.is_empty() {
+                fields.push(ClassFieldIr {
+                    name: prop_name,
+                    type_name: ty_opt,
+                });
+            }
+        }
+    }
+    if fields.is_empty() {
+        None
+    } else {
+        Some(ClassSchemaIr {
+            class_name: type_name,
+            fields,
+        })
+    }
+}
+
+fn parse_single_ts_decorator(dec_node: Node, src: &[u8]) -> Option<DecoratorIr> {
+    if dec_node.kind() != "decorator" {
+        return None;
+    }
+    let expr = dec_node.named_child(0)?;
+    match expr.kind() {
+        "call_expression" => {
+            let callee = expr
+                .child_by_field_name("function")
+                .map(|f| text(f, src).trim().to_string())
+                .unwrap_or_default();
+            let mut first_string_arg = None;
+            let mut arguments = Vec::new();
+            if let Some(args_node) = expr.child_by_field_name("arguments") {
+                let mut ac = args_node.walk();
+                for (idx, arg) in args_node.named_children(&mut ac).enumerate() {
+                    let raw = text(arg, src).trim();
+                    let unquoted = raw.trim_matches(|c| c == '\'' || c == '"' || c == '`');
+                    if idx == 0 && arg.kind() == "string" {
+                        first_string_arg = Some(unquoted.to_string());
+                    }
+                    arguments.push(unquoted.to_string());
+                }
+            }
+            Some(DecoratorIr {
+                name: callee,
+                first_string_arg,
+                arguments,
+                keyword_args: Vec::new(),
+            })
+        }
+        _ => Some(DecoratorIr {
+            name: text(expr, src).trim().to_string(),
+            first_string_arg: None,
+            arguments: Vec::new(),
+            keyword_args: Vec::new(),
+        }),
+    }
+}
+
+fn parse_ts_decorators_on_node(node: Node, src: &[u8]) -> Vec<DecoratorIr> {
+    let mut out = Vec::new();
+    let mut c = node.walk();
+    for child in node.named_children(&mut c) {
+        if let Some(dec) = parse_single_ts_decorator(child, src) {
+            out.push(dec);
+        }
+    }
+    out
 }
 
 fn is_require_call(node: Node, src: &[u8]) -> bool {
@@ -556,29 +921,64 @@ fn parse_function(
     // `required_parameter`/`optional_parameter`'s `type` field is TS-only (its text includes the
     // leading `: `, stripped here).
     let mut param_types: Vec<Option<String>> = Vec::new();
+    let mut decorators = parse_ts_decorators_on_node(func_node, src);
+    let mut body = Vec::new();
+    let is_constructor =
+        func_name == "constructor" || func_name.ends_with(".constructor");
 
     if let Some(params_node) = func_node.child_by_field_name("parameters") {
         let mut c = params_node.walk();
         for p in params_node.named_children(&mut c) {
+            if p.kind() == "decorator" {
+                if let Some(dec) = parse_single_ts_decorator(p, src) {
+                    decorators.push(dec);
+                }
+                continue;
+            }
             if p.kind() == "identifier" {
                 parameters.push(text(p, src).to_string());
                 param_types.push(None);
             } else if p.kind() == "required_parameter" || p.kind() == "optional_parameter" {
-                let ty = p.child_by_field_name("type").map(|t| {
-                    text(t, src)
-                        .trim_start_matches(':')
-                        .trim()
-                        .to_string()
-                });
-                if let Some(pattern) = p.child_by_field_name("pattern") {
-                    parameters.push(text(pattern, src).to_string());
-                    param_types.push(ty);
+                decorators.extend(parse_ts_decorators_on_node(p, src));
+                let ty = p
+                    .child_by_field_name("type")
+                    .map(|t| normalize_ts_type_annotation(text(t, src)))
+                    .filter(|s| !s.is_empty());
+                let param_name = if let Some(pattern) = p.child_by_field_name("pattern") {
+                    text(pattern, src).trim().to_string()
                 } else {
-                    let t = text(p, src).split(':').next().unwrap_or("").trim();
-                    if !t.is_empty() {
-                        parameters.push(t.to_string());
-                        param_types.push(ty);
+                    let before_colon = text(p, src).split(':').next().unwrap_or("").trim();
+                    before_colon
+                        .split_whitespace()
+                        .last()
+                        .unwrap_or("")
+                        .trim_end_matches('?')
+                        .to_string()
+                };
+                if !param_name.is_empty() {
+                    let is_param_property = is_constructor
+                        && p.children(&mut p.walk()).any(|ch| {
+                            matches!(
+                                ch.kind(),
+                                "accessibility_modifier"
+                                    | "readonly"
+                                    | "public"
+                                    | "private"
+                                    | "protected"
+                            )
+                        });
+                    if is_param_property {
+                        body.push(Stmt::Assign {
+                            target: format!("this.{param_name}"),
+                            value: Expr::Name {
+                                name: param_name.clone(),
+                                line: line(p),
+                            },
+                            line: line(p),
+                        });
                     }
+                    parameters.push(param_name);
+                    param_types.push(ty);
                 }
             } else if p.kind() == "assignment_pattern"
                 && let Some(left) = p.child_by_field_name("left")
@@ -590,7 +990,6 @@ fn parse_function(
     }
 
     let body_node = func_node.child_by_field_name("body");
-    let mut body = Vec::new();
 
     if let Some(b) = body_node {
         if b.kind() == "statement_block" {
@@ -614,7 +1013,7 @@ fn parse_function(
         param_types,
         body,
         start_line,
-        decorators: Vec::new(),
+        decorators,
         is_servicer_method: false,
         class_bases: Vec::new(),
         route_info,

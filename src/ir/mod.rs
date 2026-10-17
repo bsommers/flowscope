@@ -85,6 +85,15 @@ pub struct InterfaceIr {
     pub methods: Vec<String>,
 }
 
+/// Ergonomic type alias for `SourceFile` (`EXT-02`).
+pub type FileIr = SourceFile;
+/// Ergonomic type alias for `ClassSchemaIr` (`EXT-02`).
+pub type ClassDefIr = ClassSchemaIr;
+/// Ergonomic type alias for `ClassFieldIr` (`EXT-02`).
+pub type ClassFieldDefIr = ClassFieldIr;
+/// Ergonomic type alias for `FunctionIr` representing a class method (`EXT-02`).
+pub type ClassMethodIr = FunctionIr;
+
 /// A parsed `import` or `from ... import ...` statement (Phase 3, research.md #2) — new IR data
 /// this phase introduces; previously entirely unparsed (fell into the unrecognized-top-level-
 /// statement gap). See `data-model.md`'s `ImportIr` for full field semantics.
