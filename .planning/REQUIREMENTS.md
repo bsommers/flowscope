@@ -32,8 +32,8 @@
 
 ### Extensibility & Polyglot Parity (`EXT`)
 
-- [ ] **EXT-01**: Embed default `rules/` YAML packs and `rules/mappings/mitre.json` into the binary at compile time as a fallback when no local `rules/` directory is present on disk.
-- [ ] **EXT-02**: Extend `ClassHierarchyIndex`, `ClassIndex`, and `ClassSchemaIndex` across file boundaries using `NamingEnvironment` FQNs and add TypeScript class/interface field schema extraction (`ClassFieldDefIr`) in `src/ir/javascript.rs`.
+- [x] **EXT-01**: Embed default `rules/` YAML packs and `rules/mappings/mitre.json` into the binary at compile time as a fallback when no local `rules/` directory is present on disk.
+- [x] **EXT-02**: Extend `ClassHierarchyIndex`, `ClassIndex`, and `ClassSchemaIndex` across file boundaries using `NamingEnvironment` FQNs and add TypeScript class/interface field schema extraction (`ClassFieldDefIr`) in `src/ir/javascript.rs`.
 
 ## v2 Requirements
 
@@ -64,8 +64,8 @@
 | DRY-01 | Phase 3 | Complete |
 | DRY-02 | Phase 3 | Complete |
 | SNDX-01 | Phase 3 | Complete |
-| EXT-01 | Phase 4 | Pending |
-| EXT-02 | Phase 4 | Pending |
+| EXT-01 | Phase 4 | Complete |
+| EXT-02 | Phase 4 | Complete |
 
 **Coverage:**
 
