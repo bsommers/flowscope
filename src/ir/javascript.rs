@@ -9,7 +9,6 @@
 //! - Express.js and Next.js route handler detection (mapped to `RouteInfo`).
 //! - Inline comment suppressions (`// flowscope: ignore`, `// noqa`, `// nosec`).
 
-use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use tree_sitter::{Node, Parser};
 
@@ -56,7 +55,7 @@ pub fn parse_javascript_file(
         });
     }
     let src = source.as_bytes();
-    let comment_suppressions = extract_js_comment_suppressions(source);
+    let comment_suppressions = crate::ir::extract_comment_suppressions_map(root, source);
 
     let mut functions = Vec::new();
     let mut imports = Vec::new();
@@ -107,79 +106,6 @@ fn text<'a>(node: Node<'a>, src: &'a [u8]) -> &'a str {
 
 fn line(node: Node) -> usize {
     node.start_position().row + 1
-}
-
-fn extract_js_comment_suppressions(source: &str) -> HashMap<usize, Vec<String>> {
-    let mut map = HashMap::new();
-    for (idx, line_str) in source.lines().enumerate() {
-        let line_num = idx + 1;
-        let mut comment_opt = None;
-        if let Some(pos) = line_str.find("//") {
-            comment_opt = Some(line_str[pos + 2..].trim());
-        } else if let Some(pos) = line_str.find("/*") {
-            let rest = &line_str[pos + 2..];
-            let content = if let Some(end_pos) = rest.find("*/") {
-                &rest[..end_pos]
-            } else {
-                rest
-            };
-            comment_opt = Some(content.trim());
-        }
-
-        if let Some(comment) = comment_opt {
-            let mut matched_rules = Vec::new();
-            if comment.starts_with("flowscope: ignore") || comment.starts_with("flowscope:ignore") {
-                let rest = comment
-                    .trim_start_matches("flowscope: ignore")
-                    .trim_start_matches("flowscope:ignore")
-                    .trim();
-                if rest.starts_with('[')
-                    && let Some(end) = rest.find(']')
-                {
-                    let inside = &rest[1..end];
-                    for item in inside.split(',') {
-                        let trimmed = item.trim();
-                        if !trimmed.is_empty() {
-                            matched_rules.push(trimmed.to_string());
-                        }
-                    }
-                } else {
-                    matched_rules.push("*".to_string());
-                }
-            } else if comment.starts_with("noqa") {
-                let rest = comment.trim_start_matches("noqa").trim();
-                if rest.starts_with(':') {
-                    let spec = rest.trim_start_matches(':').trim();
-                    for item in spec.split(',') {
-                        let trimmed = item.trim();
-                        if !trimmed.is_empty() {
-                            matched_rules.push(trimmed.to_string());
-                        }
-                    }
-                } else if rest.is_empty() {
-                    matched_rules.push("*".to_string());
-                }
-            } else if comment.starts_with("nosec") {
-                let rest = comment.trim_start_matches("nosec").trim();
-                if rest.starts_with(':') {
-                    let spec = rest.trim_start_matches(':').trim();
-                    for item in spec.split(',') {
-                        let trimmed = item.trim();
-                        if !trimmed.is_empty() {
-                            matched_rules.push(trimmed.to_string());
-                        }
-                    }
-                } else if rest.is_empty() {
-                    matched_rules.push("*".to_string());
-                }
-            }
-
-            if !matched_rules.is_empty() {
-                map.insert(line_num, matched_rules);
-            }
-        }
-    }
-    map
 }
 
 fn process_top_level_node(
