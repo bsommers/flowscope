@@ -13,7 +13,7 @@
 
 - [x] **SYNT-01**: Enforce Tree-sitter syntax validation (`tree.root_node().has_error()`) in `src/ir/javascript.rs::parse_javascript` and `src/ir/golang.rs::parse_golang` so `remediation::verify::check_syntax` rejects syntactically malformed JS/TS and Go LLM patches.
 - [x] **REMD-01**: Implement structured JSON patch response parsing (`Vec<FilePatchCandidate>`) in `src/remediation/provider/mod.rs` across `openai`, `anthropic`, `gemini`, and `ollama` providers, replacing the stub `unparsed_response_error`.
-- [ ] **SNDX-01**: Preserve sanitized relative file paths in `src/remediation/verify.rs::write_sandbox` (preventing same-basename file overwrites) and harden `src/git/mod.rs` with `tempfile::TempDir` RAII cleanup and `--` git path separators.
+- [x] **SNDX-01**: Preserve sanitized relative file paths in `src/remediation/verify.rs::write_sandbox` (preventing same-basename file overwrites) and harden `src/git/mod.rs` with `tempfile::TempDir` RAII cleanup and `--` git path separators.
 
 ### LSP & Editor Integration (`LSP`)
 
@@ -27,8 +27,8 @@
 
 ### Maintainability & DRY Consolidation (`DRY`)
 
-- [ ] **DRY-01**: Unify inline comment suppression parsing across Python, JS/TS, and Go in `src/ir/` using Tree-sitter comment nodes or string-aware scanning so `"//"` inside string literals (e.g., `"https://example.com"`) is never misclassified as a comment.
-- [ ] **DRY-02**: Consolidate duplicate hardcoded MITRE CWE/CAPEC/ATT&CK/ATLAS lookup tables in `src/report/pr.rs` with the canonical `rules/mappings/mitre.json` loader in `src/report/mitre.rs`.
+- [x] **DRY-01**: Unify inline comment suppression parsing across Python, JS/TS, and Go in `src/ir/` using Tree-sitter comment nodes or string-aware scanning so `"//"` inside string literals (e.g., `"https://example.com"`) is never misclassified as a comment.
+- [x] **DRY-02**: Consolidate duplicate hardcoded MITRE CWE/CAPEC/ATT&CK/ATLAS lookup tables in `src/report/pr.rs` with the canonical `rules/mappings/mitre.json` loader in `src/report/mitre.rs`.
 
 ### Extensibility & Polyglot Parity (`EXT`)
 
@@ -61,9 +61,9 @@
 | MOD-01 | Phase 2 | Complete |
 | MOD-02 | Phase 2 | Complete |
 | PERF-01 | Phase 2 | Complete |
-| DRY-01 | Phase 3 | Pending |
-| DRY-02 | Phase 3 | Pending |
-| SNDX-01 | Phase 3 | Pending |
+| DRY-01 | Phase 3 | Complete |
+| DRY-02 | Phase 3 | Complete |
+| SNDX-01 | Phase 3 | Complete |
 | EXT-01 | Phase 4 | Pending |
 | EXT-02 | Phase 4 | Pending |
 
