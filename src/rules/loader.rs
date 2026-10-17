@@ -631,4 +631,71 @@ mod tests {
         assert_eq!(invariants[0].cwe_id, "CWE-862");
         assert_eq!(invariants[0].required_guards.len(), 3);
     }
+
+    #[test]
+    fn test_load_embedded_rules_and_subdirs() {
+        let embedded_all = load_embedded_rules().expect("embedded polyglot rules should load");
+        assert!(!embedded_all.rules.is_empty());
+        assert!(!embedded_all.invariant_rules.is_empty());
+        assert!(embedded_all.attack_mappings.is_some());
+
+        let disk_all = load_rules(Path::new("rules")).expect("disk polyglot rules should load");
+        assert_eq!(embedded_all.rules.len(), disk_all.rules.len());
+        assert_eq!(
+            embedded_all.invariant_rules.len(),
+            disk_all.invariant_rules.len()
+        );
+
+        let py_emb = load_embedded_rules_for_subdir("python").expect("embedded python rules");
+        let py_disk = load_rules(Path::new("rules/python")).expect("disk python rules");
+        assert_eq!(py_emb.rules.len(), py_disk.rules.len());
+
+        let js_emb =
+            load_embedded_rules_for_subdir("javascript").expect("embedded javascript rules");
+        let js_disk = load_rules(Path::new("rules/javascript")).expect("disk javascript rules");
+        assert_eq!(js_emb.rules.len(), js_disk.rules.len());
+
+        let go_emb = load_embedded_rules_for_subdir("go").expect("embedded go rules");
+        let golang_emb = load_embedded_rules_for_subdir("golang").expect("embedded golang rules");
+        let go_disk = load_rules(Path::new("rules/go")).expect("disk go rules");
+        assert_eq!(go_emb.rules.len(), go_disk.rules.len());
+        assert_eq!(golang_emb.rules.len(), go_disk.rules.len());
+
+        assert!(load_embedded_rules_for_subdir("unknown_lang").is_err());
+    }
+
+    #[test]
+    fn test_load_rules_fallback_in_temp_dir_without_on_disk_rules() {
+        let temp_dir = tempfile::tempdir().expect("tempdir");
+        let root = temp_dir.path();
+
+        let fallback_all =
+            load_rules(&root.join("rules")).expect("fallback to embedded polyglot rules");
+        assert!(!fallback_all.rules.is_empty());
+        assert!(!fallback_all.invariant_rules.is_empty());
+        assert!(fallback_all.attack_mappings.is_some());
+
+        let fallback_py =
+            load_rules(&root.join("rules/python")).expect("fallback to embedded python rules");
+        assert!(!fallback_py.rules.is_empty());
+
+        let fallback_js = load_rules(&root.join("rules/javascript"))
+            .expect("fallback to embedded javascript rules");
+        assert!(!fallback_js.rules.is_empty());
+
+        let fallback_go =
+            load_rules(&root.join("rules/golang")).expect("fallback to embedded golang rules");
+        assert!(!fallback_go.rules.is_empty());
+        assert!(load_rules(Path::new("rules/golang")).is_ok());
+
+        let fallback_mappings = load_cwe_attack_mappings(&root.join("rules/mappings/mitre.json"))
+            .expect("fallback to embedded mitre.json");
+        assert!(!fallback_mappings.mappings.is_empty());
+
+        let fallback_invariants = load_invariant_rules(&root.join("rules/invariants"))
+            .expect("fallback to embedded invariants");
+        assert!(!fallback_invariants.is_empty());
+
+        assert!(load_rules(&root.join("custom_missing_rules")).is_err());
+    }
 }
