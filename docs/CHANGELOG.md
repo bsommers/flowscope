@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v0.4.3] - 2026-10-16
+
+### Added
+- **Architectural Remediation, Polyglot Extensibility & Standalone Packaging (Phases 01–04)**:
+  - **Unified Scan Pipeline (`PIPE-01`)**: Extracted `ScanPipeline` in `src/engine/pipeline.rs` to eliminate 4x duplicated orchestration across CLI, Fix, Remediation, and LSP, applying deduplication and inline suppressions uniformly and removing the `cli <-> remediation` circular dependency.
+  - **Polyglot Syntax Gate & Structured LLM Remediation (`SYNT-01`, `REMD-01`)**: Enforced Tree-sitter `root.has_error()` syntax validation for JavaScript/TypeScript and Go parsers in `remediation::verify::check_syntax`, and added structured JSON patch response parsing (`Vec<FilePatchCandidate>`) across `openai`, `anthropic`, `gemini`, and `ollama` LLM providers.
+  - **LSP Polyglot & Memory Hardening (`LSP-01`)**: Updated `LspHandler` to load polyglot detection rules across all languages, emit `//` suppression quickfixes for Go files, cap `Content-Length` frame allocation to 16 MiB, and eliminate per-keystroke `/tmp/summary-cache.json` disk writes.
+  - **Engine Decomposition & Dynamic CWE Discovery (`MOD-01`, `MOD-02`)**: Introduced `WorldIndex<'a>` in `src/engine/`, decomposed `src/engine/propagate/` into focused submodules (`mod.rs`, `expr.rs`, `stmt.rs`, `receiver.rs`, `schema.rs`, `sanitizer.rs`, `findings.rs`), and replaced hardcoded `IN_SCOPE_CWES` arrays with dynamic `RuleSet::active_cwes()` discovery.
+  - **Topological SCC Summary Convergence & Precomputed IR Hashing (`PERF-01`)**: Adopted `petgraph::algo::tarjan_scc` bottom-up topological SCC ordering in `compute_summaries_with_budget` and replaced `format!("{func:?}")` heap allocations with precomputed `u64` structural hashes.
+  - **String-Aware Comment Suppressions & Canonical MITRE Catalog (`DRY-01`, `DRY-02`)**: Unified string-literal-aware `//` and `#` inline suppression parsing across Python, JS/TS, and Go in `src/ir/mod.rs` (preventing URL literal false matches), and consolidated `src/report/pr.rs` taxonomy lookups with `rules/mappings/mitre.json`.
+  - **RAII Sandbox & Git Argument Hardening (`SNDX-01`)**: Preserved sanitized relative directory hierarchies in `remediation::verify::write_sandbox` and enforced `tempfile::TempDir` with `--` argument separators in `src/git/mod.rs`.
+  - **Embedded Rule & MITRE Fallback (`EXT-01`)**: Embedded all 28 default YAML rule packs (`rules/`) and `rules/mappings/mitre.json` into the compiled binary via `src/rules/embedded.rs`, enabling zero-configuration standalone execution from any working directory or container.
+  - **Cross-File Class Hierarchy, Receiver & TypeScript DTO Schema Resolution (`EXT-02`)**: Extended `NamingEnvironment`, `ClassHierarchyIndex`, `ClassIndex`, and `ClassSchemaIndex` across file boundaries for Python, JS/TS, and Go imports, and added TypeScript `class` property, `interface`, `type` alias, and NestJS/Angular parameter decorator DTO schema extraction in `src/ir/javascript.rs`.
+
+---
+
 ## [v0.4.2] - 2026-09-29
 
 ### Added

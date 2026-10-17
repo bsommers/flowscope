@@ -1,5 +1,40 @@
 # Flowscope Release Notes
 
+## Flowscope v0.4.3 Release Notes
+
+**Release Version:** `v0.4.3`  
+**Release Date:** October 16, 2026  
+**License:** Apache-2.0  
+
+---
+
+## 🌟 Executive Summary
+
+**Flowscope v0.4.3** completes the **P0–P3 Architectural Remediation, Polyglot Extensibility & Standalone Packaging** milestone. This release unifies the core `ScanPipeline`, decomposes the taint propagation engine around `WorldIndex`, introduces Tarjan SCC topological summary convergence, embeds all 28 default YAML rule packs and MITRE taxonomy mappings directly into the binary for zero-config standalone execution, and extends class hierarchy, receiver method, and TypeScript DTO schema resolution across file boundaries.
+
+---
+
+## 🚀 Key Highlights & New Capabilities
+
+### 1. Standalone Binary Rule & MITRE Embedding (`EXT-01`)
+- **Compile-Time Embedded Catalog (`src/rules/embedded.rs`)**: All 28 default YAML rule packs (`rules/python/`, `rules/javascript/`, `rules/go/`, `rules/invariants/`) and `rules/mappings/mitre.json` are embedded into the compiled binary via `include_str!`.
+- **Zero-Configuration Execution Anywhere**: `flowscope scan`, `flowscope lsp`, `flowscope coverage`, and `flowscope pr` automatically fall back to the embedded catalog when invoked outside a repository checkout while preserving filesystem override priority when `--models-dir` or local `rules/` directories are present.
+
+### 2. Cross-File Class Hierarchy, Receiver & TypeScript DTO Resolution (`EXT-02`)
+- **Polyglot Module & Import Resolution**: `NamingEnvironment` resolves relative and package imports across `.py`, `__init__.py`, `.ts`, `.tsx`, `.js`, `.jsx`, `.mjs`, `.cjs`, `index.*`, and `.go` files.
+- **Cross-File Class & DTO Propagation**: `ClassHierarchyIndex`, `ClassIndex`, and `ClassSchemaIndex` resolve imported base classes, receiver methods, constructors, and nested DTO schemas across file boundaries.
+- **TypeScript DTO & Decorator Extraction**: `src/ir/javascript.rs` extracts typed class property declarations, `interface` definitions, `type` aliases, and NestJS/Angular parameter decorators (`@Body() dto: CreateUserDto`) for automated entrypoint taint seeding.
+
+### 3. Engine Modularization & Topological SCC Performance (`PIPE-01`, `MOD-01`, `MOD-02`, `PERF-01`)
+- **Unified `ScanPipeline` & `WorldIndex`**: Eliminated 4x duplicated scan setup across CLI, Fix, Remediation, and LSP, decomposed `src/engine/propagate/` into focused submodules, and replaced hardcoded CWE lists with dynamic `RuleSet::active_cwes()` discovery.
+- **Tarjan SCC Topological Summary Convergence**: Bottom-up SCC ordering and precomputed `u64` structural IR hashes accelerate fixed-point summary convergence without heap-allocating debug strings.
+
+### 4. Remediation, Sandbox & LSP Hardening (`SYNT-01`, `REMD-01`, `LSP-01`, `DRY-01`, `DRY-02`, `SNDX-01`)
+- **Polyglot Syntax Gate & Structured LLM Patches**: Enforced Tree-sitter `root.has_error()` validation for JS/TS and Go candidate patches and added structured JSON patch parsing across OpenAI, Anthropic, Gemini, and Ollama providers.
+- **Hardened Sandboxes & String-Aware Suppressions**: Preserved relative directory layouts in verification sandboxes, hardened `git clone` with `--` argument separators, unified string-aware inline comment suppression parsing, and capped LSP `Content-Length` allocations.
+
+---
+
 ## Flowscope v0.4.2 Release Notes
 
 **Release Version:** `v0.4.2`  

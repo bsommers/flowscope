@@ -1,18 +1,18 @@
 # Flowscope — One-Page Overview
 
-*For security architects and security-focused executives. All figures below are sourced from this repository (code, `README.md`, `docs/BENCHMARK_REPORT.md`) as of 2026-09-29.*
+*For security architects and security-focused executives. All figures below are sourced from this repository (code, `README.md`, `docs/BENCHMARK_REPORT.md`) as of 2026-10-16.*
 
 ## What it is
 
-Flowscope is a static application security testing (SAST) engine, written in Rust, that traces how untrusted data moves through a codebase — from an input source (e.g., a web request parameter) to a dangerous sink (e.g., a database query, a shell command, a file write) — across asynchronous boundaries, function calls, and file imports. It compiles to a single binary with zero external dependencies, produces deterministic SARIF v2.1.0 findings by default, provides real-time Language Server Protocol (LSP) linting, and automates GitHub Pull Request remediation.
+Flowscope is a static application security testing (SAST) engine, written in Rust, that traces how untrusted data moves through a codebase — from an input source (e.g., a web request parameter) to a dangerous sink (e.g., a database query, a shell command, a file write) — across asynchronous boundaries, function calls, class hierarchies, and file imports. It compiles to a single standalone binary with compile-time embedded detection rules and MITRE taxonomies (zero external runtime dependencies), produces deterministic SARIF v2.1.0 findings by default, provides real-time Language Server Protocol (LSP) linting, and automates GitHub Pull Request remediation.
 
 ## At a glance
 
 | Dimension | Specification |
 |---|---|
-| Version | 0.4.2 |
+| Version | 0.4.3 |
 | License | Apache-2.0 |
-| Language / distribution | Pure Rust; single compiled binary, universal installer, Homebrew tap |
+| Language / distribution | Pure Rust; single compiled binary with embedded rule & MITRE catalog, universal installer, Homebrew tap |
 | Network dependency (core scan) | None — taint-analysis and LSP daemon run entirely local and air-gapped |
 | Languages scanned | Python, JavaScript, TypeScript, Go |
 | Framework-aware rule models | Django, FastAPI, Flask, SQLAlchemy, Celery, RQ (Python); Express, Next.js (JS/TS); Net/HTTP, Gin, Chi, Fiber, Echo, GORM (Go) |

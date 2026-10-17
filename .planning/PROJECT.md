@@ -2,7 +2,7 @@
 
 ## What This Is
 
-Flowscope is a fast, deterministic, zero-build interprocedural dataflow and taint analysis engine written in Rust (`v0.4.2`, 26,601 LOC across 54 modules). Operating directly on Tree-sitter concrete syntax trees lowered into a typed Intermediate Representation (`FileIr` / `FunctionIr`), Flowscope traces untrusted data across files, packages, classes, and closures in Python, JavaScript/TypeScript, and Go with sub-25ms full-scan latency, 100% SARIF v2.1.0 `codeFlows` fidelity, air-gapped local execution, an interactive stdio LSP server, and closed-loop verification-gated LLM remediation (`flowscope fix`).
+Flowscope is a fast, deterministic, zero-build interprocedural dataflow and taint analysis engine written in Rust (`v0.4.3`). Operating directly on Tree-sitter concrete syntax trees lowered into a typed Intermediate Representation (`FileIr` / `FunctionIr`), Flowscope traces untrusted data across files, packages, classes, DTO schemas, and closures in Python, JavaScript/TypeScript, and Go with sub-25ms full-scan latency, compile-time embedded rule and MITRE catalogs, 100% SARIF v2.1.0 `codeFlows` fidelity, air-gapped local execution, an interactive stdio LSP server, and closed-loop verification-gated LLM remediation (`flowscope fix`).
 
 ## Core Value
 
@@ -19,21 +19,22 @@ Deliver sub-25ms, zero-build interprocedural taint analysis with 100% SARIF data
 - ✓ 5-dimensional recall evaluation harness and benchmark scoring suite (`scan`, `eval`, `bench`, `audit`, `ci`) — existing (`src/eval/`, `src/cli/`)
 - ✓ Interactive LSP daemon with live diagnostics and quick-fix code actions — existing (`src/lsp/`)
 - ✓ Verification-gated LLM auto-remediation pipeline (`flowscope fix`) — existing (`src/remediation/`)
+- ✓ `PIPE-01`: Unified `ScanPipeline` in `src/engine/pipeline.rs` eliminating 4x duplicated scan setup and removing the `cli <-> remediation` circular dependency — Phase 01
+- ✓ `SYNT-01`: Tree-sitter `root.has_error()` syntax validation in JS/TS and Go parsers for `remediation::verify::check_syntax` — Phase 01
+- ✓ `REMD-01`: Structured JSON patch response parsing (`Vec<FilePatchCandidate>`) across `openai`, `anthropic`, `gemini`, and `ollama` providers — Phase 01
+- ✓ `LSP-01`: Polyglot rule loading, Go `//` quick-fix comments, 16 MiB `Content-Length` cap, and removal of per-keystroke `/tmp/summary-cache.json` writes in `src/lsp/` — Phase 01
+- ✓ `MOD-01`: `WorldIndex<'a>` context bundling and decomposition of `src/engine/propagate/` into focused submodules — Phase 02
+- ✓ `MOD-02`: Dynamic `RuleSet::active_cwes()` discovery replacing hardcoded `IN_SCOPE_CWES` loops — Phase 02
+- ✓ `PERF-01`: Tarjan SCC bottom-up topological ordering in `compute_summaries_with_budget` and precomputed `u64` `FunctionIr` structural hashes — Phase 02
+- ✓ `DRY-01`: Unified string-aware comment suppression extraction across Python, JS/TS, and Go in `src/ir/mod.rs` — Phase 03
+- ✓ `DRY-02`: Consolidated MITRE CWE/CAPEC/ATT&CK/ATLAS lookup tables in `src/report/pr.rs` onto `rules/mappings/mitre.json` — Phase 03
+- ✓ `SNDX-01`: Preserved sanitized relative directory structure in `remediation::verify::write_sandbox` and enforced `tempfile::TempDir` + `--` argument separators in `src/git/mod.rs` — Phase 03
+- ✓ `EXT-01`: Compile-time embedded default `rules/` YAML packs and `rules/mappings/mitre.json` in `src/rules/embedded.rs` for standalone execution — Phase 04
+- ✓ `EXT-02`: Cross-file `ClassHierarchyIndex`, `ClassIndex`, and `ClassSchemaIndex` resolution via `NamingEnvironment` and TypeScript class/interface/decorator DTO schema extraction in `src/ir/javascript.rs` — Phase 04
 
 ### Active
 
-- [ ] `PIPE-01`: Extract unified `ScanPipeline` in `src/engine/` to eliminate 4x duplicated scan setup (`cli`, `fix`, `remediation`, `lsp`), apply deduplication and `# flowscope: ignore` suppressions consistently across `fix`/`remediation`, and break the `cli` <-> `remediation` circular dependency.
-- [ ] `SYNT-01`: Enforce Tree-sitter `root.has_error()` syntax validation in JS/TS (`src/ir/javascript.rs`) and Go (`src/ir/golang.rs`) parsers so `remediation::verify::check_syntax` rejects syntactically invalid JS/TS/Go LLM patches.
-- [ ] `REMD-01`: Implement structured JSON patch response parsing (`Vec<FilePatchCandidate>`) in `src/remediation/provider/mod.rs` for `openai`, `anthropic`, `gemini`, and `ollama` providers.
-- [ ] `LSP-01`: Fix `LspHandler` in `src/lsp/handler.rs` to load polyglot rules (`rules/`), use `//` comment prefix for `.go` code actions, cap `Content-Length` allocation in `src/lsp/mod.rs`, and eliminate `/tmp/summary-cache.json` disk contention on every keystroke.
-- [ ] `MOD-01`: Bundle the 11-parameter engine context into `WorldIndex<'a>` / `AnalysisContext<'a>` and decompose `src/engine/propagate.rs` (2,438 LOC) into focused submodules.
-- [ ] `MOD-02`: Replace hardcoded `IN_SCOPE_CWES` loops in `propagate.rs` and `summary.rs` with dynamic `RuleSet`-driven CWE discovery.
-- [ ] `PERF-01`: Use `tarjan_scc` bottom-up topological SCC ordering in `src/engine/summary.rs::compute_summaries_with_budget` and precompute `FunctionIr` structural `u64` hashes once per scan instead of `format!("{func:?}")` string allocations.
-- [ ] `DRY-01`: Unify comment suppression extraction across Python, JS/TS, and Go in `src/ir/` using Tree-sitter comment nodes or string-aware scanning to prevent naive `line.find("//")` false matches inside URL literals.
-- [ ] `DRY-02`: Consolidate hardcoded MITRE CWE/CAPEC/ATT&CK/ATLAS lookup tables in `src/report/pr.rs` with `rules/mappings/mitre.json`.
-- [ ] `SNDX-01`: Preserve sanitized relative directory structure in `remediation::verify::write_sandbox` instead of flattening to `file_name()`, and use `tempfile::TempDir` + `--` argument separators in `src/git/mod.rs`.
-- [ ] `EXT-01`: Embed default `rules/` YAML packs and `mitre.json` into the binary as a compile-time fallback for location-independent execution outside the repo checkout.
-- [ ] `EXT-02`: Extend `ClassHierarchyIndex`, `ClassIndex`, and `ClassSchemaIndex` across file boundaries via `NamingEnvironment` and add TypeScript class/interface DTO schema extraction in `src/ir/javascript.rs`.
+- None (Milestone v0.4.3 complete).
 
 ### Out of Scope
 
@@ -45,7 +46,7 @@ Deliver sub-25ms, zero-build interprocedural taint analysis with 100% SARIF data
 
 - Comprehensive codebase mapping completed in `.planning/codebase/` (`STACK.md`, `ARCHITECTURE.md`, `STRUCTURE.md`, `CONVENTIONS.md`, `TESTING.md`, `INTEGRATIONS.md`, `CONCERNS.md`).
 - Full graph-based and line-level code architecture review completed in `docs/ARCHITECTURE_REVIEW.md` and `.planning/reviews/ARCHITECTURE_REVIEW_PLAN.md` (Overall Grade: `A- (91/100)`).
-- Milestone v0.4.3 targets executing all P0–P3 architectural remediation phases while preserving 0 clippy warnings, 100% test pass rate, >85% precision, and 100% SARIF flow fidelity.
+- Milestone v0.4.3 completed all P0–P3 architectural remediation phases (Phases 01–04) with 0 clippy warnings, 100% test pass rate, >85% precision, and 100% SARIF flow fidelity.
 
 ## Constraints
 
@@ -58,10 +59,12 @@ Deliver sub-25ms, zero-build interprocedural taint analysis with 100% SARIF data
 
 | Decision | Rationale | Outcome |
 |----------|-----------|---------|
-| Extract `ScanPipeline` into `src/engine/pipeline.rs` | Eliminates 4x duplicated orchestration across CLI, Fix, Remediation, and LSP and removes `cli <-> remediation` cycle | — Pending |
-| Introduce `WorldIndex<'a>` in `src/engine/` | Replaces 11-parameter signatures across `propagate.rs` and `summary.rs` and enables clean submodule decomposition | — Pending |
-| Dynamic `RuleSet::active_cwes()` discovery | Decouples engine loops from hardcoded 12-CWE array so custom YAML rules with new CWEs propagate interprocedurally | — Pending |
-| Topological SCC summary convergence + `u64` IR hashing | Eliminates `O(D * N)` fixed-point iterations and `format!("{func:?}")` heap allocations on every convergence pass | — Pending |
+| Extract `ScanPipeline` into `src/engine/pipeline.rs` | Eliminates 4x duplicated orchestration across CLI, Fix, Remediation, and LSP and removes `cli <-> remediation` cycle | ✓ Validated (Phase 01) |
+| Introduce `WorldIndex<'a>` in `src/engine/` | Replaces 11-parameter signatures across `propagate.rs` and `summary.rs` and enables clean submodule decomposition | ✓ Validated (Phase 02) |
+| Dynamic `RuleSet::active_cwes()` discovery | Decouples engine loops from hardcoded 12-CWE array so custom YAML rules with new CWEs propagate interprocedurally | ✓ Validated (Phase 02) |
+| Topological SCC summary convergence + `u64` IR hashing | Eliminates `O(D * N)` fixed-point iterations and `format!("{func:?}")` heap allocations on every convergence pass | ✓ Validated (Phase 02) |
+| Embed default `rules/` and `mitre.json` via `include_str!` | Enables standalone binary execution outside repo checkouts while preserving filesystem overrides | ✓ Validated (Phase 04) |
+| Cross-file OO & TypeScript DTO resolution via `NamingEnvironment` | Extends `ClassHierarchyIndex`, `ClassIndex`, and `ClassSchemaIndex` across file imports and adds TS interface/class/decorator DTO extraction | ✓ Validated (Phase 04) |
 
 ## Evolution
 
@@ -81,4 +84,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-10-16 after initialization*
+*Last updated: 2026-10-16 after Phase 04 completion*

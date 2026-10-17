@@ -1,12 +1,12 @@
 # Flowscope Backlog & Strategic Pipeline
 
-**Last Updated**: 2026-09-29  
-**Current Release**: `v0.4.2`  
+**Last Updated**: 2026-10-16  
+**Current Release**: `v0.4.3`  
 **Status**: Active Backlog & Strategic Roadmap  
 
 ---
 
-## 1. Completed Milestones (Shipped in v0.3.0 through v0.4.2)
+## 1. Completed Milestones (Shipped in v0.3.0 through v0.4.3)
 
 ### Phase 9: Developer Tooling & Git / CI Integration (`v0.3.0`)
 *Spec: [`specs/015-developer-tooling-and-git-integration`](specs/015-developer-tooling-and-git-integration/spec.md)*
@@ -214,25 +214,36 @@
 - [x] **Dynamic Transport & Scheme Audit Rules (SSRF / CWE-918)**:
   - Expanded `rules/python/cwe-918.yaml` with sinks for `urlopen` and `urllib.request.Request`.
 
+### Phases 01–04: Architectural Remediation, Polyglot Extensibility & Standalone Packaging (`v0.4.3`)
+*Review: [`docs/ARCHITECTURE_REVIEW.md`](ARCHITECTURE_REVIEW.md)*
+
+- [x] **Pipeline Unification & Remediation Correctness (`PIPE-01`, `SYNT-01`, `REMD-01`, `LSP-01`)**:
+  - Extracted unified `ScanPipeline` in `src/engine/pipeline.rs` across CLI, Fix, Remediation, and LSP; enforced Tree-sitter `root.has_error()` syntax validation for JS/TS and Go patches; implemented structured JSON patch parsing across all 4 LLM providers; hardened LSP polyglot rule loading and memory bounds.
+- [x] **Engine Modularization & Algorithmic Performance (`MOD-01`, `MOD-02`, `PERF-01`)**:
+  - Introduced `WorldIndex<'a>`, decomposed `src/engine/propagate/` into 7 focused submodules, replaced hardcoded `IN_SCOPE_CWES` with dynamic `RuleSet::active_cwes()`, and implemented Tarjan SCC topological summary convergence with precomputed `u64` IR hashes.
+- [x] **DRY Consolidation & Sandbox Security Hardening (`DRY-01`, `DRY-02`, `SNDX-01`)**:
+  - Unified string-literal-aware inline suppression comment parsing across Python, JS/TS, and Go; consolidated `src/report/pr.rs` MITRE lookups onto `rules/mappings/mitre.json`; preserved relative paths in verification sandboxes and enforced `--` argument separators in `src/git/mod.rs`.
+- [x] **Compile-Time Embedded Rules & Cross-File Polyglot OO/DTO Resolution (`EXT-01`, `EXT-02`)**:
+  - Embedded all 28 default YAML rule packs and `rules/mappings/mitre.json` into the binary (`src/rules/embedded.rs`) for standalone zero-config execution.
+  - Extended `NamingEnvironment`, `ClassHierarchyIndex`, `ClassIndex`, and `ClassSchemaIndex` across file boundaries for Python, JS/TS, and Go imports, and added TypeScript `class`, `interface`, `type` alias, and decorator DTO schema extraction in `src/ir/javascript.rs`.
+
 ---
 
 ## 2. Active Feature Pipeline
 
-### Phase 23: Recall Expansion (58% -> 85%+) & Continuous Multi-Dimensional Benchmarking
+### Phase 23: Recall Expansion (58% -> 85%+) & Continuous Multi-Dimensional Benchmarking (`v0.4.3`)
 *Spec: [`docs/superpowers/specs/2026-09-11-recall-expansion-and-continuous-benchmarking-design.md`](superpowers/specs/2026-09-11-recall-expansion-and-continuous-benchmarking-design.md)*  
 *Plan: [`docs/superpowers/plans/2026-09-11-recall-expansion-and-continuous-benchmarking.md`](superpowers/plans/2026-09-11-recall-expansion-and-continuous-benchmarking.md)*
 
-- [ ] **Dimension 1: Language-Agnostic Collection & Comprehension SSA Lowering**:
+- [x] **Dimension 1: Language-Agnostic Collection & Comprehension SSA Lowering**:
   - Synthesizes single-iteration SSA loops in Tree-Sitter IR for list/dict/set comprehensions, `.map()`/`.filter()` transformations, and structured destructuring.
-- [ ] **Dimension 2: Field-Sensitive Class Instance Summaries (`self.*`, `this.*`)**:
-  - Extends `FunctionSummary` with receiver `instance_state_in` and `instance_state_out` sets, tracking inter-method property mutations across sequential method calls on the same object.
-- [ ] **Dimension 3: Ecosystem Rule Pack Expansion**:
+- [x] **Dimension 2: Field-Sensitive Class Instance Summaries (`self.*`, `this.*`)**:
+  - Extends `FunctionSummary` with receiver `instance_state_in` and `instance_state_out` sets, tracking inter-method property mutations across sequential method calls on the same object and across file imports.
+- [x] **Dimension 3: Ecosystem Rule Pack Expansion**:
   - Universal declarative YAML model packs for NoSQL (MongoDB, Redis), LDAP, template engines (Jinja2, Mako, Pug), XML parsers, and Cloud SDKs.
-- [ ] **Dimension 4: Class Hierarchy Analysis (CHA) & Interface Dispatch**:
-  - Fast in-memory CHA to resolve interface method invocations across candidate struct and class implementations (Go interfaces, Python ABCs, TypeScript interfaces).
-- [ ] **Dimension 5: Automated Entrypoint & DTO Schema Inference**:
-  - Automatic recursive field seeding for typed DTO parameters (Pydantic, dataclasses, Go structs, Zod) and CLI argument parsers (`argparse`, `click`, `cobra`).
-- [ ] **Dimension 6: Continuous Scoring Re-evaluation Engine**:
+- [x] **Dimension 4: Class Hierarchy Analysis (CHA) & Interface Dispatch**:
+  - Fast in-memory CHA resolving interface and base-class method invocations across candidate struct and class implementations (Go interfaces, Python ABCs, TypeScript interfaces) across module boundaries.
+- [x] **Dimension 5: Automated Entrypoint & DTO Schema Inference**:
+  - Automatic recursive field seeding for typed DTO parameters (Pydantic, dataclasses, Go structs, TypeScript interfaces/classes/decorators) across file boundaries.
+- [x] **Dimension 6: Continuous Scoring Re-evaluation Engine**:
   - Automated benchmark regression harness asserting precision >= 85%, recall >= 85%, and latency < 25ms whenever new languages or features are introduced (Core Architectural Principle VI).
-
-
