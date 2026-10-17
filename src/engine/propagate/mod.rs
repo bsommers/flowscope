@@ -27,11 +27,11 @@ use super::naming::{ClassHierarchyIndex, NamingEnvironment};
 pub use super::model::Finding;
 pub use context::*;
 pub(crate) use schema::receiver_field_name;
-pub use schema::{build_class_index, build_class_schema_index};
+pub use schema::{build_class_index, build_class_schema_index, resolve_class_schema};
 
 use context::{Ctx, ReceiverState, TaintValue, Tainted};
 use expr::source_is_any_parameter;
-use schema::{collect_dto_field_names, collect_receiver_field_names};
+use schema::{collect_dto_field_names_cross_file, collect_receiver_field_names};
 use stmt::walk_block;
 
 /// Analyzes `func` against all active CWEs in `world.rules` using the interprocedural indices
@@ -270,17 +270,24 @@ fn analyze_for_cwe(
     let interface_impls: Option<&HashMap<String, BTreeSet<String>>> =
         world.class_hierarchy.and_then(|chi| chi.get(file));
 
-    let file_schemas: Option<&ClassFieldSchema> =
-        world.class_schemas.and_then(|cs| cs.get(file));
-    if let Some(schemas) = file_schemas {
+    if let Some(class_schemas) = world.class_schemas {
         for (pname, ptype) in func.parameters.iter().zip(func.param_types.iter()) {
             let Some(ty) = ptype else { continue };
-            if !schemas.contains_key(ty) {
+            if resolve_class_schema(ty, file, class_schemas, world.naming).is_none() {
                 continue;
             }
             let mut field_names = BTreeSet::new();
             let mut visited = BTreeSet::new();
-            collect_dto_field_names(ty, schemas, &mut visited, pname, 0, &mut field_names);
+            collect_dto_field_names_cross_file(
+                ty,
+                file,
+                class_schemas,
+                world.naming,
+                &mut visited,
+                pname,
+                0,
+                &mut field_names,
+            );
             for field in field_names {
                 if tainted.contains_key(&field) {
                     continue;
@@ -319,16 +326,42 @@ fn analyze_for_cwe(
         receiver_state: HashMap::new(),
     };
 
-    if let Some(impls) = interface_impls {
+    if let Some(chi) = world.class_hierarchy {
         for (pname, ptype) in func.parameters.iter().zip(func.param_types.iter()) {
-            if let Some(ty) = ptype
-                && let Some(candidates) = impls.get(ty)
-                && !candidates.is_empty()
+            let Some(ty) = ptype else { continue };
+            let bare_ty = ty.rsplit('.').next().unwrap_or(ty.as_str());
+            let mut candidates: BTreeSet<String> = BTreeSet::new();
+            if let Some(impls) = interface_impls
+                && let Some(local_cands) = impls.get(ty).or_else(|| impls.get(bare_ty))
             {
+                candidates.extend(local_cands.iter().cloned());
+            }
+            if candidates.is_empty()
+                && let Some(env) = world.naming
+                && let Some(super::naming::Resolution::Resolved {
+                    target_file,
+                    target_name,
+                }) = env.resolve(file, bare_ty)
+            {
+                let lookup_ty = target_name.as_deref().unwrap_or(bare_ty);
+                if let Some(target_impls) = chi.get(target_file)
+                    && let Some(cands) = target_impls.get(lookup_ty)
+                {
+                    candidates.extend(cands.iter().cloned());
+                }
+            }
+            if candidates.is_empty() {
+                for per_file_impls in chi.values() {
+                    if let Some(cands) = per_file_impls.get(bare_ty) {
+                        candidates.extend(cands.iter().cloned());
+                    }
+                }
+            }
+            if !candidates.is_empty() {
                 ctx.receiver_state
                     .entry(pname.clone())
                     .or_insert_with(|| ReceiverState {
-                        candidate_classes: candidates.iter().cloned().collect(),
+                        candidate_classes: candidates.into_iter().collect(),
                         fields: HashMap::new(),
                     });
             }
@@ -479,6 +512,186 @@ mod tests {
                 .iter()
                 .any(|f| f.cwe_id == "CWE-078" && f.function == "entry"),
             "standalone propagate_taint without summaries should not resolve cross-file sink"
+        );
+    }
+
+    #[test]
+    fn test_cross_file_typescript_dto_and_interface_taint_seeding() {
+        let rules = load_rules(Path::new("rules/javascript")).expect("load js/ts rules");
+
+        let dto_ir = parse_file(
+            Path::new("pkg/dto.ts"),
+            r#"
+export interface InnerCommand {
+    rawCmd: string;
+}
+
+export class ExecPayloadDto {
+    @IsString()
+    cmd: string;
+    inner: InnerCommand;
+}
+"#,
+        )
+        .expect("parse dto.ts");
+
+        let controller_ir = parse_file(
+            Path::new("pkg/controller.ts"),
+            r#"
+import { exec } from 'child_process';
+import { ExecPayloadDto } from './dto';
+
+export class ExecController {
+    @Post('/run')
+    runCommand(@Body() payload: ExecPayloadDto) {
+        exec(payload.cmd);
+        exec(payload.inner.rawCmd);
+    }
+}
+"#,
+        )
+        .expect("parse controller.ts");
+
+        let files = vec![dto_ir, controller_ir.clone()];
+        let roots = vec![PathBuf::from("pkg")];
+        let naming_env = naming::build(&files, &roots);
+        let mut mem_cache = SummaryMap::new();
+        let comp = compute_summaries_in_memory(
+            &files,
+            &naming_env,
+            &rules,
+            &mut mem_cache,
+            DEFAULT_WORK_BUDGET,
+            None,
+        );
+        let function_index: FunctionIndex = files
+            .iter()
+            .flat_map(|sf| {
+                sf.functions
+                    .iter()
+                    .map(move |f| ((sf.path.clone(), f.name.clone()), f))
+            })
+            .collect();
+        let class_index = build_class_index(&function_index);
+        let class_hierarchy = naming::build_class_hierarchy_index(&files);
+        let class_schemas = build_class_schema_index(&files);
+
+        let world = WorldIndex::new(&rules)
+            .with_function_index(&function_index)
+            .with_summaries(&comp.summaries)
+            .with_naming(&naming_env)
+            .with_class_index(&class_index)
+            .with_class_hierarchy(&class_hierarchy)
+            .with_class_schemas(&class_schemas);
+
+        let findings = propagate_taint_with_world(&controller_ir, &world).expect("propagate");
+        let cwe78: Vec<_> = findings.iter().filter(|f| f.cwe_id == "CWE-078").collect();
+        assert_eq!(
+            cwe78.len(),
+            2,
+            "expected 2 CWE-078 findings (payload.cmd and payload.inner.rawCmd), got {cwe78:?}"
+        );
+    }
+
+    #[test]
+    fn test_cross_file_python_dto_and_cha_method_dispatch() {
+        let rules = load_rules(Path::new("rules/python")).expect("load python rules");
+
+        let models_ir = parse_file(
+            Path::new("pkg/models.py"),
+            r#"
+class CommandDto:
+    cmd: str
+
+class BaseRunner:
+    def set_cmd(self, c: str):
+        pass
+    def execute(self):
+        pass
+"#,
+        )
+        .expect("parse models.py");
+
+        let impl_ir = parse_file(
+            Path::new("pkg/impl.py"),
+            r#"
+import os
+from models import BaseRunner
+
+class ShellRunner(BaseRunner):
+    def __init__(self, initial: str):
+        self.saved = initial
+
+    def set_cmd(self, c: str):
+        self.saved = c
+
+    def execute(self):
+        os.system(self.saved)
+"#,
+        )
+        .expect("parse impl.py");
+
+        let handler_ir = parse_file(
+            Path::new("pkg/handler.py"),
+            r#"
+from models import CommandDto, BaseRunner
+from impl import ShellRunner
+
+def handle_via_interface(dto: CommandDto, runner: BaseRunner):
+    runner.set_cmd(dto.cmd)
+    runner.execute()
+
+def handle_via_constructor(dto: CommandDto):
+    r = ShellRunner(dto.cmd)
+    r.execute()
+"#,
+        )
+        .expect("parse handler.py");
+
+        let files = vec![models_ir, impl_ir, handler_ir.clone()];
+        let roots = vec![PathBuf::from("pkg")];
+        let naming_env = naming::build(&files, &roots);
+        let mut mem_cache = SummaryMap::new();
+        let comp = compute_summaries_in_memory(
+            &files,
+            &naming_env,
+            &rules,
+            &mut mem_cache,
+            DEFAULT_WORK_BUDGET,
+            None,
+        );
+        let function_index: FunctionIndex = files
+            .iter()
+            .flat_map(|sf| {
+                sf.functions
+                    .iter()
+                    .map(move |f| ((sf.path.clone(), f.name.clone()), f))
+            })
+            .collect();
+        let class_index = build_class_index(&function_index);
+        let class_hierarchy = naming::build_class_hierarchy_index(&files);
+        let class_schemas = build_class_schema_index(&files);
+
+        let world = WorldIndex::new(&rules)
+            .with_function_index(&function_index)
+            .with_summaries(&comp.summaries)
+            .with_naming(&naming_env)
+            .with_class_index(&class_index)
+            .with_class_hierarchy(&class_hierarchy)
+            .with_class_schemas(&class_schemas);
+
+        let findings = propagate_taint_with_world(&handler_ir, &world).expect("propagate");
+        assert!(
+            findings
+                .iter()
+                .any(|f| f.cwe_id == "CWE-078" && f.function == "handle_via_interface"),
+            "expected cross-file CHA + DTO CWE-078 finding in handle_via_interface, got {findings:?}"
+        );
+        assert!(
+            findings
+                .iter()
+                .any(|f| f.cwe_id == "CWE-078" && f.function == "handle_via_constructor"),
+            "expected cross-file constructor + DTO CWE-078 finding in handle_via_constructor, got {findings:?}"
         );
     }
 }

@@ -1731,4 +1731,123 @@ export default function handler(req: NextApiRequest, res: NextApiResponse) {
             .expect_err("broken TS should fail syntax check");
         assert!(err.message.contains("syntax error"));
     }
+
+    #[test]
+    fn test_parse_typescript_class_abstract_class_and_interface_schemas() {
+        let code = r#"
+export interface IExecRequest {
+    command: string;
+    nested?: NestedPayload;
+    run(cmd: string): void;
+}
+
+export type NestedPayload = {
+    subCmd: string;
+};
+
+export abstract class BaseDto<T> {
+    baseField: string;
+    abstract execute(): void;
+}
+
+export class CreateUserDto extends BaseDto<string> implements IExecRequest {
+    @IsString()
+    command: string;
+    nested?: NestedPayload;
+
+    constructor(public readonly auditTag: string) {
+        super();
+    }
+
+    run(cmd: string): void {}
+    execute(): void {}
+}
+
+@Controller('users')
+export class UserController {
+    @Post('exec')
+    handle(@Body() dto: Readonly<CreateUserDto>) {
+        return dto.command;
+    }
+}
+"#;
+        let file = parse_javascript_file(Path::new("controller.ts"), code, true).expect("parses");
+
+        let iface_schema = file
+            .class_schemas
+            .iter()
+            .find(|s| s.class_name == "IExecRequest")
+            .expect("IExecRequest schema extracted");
+        assert_eq!(iface_schema.fields.len(), 2);
+        assert_eq!(iface_schema.fields[0].name, "command");
+        assert_eq!(iface_schema.fields[0].type_name.as_deref(), Some("string"));
+        assert_eq!(iface_schema.fields[1].name, "nested");
+        assert_eq!(
+            iface_schema.fields[1].type_name.as_deref(),
+            Some("NestedPayload")
+        );
+
+        let iface_ir = file
+            .interfaces
+            .iter()
+            .find(|i| i.name == "IExecRequest")
+            .expect("IExecRequest interface methods extracted");
+        assert_eq!(iface_ir.methods, vec!["run".to_string()]);
+
+        let alias_schema = file
+            .class_schemas
+            .iter()
+            .find(|s| s.class_name == "NestedPayload")
+            .expect("NestedPayload type alias schema extracted");
+        assert_eq!(alias_schema.fields.len(), 1);
+        assert_eq!(alias_schema.fields[0].name, "subCmd");
+
+        let base_schema = file
+            .class_schemas
+            .iter()
+            .find(|s| s.class_name == "BaseDto")
+            .expect("BaseDto abstract class schema extracted");
+        assert_eq!(base_schema.fields.len(), 1);
+        assert_eq!(base_schema.fields[0].name, "baseField");
+
+        let dto_schema = file
+            .class_schemas
+            .iter()
+            .find(|s| s.class_name == "CreateUserDto")
+            .expect("CreateUserDto class schema extracted");
+        let dto_field_names: Vec<&str> =
+            dto_schema.fields.iter().map(|f| f.name.as_str()).collect();
+        assert!(dto_field_names.contains(&"command"));
+        assert!(dto_field_names.contains(&"nested"));
+        assert!(dto_field_names.contains(&"auditTag"));
+
+        let run_method = file
+            .functions
+            .iter()
+            .find(|f| f.name == "CreateUserDto.run")
+            .expect("CreateUserDto.run method extracted");
+        assert_eq!(
+            run_method.class_bases,
+            vec!["BaseDto".to_string(), "IExecRequest".to_string()]
+        );
+
+        let handle_fn = file
+            .functions
+            .iter()
+            .find(|f| f.name == "UserController.handle")
+            .expect("UserController.handle method extracted");
+        assert_eq!(handle_fn.parameters, vec!["dto".to_string()]);
+        assert_eq!(
+            handle_fn.param_types,
+            vec![Some("CreateUserDto".to_string())]
+        );
+        let dec_names: Vec<&str> = handle_fn
+            .decorators
+            .iter()
+            .map(|d| d.name.as_str())
+            .collect();
+        assert!(dec_names.contains(&"Post"));
+        assert!(dec_names.contains(&"Body"));
+        assert!(dec_names.contains(&"Controller"));
+    }
 }
