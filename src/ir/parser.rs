@@ -57,7 +57,7 @@ pub fn parse_file(path: &Path, source: &str) -> Result<SourceFile, ParseError> {
     }
 
     let src = source.as_bytes();
-    let comment_suppressions = extract_comment_suppressions(source);
+    let comment_suppressions = crate::ir::extract_comment_suppressions_map(root, source);
     let mut functions = Vec::new();
     let mut imports = Vec::new();
     let mut top_level_stmts = Vec::new();
@@ -124,76 +124,6 @@ pub fn parse_file(path: &Path, source: &str) -> Result<SourceFile, ParseError> {
         interfaces: Vec::new(),
         class_schemas,
     })
-}
-
-fn extract_comment_suppressions(source: &str) -> std::collections::HashMap<usize, Vec<String>> {
-    let mut map = std::collections::HashMap::new();
-    for (idx, line) in source.lines().enumerate() {
-        let line_num = idx + 1;
-        if let Some(pos) = line.find('#') {
-            let comment = line[pos + 1..].trim();
-            let is_standalone_line = line[..pos].trim().is_empty();
-            let mut matched_rules = Vec::new();
-
-            if comment.starts_with("flowscope: ignore") || comment.starts_with("flowscope:ignore") {
-                let rest = comment
-                    .trim_start_matches("flowscope: ignore")
-                    .trim_start_matches("flowscope:ignore")
-                    .trim();
-                if rest.starts_with('[')
-                    && let Some(end) = rest.find(']')
-                {
-                    let inside = &rest[1..end];
-                    for item in inside.split(',') {
-                        let trimmed = item.trim();
-                        if !trimmed.is_empty() {
-                            matched_rules.push(trimmed.to_string());
-                        }
-                    }
-                } else {
-                    matched_rules.push("*".to_string());
-                }
-            } else if comment.starts_with("noqa") {
-                let rest = comment.trim_start_matches("noqa").trim();
-                if rest.starts_with(':') {
-                    let spec = rest.trim_start_matches(':').trim();
-                    for item in spec.split(',') {
-                        let trimmed = item.trim();
-                        if !trimmed.is_empty() {
-                            matched_rules.push(trimmed.to_string());
-                        }
-                    }
-                } else if rest.is_empty() {
-                    matched_rules.push("*".to_string());
-                }
-            } else if comment.starts_with("nosec") {
-                let rest = comment.trim_start_matches("nosec").trim();
-                if rest.starts_with(':') {
-                    let spec = rest.trim_start_matches(':').trim();
-                    for item in spec.split(',') {
-                        let trimmed = item.trim();
-                        if !trimmed.is_empty() {
-                            matched_rules.push(trimmed.to_string());
-                        }
-                    }
-                } else if rest.is_empty() {
-                    matched_rules.push("*".to_string());
-                }
-            }
-
-            if !matched_rules.is_empty() {
-                map.entry(line_num)
-                    .or_insert_with(Vec::new)
-                    .extend(matched_rules.clone());
-                if is_standalone_line {
-                    map.entry(line_num + 1)
-                        .or_insert_with(Vec::new)
-                        .extend(matched_rules);
-                }
-            }
-        }
-    }
-    map
 }
 
 /// Names bound by every dotted-name segment as separate components, e.g. `pkg.utils` ->

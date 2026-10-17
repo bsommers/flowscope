@@ -393,3 +393,226 @@ pub enum CallTarget {
     /// (`urlopen(url)`) isn't silently skipped.
     MethodOnExpr { object: Box<Expr>, attr: String },
 }
+
+/// Rule target for an inline suppression directive (`DRY-01`).
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum SuppressedRule {
+    /// Suppresses all rules (`*`) on the target line.
+    All,
+    /// Suppresses a specific rule or CWE identifier (e.g., `"CWE-078"`).
+    Specific(String),
+}
+
+impl SuppressedRule {
+    pub fn as_str(&self) -> &str {
+        match self {
+            SuppressedRule::All => "*",
+            SuppressedRule::Specific(s) => s.as_str(),
+        }
+    }
+}
+
+/// A parsed inline comment suppression directive extracted from a Tree-sitter CST comment node (`DRY-01`).
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct Suppression {
+    pub line: usize,
+    pub rules: Vec<SuppressedRule>,
+    pub is_standalone_line: bool,
+}
+
+/// Parses a single comment's text for `flowscope: ignore`, `noqa`, or `nosec` directives.
+pub fn parse_suppression_directive(comment_text: &str, line: usize) -> Option<Suppression> {
+    let trimmed = comment_text.trim();
+    let without_prefix = trimmed
+        .strip_prefix("//")
+        .or_else(|| trimmed.strip_prefix("/*"))
+        .or_else(|| trimmed.strip_prefix('#'))
+        .unwrap_or(trimmed);
+    let comment = without_prefix
+        .strip_suffix("*/")
+        .unwrap_or(without_prefix)
+        .trim();
+
+    let mut rules = Vec::new();
+
+    if comment.starts_with("flowscope: ignore") || comment.starts_with("flowscope:ignore") {
+        let rest = comment
+            .trim_start_matches("flowscope: ignore")
+            .trim_start_matches("flowscope:ignore")
+            .trim();
+        if rest.starts_with('[')
+            && let Some(end) = rest.find(']')
+        {
+            let inside = &rest[1..end];
+            for item in inside.split(',') {
+                let item_trimmed = item.trim();
+                if !item_trimmed.is_empty() {
+                    rules.push(SuppressedRule::Specific(item_trimmed.to_string()));
+                }
+            }
+        } else {
+            rules.push(SuppressedRule::All);
+        }
+    } else if comment.starts_with("noqa") {
+        let rest = comment.trim_start_matches("noqa").trim();
+        if let Some(after_colon) = rest.strip_prefix(':') {
+            for item in after_colon.trim().split(',') {
+                let item_trimmed = item.trim();
+                if !item_trimmed.is_empty() {
+                    rules.push(SuppressedRule::Specific(item_trimmed.to_string()));
+                }
+            }
+        } else if rest.is_empty() {
+            rules.push(SuppressedRule::All);
+        }
+    } else if comment.starts_with("nosec") {
+        let rest = comment.trim_start_matches("nosec").trim();
+        if let Some(after_colon) = rest.strip_prefix(':') {
+            for item in after_colon.trim().split(',') {
+                let item_trimmed = item.trim();
+                if !item_trimmed.is_empty() {
+                    rules.push(SuppressedRule::Specific(item_trimmed.to_string()));
+                }
+            }
+        } else if rest.is_empty() {
+            rules.push(SuppressedRule::All);
+        }
+    }
+
+    if rules.is_empty() {
+        None
+    } else {
+        Some(Suppression {
+            line,
+            rules,
+            is_standalone_line: false,
+        })
+    }
+}
+
+/// Walks the Tree-sitter CST rooted at `root` and extracts all inline suppression directives
+/// from `comment`, `line_comment`, and `block_comment` nodes (`DRY-01`).
+pub fn extract_suppressions_from_tree(root: tree_sitter::Node, source: &str) -> Vec<Suppression> {
+    let mut suppressions = Vec::new();
+    let lines: Vec<&str> = source.lines().collect();
+    let mut cursor = root.walk();
+
+    loop {
+        let node = cursor.node();
+        if matches!(node.kind(), "comment" | "line_comment" | "block_comment") {
+            let node_text = node.utf8_text(source.as_bytes()).unwrap_or("");
+            let row = node.start_position().row;
+            let col = node.start_position().column;
+            let line_num = row + 1;
+            let is_standalone_line = lines
+                .get(row)
+                .and_then(|line_str| line_str.get(..col))
+                .is_some_and(|prefix| prefix.trim().is_empty());
+
+            if let Some(mut sup) = parse_suppression_directive(node_text, line_num) {
+                sup.is_standalone_line = is_standalone_line;
+                suppressions.push(sup);
+            }
+        }
+
+        if cursor.goto_first_child() {
+            continue;
+        }
+        while !cursor.goto_next_sibling() {
+            if !cursor.goto_parent() {
+                return suppressions;
+            }
+        }
+    }
+}
+
+/// Builds the line-indexed suppression map (`line -> Vec<rule_id>`) from Tree-sitter CST comment nodes.
+/// Standalone comment lines also register against `line + 1` so next-line suppression works identically
+/// across Python, JavaScript/TypeScript, and Go.
+pub fn extract_comment_suppressions_map(
+    root: tree_sitter::Node,
+    source: &str,
+) -> std::collections::HashMap<usize, Vec<String>> {
+    let mut map: std::collections::HashMap<usize, Vec<String>> = std::collections::HashMap::new();
+    for sup in extract_suppressions_from_tree(root, source) {
+        let rule_strs: Vec<String> = sup.rules.iter().map(|r| r.as_str().to_string()).collect();
+        map.entry(sup.line)
+            .or_default()
+            .extend(rule_strs.iter().cloned());
+        if sup.is_standalone_line {
+            map.entry(sup.line + 1).or_default().extend(rule_strs);
+        }
+    }
+    map
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::Path;
+
+    #[test]
+    fn test_python_string_literal_with_hash_ignore_is_not_suppression_but_trailing_comment_is() {
+        let src = "\
+url = \"https://example.com#flowscope: ignore\"
+msg = \"# flowscope: ignore\"
+cmd = \"https://example.com\" # flowscope: ignore[CWE-078]
+";
+        let sf = parser::parse_file(Path::new("test.py"), src).expect("valid python");
+        assert!(
+            !sf.comment_suppressions.contains_key(&1),
+            "URL fragment inside string literal must not be treated as a comment suppression"
+        );
+        assert!(
+            !sf.comment_suppressions.contains_key(&2),
+            "hash directive inside string literal must not be treated as a comment suppression"
+        );
+        assert_eq!(
+            sf.comment_suppressions.get(&3),
+            Some(&vec!["CWE-078".to_string()])
+        );
+    }
+
+    #[test]
+    fn test_js_and_ts_url_string_literal_does_not_shadow_trailing_suppression_comment() {
+        let src = "\
+const a = \"https://example.com // flowscope: ignore\";
+fetch(\"https://example.com?q=\" + x); // flowscope: ignore[CWE-918]
+";
+        for ext in ["test.js", "test.ts"] {
+            let sf = parser::parse_file(Path::new(ext), src).expect("valid js/ts");
+            assert!(
+                !sf.comment_suppressions.contains_key(&1),
+                "string literal with // flowscope: ignore must not be a suppression in {ext}"
+            );
+            assert_eq!(
+                sf.comment_suppressions.get(&2),
+                Some(&vec!["CWE-918".to_string()]),
+                "trailing comment after URL string literal must be extracted in {ext}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_golang_url_string_literal_and_trailing_suppression_comment() {
+        let src = "\
+package main
+func f() {
+\tu := \"https://example.com // flowscope: ignore\"
+\t_ = u
+\t_ = \"https://example.com\" // flowscope: ignore[CWE-089]
+}
+";
+        let sf = parser::parse_file(Path::new("test.go"), src).expect("valid go");
+        assert!(
+            !sf.comment_suppressions.contains_key(&3),
+            "Go string literal containing // flowscope: ignore must not be a suppression"
+        );
+        assert_eq!(
+            sf.comment_suppressions.get(&5),
+            Some(&vec!["CWE-089".to_string()]),
+            "Go trailing comment after URL literal must be extracted"
+        );
+    }
+}
+
