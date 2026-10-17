@@ -236,7 +236,7 @@ fn test_taxonomy_citations_and_languages() {
     };
     let md_js = generate_pr_markdown(&detail_ai);
     assert!(md_js.contains("https://cwe.mitre.org/data/definitions/94.html"));
-    assert!(md_js.contains("https://capec.mitre.org/data/definitions/35.html"));
+    assert!(md_js.contains("https://capec.mitre.org/data/definitions/242.html"));
     assert!(md_js.contains("https://attack.mitre.org/techniques/T1059/"));
     assert!(md_js.contains("https://atlas.mitre.org/techniques/AML.T0051/"));
     assert!(md_js.contains("describe(")); // Jest test template

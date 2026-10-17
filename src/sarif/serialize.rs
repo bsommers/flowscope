@@ -551,6 +551,7 @@ mod tests {
                     capec_name: "OS Command Injection".to_string(),
                     attack_technique_ids: vec!["T1059".to_string(), "T1059.004".to_string()],
                     atlas_technique_ids: vec![],
+                    ..Default::default()
                 }],
             }),
             ..Default::default()

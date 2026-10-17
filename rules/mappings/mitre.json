@@ -36,48 +36,68 @@
       "capec_id": "CAPEC-153",
       "capec_name": "Input Data Manipulation",
       "attack_technique_ids": ["T1190"],
-      "atlas_technique_ids": []
+      "attack_name": "Exploit Public-Facing Application",
+      "atlas_technique_ids": [],
+      "owasp_category": "A03:2021-Injection",
+      "owasp_url": "https://owasp.org/Top10/A03_2021-Injection/"
     },
     {
       "cwe_id": "CWE-022",
       "capec_id": "CAPEC-126",
       "capec_name": "Path Traversal",
       "attack_technique_ids": ["T1083", "T1005"],
-      "atlas_technique_ids": []
+      "attack_name": "File and Directory Discovery",
+      "atlas_technique_ids": [],
+      "owasp_category": "A01:2021-Broken Access Control",
+      "owasp_url": "https://owasp.org/Top10/A01_2021-Broken_Access_Control/"
     },
     {
       "cwe_id": "CWE-078",
       "capec_id": "CAPEC-88",
       "capec_name": "OS Command Injection",
       "attack_technique_ids": ["T1059", "T1059.004"],
-      "atlas_technique_ids": []
+      "attack_name": "Command and Scripting Interpreter",
+      "atlas_technique_ids": [],
+      "owasp_category": "A03:2021-Injection",
+      "owasp_url": "https://owasp.org/Top10/A03_2021-Injection/"
     },
     {
       "cwe_id": "CWE-079",
       "capec_id": "CAPEC-63",
       "capec_name": "Cross-Site Scripting (XSS)",
       "attack_technique_ids": ["T1189", "T1059.007"],
-      "atlas_technique_ids": []
+      "attack_name": "Drive-by Compromise",
+      "atlas_technique_ids": [],
+      "owasp_category": "A03:2021-Injection",
+      "owasp_url": "https://owasp.org/Top10/A03_2021-Injection/"
     },
     {
       "cwe_id": "CWE-089",
       "capec_id": "CAPEC-66",
       "capec_name": "SQL Injection",
       "attack_technique_ids": ["T1190"],
-      "atlas_technique_ids": []
+      "attack_name": "Exploit Public-Facing Application",
+      "atlas_technique_ids": [],
+      "owasp_category": "A03:2021-Injection",
+      "owasp_url": "https://owasp.org/Top10/A03_2021-Injection/"
     },
     {
       "cwe_id": "CWE-094",
       "capec_id": "CAPEC-242",
       "capec_name": "Code Injection",
       "attack_technique_ids": ["T1059"],
-      "atlas_technique_ids": ["AML.T0051"]
+      "attack_name": "Command and Scripting Interpreter",
+      "atlas_technique_ids": ["AML.T0051"],
+      "atlas_name": "LLM Prompt Injection",
+      "owasp_category": "A03:2021-Injection",
+      "owasp_url": "https://owasp.org/Top10/A03_2021-Injection/"
     },
     {
       "cwe_id": "CWE-125",
       "capec_id": "CAPEC-540",
       "capec_name": "Overread Buffers",
       "attack_technique_ids": ["T1203"],
+      "attack_name": "Exploitation for Client Execution",
       "atlas_technique_ids": []
     },
     {
@@ -85,6 +105,7 @@
       "capec_id": "CAPEC-92",
       "capec_name": "Forced Integer Overflow",
       "attack_technique_ids": ["T1203"],
+      "attack_name": "Exploitation for Client Execution",
       "atlas_technique_ids": []
     },
     {
@@ -92,6 +113,7 @@
       "capec_id": "CAPEC-233",
       "capec_name": "Privilege Escalation",
       "attack_technique_ids": ["T1068"],
+      "attack_name": "Exploitation for Privilege Escalation",
       "atlas_technique_ids": []
     },
     {
@@ -99,6 +121,7 @@
       "capec_id": "CAPEC-122",
       "capec_name": "Privilege Abuse",
       "attack_technique_ids": ["T1222"],
+      "attack_name": "File and Directory Permissions Modification",
       "atlas_technique_ids": []
     },
     {
@@ -106,41 +129,57 @@
       "capec_id": "CAPEC-115",
       "capec_name": "Authentication Bypass",
       "attack_technique_ids": ["T1078", "T1110"],
-      "atlas_technique_ids": []
+      "attack_name": "Valid Accounts",
+      "atlas_technique_ids": [],
+      "owasp_category": "A07:2021-Identification and Authentication Failures",
+      "owasp_url": "https://owasp.org/Top10/A07_2021-Identification_and_Authentication_Failures/"
     },
     {
       "cwe_id": "CWE-306",
       "capec_id": "CAPEC-115",
       "capec_name": "Authentication Bypass",
       "attack_technique_ids": ["T1190"],
-      "atlas_technique_ids": []
+      "attack_name": "Exploit Public-Facing Application",
+      "atlas_technique_ids": [],
+      "owasp_category": "A07:2021-Identification and Authentication Failures",
+      "owasp_url": "https://owasp.org/Top10/A07_2021-Identification_and_Authentication_Failures/"
     },
     {
       "cwe_id": "CWE-327",
       "capec_id": "CAPEC-97",
       "capec_name": "Cryptanalysis",
       "attack_technique_ids": ["T1557", "T1110"],
-      "atlas_technique_ids": []
+      "attack_name": "Brute Force",
+      "atlas_technique_ids": [],
+      "owasp_category": "A02:2021-Cryptographic Failures",
+      "owasp_url": "https://owasp.org/Top10/A02_2021-Cryptographic_Failures/"
     },
     {
       "cwe_id": "CWE-328",
       "capec_id": "CAPEC-97",
       "capec_name": "Cryptanalysis",
       "attack_technique_ids": ["T1110.002"],
-      "atlas_technique_ids": []
+      "attack_name": "Brute Force",
+      "atlas_technique_ids": [],
+      "owasp_category": "A02:2021-Cryptographic Failures",
+      "owasp_url": "https://owasp.org/Top10/A02_2021-Cryptographic_Failures/"
     },
     {
       "cwe_id": "CWE-352",
       "capec_id": "CAPEC-62",
       "capec_name": "Cross Site Request Forgery",
       "attack_technique_ids": ["T1204", "T1189"],
-      "atlas_technique_ids": []
+      "attack_name": "User Execution",
+      "atlas_technique_ids": [],
+      "owasp_category": "A01:2021-Broken Access Control",
+      "owasp_url": "https://owasp.org/Top10/A01_2021-Broken_Access_Control/"
     },
     {
       "cwe_id": "CWE-362",
       "capec_id": "CAPEC-26",
       "capec_name": "Leveraging Race Conditions",
       "attack_technique_ids": ["T1068"],
+      "attack_name": "Exploitation for Privilege Escalation",
       "atlas_technique_ids": []
     },
     {
@@ -148,6 +187,7 @@
       "capec_id": "CAPEC-100",
       "capec_name": "Overflow Buffers",
       "attack_technique_ids": ["T1203"],
+      "attack_name": "Exploitation for Client Execution",
       "atlas_technique_ids": []
     },
     {
@@ -155,13 +195,17 @@
       "capec_id": "CAPEC-650",
       "capec_name": "Upload of Unintended Files",
       "attack_technique_ids": ["T1190", "T1505.003"],
-      "atlas_technique_ids": []
+      "attack_name": "Exploit Public-Facing Application",
+      "atlas_technique_ids": [],
+      "owasp_category": "A04:2021-Insecure Design",
+      "owasp_url": "https://owasp.org/Top10/A04_2021-Insecure_Design/"
     },
     {
       "cwe_id": "CWE-476",
       "capec_id": "CAPEC-130",
       "capec_name": "Excessive Allocation",
       "attack_technique_ids": ["T1499"],
+      "attack_name": "Endpoint Denial of Service",
       "atlas_technique_ids": []
     },
     {
@@ -169,20 +213,28 @@
       "capec_id": "CAPEC-586",
       "capec_name": "Object Injection",
       "attack_technique_ids": ["T1059", "T1190"],
-      "atlas_technique_ids": ["AML.T0010"]
+      "attack_name": "Command and Scripting Interpreter",
+      "atlas_technique_ids": ["AML.T0010"],
+      "atlas_name": "ML Supply Chain Compromise",
+      "owasp_category": "A08:2021-Software and Data Integrity Failures",
+      "owasp_url": "https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/"
     },
     {
       "cwe_id": "CWE-601",
       "capec_id": "CAPEC-383",
       "capec_name": "Client-side URL Redirect",
       "attack_technique_ids": ["T1204", "T1566.002"],
-      "atlas_technique_ids": []
+      "attack_name": "User Execution",
+      "atlas_technique_ids": [],
+      "owasp_category": "A01:2021-Broken Access Control",
+      "owasp_url": "https://owasp.org/Top10/A01_2021-Broken_Access_Control/"
     },
     {
       "cwe_id": "CWE-787",
       "capec_id": "CAPEC-100",
       "capec_name": "Overflow Buffers",
       "attack_technique_ids": ["T1203"],
+      "attack_name": "Exploitation for Client Execution",
       "atlas_technique_ids": []
     },
     {
@@ -190,28 +242,40 @@
       "capec_id": "CAPEC-191",
       "capec_name": "Read Sensitive Strings Through An Insecure Mechanism",
       "attack_technique_ids": ["T1552", "T1078"],
-      "atlas_technique_ids": []
+      "attack_name": "Valid Accounts",
+      "atlas_technique_ids": [],
+      "owasp_category": "A07:2021-Identification and Authentication Failures",
+      "owasp_url": "https://owasp.org/Top10/A07_2021-Identification_and_Authentication_Failures/"
     },
     {
       "cwe_id": "CWE-862",
       "capec_id": "CAPEC-180",
       "capec_name": "Exploitation of Authentication/Authorization Weakness",
       "attack_technique_ids": ["T1078", "T1068"],
-      "atlas_technique_ids": []
+      "attack_name": "Valid Accounts",
+      "atlas_technique_ids": [],
+      "owasp_category": "A01:2021-Broken Access Control",
+      "owasp_url": "https://owasp.org/Top10/A01_2021-Broken_Access_Control/"
     },
     {
       "cwe_id": "CWE-863",
       "capec_id": "CAPEC-180",
       "capec_name": "Exploitation of Authentication/Authorization Weakness",
       "attack_technique_ids": ["T1068"],
-      "atlas_technique_ids": []
+      "attack_name": "Exploitation for Privilege Escalation",
+      "atlas_technique_ids": [],
+      "owasp_category": "A01:2021-Broken Access Control",
+      "owasp_url": "https://owasp.org/Top10/A01_2021-Broken_Access_Control/"
     },
     {
       "cwe_id": "CWE-918",
       "capec_id": "CAPEC-664",
       "capec_name": "Server-Side Request Forgery",
       "attack_technique_ids": ["T1190", "T1557"],
-      "atlas_technique_ids": []
+      "attack_name": "Exploit Public-Facing Application",
+      "atlas_technique_ids": [],
+      "owasp_category": "A10:2021-Server-Side Request Forgery (SSRF)",
+      "owasp_url": "https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/"
     }
   ]
 }

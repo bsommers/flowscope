@@ -130,15 +130,23 @@ pub struct TaxonomyDefinition {
     pub information_uri: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Default, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct CweAttackMapping {
     pub cwe_id: String,
     pub capec_id: String,
     pub capec_name: String,
     #[serde(default)]
     pub attack_technique_ids: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub attack_name: Option<String>,
     #[serde(default)]
     pub atlas_technique_ids: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub atlas_name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub owasp_category: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub owasp_url: Option<String>,
 }
 
 #[derive(Debug, Default, Clone)]
