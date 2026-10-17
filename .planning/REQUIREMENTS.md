@@ -7,17 +7,17 @@
 
 ### Pipeline & Layering (`PIPE`)
 
-- [ ] **PIPE-01**: Extract a unified `ScanPipeline` in `src/engine/` (and move `collect_python_files` / `compute_package_roots` out of `src/cli/mod.rs`) so `cli`, `fix`, `remediation`, and `lsp` share a single pipeline that consistently applies finding deduplication and `# flowscope: ignore` suppressions without circular dependencies (`cli` <-> `remediation`).
+- [x] **PIPE-01**: Extract a unified `ScanPipeline` in `src/engine/` (and move `collect_python_files` / `compute_package_roots` out of `src/cli/mod.rs`) so `cli`, `fix`, `remediation`, and `lsp` share a single pipeline that consistently applies finding deduplication and `# flowscope: ignore` suppressions without circular dependencies (`cli` <-> `remediation`).
 
 ### Syntax & Remediation Integrity (`SYNT`, `REMD`, `SNDX`)
 
-- [ ] **SYNT-01**: Enforce Tree-sitter syntax validation (`tree.root_node().has_error()`) in `src/ir/javascript.rs::parse_javascript` and `src/ir/golang.rs::parse_golang` so `remediation::verify::check_syntax` rejects syntactically malformed JS/TS and Go LLM patches.
-- [ ] **REMD-01**: Implement structured JSON patch response parsing (`Vec<FilePatchCandidate>`) in `src/remediation/provider/mod.rs` across `openai`, `anthropic`, `gemini`, and `ollama` providers, replacing the stub `unparsed_response_error`.
+- [x] **SYNT-01**: Enforce Tree-sitter syntax validation (`tree.root_node().has_error()`) in `src/ir/javascript.rs::parse_javascript` and `src/ir/golang.rs::parse_golang` so `remediation::verify::check_syntax` rejects syntactically malformed JS/TS and Go LLM patches.
+- [x] **REMD-01**: Implement structured JSON patch response parsing (`Vec<FilePatchCandidate>`) in `src/remediation/provider/mod.rs` across `openai`, `anthropic`, `gemini`, and `ollama` providers, replacing the stub `unparsed_response_error`.
 - [ ] **SNDX-01**: Preserve sanitized relative file paths in `src/remediation/verify.rs::write_sandbox` (preventing same-basename file overwrites) and harden `src/git/mod.rs` with `tempfile::TempDir` RAII cleanup and `--` git path separators.
 
 ### LSP & Editor Integration (`LSP`)
 
-- [ ] **LSP-01**: Update `LspHandler` in `src/lsp/handler.rs` and `src/lsp/mod.rs` to load polyglot rules (`rules/`), emit `// flowscope: ignore` for `.go` quick-fix code actions, cap `Content-Length` header allocation at 32 MiB, and hold summary caches in memory instead of writing `/tmp/summary-cache.json` on every keystroke.
+- [x] **LSP-01**: Update `LspHandler` in `src/lsp/handler.rs` and `src/lsp/mod.rs` to load polyglot rules (`rules/`), emit `// flowscope: ignore` for `.go` quick-fix code actions, cap `Content-Length` header allocation at 32 MiB, and hold summary caches in memory instead of writing `/tmp/summary-cache.json` on every keystroke.
 
 ### Engine Modularity & Performance (`MOD`, `PERF`)
 
@@ -54,10 +54,10 @@
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| PIPE-01 | Phase 1 | Pending |
-| SYNT-01 | Phase 1 | Pending |
-| REMD-01 | Phase 1 | Pending |
-| LSP-01 | Phase 1 | Pending |
+| PIPE-01 | Phase 1 | Complete |
+| SYNT-01 | Phase 1 | Complete |
+| REMD-01 | Phase 1 | Complete |
+| LSP-01 | Phase 1 | Complete |
 | MOD-01 | Phase 2 | Pending |
 | MOD-02 | Phase 2 | Pending |
 | PERF-01 | Phase 2 | Pending |
@@ -68,6 +68,7 @@
 | EXT-02 | Phase 4 | Pending |
 
 **Coverage:**
+
 - v1 requirements: 12 total
 - Mapped to phases: 12
 - Unmapped: 0 ✓
