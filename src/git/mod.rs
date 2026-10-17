@@ -1,12 +1,8 @@
 //! Remote Git repository ingestion and sandboxed cloning (Spec 018).
 
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::process::Command;
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::{SystemTime, UNIX_EPOCH};
-
-static SANDBOX_COUNTER: AtomicU64 = AtomicU64::new(1);
 
 /// Determines whether a path or string specifies a remote Git repository URL.
 pub fn is_git_url(path: &Path) -> bool {
@@ -30,6 +26,37 @@ pub fn is_git_url_str(s: &str) -> bool {
         return true;
     }
     false
+}
+
+/// Validates and normalizes a repository-relative subpath, rejecting parent directory
+/// traversal (`..`), root directories, and path prefixes so sandbox paths cannot escape.
+pub fn sanitize_git_subpath(subpath: &Path) -> Result<PathBuf, String> {
+    let mut sanitized = PathBuf::new();
+    for component in subpath.components() {
+        match component {
+            Component::Normal(part) => sanitized.push(part),
+            Component::CurDir => {}
+            Component::ParentDir => {
+                return Err(format!(
+                    "Invalid repository subpath '{}': parent directory traversal ('..') is not allowed",
+                    subpath.display()
+                ));
+            }
+            Component::RootDir | Component::Prefix(_) => {
+                return Err(format!(
+                    "Invalid repository subpath '{}': path must be relative",
+                    subpath.display()
+                ));
+            }
+        }
+    }
+    if sanitized.as_os_str().is_empty() {
+        return Err(format!(
+            "Invalid repository subpath '{}': path must not be empty",
+            subpath.display()
+        ));
+    }
+    Ok(sanitized)
 }
 
 /// Represents an ephemeral, sandboxed clone of a remote Git repository.
@@ -57,39 +84,39 @@ pub fn clone_remote_repo(
     git_ref: Option<&str>,
     subpath: Option<&Path>,
 ) -> Result<ClonedRepoSandbox, String> {
-    let timestamp = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_nanos())
-        .unwrap_or(0);
-    let counter = SANDBOX_COUNTER.fetch_add(1, Ordering::SeqCst);
-    let pid = std::process::id();
-    let temp_dir = std::env::temp_dir().join(format!("flowscope_git_{pid}_{timestamp}_{counter}"));
-
-    if let Err(e) = fs::create_dir_all(&temp_dir) {
-        return Err(format!("Failed to create temporary sandbox directory: {e}"));
+    if url.trim().starts_with('-') {
+        return Err("Invalid repository URL: must not start with '-'".to_string());
     }
+    if git_ref.is_some_and(|r| r.trim().starts_with('-')) {
+        return Err("Invalid git ref: must not start with '-'".to_string());
+    }
+    let validated_subpath = match subpath {
+        Some(sp) => Some(sanitize_git_subpath(sp)?),
+        None => None,
+    };
+
+    let temp_dir_guard = tempfile::Builder::new()
+        .prefix("flowscope_git_")
+        .tempdir()
+        .map_err(|e| format!("Failed to create temporary sandbox directory: {e}"))?;
+    let temp_dir = temp_dir_guard.path().to_path_buf();
 
     // Step 1: Clone repository
-    let clone_status = if let Some(r) = git_ref {
+    if let Some(r) = git_ref {
         // Try shallow clone with specific branch/tag
         let mut cmd = Command::new("git");
-        cmd.arg("clone")
-            .arg("--depth")
-            .arg("1")
-            .arg("--branch")
-            .arg(r)
-            .arg(url)
+        cmd.args(["clone", "--depth", "1", "--branch", r, "--", url])
             .arg(&temp_dir);
 
         let res = cmd.output();
         match res {
-            Ok(output) if output.status.success() => Ok(()),
+            Ok(output) if output.status.success() => {}
             _ => {
                 // If branch/tag clone failed, it might be a commit SHA. Try full clone and checkout.
                 let _ = fs::remove_dir_all(&temp_dir);
                 let _ = fs::create_dir_all(&temp_dir);
                 let mut full_cmd = Command::new("git");
-                full_cmd.arg("clone").arg(url).arg(&temp_dir);
+                full_cmd.args(["clone", "--", url]).arg(&temp_dir);
                 let full_res = full_cmd
                     .output()
                     .map_err(|e| format!("Failed to execute 'git clone': {e}"))?;
@@ -98,7 +125,7 @@ pub fn clone_remote_repo(
                     return Err(format!("'git clone {url}' failed: {err}"));
                 }
                 let mut co_cmd = Command::new("git");
-                co_cmd.current_dir(&temp_dir).arg("checkout").arg(r);
+                co_cmd.current_dir(&temp_dir).args(["checkout", r, "--"]);
                 let co_res = co_cmd
                     .output()
                     .map_err(|e| format!("Failed to execute 'git checkout {r}': {e}"))?;
@@ -106,15 +133,11 @@ pub fn clone_remote_repo(
                     let err = String::from_utf8_lossy(&co_res.stderr);
                     return Err(format!("'git checkout {r}' failed in cloned repo: {err}"));
                 }
-                Ok(())
             }
         }
     } else {
         let mut cmd = Command::new("git");
-        cmd.arg("clone")
-            .arg("--depth")
-            .arg("1")
-            .arg(url)
+        cmd.args(["clone", "--depth", "1", "--", url])
             .arg(&temp_dir);
         let res = cmd
             .output()
@@ -123,17 +146,11 @@ pub fn clone_remote_repo(
             let err = String::from_utf8_lossy(&res.stderr);
             return Err(format!("'git clone {url}' failed: {err}"));
         }
-        Ok(())
-    };
-
-    if let Err(e) = clone_status {
-        let _ = fs::remove_dir_all(&temp_dir);
-        return Err(e);
     }
 
     // Step 2: Extract commit SHA via `git rev-parse HEAD`
     let mut rev_cmd = Command::new("git");
-    rev_cmd.current_dir(&temp_dir).arg("rev-parse").arg("HEAD");
+    rev_cmd.current_dir(&temp_dir).args(["rev-parse", "HEAD"]);
     let commit_sha = rev_cmd
         .output()
         .ok()
@@ -142,10 +159,9 @@ pub fn clone_remote_repo(
         .map(|s| s.trim().to_string());
 
     // Step 3: Compute target scan path
-    let target_path = if let Some(sp) = subpath {
-        let p = temp_dir.join(sp);
+    let target_path = if let Some(sp) = validated_subpath {
+        let p = temp_dir.join(&sp);
         if !p.exists() {
-            let _ = fs::remove_dir_all(&temp_dir);
             return Err(format!(
                 "Specified subpath '{}' does not exist in repository '{}'",
                 sp.display(),
@@ -157,13 +173,70 @@ pub fn clone_remote_repo(
         temp_dir.clone()
     };
 
+    let kept_temp_dir = temp_dir_guard.keep();
     Ok(ClonedRepoSandbox {
-        temp_dir,
+        temp_dir: kept_temp_dir,
         repository_url: url.to_string(),
         target_path,
         commit_sha,
         git_ref: git_ref.map(|r| r.to_string()),
     })
+}
+
+/// Runs `git diff <base_ref> -- <file_path>` inside `repo_root` after rejecting option-like refs.
+pub fn git_diff_file(repo_root: &Path, base_ref: &str, file_path: &Path) -> Result<String, String> {
+    if base_ref.trim().starts_with('-') {
+        return Err("Invalid git base ref: must not start with '-'".to_string());
+    }
+    let output = Command::new("git")
+        .current_dir(repo_root)
+        .args(["diff", base_ref, "--"])
+        .arg(file_path)
+        .output()
+        .map_err(|e| format!("Failed to execute 'git diff': {e}"))?;
+    if !output.status.success() {
+        let err = String::from_utf8_lossy(&output.stderr);
+        return Err(format!("'git diff {base_ref}' failed: {err}"));
+    }
+    String::from_utf8(output.stdout).map_err(|e| format!("Invalid UTF-8 in git diff output: {e}"))
+}
+
+/// Extracts `<git_ref>:<file_path>` from `repo_root` via `git show` and writes it into an
+/// isolated `tempfile::TempDir` preserving its sanitized relative path.
+pub fn git_show_file_to_temp(
+    repo_root: &Path,
+    git_ref: &str,
+    file_path: &Path,
+) -> Result<(tempfile::TempDir, PathBuf), String> {
+    if git_ref.trim().starts_with('-') {
+        return Err("Invalid git ref: must not start with '-'".to_string());
+    }
+    let rel_path = sanitize_git_subpath(file_path)?;
+    let object_spec = format!("{git_ref}:{}", rel_path.display());
+    let output = Command::new("git")
+        .current_dir(repo_root)
+        .arg("show")
+        .arg(&object_spec)
+        .arg("--")
+        .output()
+        .map_err(|e| format!("Failed to execute 'git show': {e}"))?;
+    if !output.status.success() {
+        let err = String::from_utf8_lossy(&output.stderr);
+        return Err(format!("'git show {object_spec}' failed: {err}"));
+    }
+
+    let temp_dir = tempfile::Builder::new()
+        .prefix("flowscope_git_base_")
+        .tempdir()
+        .map_err(|e| format!("Failed to create temporary directory: {e}"))?;
+    let written_path = temp_dir.path().join(&rel_path);
+    if let Some(parent) = written_path.parent() {
+        fs::create_dir_all(parent)
+            .map_err(|e| format!("Failed to create parent directory in temp sandbox: {e}"))?;
+    }
+    fs::write(&written_path, &output.stdout)
+        .map_err(|e| format!("Failed to write temporary base file: {e}"))?;
+    Ok((temp_dir, written_path))
 }
 
 #[cfg(test)]
@@ -186,8 +259,11 @@ mod tests {
 
     #[test]
     fn test_sandbox_drop_cleanup() {
-        let temp = std::env::temp_dir().join(format!("flowscope_test_drop_{}", std::process::id()));
-        let _ = fs::create_dir_all(&temp);
+        let temp = tempfile::Builder::new()
+            .prefix("flowscope_test_drop_")
+            .tempdir()
+            .unwrap()
+            .keep();
         assert!(temp.exists());
 
         {
@@ -205,5 +281,78 @@ mod tests {
             !temp.exists(),
             "Sandbox temporary directory must be deleted upon Drop"
         );
+    }
+
+    #[test]
+    fn test_clone_remote_repo_rejects_option_injection_and_subpath_traversal() {
+        assert!(clone_remote_repo("--upload-pack=evil", None, None).is_err());
+        assert!(
+            clone_remote_repo(
+                "https://example.com/repo.git",
+                Some("--receive-pack=evil"),
+                None
+            )
+            .is_err()
+        );
+        assert!(sanitize_git_subpath(Path::new("../secret")).is_err());
+        assert!(sanitize_git_subpath(Path::new("a/../../secret")).is_err());
+        assert!(
+            clone_remote_repo(
+                "https://example.com/repo.git",
+                None,
+                Some(Path::new("../secret"))
+            )
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn test_git_diff_and_show_to_temp_with_dash_prefixed_or_nested_paths() {
+        let repo = tempfile::tempdir().unwrap();
+        let run_git = |args: &[&str]| {
+            let status = Command::new("git")
+                .current_dir(repo.path())
+                .args(args)
+                .status()
+                .unwrap();
+            assert!(status.success(), "git {:?} failed", args);
+        };
+
+        run_git(&["init"]);
+        run_git(&["config", "user.email", "test@example.com"]);
+        run_git(&["config", "user.name", "Test User"]);
+
+        let nested_dir = repo.path().join("src");
+        fs::create_dir_all(&nested_dir).unwrap();
+        let file_path = nested_dir.join("handler.py");
+        fs::write(&file_path, "def handle():\n    return 1\n").unwrap();
+
+        run_git(&["add", "--", "src/handler.py"]);
+        run_git(&["commit", "-m", "initial"]);
+
+        fs::write(&file_path, "def handle():\n    return 2\n").unwrap();
+
+        let diff = git_diff_file(repo.path(), "HEAD", Path::new("src/handler.py")).unwrap();
+        assert!(diff.contains("-    return 1"));
+        assert!(diff.contains("+    return 2"));
+
+        let temp_root_path = {
+            let (temp_dir, written_path) =
+                git_show_file_to_temp(repo.path(), "HEAD", Path::new("src/handler.py")).unwrap();
+            assert_eq!(written_path, temp_dir.path().join("src/handler.py"));
+            assert_eq!(
+                fs::read_to_string(&written_path).unwrap(),
+                "def handle():\n    return 1\n"
+            );
+            temp_dir.path().to_path_buf()
+        };
+        assert!(
+            !temp_root_path.exists(),
+            "TempDir from git_show_file_to_temp must be removed on Drop"
+        );
+
+        assert!(git_diff_file(repo.path(), "--output=/tmp/evil", Path::new("src/handler.py")).is_err());
+        assert!(git_show_file_to_temp(repo.path(), "--evil", Path::new("src/handler.py")).is_err());
+        assert!(git_show_file_to_temp(repo.path(), "HEAD", Path::new("../escape.py")).is_err());
     }
 }
