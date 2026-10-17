@@ -283,6 +283,7 @@ pub fn compute_summaries_in_memory(
                         let world = WorldIndex::new(rules)
                             .with_function_index(&function_index)
                             .with_summaries(&summaries)
+                            .with_call_graph(&resolvable_calls)
                             .with_naming(naming_env)
                             .with_contracts(contracts)
                             .with_class_index(&class_index)
@@ -903,17 +904,17 @@ mod tests {
             .iter()
             .find(|f| f.name == "handler")
             .expect("handler function present");
-        let findings = super::super::propagate::analyze_function_composed(
+        let world = WorldIndex::new(&rules)
+            .with_function_index(&function_index)
+            .with_summaries(&summary_comp.summaries)
+            .with_naming(&env)
+            .with_class_index(&class_index)
+            .with_class_hierarchy(&class_hierarchy)
+            .with_class_schemas(&class_schemas);
+        let findings = super::super::propagate::analyze_function_with_world(
             &files[0].path,
             handler_func,
-            &rules,
-            Some(&function_index),
-            Some(&summary_comp.summaries),
-            Some(&env),
-            None,
-            Some(&class_index),
-            Some(&class_hierarchy),
-            Some(&class_schemas),
+            &world,
         );
 
         for cwe_id in ["CWE-601", "CWE-999"] {

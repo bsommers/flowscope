@@ -153,25 +153,25 @@ impl ScanPipeline {
         let class_hierarchy_index = crate::engine::naming::build_class_hierarchy_index(source_files);
         let class_schema_index = crate::engine::propagate::build_class_schema_index(source_files);
 
+        let world = crate::engine::propagate::WorldIndex::new(rule_set)
+            .with_function_index(&function_index)
+            .with_summaries(&computation.summaries)
+            .with_naming(&naming_env)
+            .with_contracts(contracts)
+            .with_class_index(&class_index)
+            .with_class_hierarchy(&class_hierarchy_index)
+            .with_class_schemas(&class_schema_index);
+
         let mut raw_findings = Vec::new();
         for source_file in source_files {
             raw_findings.extend(crate::engine::invariants::check_invariants_for_file(
                 source_file,
                 rule_set,
             ));
-            for func in &source_file.functions {
-                raw_findings.extend(crate::engine::propagate::analyze_function_composed(
-                    &source_file.path,
-                    func,
-                    rule_set,
-                    Some(&function_index),
-                    Some(&computation.summaries),
-                    Some(&naming_env),
-                    contracts,
-                    Some(&class_index),
-                    Some(&class_hierarchy_index),
-                    Some(&class_schema_index),
-                ));
+            if let Ok(file_findings) =
+                crate::engine::propagate::propagate_taint_with_world(source_file, &world)
+            {
+                raw_findings.extend(file_findings);
             }
         }
 

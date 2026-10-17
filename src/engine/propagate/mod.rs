@@ -65,6 +65,7 @@ pub fn propagate_taint_with_world(
 
 /// Standalone intraprocedural entrypoint: propagates taint across every function in `file` using
 /// only `rules` (all interprocedural indices `None`).
+#[allow(dead_code)]
 pub fn propagate_taint(
     file: &FileIr,
     rules: &RuleSet,
@@ -75,7 +76,7 @@ pub fn propagate_taint(
 
 /// Backwards-compatible wrapper that constructs a [`WorldIndex`] from explicit optional index
 /// references and delegates to [`propagate_taint_with_world`].
-#[allow(clippy::too_many_arguments)]
+#[allow(dead_code, clippy::too_many_arguments)]
 pub fn propagate_taint_with_index(
     file: &FileIr,
     rules: &RuleSet,
@@ -106,7 +107,7 @@ pub fn propagate_taint_with_index(
 
 /// Backwards-compatible per-function entrypoint that constructs a [`WorldIndex`] from explicit
 /// optional index references and delegates to [`analyze_function_with_world`].
-#[allow(clippy::too_many_arguments)]
+#[allow(dead_code, clippy::too_many_arguments)]
 pub fn analyze_function_composed(
     file: &Path,
     func: &FunctionIr,
@@ -346,4 +347,138 @@ fn analyze_for_cwe(
     }
 
     (findings, hits, return_hits, field_mutation_paths)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::engine::naming;
+    use crate::engine::summary::{DEFAULT_WORK_BUDGET, SummaryMap, compute_summaries_in_memory};
+    use crate::ir::parser::parse_file;
+    use crate::rules::load_rules;
+    use std::path::PathBuf;
+
+    #[test]
+    fn test_propagate_taint_with_world_and_backwards_compat_wrappers() {
+        let rules = load_rules(Path::new("rules/python")).expect("load python rules");
+
+        let callee_path = PathBuf::from("pkg/callee.py");
+        let caller_path = PathBuf::from("pkg/caller.py");
+
+        let callee_ir = parse_file(
+            &callee_path,
+            "import os\ndef run_sink(cmd):\n    os.system(cmd)\n",
+        )
+        .expect("parse callee.py");
+
+        let caller_ir = parse_file(
+            &caller_path,
+            "import os\nfrom callee import run_sink\n\ndef entry(user_input):\n    run_sink(user_input)\n\ndef local_only(user_input):\n    os.system(user_input)\n",
+        )
+        .expect("parse caller.py");
+
+        let files = vec![callee_ir.clone(), caller_ir.clone()];
+        let package_roots = vec![PathBuf::from("pkg")];
+        let naming_env = naming::build(&files, &package_roots);
+        let mut mem_cache = SummaryMap::new();
+        let comp = compute_summaries_in_memory(
+            &files,
+            &naming_env,
+            &rules,
+            &mut mem_cache,
+            DEFAULT_WORK_BUDGET,
+            None,
+        );
+
+        let function_index: FunctionIndex = files
+            .iter()
+            .flat_map(|sf| {
+                sf.functions
+                    .iter()
+                    .map(move |f| ((sf.path.clone(), f.name.clone()), f))
+            })
+            .collect();
+        let class_index = build_class_index(&function_index);
+        let class_hierarchy = naming::build_class_hierarchy_index(&files);
+        let class_schemas = build_class_schema_index(&files);
+        let call_graph = CallGraph::new();
+        let export_map = ModuleExportMap::new();
+        let route_index = RouteIndex::new();
+        let decorators = DecoratorRegistry::new();
+
+        let world: AnalysisContext<'_> = WorldIndex::new(&rules)
+            .with_function_index(&function_index)
+            .with_summaries(&comp.summaries)
+            .with_call_graph(&call_graph)
+            .with_naming(&naming_env)
+            .with_contracts(None)
+            .with_class_index(&class_index)
+            .with_class_hierarchy(&class_hierarchy)
+            .with_class_schemas(&class_schemas)
+            .with_export_map(&export_map)
+            .with_route_index(&route_index)
+            .with_decorators(&decorators);
+
+        let world_findings =
+            propagate_taint_with_world(&caller_ir, &world).expect("propagate_taint_with_world");
+        let index_findings = propagate_taint_with_index(
+            &caller_ir,
+            &rules,
+            Some(&function_index),
+            Some(&comp.summaries),
+            Some(&naming_env),
+            None,
+            Some(&class_index),
+            Some(&class_hierarchy),
+            Some(&class_schemas),
+        )
+        .expect("propagate_taint_with_index");
+
+        assert_eq!(world_findings.len(), index_findings.len());
+        assert!(
+            world_findings
+                .iter()
+                .any(|f| f.cwe_id == "CWE-078" && f.function == "entry"),
+            "expected cross-file CWE-078 finding in entry()"
+        );
+        assert!(
+            world_findings
+                .iter()
+                .any(|f| f.cwe_id == "CWE-078" && f.function == "local_only"),
+            "expected intraprocedural CWE-078 finding in local_only()"
+        );
+
+        let entry_func = caller_ir
+            .functions
+            .iter()
+            .find(|f| f.name == "entry")
+            .unwrap();
+        let composed_entry = analyze_function_composed(
+            &caller_ir.path,
+            entry_func,
+            &rules,
+            Some(&function_index),
+            Some(&comp.summaries),
+            Some(&naming_env),
+            None,
+            Some(&class_index),
+            Some(&class_hierarchy),
+            Some(&class_schemas),
+        );
+        let world_entry = analyze_function_with_world(&caller_ir.path, entry_func, &world);
+        assert_eq!(composed_entry.len(), world_entry.len());
+
+        let standalone_findings = propagate_taint(&caller_ir, &rules).expect("propagate_taint");
+        assert!(
+            standalone_findings
+                .iter()
+                .any(|f| f.cwe_id == "CWE-078" && f.function == "local_only")
+        );
+        assert!(
+            !standalone_findings
+                .iter()
+                .any(|f| f.cwe_id == "CWE-078" && f.function == "entry"),
+            "standalone propagate_taint without summaries should not resolve cross-file sink"
+        );
+    }
 }

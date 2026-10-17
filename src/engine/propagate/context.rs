@@ -52,6 +52,7 @@ pub type DecoratorRegistry = HashMap<(PathBuf, String), Vec<DecoratorIr>>;
 /// Cohesive interprocedural scan context (`MOD-01`) bundling the rule set and all optional
 /// whole-program indices so engine passes do not thread 11 positional arguments.
 #[derive(Clone, Copy)]
+#[allow(dead_code)]
 pub struct WorldIndex<'a> {
     pub rules: &'a RuleSet,
     pub function_index: Option<&'a FunctionIndex<'a>>,
@@ -68,8 +69,10 @@ pub struct WorldIndex<'a> {
 }
 
 /// Alias for [`WorldIndex`] (`MOD-01`).
+#[allow(dead_code)]
 pub type AnalysisContext<'a> = WorldIndex<'a>;
 
+#[allow(dead_code)]
 impl<'a> WorldIndex<'a> {
     /// Creates a minimal `WorldIndex` with only `rules` populated and all interprocedural
     /// indices set to `None` (standalone intraprocedural mode).
