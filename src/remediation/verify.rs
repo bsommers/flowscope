@@ -7,9 +7,7 @@
 //! longer reproduces in the re-scan. On failure, a description of the failure is fed back into
 //! the conversation history and the provider is asked again, up to `max_attempts` times.
 use crate::engine::model::Finding;
-use crate::remediation::context::{
-    extract_finding_context, scan_paths, scan_paths_ignoring_suppressions,
-};
+use crate::remediation::context::{extract_finding_context, scan_paths_ignoring_suppressions};
 use crate::remediation::provider::{
     ConversationMessage, FilePatchCandidate, LlmProvider, RemediationPromptRequest,
 };
@@ -87,14 +85,21 @@ impl RemediationCoordinator {
         // Absence-of-evidence was previously reported as `VerifiedResolved`.
         let (baseline_sandbox, baseline_paths) =
             write_sandbox(&context.target_files, &original_files, Some(repo_root))?;
-        let baseline_findings = scan_paths(
+        //
+        // Suppressions are disabled here exactly as in the re-scan below, so a pre-existing,
+        // unrelated `# nosec` counts identically in both and `baseline_count` stays comparable.
+        let baseline_findings = scan_paths_ignoring_suppressions(
             &baseline_paths,
             &self.rules_dir,
             &self.invariants_dir,
             Some(baseline_sandbox.path()),
         )
         .map_err(|e| format!("baseline sandbox scan failed: {e}"))?;
-        if !baseline_findings.iter().any(|f| f.cwe_id == finding.cwe_id) {
+        // The target is identified by CWE *and* enclosing function: with suppressions disabled,
+        // another same-CWE sink elsewhere in the file (suppressed or not) must not make the
+        // target look like it still reproduces.
+        let is_target = |f: &Finding| f.cwe_id == finding.cwe_id && f.function == finding.function;
+        if !baseline_findings.iter().any(is_target) {
             return Ok(PatchVerificationResult {
                 status: VerificationStatus::VerificationFailed {
                     reason: format!(
@@ -266,7 +271,7 @@ impl RemediationCoordinator {
                 Some(temp_sandbox.path()),
             ) {
                 Ok(new_findings) => {
-                    let still_present = new_findings.iter().any(|f| f.cwe_id == finding.cwe_id);
+                    let still_present = new_findings.iter().any(is_target);
                     // Design spec §3.3 step 5: resolution requires the target finding to be
                     // ABSENT *and* the total finding count to be no worse than the baseline —
                     // a patch that trades one CWE for another has not fixed anything.
@@ -487,13 +492,26 @@ fn generate_diff(target_files: &[PathBuf], patched: &HashMap<PathBuf, String>) -
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::remediation::context::scan_paths;
 
     #[test]
     fn test_check_syntax_rejects_malformed_polyglot_inputs() {
         assert!(check_syntax(Path::new("app.py"), "def broken(:\n    pass").is_err());
         assert!(check_syntax(Path::new("app.js"), "function broken( { return 1;").is_err());
-        assert!(check_syntax(Path::new("app.ts"), "export function f(x: string { return x;").is_err());
-        assert!(check_syntax(Path::new("app.tsx"), "export const C = () => <div><span></div>;").is_err());
+        assert!(
+            check_syntax(
+                Path::new("app.ts"),
+                "export function f(x: string { return x;"
+            )
+            .is_err()
+        );
+        assert!(
+            check_syntax(
+                Path::new("app.tsx"),
+                "export const C = () => <div><span></div>;"
+            )
+            .is_err()
+        );
         assert!(check_syntax(Path::new("main.go"), "package main\nfunc main( { }").is_err());
     }
 
@@ -501,8 +519,20 @@ mod tests {
     fn test_check_syntax_accepts_valid_polyglot_inputs() {
         assert!(check_syntax(Path::new("app.py"), "def ok(x):\n    return x\n").is_ok());
         assert!(check_syntax(Path::new("app.js"), "function ok(x) { return x; }\n").is_ok());
-        assert!(check_syntax(Path::new("app.ts"), "export function ok(x: string): string { return x; }\n").is_ok());
-        assert!(check_syntax(Path::new("app.tsx"), "export const C = () => <div><span>ok</span></div>;\n").is_ok());
+        assert!(
+            check_syntax(
+                Path::new("app.ts"),
+                "export function ok(x: string): string { return x; }\n"
+            )
+            .is_ok()
+        );
+        assert!(
+            check_syntax(
+                Path::new("app.tsx"),
+                "export const C = () => <div><span>ok</span></div>;\n"
+            )
+            .is_ok()
+        );
         assert!(check_syntax(Path::new("main.go"), "package main\nfunc main() {}\n").is_ok());
     }
 
@@ -535,7 +565,10 @@ mod tests {
 
     #[test]
     fn test_write_sandbox_rejects_parent_dir_traversal() {
-        for bad_path in [PathBuf::from("../escape.py"), PathBuf::from("src/../../escape.py")] {
+        for bad_path in [
+            PathBuf::from("../escape.py"),
+            PathBuf::from("src/../../escape.py"),
+        ] {
             let target_files = vec![bad_path.clone()];
             let mut contents = HashMap::new();
             contents.insert(bad_path, "print('escape')\n".to_string());
@@ -609,6 +642,74 @@ mod tests {
         assert!(
             matches!(res.status, VerificationStatus::VerificationFailed { .. }),
             "a patch that only adds `# nosec` must NOT be VerifiedResolved: got {:?}",
+            res.status
+        );
+    }
+
+    #[test]
+    fn test_genuine_fix_accepted_when_file_has_preexisting_suppression() {
+        use crate::remediation::provider::LlmPatchResponse;
+
+        struct GenuineFixProvider {
+            target_file: PathBuf,
+        }
+        impl LlmProvider for GenuineFixProvider {
+            fn name(&self) -> &str {
+                "genuine-fix-test"
+            }
+            fn generate_patch(
+                &self,
+                _request: &RemediationPromptRequest,
+            ) -> Result<LlmPatchResponse, String> {
+                Ok(LlmPatchResponse {
+                    explanation: "Use shell=False".to_string(),
+                    patches: vec![FilePatchCandidate {
+                        file: self.target_file.clone(),
+                        original_snippet: "    os.system(cmd)\n".to_string(),
+                        replacement_snippet: "    subprocess.run(['echo', cmd], shell=False)\n"
+                            .to_string(),
+                        explanation: "Use shell=False".to_string(),
+                    }],
+                    raw_response: String::new(),
+                })
+            }
+        }
+
+        // `legacy` carries a pre-existing, user-accepted suppression. The baseline and the
+        // re-scan must count it the same way, or every genuine fix of `run` looks like it
+        // "introduced" a finding.
+        let dir = tempfile::tempdir().expect("tempdir");
+        let file_path = dir.path().join("vuln.py");
+        let src = "import os\nimport subprocess\n\ndef run(cmd):\n    os.system(cmd)\n\ndef legacy(other):\n    os.system(other)  # nosec\n";
+        fs::write(&file_path, src).expect("write vuln.py");
+
+        let rules_dir = PathBuf::from("rules");
+        let invariants_dir = PathBuf::from("rules/invariants");
+        let findings = scan_paths(
+            std::slice::from_ref(&file_path),
+            &rules_dir,
+            &invariants_dir,
+            Some(dir.path()),
+        )
+        .expect("scan_paths");
+        let finding = findings
+            .iter()
+            .find(|f| f.cwe_id == "CWE-078" && f.function == "run")
+            .expect("initial CWE-078 finding in run");
+
+        let coordinator = RemediationCoordinator::new(
+            Box::new(GenuineFixProvider {
+                target_file: file_path,
+            }),
+            rules_dir,
+            invariants_dir,
+        );
+        let res = coordinator
+            .coordinate_remediation(finding, dir.path(), 1)
+            .expect("coordinate_remediation");
+        assert!(
+            matches!(res.status, VerificationStatus::VerifiedResolved),
+            "a genuine fix must be accepted despite an unrelated pre-existing suppression: got {:?}",
             res.status
         );
     }
