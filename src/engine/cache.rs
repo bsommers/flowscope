@@ -67,8 +67,23 @@ pub fn compute_key_with_hash(
     cwe_id: &str,
     callee_keys: &[(String, String)],
 ) -> String {
+    compute_key_with_context_hash(func_hash, 0, file, cwe_id, callee_keys)
+}
+
+/// Computes a summary cache key incorporating both the function's structural hash and a
+/// deterministic `context_hash` covering active rules, DTO schemas, and class hierarchy (CHA)
+/// implementers so warm rescans invalidate cached summaries whenever cross-file types or rules
+/// change.
+pub fn compute_key_with_context_hash(
+    func_hash: u64,
+    context_hash: u64,
+    file: &Path,
+    cwe_id: &str,
+    callee_keys: &[(String, String)],
+) -> String {
     let mut hasher = XxHash64::with_seed(0);
     hasher.write(&func_hash.to_le_bytes());
+    hasher.write(&context_hash.to_le_bytes());
     hasher.write(cwe_id.as_bytes());
     hasher.write(file.to_string_lossy().as_bytes());
     let mut sorted = callee_keys.to_vec();

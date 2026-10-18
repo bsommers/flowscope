@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use crate::engine;
 use crate::engine::summary::SummaryMap;
-use crate::ir::parser::parse_file;
+use crate::ir::parser::parse_file_lenient;
 use crate::lsp::protocol::{
     CodeAction, CodeActionParams, Diagnostic, DiagnosticRelatedInformation, Location, Position,
     Range, TextDocumentItem, TextEdit, WorkspaceEdit,
@@ -31,28 +31,18 @@ impl LspHandler {
         let mut rule_set = load_rules(rules_dir).unwrap_or_default();
 
         let parent_dir = rules_dir.parent().unwrap_or(rules_dir);
-        let direct_mappings = rules_dir.join("mappings/mitre.json");
-        let mappings_path = if direct_mappings.exists() {
-            direct_mappings
-        } else {
-            parent_dir.join("mappings/mitre.json")
-        };
-        if mappings_path.exists()
-            && let Ok(mappings) = load_attack_mappings(&mappings_path)
-        {
-            rule_set.attack_mappings = Some(mappings);
+        if rule_set.attack_mappings.is_none() {
+            let mappings_path = parent_dir.join("mappings/mitre.json");
+            if let Ok(mappings) = load_attack_mappings(&mappings_path) {
+                rule_set.attack_mappings = Some(mappings);
+            }
         }
 
-        let direct_invariants = rules_dir.join("invariants");
-        let invariants_dir = if direct_invariants.exists() {
-            direct_invariants
-        } else {
-            parent_dir.join("invariants")
-        };
-        if invariants_dir.exists()
-            && let Ok(invs) = load_invariant_rules(&invariants_dir)
-        {
-            rule_set.invariant_rules = invs;
+        if rule_set.invariant_rules.is_empty() {
+            let invariants_dir = parent_dir.join("invariants");
+            if let Ok(invs) = load_invariant_rules(&invariants_dir) {
+                rule_set.invariant_rules = invs;
+            }
         }
 
         Self {
@@ -95,15 +85,21 @@ impl LspHandler {
 
     pub fn close_document(&mut self, uri: &str) {
         self.documents.remove(uri);
+        let file_path = uri_to_path(uri);
+        if let Some(cache) = &mut self.summary_cache {
+            cache.retain(|_, summary| summary.file != file_path);
+        }
     }
 
     pub fn get_document(&self, uri: &str) -> Option<&DocumentState> {
         self.documents.get(uri)
     }
 
-    pub fn analyze_text(&self, uri: &str, content: &str) -> Vec<Diagnostic> {
-        let mut local_cache = self.summary_cache.clone().unwrap_or_default();
-        self.analyze_text_with_cache(uri, content, &mut local_cache)
+    pub fn analyze_text(&mut self, uri: &str, content: &str) -> Vec<Diagnostic> {
+        let mut cache = self.summary_cache.take().unwrap_or_default();
+        let diags = self.analyze_text_with_cache(uri, content, &mut cache);
+        self.summary_cache = Some(cache);
+        diags
     }
 
     fn analyze_text_with_cache(
@@ -113,7 +109,7 @@ impl LspHandler {
         local_cache: &mut SummaryMap,
     ) -> Vec<Diagnostic> {
         let file_path = uri_to_path(uri);
-        let Ok(source_file) = parse_file(&file_path, content) else {
+        let Ok(source_file) = parse_file_lenient(&file_path, content) else {
             return Vec::new();
         };
 

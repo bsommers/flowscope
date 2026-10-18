@@ -42,18 +42,25 @@ pub fn parse_javascript_file(
         ),
     })?;
 
-    let tree = parser
+    let mut tree = parser
         .parse(source.as_bytes(), None)
         .ok_or_else(|| ParseError {
             message: format!("tree-sitter failed to parse {}", path.display()),
         })?;
 
-    let root = tree.root_node();
-    if root.has_error() {
-        return Err(ParseError {
-            message: format!("syntax error in {}", path.display()),
-        });
+    if !is_typescript && tree.root_node().has_error() {
+        let mut tsx_parser = Parser::new();
+        if tsx_parser
+            .set_language(&tree_sitter_typescript::LANGUAGE_TSX.into())
+            .is_ok()
+            && let Some(tsx_tree) = tsx_parser.parse(source.as_bytes(), None)
+            && !tsx_tree.root_node().has_error()
+        {
+            tree = tsx_tree;
+        }
     }
+
+    let root = tree.root_node();
     let src = source.as_bytes();
     let comment_suppressions = crate::ir::extract_comment_suppressions_map(root, source);
 
@@ -824,6 +831,50 @@ fn parse_es_import(node: Node, src: &[u8], imports: &mut Vec<ImportIr>) {
     }
 }
 
+/// Strictly validates that `source` parses as error-free JavaScript or TypeScript (`SYNT-01`).
+pub fn check_javascript_syntax(
+    path: &Path,
+    source: &str,
+    is_typescript: bool,
+) -> Result<(), ParseError> {
+    let mut parser = Parser::new();
+    let language = if is_typescript {
+        if path.extension().is_some_and(|e| e == "tsx") {
+            tree_sitter_typescript::LANGUAGE_TSX.into()
+        } else {
+            tree_sitter_typescript::LANGUAGE_TYPESCRIPT.into()
+        }
+    } else {
+        tree_sitter_javascript::LANGUAGE.into()
+    };
+    parser.set_language(&language).map_err(|e| ParseError {
+        message: format!(
+            "failed to initialize JS/TS parser for {}: {e}",
+            path.display()
+        ),
+    })?;
+    let tree = parser
+        .parse(source.as_bytes(), None)
+        .ok_or_else(|| ParseError {
+            message: format!("tree-sitter failed to parse {}", path.display()),
+        })?;
+    if tree.root_node().has_error() {
+        return Err(ParseError {
+            message: format!("syntax error in {}", path.display()),
+        });
+    }
+    Ok(())
+}
+
+fn strip_js_ts_extension(segment: &str) -> &str {
+    for ext in [".tsx", ".jsx", ".mjs", ".cjs", ".ts", ".js"] {
+        if let Some(stem) = segment.strip_suffix(ext) {
+            return stem;
+        }
+    }
+    segment
+}
+
 fn parse_js_module_path(mod_str: &str) -> (usize, Vec<String>) {
     let mut level = 0;
     let mut clean_str = mod_str;
@@ -838,11 +889,7 @@ fn parse_js_module_path(mod_str: &str) -> (usize, Vec<String>) {
     }
     let parts: Vec<String> = clean_str
         .split('/')
-        .map(|s| {
-            s.trim_end_matches(".js")
-                .trim_end_matches(".ts")
-                .to_string()
-        })
+        .map(|s| strip_js_ts_extension(s).to_string())
         .filter(|s| !s.is_empty())
         .collect();
     (level, parts)
@@ -1717,18 +1764,28 @@ export default function handler(req: NextApiRequest, res: NextApiResponse) {
     }
 
     #[test]
-    fn test_parse_javascript_rejects_syntax_error() {
-        let broken = "function broken( { return 1;";
-        let err = parse_javascript_file(Path::new("broken.js"), broken, false)
-            .expect_err("broken JS should fail syntax check");
+    fn test_check_javascript_syntax_rejects_broken_and_parse_is_lenient() {
+        let broken = "function ok(x) { eval(x); }\nfunction broken( { return 1;";
+        let err = check_javascript_syntax(Path::new("broken.js"), broken, false)
+            .expect_err("broken JS should fail strict syntax check");
         assert!(err.message.contains("syntax error"));
+
+        let sf = parse_javascript_file(Path::new("broken.js"), broken, false)
+            .expect("parse_javascript_file should remain error-tolerant on partial edits");
+        assert!(!sf.functions.is_empty());
+
+        let flow_js = "// @flow\nfunction runFlow(cmd: string): void {\n  eval(cmd);\n}\n";
+        let flow_sf = parse_javascript_file(Path::new("flow_app.js"), flow_js, false)
+            .expect("// @flow JS file should parse cleanly");
+        assert_eq!(flow_sf.functions.len(), 1);
+        assert_eq!(flow_sf.functions[0].name, "runFlow");
     }
 
     #[test]
-    fn test_parse_typescript_rejects_syntax_error() {
+    fn test_check_typescript_syntax_rejects_syntax_error() {
         let broken = "export function f(x: string { return x;";
-        let err = parse_javascript_file(Path::new("broken.ts"), broken, true)
-            .expect_err("broken TS should fail syntax check");
+        let err = check_javascript_syntax(Path::new("broken.ts"), broken, true)
+            .expect_err("broken TS should fail strict syntax check");
         assert!(err.message.contains("syntax error"));
     }
 

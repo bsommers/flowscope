@@ -27,7 +27,9 @@ use super::naming::{ClassHierarchyIndex, NamingEnvironment};
 pub use super::model::Finding;
 pub use context::*;
 pub(crate) use schema::receiver_field_name;
-pub use schema::{build_class_index, build_class_schema_index, resolve_class_schema};
+pub use schema::{
+    build_class_index, build_class_schema_index, resolve_class_schema_with_bare_index,
+};
 
 use context::{Ctx, ReceiverState, TaintValue, Tainted};
 use expr::source_is_any_parameter;
@@ -92,15 +94,12 @@ pub fn propagate_taint_with_index(
         rules,
         function_index,
         summaries,
-        call_graph: None,
         naming: naming_env,
         contracts,
         class_hierarchy,
         class_index,
         class_schemas,
-        export_map: None,
-        route_index: None,
-        decorators: None,
+        bare_index: None,
     };
     propagate_taint_with_world(file, &world)
 }
@@ -124,15 +123,12 @@ pub fn analyze_function_composed(
         rules,
         function_index,
         summaries,
-        call_graph: None,
         naming: naming_env,
         contracts,
         class_hierarchy,
         class_index,
         class_schemas,
-        export_map: None,
-        route_index: None,
-        decorators: None,
+        bare_index: None,
     };
     analyze_function_with_world(file, func, &world)
 }
@@ -273,7 +269,15 @@ fn analyze_for_cwe(
     if let Some(class_schemas) = world.class_schemas {
         for (pname, ptype) in func.parameters.iter().zip(func.param_types.iter()) {
             let Some(ty) = ptype else { continue };
-            if resolve_class_schema(ty, file, class_schemas, world.naming).is_none() {
+            if resolve_class_schema_with_bare_index(
+                ty,
+                file,
+                class_schemas,
+                world.naming,
+                world.bare_index,
+            )
+            .is_none()
+            {
                 continue;
             }
             let mut field_names = BTreeSet::new();
@@ -283,6 +287,7 @@ fn analyze_for_cwe(
                 file,
                 class_schemas,
                 world.naming,
+                world.bare_index,
                 &mut visited,
                 pname,
                 0,
@@ -331,18 +336,15 @@ fn analyze_for_cwe(
             let Some(ty) = ptype else { continue };
             let bare_ty = ty.rsplit('.').next().unwrap_or(ty.as_str());
             let mut candidates: BTreeSet<String> = BTreeSet::new();
-            if let Some(impls) = interface_impls
-                && let Some(local_cands) = impls.get(ty).or_else(|| impls.get(bare_ty))
-            {
-                candidates.extend(local_cands.iter().cloned());
-            }
-            if candidates.is_empty()
-                && let Some(env) = world.naming
+            // 1. Explicit import resolution takes priority over same-directory classes.
+            let mut resolved_via_import = false;
+            if let Some(env) = world.naming
                 && let Some(super::naming::Resolution::Resolved {
                     target_file,
                     target_name,
                 }) = env.resolve(file, bare_ty)
             {
+                resolved_via_import = true;
                 let lookup_ty = target_name.as_deref().unwrap_or(bare_ty);
                 if let Some(target_impls) = chi.get(target_file)
                     && let Some(cands) = target_impls.get(lookup_ty)
@@ -350,10 +352,24 @@ fn analyze_for_cwe(
                     candidates.extend(cands.iter().cloned());
                 }
             }
-            if candidates.is_empty() {
-                for per_file_impls in chi.values() {
-                    if let Some(cands) = per_file_impls.get(bare_ty) {
+            // 2. Same-file / same-directory hierarchy lookup (only if not an explicit import).
+            if !resolved_via_import
+                && let Some(impls) = interface_impls
+                && let Some(local_cands) = impls.get(ty).or_else(|| impls.get(bare_ty))
+            {
+                candidates.extend(local_cands.iter().cloned());
+            }
+            // 3. Cross-file bare-name hierarchy fallback via precomputed BareClassIndex (or linear scan).
+            if !resolved_via_import && candidates.is_empty() {
+                if let Some(bi) = world.bare_index {
+                    if let Some(cands) = bi.hierarchy_impls.get(bare_ty) {
                         candidates.extend(cands.iter().cloned());
+                    }
+                } else {
+                    for per_file_impls in chi.values() {
+                        if let Some(cands) = per_file_impls.get(bare_ty) {
+                            candidates.extend(cands.iter().cloned());
+                        }
                     }
                 }
             }
@@ -434,23 +450,17 @@ mod tests {
         let class_index = build_class_index(&function_index);
         let class_hierarchy = naming::build_class_hierarchy_index(&files);
         let class_schemas = build_class_schema_index(&files);
-        let call_graph = CallGraph::new();
-        let export_map = ModuleExportMap::new();
-        let route_index = RouteIndex::new();
-        let decorators = DecoratorRegistry::new();
+        let bare_index = BareClassIndex::build(&class_index, &class_hierarchy, &class_schemas);
 
         let world: AnalysisContext<'_> = WorldIndex::new(&rules)
             .with_function_index(&function_index)
             .with_summaries(&comp.summaries)
-            .with_call_graph(&call_graph)
             .with_naming(&naming_env)
             .with_contracts(None)
             .with_class_index(&class_index)
             .with_class_hierarchy(&class_hierarchy)
             .with_class_schemas(&class_schemas)
-            .with_export_map(&export_map)
-            .with_route_index(&route_index)
-            .with_decorators(&decorators);
+            .with_bare_index(&bare_index);
 
         let world_findings =
             propagate_taint_with_world(&caller_ir, &world).expect("propagate_taint_with_world");
@@ -553,44 +563,43 @@ export class ExecController {
         .expect("parse controller.ts");
 
         let files = vec![dto_ir, controller_ir.clone()];
-        let roots = vec![PathBuf::from("pkg")];
-        let naming_env = naming::build(&files, &roots);
-        let mut mem_cache = SummaryMap::new();
-        let comp = compute_summaries_in_memory(
-            &files,
-            &naming_env,
-            &rules,
-            &mut mem_cache,
-            DEFAULT_WORK_BUDGET,
-            None,
-        );
-        let function_index: FunctionIndex = files
-            .iter()
-            .flat_map(|sf| {
-                sf.functions
-                    .iter()
-                    .map(move |f| ((sf.path.clone(), f.name.clone()), f))
-            })
-            .collect();
-        let class_index = build_class_index(&function_index);
-        let class_hierarchy = naming::build_class_hierarchy_index(&files);
-        let class_schemas = build_class_schema_index(&files);
-
-        let world = WorldIndex::new(&rules)
-            .with_function_index(&function_index)
-            .with_summaries(&comp.summaries)
-            .with_naming(&naming_env)
-            .with_class_index(&class_index)
-            .with_class_hierarchy(&class_hierarchy)
-            .with_class_schemas(&class_schemas);
-
-        let findings = propagate_taint_with_world(&controller_ir, &world).expect("propagate");
+        let findings = propagate_in_world(&controller_ir, &files, &[PathBuf::from("pkg")], &rules);
         let cwe78: Vec<_> = findings.iter().filter(|f| f.cwe_id == "CWE-078").collect();
         assert_eq!(
             cwe78.len(),
             2,
             "expected 2 CWE-078 findings (payload.cmd and payload.inner.rawCmd), got {cwe78:?}"
         );
+    }
+
+    fn propagate_in_world(
+        target: &FileIr,
+        files: &[FileIr],
+        roots: &[PathBuf],
+        rules: &RuleSet,
+    ) -> Vec<Finding> {
+        use crate::engine::summary::{compute_summaries_in_memory_with_indices, PrebuiltIndices};
+        let naming_env = naming::build(files, roots);
+        let indices = PrebuiltIndices::build(files);
+        let mut mem_cache = SummaryMap::new();
+        let comp = compute_summaries_in_memory_with_indices(
+            files,
+            &naming_env,
+            rules,
+            &mut mem_cache,
+            DEFAULT_WORK_BUDGET,
+            None,
+            &indices,
+        );
+        let world = WorldIndex::new(rules)
+            .with_function_index(&indices.function_index)
+            .with_summaries(&comp.summaries)
+            .with_naming(&naming_env)
+            .with_class_index(&indices.class_index)
+            .with_class_hierarchy(&indices.class_hierarchy_index)
+            .with_class_schemas(&indices.class_schema_index)
+            .with_bare_index(&indices.bare_index);
+        propagate_taint_with_world(target, &world).expect("propagate")
     }
 
     #[test]
@@ -649,38 +658,7 @@ def handle_via_constructor(dto: CommandDto):
         .expect("parse handler.py");
 
         let files = vec![models_ir, impl_ir, handler_ir.clone()];
-        let roots = vec![PathBuf::from("pkg")];
-        let naming_env = naming::build(&files, &roots);
-        let mut mem_cache = SummaryMap::new();
-        let comp = compute_summaries_in_memory(
-            &files,
-            &naming_env,
-            &rules,
-            &mut mem_cache,
-            DEFAULT_WORK_BUDGET,
-            None,
-        );
-        let function_index: FunctionIndex = files
-            .iter()
-            .flat_map(|sf| {
-                sf.functions
-                    .iter()
-                    .map(move |f| ((sf.path.clone(), f.name.clone()), f))
-            })
-            .collect();
-        let class_index = build_class_index(&function_index);
-        let class_hierarchy = naming::build_class_hierarchy_index(&files);
-        let class_schemas = build_class_schema_index(&files);
-
-        let world = WorldIndex::new(&rules)
-            .with_function_index(&function_index)
-            .with_summaries(&comp.summaries)
-            .with_naming(&naming_env)
-            .with_class_index(&class_index)
-            .with_class_hierarchy(&class_hierarchy)
-            .with_class_schemas(&class_schemas);
-
-        let findings = propagate_taint_with_world(&handler_ir, &world).expect("propagate");
+        let findings = propagate_in_world(&handler_ir, &files, &[PathBuf::from("pkg")], &rules);
         assert!(
             findings
                 .iter()
@@ -692,6 +670,41 @@ def handle_via_constructor(dto: CommandDto):
                 .iter()
                 .any(|f| f.cwe_id == "CWE-078" && f.function == "handle_via_constructor"),
             "expected cross-file constructor + DTO CWE-078 finding in handle_via_constructor, got {findings:?}"
+        );
+    }
+
+    #[test]
+    fn test_imported_class_takes_precedence_over_same_directory_bare_class_name() {
+        use crate::ir::parser::parse_file;
+
+        let rules = load_rules(Path::new("rules")).expect("load rules");
+
+        let colocated_ir = parse_file(
+            Path::new("pkg/colocated.py"),
+            "class Runner:\n    def run(self, cmd: str):\n        return 'safe'\n",
+        )
+        .expect("parse colocated.py");
+
+        let remote_ir = parse_file(
+            Path::new("remote/service.py"),
+            "import os\n\nclass Runner:\n    def run(self, cmd: str):\n        os.system(cmd)\n",
+        )
+        .expect("parse service.py");
+
+        let caller_ir = parse_file(
+            Path::new("pkg/caller.py"),
+            "from service import Runner\n\ndef entry(cmd: str):\n    r = Runner()\n    r.run(cmd)\n",
+        )
+        .expect("parse caller.py");
+
+        let files = vec![colocated_ir, remote_ir, caller_ir.clone()];
+        let roots = vec![PathBuf::from("pkg"), PathBuf::from("remote")];
+        let findings = propagate_in_world(&caller_ir, &files, &roots, &rules);
+        assert!(
+            findings
+                .iter()
+                .any(|f| f.cwe_id == "CWE-078" && f.function == "entry"),
+            "explicitly imported remote/service.py::Runner must take precedence over same-dir pkg/colocated.py::Runner"
         );
     }
 }

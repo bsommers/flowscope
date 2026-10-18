@@ -7,7 +7,7 @@ use petgraph::graph::NodeIndex;
 
 use crate::contracts::ApiContract;
 use crate::ir::dfg::Dfg;
-use crate::ir::{DecoratorIr, FunctionIr, RouteInfo, SourceFile};
+use crate::ir::{FunctionIr, SourceFile};
 use crate::rules::RuleSet;
 
 use super::super::model::{CodeFlowStep, Finding, FunctionSummary};
@@ -37,42 +37,87 @@ pub type ClassIndex = HashMap<PathBuf, BTreeSet<String>>;
 pub type ClassFieldSchema = HashMap<String, Vec<(String, Option<String>)>>;
 pub type ClassSchemaIndex = HashMap<PathBuf, ClassFieldSchema>;
 
-/// Whole-scan call graph mapping `(caller_file, caller_func)` to resolved `(callee_file, callee_func)` edges.
-pub type CallGraph = HashMap<(PathBuf, String), Vec<(PathBuf, String)>>;
+/// Precomputed bare-name lookup tables built once per scan so cross-file fallback lookups for
+/// classes, DTO schemas, and CHA interface implementers are O(1) hash lookups instead of
+/// iterating over every file's index per typed parameter, per function, per CWE.
+#[derive(Debug, Default, Clone)]
+pub struct BareClassIndex {
+    /// `bare_class_name -> sorted defining files`
+    pub class_files: HashMap<String, Vec<PathBuf>>,
+    /// `bare_class_name -> sorted defining files`
+    pub schema_files: HashMap<String, Vec<PathBuf>>,
+    /// `bare_type_name -> union of implementing concrete types across all scanned files`
+    pub hierarchy_impls: HashMap<String, BTreeSet<String>>,
+}
 
-/// File -> exported symbol names for cross-module import resolution.
-pub type ModuleExportMap = HashMap<PathBuf, Vec<String>>;
+impl BareClassIndex {
+    /// Builds all three bare-name lookup maps once per scan from `class_index`,
+    /// `class_hierarchy`, and `class_schemas`.
+    pub fn build(
+        class_index: &ClassIndex,
+        class_hierarchy: &ClassHierarchyIndex,
+        class_schemas: &ClassSchemaIndex,
+    ) -> Self {
+        let mut class_files: HashMap<String, Vec<PathBuf>> = HashMap::new();
+        for (file, classes) in class_index {
+            for cls in classes {
+                class_files.entry(cls.clone()).or_default().push(file.clone());
+            }
+        }
+        for files in class_files.values_mut() {
+            files.sort();
+        }
 
-/// `(File, function name) -> RouteInfo` for framework route handlers.
-pub type RouteIndex = HashMap<(PathBuf, String), RouteInfo>;
+        let mut schema_files: HashMap<String, Vec<PathBuf>> = HashMap::new();
+        for (file, schemas) in class_schemas {
+            for cls in schemas.keys() {
+                schema_files
+                    .entry(cls.clone())
+                    .or_default()
+                    .push(file.clone());
+            }
+        }
+        for files in schema_files.values_mut() {
+            files.sort();
+        }
 
-/// `(File, function name) -> Vec<DecoratorIr>` for decorated functions/handlers.
-pub type DecoratorRegistry = HashMap<(PathBuf, String), Vec<DecoratorIr>>;
+        let mut hierarchy_impls: HashMap<String, BTreeSet<String>> = HashMap::new();
+        for per_file in class_hierarchy.values() {
+            for (ty, cands) in per_file {
+                hierarchy_impls
+                    .entry(ty.clone())
+                    .or_default()
+                    .extend(cands.iter().cloned());
+            }
+        }
+
+        Self {
+            class_files,
+            schema_files,
+            hierarchy_impls,
+        }
+    }
+}
 
 /// Cohesive interprocedural scan context (`MOD-01`) bundling the rule set and all optional
-/// whole-program indices so engine passes do not thread 11 positional arguments.
+/// whole-program indices so engine passes do not thread positional arguments.
 #[derive(Clone, Copy)]
-#[allow(dead_code)]
 pub struct WorldIndex<'a> {
     pub rules: &'a RuleSet,
     pub function_index: Option<&'a FunctionIndex<'a>>,
     pub summaries: Option<&'a SummaryTable>,
-    pub call_graph: Option<&'a CallGraph>,
     pub naming: Option<&'a NamingEnvironment>,
     pub contracts: Option<&'a [ApiContract]>,
     pub class_hierarchy: Option<&'a ClassHierarchyIndex>,
     pub class_index: Option<&'a ClassIndex>,
     pub class_schemas: Option<&'a ClassSchemaIndex>,
-    pub export_map: Option<&'a ModuleExportMap>,
-    pub route_index: Option<&'a RouteIndex>,
-    pub decorators: Option<&'a DecoratorRegistry>,
+    pub bare_index: Option<&'a BareClassIndex>,
 }
 
 /// Alias for [`WorldIndex`] (`MOD-01`).
 #[allow(dead_code)]
 pub type AnalysisContext<'a> = WorldIndex<'a>;
 
-#[allow(dead_code)]
 impl<'a> WorldIndex<'a> {
     /// Creates a minimal `WorldIndex` with only `rules` populated and all interprocedural
     /// indices set to `None` (standalone intraprocedural mode).
@@ -81,15 +126,12 @@ impl<'a> WorldIndex<'a> {
             rules,
             function_index: None,
             summaries: None,
-            call_graph: None,
             naming: None,
             contracts: None,
             class_hierarchy: None,
             class_index: None,
             class_schemas: None,
-            export_map: None,
-            route_index: None,
-            decorators: None,
+            bare_index: None,
         }
     }
 
@@ -100,11 +142,6 @@ impl<'a> WorldIndex<'a> {
 
     pub fn with_summaries(mut self, summaries: &'a SummaryTable) -> Self {
         self.summaries = Some(summaries);
-        self
-    }
-
-    pub fn with_call_graph(mut self, call_graph: &'a CallGraph) -> Self {
-        self.call_graph = Some(call_graph);
         self
     }
 
@@ -133,18 +170,8 @@ impl<'a> WorldIndex<'a> {
         self
     }
 
-    pub fn with_export_map(mut self, export_map: &'a ModuleExportMap) -> Self {
-        self.export_map = Some(export_map);
-        self
-    }
-
-    pub fn with_route_index(mut self, route_index: &'a RouteIndex) -> Self {
-        self.route_index = Some(route_index);
-        self
-    }
-
-    pub fn with_decorators(mut self, decorators: &'a DecoratorRegistry) -> Self {
-        self.decorators = Some(decorators);
+    pub fn with_bare_index(mut self, bare_index: &'a BareClassIndex) -> Self {
+        self.bare_index = Some(bare_index);
         self
     }
 }

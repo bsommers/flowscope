@@ -1,6 +1,6 @@
 # Architecture & Code Review Improvement Plan: Flowscope
 
-> **Repository:** `bsommers/flowscope` (`/home/bill/src/flowscope`)  
+> **Repository:** `bsommers/flowscope`   
 > **Date:** `2026-10-16`  
 > **Review Scope:** `Full Repository (v0.4.2 — 54 Rust modules, 26,601 LOC)`  
 > **Reviewer:** `Antigravity / Gemini 4 Argon / SWE-Skills Code & Architecture Review`  

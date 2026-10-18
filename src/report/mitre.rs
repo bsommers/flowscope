@@ -213,5 +213,13 @@ mod tests {
         let owasp_089 = resolve_owasp("CWE-089").expect("CWE-089 OWASP");
         assert_eq!(owasp_089.category, "A03:2021-Injection");
         assert_eq!(owasp_089.url, "https://owasp.org/Top10/A03_2021-Injection/");
+
+        let attack_327 = resolve_attack("CWE-327").expect("CWE-327 ATT&CK");
+        assert_eq!(attack_327.id, "T1557");
+        assert_eq!(attack_327.name, "Adversary-in-the-Middle");
+
+        let attack_798 = resolve_attack("CWE-798").expect("CWE-798 ATT&CK");
+        assert_eq!(attack_798.id, "T1552");
+        assert_eq!(attack_798.name, "Unsecured Credentials");
     }
 }

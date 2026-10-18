@@ -53,9 +53,9 @@ pub(super) fn resolve_class_method_in_world<'a>(
                 target_file,
                 target_name: None,
             }) = env.resolve(file, alias)
-                && let Some(fir) = resolve_class_method(rest, method_name, target_file, fi)
             {
-                return Some((target_file.clone(), fir));
+                return resolve_class_method(rest, method_name, target_file, fi)
+                    .map(|fir| (target_file.clone(), fir));
             }
         } else if let Some(Resolution::Resolved {
             target_file,
@@ -63,13 +63,28 @@ pub(super) fn resolve_class_method_in_world<'a>(
         }) = env.resolve(file, class_name)
         {
             let target_cls = target_name.as_deref().unwrap_or(class_name);
-            if let Some(fir) = resolve_class_method(target_cls, method_name, target_file, fi) {
-                return Some((target_file.clone(), fir));
-            }
+            return resolve_class_method(target_cls, method_name, target_file, fi)
+                .map(|fir| (target_file.clone(), fir));
         }
     }
 
     let bare_class = class_name.rsplit('.').next().unwrap_or(class_name);
+    if let Some(bi) = world.bare_index {
+        if let Some(files) = bi.class_files.get(bare_class) {
+            let mut candidate_files: Vec<&PathBuf> = files.iter().collect();
+            candidate_files.sort_by_key(|p| {
+                let same_dir = p.parent() == file.parent();
+                (!same_dir, *p)
+            });
+            for cand_file in candidate_files {
+                if let Some(fir) = resolve_class_method(bare_class, method_name, cand_file, fi) {
+                    return Some((cand_file.clone(), fir));
+                }
+            }
+        }
+        return None;
+    }
+
     if let Some(ci) = world.class_index {
         let mut candidate_files: Vec<&PathBuf> = ci
             .iter()
@@ -208,9 +223,17 @@ pub(super) fn bind_constructor_call(
             }
         }
     }
-    let mut candidate_classes = vec![resolved_class_name.clone()];
-    if resolved_class_name != class_name {
-        candidate_classes.push(class_name.to_string());
+    let is_explicit_import = ctx
+        .world
+        .naming
+        .and_then(|env| {
+            let head = class_name.split('.').next().unwrap_or(class_name);
+            env.resolve(ctx.file, head)
+        })
+        .is_some();
+    let mut candidate_classes = vec![class_name.to_string()];
+    if !is_explicit_import && resolved_class_name != class_name {
+        candidate_classes.push(resolved_class_name);
     }
     ctx.receiver_state.insert(
         var_name.to_string(),
@@ -264,26 +287,63 @@ pub(super) fn chain_receiver_method_call(
     else {
         return;
     };
-    let resolved: Vec<&FunctionSummary> = candidates
+    let resolved: Vec<(&FunctionIr, &FunctionSummary)> = candidates
         .iter()
         .filter_map(|class_name| {
             let (def_file, callee) =
                 resolve_class_method_in_world(class_name, method_name, ctx.file, ctx.world)?;
-            sums.get(&(
+            let sum = sums.get(&(
                 def_file,
                 callee.name.clone(),
                 ctx.cwe_id.to_string(),
-            ))
+            ))?;
+            Some((callee, sum))
         })
         .collect();
     if resolved.is_empty() {
         return;
     }
 
+    // Direct parameter sinks: does this call pass a tainted argument to a method parameter that
+    // reaches a sink in `method`'s summary?
+    for (callee, summary) in &resolved {
+        let skip = usize::from(callee.parameters.first().is_some_and(|p| {
+            p == "self" || p == "cls" || Some(p.as_str()) == callee.receiver_var.as_deref()
+        }));
+        for (arg_expr, param_name) in args.iter().zip(callee.parameters.iter().skip(skip)) {
+            let Some(tv) = eval_taint(arg_expr, tainted, ctx) else {
+                continue;
+            };
+            let Some(sink_paths) = summary.param_sink_paths.get(param_name) else {
+                continue;
+            };
+            for template in sink_paths.clone() {
+                let mut code_flow = ctx.dfg.path_to(tv.node);
+                code_flow.push(CodeFlowStep {
+                    line,
+                    message: format!("propagator: call to '{obj_name}.{method_name}'"),
+                    function: ctx.func_name.to_string(),
+                    file: ctx.file.to_path_buf(),
+                });
+                let message = template
+                    .last()
+                    .map(|s| {
+                        s.message
+                            .strip_prefix("sink: ")
+                            .unwrap_or(&s.message)
+                            .to_string()
+                    })
+                    .unwrap_or_default();
+                code_flow.extend(template);
+                record_hit_and_finding(ctx, tv.params.clone(), code_flow, message);
+            }
+        }
+    }
+
     // Incoming: does this call observe a field of `obj` that's already tainted, and does some
     // candidate's `method` turn that field into a sink? Checked against the same pre-call field
     // state for every candidate.
-    for summary in &resolved {
+    for (_callee, summary) in &resolved {
         for (field, sink_paths) in &summary.field_sink_paths {
             let Some(field_tv) = ctx
                 .receiver_state
@@ -319,10 +379,10 @@ pub(super) fn chain_receiver_method_call(
     // Outgoing: does this call itself pass a tainted argument that some candidate's `method`
     // writes into one of its own fields? Every candidate's mutated fields are unioned into
     // `obj`'s tracked state (CHA over-approximation).
-    if resolved.iter().any(|s| !s.field_mutation_paths.is_empty())
+    if resolved.iter().any(|(_, s)| !s.field_mutation_paths.is_empty())
         && let Some(prefix) = args.iter().find_map(|a| eval_taint(a, tainted, ctx))
     {
-        for summary in &resolved {
+        for (_callee, summary) in &resolved {
             if summary.field_mutation_paths.is_empty() {
                 continue;
             }

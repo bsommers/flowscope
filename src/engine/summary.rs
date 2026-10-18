@@ -5,19 +5,24 @@
 //! one function.
 
 use std::collections::HashMap;
+use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
 
 use petgraph::algo::tarjan_scc;
 use petgraph::graph::DiGraph;
+use twox_hash::XxHash64;
 
 use crate::contracts::ApiContract;
 use crate::ir::{CallTarget, Expr, FStringPart, FunctionIr, SourceFile, Stmt};
 use crate::rules::RuleSet;
 
 use super::cache;
-use super::model::{CoverageGapFinding, FunctionSummary};
-use super::naming::{self, NamingEnvironment};
-use super::propagate::{FunctionIndex, SummaryTable, WorldIndex, collect_summary_facts};
+use super::model::{CodeFlowStep, CoverageGapFinding, FunctionSummary};
+use super::naming::{self, ClassHierarchyIndex, NamingEnvironment};
+use super::propagate::{
+    BareClassIndex, ClassIndex, ClassSchemaIndex, FunctionIndex, SummaryTable, WorldIndex,
+    collect_summary_facts,
+};
 use super::services;
 use super::tasks;
 
@@ -32,6 +37,128 @@ pub const DEFAULT_WORK_BUDGET: usize = 100_000;
 pub const MAX_RECURSION_DEPTH: usize = 16;
 
 pub type SummaryMap = HashMap<String, FunctionSummary>;
+
+/// Precomputed whole-program indices built once per scan and shared across summary computation
+/// and final taint propagation (`ScanPipeline`).
+pub struct PrebuiltIndices<'a> {
+    pub function_index: FunctionIndex<'a>,
+    pub class_index: ClassIndex,
+    pub class_hierarchy_index: ClassHierarchyIndex,
+    pub class_schema_index: ClassSchemaIndex,
+    pub bare_index: BareClassIndex,
+}
+
+impl<'a> PrebuiltIndices<'a> {
+    pub fn build(files: &'a [SourceFile]) -> Self {
+        let function_index: FunctionIndex<'a> = files
+            .iter()
+            .flat_map(|sf| {
+                sf.functions
+                    .iter()
+                    .map(move |f| ((sf.path.clone(), f.name.clone()), f))
+            })
+            .collect();
+        let class_index = super::propagate::build_class_index(&function_index);
+        let class_hierarchy_index = naming::build_class_hierarchy_index(files);
+        let class_schema_index = super::propagate::build_class_schema_index(files);
+        let bare_index =
+            BareClassIndex::build(&class_index, &class_hierarchy_index, &class_schema_index);
+        Self {
+            function_index,
+            class_index,
+            class_hierarchy_index,
+            class_schema_index,
+            bare_index,
+        }
+    }
+}
+
+type MethodTargetIndex = HashMap<String, Vec<(PathBuf, String)>>;
+
+fn build_method_and_constructor_indices(
+    function_index: &FunctionIndex<'_>,
+) -> (MethodTargetIndex, MethodTargetIndex) {
+    let mut method_index: MethodTargetIndex = HashMap::new();
+    let mut constructor_index: MethodTargetIndex = HashMap::new();
+    for ((file_path, full_name), func) in function_index {
+        let (cls_name, method_name) = if let Some((cls_prefix, m)) = full_name.rsplit_once('.') {
+            (func.class_name.as_deref().unwrap_or(cls_prefix), m)
+        } else if let Some(cls) = func.class_name.as_deref() {
+            (cls, full_name.as_str())
+        } else {
+            continue;
+        };
+        if cls_name.is_empty() || method_name.is_empty() {
+            continue;
+        }
+        let target = (file_path.clone(), full_name.clone());
+        method_index
+            .entry(method_name.to_string())
+            .or_default()
+            .push(target.clone());
+        if matches!(method_name, "__init__" | "constructor") {
+            let cls_bare = cls_name.rsplit('.').next().unwrap_or(cls_name);
+            constructor_index
+                .entry(cls_bare.to_string())
+                .or_default()
+                .push(target);
+        }
+    }
+    for list in method_index.values_mut() {
+        list.sort();
+        list.dedup();
+    }
+    for list in constructor_index.values_mut() {
+        list.sort();
+        list.dedup();
+    }
+    (method_index, constructor_index)
+}
+
+fn compute_context_hash(
+    rules: &RuleSet,
+    cwe_id: &str,
+    class_schemas: &ClassSchemaIndex,
+    class_hierarchy: &ClassHierarchyIndex,
+) -> u64 {
+    let mut hasher = XxHash64::with_seed(0);
+    cwe_id.hash(&mut hasher);
+    for r in &rules.rules {
+        if r.cwe_id == cwe_id {
+            r.hash(&mut hasher);
+        }
+    }
+    rules.custom_dispatch_methods.hash(&mut hasher);
+    rules.custom_queue_methods.hash(&mut hasher);
+
+    let mut schema_files: Vec<_> = class_schemas.keys().collect();
+    schema_files.sort();
+    for file in schema_files {
+        file.to_string_lossy().hash(&mut hasher);
+        let file_map = &class_schemas[file];
+        let mut classes: Vec<_> = file_map.keys().collect();
+        classes.sort();
+        for cls in classes {
+            cls.hash(&mut hasher);
+            file_map[cls].hash(&mut hasher);
+        }
+    }
+
+    let mut chi_files: Vec<_> = class_hierarchy.keys().collect();
+    chi_files.sort();
+    for file in chi_files {
+        file.to_string_lossy().hash(&mut hasher);
+        let file_map = &class_hierarchy[file];
+        let mut bases: Vec<_> = file_map.keys().collect();
+        bases.sort();
+        for base in bases {
+            base.hash(&mut hasher);
+            file_map[base].hash(&mut hasher);
+        }
+    }
+
+    hasher.finish()
+}
 
 pub struct SummaryComputation {
     pub summaries: SummaryTable,
@@ -77,14 +204,39 @@ pub fn compute_summaries_with_budget(
     work_budget: usize,
     contracts: Option<&[ApiContract]>,
 ) -> SummaryComputation {
+    let indices = PrebuiltIndices::build(files);
+    compute_summaries_with_indices(
+        files,
+        naming_env,
+        rules,
+        cache_dir,
+        work_budget,
+        contracts,
+        &indices,
+    )
+}
+
+/// Same as `compute_summaries_with_budget`, but reuses prebuilt indices so `ScanPipeline` builds
+/// `FunctionIndex`, `ClassIndex`, `ClassHierarchyIndex`, `ClassSchemaIndex`, and `BareClassIndex`
+/// only once per scan.
+pub fn compute_summaries_with_indices(
+    files: &[SourceFile],
+    naming_env: &NamingEnvironment,
+    rules: &RuleSet,
+    cache_dir: &Path,
+    work_budget: usize,
+    contracts: Option<&[ApiContract]>,
+    indices: &PrebuiltIndices<'_>,
+) -> SummaryComputation {
     let mut persisted = cache::load(cache_dir);
-    let computation = compute_summaries_in_memory(
+    let computation = compute_summaries_in_memory_with_indices(
         files,
         naming_env,
         rules,
         &mut persisted,
         work_budget,
         contracts,
+        indices,
     );
     cache::save(cache_dir, &computation.summaries);
     computation
@@ -93,6 +245,7 @@ pub fn compute_summaries_with_budget(
 /// Computes `FunctionSummary` entries to a fixed point using an in-memory `SummaryMap` without
 /// performing any filesystem reads or writes. Used by interactive callers (such as `LspHandler`)
 /// to avoid disk I/O contention while still reusing cached function summaries across keystrokes.
+#[allow(dead_code)]
 pub fn compute_summaries_in_memory(
     files: &[SourceFile],
     naming_env: &NamingEnvironment,
@@ -101,30 +254,37 @@ pub fn compute_summaries_in_memory(
     work_budget: usize,
     contracts: Option<&[ApiContract]>,
 ) -> SummaryComputation {
-    let function_index: FunctionIndex = files
-        .iter()
-        .flat_map(|sf| {
-            sf.functions
-                .iter()
-                .map(move |f| ((sf.path.clone(), f.name.clone()), f))
-        })
-        .collect();
-    // Phase 23 (design spec 3.2): built once per scan alongside `function_index` — reused across
-    // every (function, CWE, fixed-point round) below rather than recomputed per function (review
-    // finding #4: a per-function linear scan over `function_index` would cost O(total scanned
-    // functions) *per function*, a latent perf risk against the plan's binding `<25ms` full-scan
-    // budget on a larger codebase).
-    let class_index = super::propagate::build_class_index(&function_index);
-    // Phase 23, Task 4 (design spec 3.4): built once per scan, alongside `class_index` itself,
-    // from `files` (not `function_index`) — it needs each file's own `SourceFile::interfaces`
-    // too, which isn't part of `FunctionIndex`'s shape.
-    let class_hierarchy_index = naming::build_class_hierarchy_index(files);
-    // Phase 23, Task 5 (design spec 3.5): built once per scan, alongside `class_index`/
-    // `class_hierarchy_index` — see `super::propagate::build_class_schema_index` for the full
-    // rationale.
-    let class_schema_index = super::propagate::build_class_schema_index(files);
-    // Every (file, function) pair across the whole scanned set (research.md #4) — was one file's
-    // bare names in Phase 2.
+    let indices = PrebuiltIndices::build(files);
+    compute_summaries_in_memory_with_indices(
+        files,
+        naming_env,
+        rules,
+        cache_map,
+        work_budget,
+        contracts,
+        &indices,
+    )
+}
+
+/// Computes `FunctionSummary` entries to a fixed point using an in-memory `SummaryMap` and
+/// caller-supplied [`PrebuiltIndices`].
+pub fn compute_summaries_in_memory_with_indices(
+    files: &[SourceFile],
+    naming_env: &NamingEnvironment,
+    rules: &RuleSet,
+    cache_map: &mut SummaryMap,
+    work_budget: usize,
+    contracts: Option<&[ApiContract]>,
+    indices: &PrebuiltIndices<'_>,
+) -> SummaryComputation {
+    let function_index = &indices.function_index;
+    let class_index = &indices.class_index;
+    let class_hierarchy_index = &indices.class_hierarchy_index;
+    let class_schema_index = &indices.class_schema_index;
+    let bare_index = &indices.bare_index;
+
+    let (method_index, constructor_index) = build_method_and_constructor_indices(function_index);
+
     let all_functions: Vec<(PathBuf, String)> = files
         .iter()
         .flat_map(|sf| {
@@ -155,14 +315,16 @@ pub fn compute_summaries_in_memory(
         for func in &sf.functions {
             let caller_key = (sf.path.clone(), func.name.clone());
             let caller_idx = index_of[&caller_key];
-            let callees = extract_resolvable_calls(
+            let callees = extract_resolvable_calls_with_methods(
                 func,
                 &sf.path,
-                &function_index,
+                function_index,
                 naming_env,
                 contracts,
                 Some(&rules.custom_dispatch_methods),
                 Some(&rules.custom_queue_methods),
+                Some(&method_index),
+                Some(&constructor_index),
             );
             for callee in &callees {
                 if let Some(&callee_idx) = index_of.get(callee) {
@@ -180,9 +342,6 @@ pub fn compute_summaries_in_memory(
     let mut summaries: SummaryTable = HashMap::new();
     let mut coverage_gaps = Vec::new();
     let mut seen_gaps = std::collections::HashSet::new();
-    // Tracks, per (file, function, CWE), whether the most recent assignment came from the cache —
-    // a function can be revisited across multiple fixed-point rounds, so this is recorded per
-    // key and summed once at the end (SC-004), not incremented per round.
     let mut served_from_cache: HashMap<(PathBuf, String, String), bool> = HashMap::new();
 
     let active_cwes = rules.active_cwes();
@@ -193,6 +352,8 @@ pub fn compute_summaries_in_memory(
     };
 
     for cwe_id in active_cwes {
+        let context_hash =
+            compute_context_hash(rules, cwe_id, class_schema_index, class_hierarchy_index);
         let mut work_used = 0usize;
         for (file, name) in &all_functions {
             summaries
@@ -206,14 +367,15 @@ pub fn compute_summaries_in_memory(
         }
 
         for scc in &scc_nodes {
-            let is_cyclic = scc.len() > 1
-                || (scc.len() == 1 && graph.contains_edge(scc[0], scc[0]));
+            let is_cyclic =
+                scc.len() > 1 || (scc.len() == 1 && graph.contains_edge(scc[0], scc[0]));
             let max_scc_rounds = if is_cyclic {
                 MAX_RECURSION_DEPTH.max(scc.len() + 1)
             } else {
                 1
             };
 
+            let mut converged = false;
             for _scc_round in 0..max_scc_rounds {
                 let mut scc_changed = false;
                 for &node_idx in scc {
@@ -264,8 +426,13 @@ pub fn compute_summaries_in_memory(
                         .get(&func_key)
                         .copied()
                         .unwrap_or_else(|| func.structural_hash());
-                    let cache_key =
-                        cache::compute_key_with_hash(func_hash, file, cwe_id, &callee_keys);
+                    let cache_key = cache::compute_key_with_context_hash(
+                        func_hash,
+                        context_hash,
+                        file,
+                        cwe_id,
+                        &callee_keys,
+                    );
                     let key_of = (file.clone(), name.clone(), cwe_id.to_string());
 
                     if let Some(existing) = summaries.get(&key_of)
@@ -281,14 +448,14 @@ pub fn compute_summaries_in_memory(
                     } else {
                         served_from_cache.insert(key_of.clone(), false);
                         let world = WorldIndex::new(rules)
-                            .with_function_index(&function_index)
+                            .with_function_index(function_index)
                             .with_summaries(&summaries)
-                            .with_call_graph(&resolvable_calls)
                             .with_naming(naming_env)
                             .with_contracts(contracts)
-                            .with_class_index(&class_index)
-                            .with_class_hierarchy(&class_hierarchy_index)
-                            .with_class_schemas(&class_schema_index);
+                            .with_class_index(class_index)
+                            .with_class_hierarchy(class_hierarchy_index)
+                            .with_class_schemas(class_schema_index)
+                            .with_bare_index(bare_index);
                         let (hits, return_hits, field_mutation_paths) =
                             collect_summary_facts(file, func, cwe_id, &world);
                         let mut s = FunctionSummary {
@@ -298,13 +465,6 @@ pub fn compute_summaries_in_memory(
                             cache_key: cache_key.clone(),
                             ..Default::default()
                         };
-                        // Phase 23 (design spec 3.2): a contributing identity prefixed `self.`/
-                        // `this.` is a receiver field pseudo-source (`analyze_for_cwe`'s seeding),
-                        // not a genuine parameter — routed into the field-keyed maps instead of
-                        // `param_sink_paths`/`param_return_path` so composition at a real call site
-                        // (`engine::propagate::resolve_call`, which zips a caller's arguments
-                        // against the callee's *actual* parameter list) never mistakes one for an
-                        // argument-position match.
                         for hit in &hits {
                             for id in &hit.params {
                                 match super::propagate::receiver_field_name(
@@ -312,16 +472,16 @@ pub fn compute_summaries_in_memory(
                                     func.receiver_var.as_deref(),
                                 ) {
                                     Some(field) => {
-                                        s.field_sink_paths
-                                            .entry(field.to_string())
-                                            .or_default()
-                                            .push(hit.path.clone());
+                                        push_shortest_sink_path(
+                                            s.field_sink_paths.entry(field.to_string()).or_default(),
+                                            hit.path.clone(),
+                                        );
                                     }
                                     None => {
-                                        s.param_sink_paths
-                                            .entry(id.clone())
-                                            .or_default()
-                                            .push(hit.path.clone());
+                                        push_shortest_sink_path(
+                                            s.param_sink_paths.entry(id.clone()).or_default(),
+                                            hit.path.clone(),
+                                        );
                                     }
                                 }
                             }
@@ -334,9 +494,16 @@ pub fn compute_summaries_in_memory(
                                 )
                                 .is_none()
                                 {
-                                    s.param_return_path
-                                        .entry(id.clone())
-                                        .or_insert_with(|| hit.path.clone());
+                                    match s.param_return_path.entry(id.clone()) {
+                                        std::collections::hash_map::Entry::Occupied(mut e) => {
+                                            if hit.path.len() < e.get().len() {
+                                                e.insert(hit.path.clone());
+                                            }
+                                        }
+                                        std::collections::hash_map::Entry::Vacant(e) => {
+                                            e.insert(hit.path.clone());
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -363,7 +530,27 @@ pub fn compute_summaries_in_memory(
                     summaries.insert(key_of, new_summary);
                 }
                 if !scc_changed {
+                    converged = true;
                     break;
+                }
+            }
+            if is_cyclic && !converged {
+                for &node_idx in scc {
+                    let (file, name) = &graph[node_idx];
+                    if seen_gaps.insert((file.clone(), name.clone())) {
+                        coverage_gaps.push(CoverageGapFinding {
+                            function: name.clone(),
+                            file: file.clone(),
+                            reason:
+                                "recursive SCC did not converge within maximum recursion depth; \
+                                 cross-function facts for this function may be incomplete"
+                                    .to_string(),
+                            line: function_index
+                                .get(&(file.clone(), name.clone()))
+                                .map(|f| f.start_line)
+                                .unwrap_or(1),
+                        });
+                    }
                 }
             }
         }
@@ -374,6 +561,17 @@ pub fn compute_summaries_in_memory(
             cache_map.insert(summary.cache_key.clone(), summary.clone());
         }
     }
+    // Prune stale entries for any file included in this scan whose cache_key was superseded.
+    let scanned_files: std::collections::HashSet<&Path> =
+        files.iter().map(|sf| sf.path.as_path()).collect();
+    let active_keys: std::collections::HashSet<&str> = summaries
+        .values()
+        .filter(|s| !s.cache_key.is_empty())
+        .map(|s| s.cache_key.as_str())
+        .collect();
+    cache_map.retain(|k, v| {
+        !scanned_files.contains(v.file.as_path()) || active_keys.contains(k.as_str())
+    });
 
     let reused_from_cache = served_from_cache.values().filter(|v| **v).count();
     let computed_fresh = served_from_cache.values().filter(|v| !**v).count();
@@ -385,11 +583,28 @@ pub fn compute_summaries_in_memory(
     }
 }
 
+fn push_shortest_sink_path(paths: &mut Vec<Vec<CodeFlowStep>>, candidate: Vec<CodeFlowStep>) {
+    if let Some(cand_last) = candidate.last() {
+        for existing in paths.iter_mut() {
+            if let Some(ex_last) = existing.last()
+                && ex_last.file == cand_last.file
+                && ex_last.line == cand_last.line
+                && ex_last.message == cand_last.message
+            {
+                if candidate.len() < existing.len() {
+                    *existing = candidate;
+                }
+                return;
+            }
+        }
+    }
+    paths.push(candidate);
+}
+
 /// (Defining file, function name) pairs for every call `func` makes that resolves — same-file by
-/// bare name, or cross-file through the naming environment (Phase 3, research.md #4, #10 in
-/// `005-cross-file-interprocedural-taint`) — used both for the call graph (`sccs`) and for
-/// cache-key callee composition (research.md #6 in `004-intrafile-function-summaries`). A call
-/// that resolves to neither is never collected here (`naming::resolve_call_target`'s `None` case).
+/// bare name, or cross-file through the naming environment, plus class constructors and receiver
+/// methods.
+#[allow(dead_code)]
 pub(crate) fn extract_resolvable_calls(
     func: &FunctionIr,
     file: &Path,
@@ -398,6 +613,32 @@ pub(crate) fn extract_resolvable_calls(
     contracts: Option<&[ApiContract]>,
     custom_dispatch: Option<&[String]>,
     custom_queue: Option<&[String]>,
+) -> Vec<(PathBuf, String)> {
+    let (method_index, constructor_index) = build_method_and_constructor_indices(function_index);
+    extract_resolvable_calls_with_methods(
+        func,
+        file,
+        function_index,
+        env,
+        contracts,
+        custom_dispatch,
+        custom_queue,
+        Some(&method_index),
+        Some(&constructor_index),
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn extract_resolvable_calls_with_methods(
+    func: &FunctionIr,
+    file: &Path,
+    function_index: &FunctionIndex,
+    env: &NamingEnvironment,
+    contracts: Option<&[ApiContract]>,
+    custom_dispatch: Option<&[String]>,
+    custom_queue: Option<&[String]>,
+    method_index: Option<&MethodTargetIndex>,
+    constructor_index: Option<&MethodTargetIndex>,
 ) -> Vec<(PathBuf, String)> {
     let mut out = Vec::new();
     collect_calls_in_stmts(
@@ -408,6 +649,8 @@ pub(crate) fn extract_resolvable_calls(
         contracts,
         custom_dispatch,
         custom_queue,
+        method_index,
+        constructor_index,
         &mut out,
     );
     out.sort();
@@ -424,6 +667,8 @@ fn collect_calls_in_stmts(
     contracts: Option<&[ApiContract]>,
     custom_dispatch: Option<&[String]>,
     custom_queue: Option<&[String]>,
+    method_index: Option<&MethodTargetIndex>,
+    constructor_index: Option<&MethodTargetIndex>,
     out: &mut Vec<(PathBuf, String)>,
 ) {
     for stmt in stmts {
@@ -436,6 +681,8 @@ fn collect_calls_in_stmts(
                 contracts,
                 custom_dispatch,
                 custom_queue,
+                method_index,
+                constructor_index,
                 out,
             ),
             Stmt::ExprStmt { expr, .. } => collect_calls_in_expr(
@@ -446,6 +693,8 @@ fn collect_calls_in_stmts(
                 contracts,
                 custom_dispatch,
                 custom_queue,
+                method_index,
+                constructor_index,
                 out,
             ),
             Stmt::Return { value: Some(e), .. } => collect_calls_in_expr(
@@ -456,6 +705,8 @@ fn collect_calls_in_stmts(
                 contracts,
                 custom_dispatch,
                 custom_queue,
+                method_index,
+                constructor_index,
                 out,
             ),
             Stmt::Return { value: None, .. } | Stmt::Raise { .. } | Stmt::Other { .. } => {}
@@ -470,6 +721,8 @@ fn collect_calls_in_stmts(
                     contracts,
                     custom_dispatch,
                     custom_queue,
+                    method_index,
+                    constructor_index,
                     out,
                 );
                 collect_calls_in_stmts(
@@ -480,6 +733,8 @@ fn collect_calls_in_stmts(
                     contracts,
                     custom_dispatch,
                     custom_queue,
+                    method_index,
+                    constructor_index,
                     out,
                 );
             }
@@ -496,6 +751,8 @@ fn collect_calls_in_stmts(
                     contracts,
                     custom_dispatch,
                     custom_queue,
+                    method_index,
+                    constructor_index,
                     out,
                 );
                 collect_calls_in_stmts(
@@ -506,13 +763,11 @@ fn collect_calls_in_stmts(
                     contracts,
                     custom_dispatch,
                     custom_queue,
+                    method_index,
+                    constructor_index,
                     out,
                 );
             }
-            // Phase 23 (design spec 3.1): a lowered comprehension/`.map()`/`.forEach()`/range
-            // loop can itself contain a same-file call (e.g. its body calling a sanitizing
-            // helper) — descend into both the iterated collection expression and the body so
-            // that call still contributes to this function's summary.
             Stmt::ForEach { iterable, body, .. } => {
                 collect_calls_in_expr(
                     iterable,
@@ -522,6 +777,8 @@ fn collect_calls_in_stmts(
                     contracts,
                     custom_dispatch,
                     custom_queue,
+                    method_index,
+                    constructor_index,
                     out,
                 );
                 collect_calls_in_stmts(
@@ -532,6 +789,8 @@ fn collect_calls_in_stmts(
                     contracts,
                     custom_dispatch,
                     custom_queue,
+                    method_index,
+                    constructor_index,
                     out,
                 );
             }
@@ -544,6 +803,8 @@ fn collect_calls_in_stmts(
                     contracts,
                     custom_dispatch,
                     custom_queue,
+                    method_index,
+                    constructor_index,
                     out,
                 );
             }
@@ -560,6 +821,8 @@ fn collect_calls_in_expr(
     contracts: Option<&[ApiContract]>,
     custom_dispatch: Option<&[String]>,
     custom_queue: Option<&[String]>,
+    method_index: Option<&MethodTargetIndex>,
+    constructor_index: Option<&MethodTargetIndex>,
     out: &mut Vec<(PathBuf, String)>,
 ) {
     match expr {
@@ -580,17 +843,62 @@ fn collect_calls_in_expr(
             if let Some(resolved) = resolved {
                 out.push(resolved);
             }
-            if let CallTarget::MethodOnExpr { object, .. } = target {
-                collect_calls_in_expr(
-                    object,
-                    file,
-                    fi,
-                    env,
-                    contracts,
-                    custom_dispatch,
-                    custom_queue,
-                    out,
-                );
+            // Add constructor and receiver method call edges so class methods and constructors
+            // are summarized before their callers and included in caller cache keys.
+            match target {
+                CallTarget::Name(name) => {
+                    if let Some(ci) = constructor_index {
+                        let lookup = match env.resolve(file, name) {
+                            Some(naming::Resolution::Resolved {
+                                target_file,
+                                target_name: Some(orig),
+                            }) => Some((Some(target_file), orig.as_str())),
+                            _ => Some((None, name.as_str())),
+                        };
+                        if let Some((target_file_opt, cls_name)) = lookup
+                            && let Some(targets) = ci.get(cls_name)
+                        {
+                            for t in targets {
+                                if target_file_opt.is_none_or(|tf| tf == t.0.as_path()) {
+                                    out.push(t.clone());
+                                }
+                            }
+                        }
+                    }
+                }
+                CallTarget::Dotted(dotted) => {
+                    if let Some((_, tail)) = dotted.rsplit_once('.') {
+                        if let Some(ci) = constructor_index
+                            && let Some(targets) = ci.get(tail)
+                        {
+                            out.extend(targets.iter().cloned());
+                        }
+                        if let Some(mi) = method_index
+                            && let Some(targets) = mi.get(tail)
+                        {
+                            out.extend(targets.iter().cloned());
+                        }
+                    }
+                }
+                CallTarget::MethodOnExpr { object, attr } => {
+                    if let Some(mi) = method_index
+                        && let Some(targets) = mi.get(attr)
+                    {
+                        out.extend(targets.iter().cloned());
+                    }
+                    collect_calls_in_expr(
+                        object,
+                        file,
+                        fi,
+                        env,
+                        contracts,
+                        custom_dispatch,
+                        custom_queue,
+                        method_index,
+                        constructor_index,
+                        out,
+                    );
+                }
             }
             for a in args {
                 collect_calls_in_expr(
@@ -601,6 +909,8 @@ fn collect_calls_in_expr(
                     contracts,
                     custom_dispatch,
                     custom_queue,
+                    method_index,
+                    constructor_index,
                     out,
                 );
             }
@@ -614,6 +924,8 @@ fn collect_calls_in_expr(
                 contracts,
                 custom_dispatch,
                 custom_queue,
+                method_index,
+                constructor_index,
                 out,
             );
             collect_calls_in_expr(
@@ -624,6 +936,8 @@ fn collect_calls_in_expr(
                 contracts,
                 custom_dispatch,
                 custom_queue,
+                method_index,
+                constructor_index,
                 out,
             );
         }
@@ -638,6 +952,8 @@ fn collect_calls_in_expr(
                         contracts,
                         custom_dispatch,
                         custom_queue,
+                        method_index,
+                        constructor_index,
                         out,
                     );
                 }
@@ -653,6 +969,8 @@ fn collect_calls_in_expr(
                     contracts,
                     custom_dispatch,
                     custom_queue,
+                    method_index,
+                    constructor_index,
                     out,
                 );
             }
@@ -667,6 +985,8 @@ fn collect_calls_in_expr(
                     contracts,
                     custom_dispatch,
                     custom_queue,
+                    method_index,
+                    constructor_index,
                     out,
                 );
                 collect_calls_in_expr(
@@ -677,6 +997,8 @@ fn collect_calls_in_expr(
                     contracts,
                     custom_dispatch,
                     custom_queue,
+                    method_index,
+                    constructor_index,
                     out,
                 );
             }
@@ -692,6 +1014,8 @@ fn collect_calls_in_expr(
                 contracts,
                 custom_dispatch,
                 custom_queue,
+                method_index,
+                constructor_index,
                 out,
             );
             collect_calls_in_expr(
@@ -702,6 +1026,8 @@ fn collect_calls_in_expr(
                 contracts,
                 custom_dispatch,
                 custom_queue,
+                method_index,
+                constructor_index,
                 out,
             );
         }
@@ -709,14 +1035,6 @@ fn collect_calls_in_expr(
     }
 }
 
-/// The whole-scan call graph's strongly connected components (research.md #3 in
-/// `004-intrafile-function-summaries`, FR-005; extended to span every file plus cross-file edges
-/// resolved through the naming environment in Phase 3, research.md #4 in
-/// `005-cross-file-interprocedural-taint`) — exposed for testing/reporting;
-/// `compute_summaries`'s own fixed point doesn't depend on trusting a particular traversal order,
-/// only on running enough global rounds to converge (see `bound` above), which is correct
-/// regardless of component ordering. Nodes are (file, function name) pairs so two different
-/// files' same-named functions don't collide.
 #[allow(dead_code)]
 pub fn sccs(files: &[SourceFile], env: &NamingEnvironment) -> Vec<Vec<(PathBuf, String)>> {
     let function_index: FunctionIndex = files
@@ -727,6 +1045,7 @@ pub fn sccs(files: &[SourceFile], env: &NamingEnvironment) -> Vec<Vec<(PathBuf, 
                 .map(move |f| ((sf.path.clone(), f.name.clone()), f))
         })
         .collect();
+    let (method_index, constructor_index) = build_method_and_constructor_indices(&function_index);
     let mut graph = DiGraph::<(PathBuf, String), ()>::new();
     let mut index_of = HashMap::new();
     for sf in files {
@@ -739,9 +1058,17 @@ pub fn sccs(files: &[SourceFile], env: &NamingEnvironment) -> Vec<Vec<(PathBuf, 
     for sf in files {
         for func in &sf.functions {
             let caller_idx = index_of[&(sf.path.clone(), func.name.clone())];
-            for callee in
-                extract_resolvable_calls(func, &sf.path, &function_index, env, None, None, None)
-            {
+            for callee in extract_resolvable_calls_with_methods(
+                func,
+                &sf.path,
+                &function_index,
+                env,
+                None,
+                None,
+                None,
+                Some(&method_index),
+                Some(&constructor_index),
+            ) {
                 if let Some(&callee_idx) = index_of.get(&callee) {
                     graph.add_edge(caller_idx, callee_idx, ());
                 }
@@ -1003,6 +1330,85 @@ mod tests {
         assert!(
             a_summary.param_sink_paths.contains_key("x"),
             "top of 4-hop chain `a` must have `x` reaching sink after a single bottom-up pass"
+        );
+    }
+
+    #[test]
+    fn test_cross_file_receiver_method_call_graph_order_and_warm_cache_invalidation() {
+        use crate::rules;
+
+        // `a_caller.py` sorts lexicographically BEFORE `z_runner.py`.
+        // `caller(cmd)` instantiates `Runner()` and calls `r.run(cmd)`.
+        let caller_file = parse_file(
+            Path::new("pkg/a_caller.py"),
+            "from z_runner import Runner\n\ndef caller(cmd):\n    r = Runner()\n    r.run(cmd)\n\ndef entry():\n    x = input('cmd')\n    caller(x)\n",
+        )
+        .expect("parse a_caller.py");
+
+        let safe_runner = parse_file(
+            Path::new("pkg/z_runner.py"),
+            "class Runner:\n    def run(self, cmd):\n        return cmd\n",
+        )
+        .expect("parse safe z_runner.py");
+
+        let vuln_runner = parse_file(
+            Path::new("pkg/z_runner.py"),
+            "import os\n\nclass Runner:\n    def run(self, cmd):\n        os.system(cmd)\n",
+        )
+        .expect("parse vuln z_runner.py");
+
+        let rule_set = rules::load_rules(Path::new("rules/python")).expect("rules load");
+        let roots = vec![PathBuf::from("pkg")];
+        let mut cache_map = SummaryMap::new();
+
+        // 1. Warm the cache with the safe `Runner.run` implementation.
+        let files_v1 = vec![caller_file.clone(), safe_runner];
+        let env_v1 = naming::build(&files_v1, &roots);
+        let comp_v1 = compute_summaries_in_memory(
+            &files_v1,
+            &env_v1,
+            &rule_set,
+            &mut cache_map,
+            DEFAULT_WORK_BUDGET,
+            None,
+        );
+        let caller_sum_v1 = comp_v1
+            .summaries
+            .get(&(
+                PathBuf::from("pkg/a_caller.py"),
+                "caller".to_string(),
+                "CWE-078".to_string(),
+            ))
+            .expect("caller summary v1");
+        assert!(
+            caller_sum_v1.param_sink_paths.is_empty(),
+            "safe Runner.run must not taint caller()"
+        );
+
+        // 2. Edit `Runner.run` in `z_runner.py` to call `os.system(cmd)` and rescan with warm cache.
+        // Because `r.run(cmd)` is an edge in the call graph and callee key list, `Runner.run` is
+        // summarized BEFORE `caller`, AND `caller`'s cache key changes so it is recomputed.
+        let files_v2 = vec![caller_file, vuln_runner];
+        let env_v2 = naming::build(&files_v2, &roots);
+        let comp_v2 = compute_summaries_in_memory(
+            &files_v2,
+            &env_v2,
+            &rule_set,
+            &mut cache_map,
+            DEFAULT_WORK_BUDGET,
+            None,
+        );
+        let caller_sum_v2 = comp_v2
+            .summaries
+            .get(&(
+                PathBuf::from("pkg/a_caller.py"),
+                "caller".to_string(),
+                "CWE-078".to_string(),
+            ))
+            .expect("caller summary v2");
+        assert!(
+            caller_sum_v2.param_sink_paths.contains_key("cmd"),
+            "warm rescan after editing Runner.run in another file must invalidate caller cache and propagate CWE-078 sink"
         );
     }
 }

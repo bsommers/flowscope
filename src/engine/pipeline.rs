@@ -29,6 +29,7 @@ pub struct ScanPipeline {
     pub work_budget: usize,
     pub git_provenance: Option<GitProvenance>,
     pub emit_warnings: bool,
+    pub honor_suppressions: bool,
 }
 
 impl ScanPipeline {
@@ -45,6 +46,7 @@ impl ScanPipeline {
             work_budget: DEFAULT_WORK_BUDGET,
             git_provenance: None,
             emit_warnings: false,
+            honor_suppressions: true,
         }
     }
 
@@ -98,6 +100,11 @@ impl ScanPipeline {
         self
     }
 
+    pub fn with_suppressions(mut self, honor_suppressions: bool) -> Self {
+        self.honor_suppressions = honor_suppressions;
+        self
+    }
+
     /// Analyzes an already-parsed slice of `SourceFile`s against `rule_set` and returns
     /// `(findings, coverage_gaps, reused_from_cache, computed_fresh)` with deduplication
     /// and inline comment suppression filtering applied.
@@ -110,16 +117,45 @@ impl ScanPipeline {
         in_memory_cache: Option<&mut SummaryMap>,
         work_budget: usize,
     ) -> (Vec<Finding>, Vec<CoverageGapFinding>, usize, usize) {
+        Self::analyze_source_files_with_options(
+            source_files,
+            package_roots,
+            rule_set,
+            contracts,
+            cache_dir,
+            in_memory_cache,
+            work_budget,
+            true,
+        )
+    }
+
+    /// Same as [`Self::analyze_source_files`], with explicit control over whether inline comment
+    /// suppressions (`# flowscope: ignore`, `# nosec`, `# noqa`) are honored. Remediation
+    /// verification passes `honor_suppressions = false` so a patch that merely adds a suppression
+    /// comment never counts as resolving the underlying vulnerability.
+    #[allow(clippy::too_many_arguments)]
+    pub fn analyze_source_files_with_options(
+        source_files: &[SourceFile],
+        package_roots: &[PathBuf],
+        rule_set: &RuleSet,
+        contracts: Option<&[ApiContract]>,
+        cache_dir: Option<&Path>,
+        in_memory_cache: Option<&mut SummaryMap>,
+        work_budget: usize,
+        honor_suppressions: bool,
+    ) -> (Vec<Finding>, Vec<CoverageGapFinding>, usize, usize) {
         let naming_env = crate::engine::naming::build(source_files, package_roots);
+        let indices = crate::engine::summary::PrebuiltIndices::build(source_files);
 
         let computation = match in_memory_cache {
-            Some(mem_cache) => crate::engine::summary::compute_summaries_in_memory(
+            Some(mem_cache) => crate::engine::summary::compute_summaries_in_memory_with_indices(
                 source_files,
                 &naming_env,
                 rule_set,
                 mem_cache,
                 work_budget,
                 contracts,
+                &indices,
             ),
             None => {
                 let owned_default_cache_dir;
@@ -130,37 +166,27 @@ impl ScanPipeline {
                         &owned_default_cache_dir
                     }
                 };
-                crate::engine::summary::compute_summaries_with_budget(
+                crate::engine::summary::compute_summaries_with_indices(
                     source_files,
                     &naming_env,
                     rule_set,
                     effective_cache_dir,
                     work_budget,
                     contracts,
+                    &indices,
                 )
             }
         };
 
-        let function_index: crate::engine::propagate::FunctionIndex = source_files
-            .iter()
-            .flat_map(|sf| {
-                sf.functions
-                    .iter()
-                    .map(move |f| ((sf.path.clone(), f.name.clone()), f))
-            })
-            .collect();
-        let class_index = crate::engine::propagate::build_class_index(&function_index);
-        let class_hierarchy_index = crate::engine::naming::build_class_hierarchy_index(source_files);
-        let class_schema_index = crate::engine::propagate::build_class_schema_index(source_files);
-
         let world = crate::engine::propagate::WorldIndex::new(rule_set)
-            .with_function_index(&function_index)
+            .with_function_index(&indices.function_index)
             .with_summaries(&computation.summaries)
             .with_naming(&naming_env)
             .with_contracts(contracts)
-            .with_class_index(&class_index)
-            .with_class_hierarchy(&class_hierarchy_index)
-            .with_class_schemas(&class_schema_index);
+            .with_class_index(&indices.class_index)
+            .with_class_hierarchy(&indices.class_hierarchy_index)
+            .with_class_schemas(&indices.class_schema_index)
+            .with_bare_index(&indices.bare_index);
 
         let mut raw_findings = Vec::new();
         for source_file in source_files {
@@ -176,7 +202,11 @@ impl ScanPipeline {
         }
 
         let deduped = deduplicate_findings(raw_findings);
-        let filtered = filter_suppressed_findings(deduped, source_files);
+        let filtered = if honor_suppressions {
+            filter_suppressed_findings(deduped, source_files)
+        } else {
+            deduped
+        };
 
         (
             filtered,
@@ -196,10 +226,7 @@ impl ScanPipeline {
         let mut rule_set = rules::load_rules(rules_dir)
             .map_err(|e| format!("failed to load detection rules: {e}"))?;
 
-        if let Some(mappings_path) = &self.mappings_path
-            && (mappings_path.exists()
-                || rules::loader::is_default_mappings_path(mappings_path))
-        {
+        if let Some(mappings_path) = &self.mappings_path {
             match rules::load_attack_mappings(mappings_path) {
                 Ok(mappings) => {
                     rule_set.attack_mappings = Some(mappings);
@@ -215,10 +242,7 @@ impl ScanPipeline {
             }
         }
 
-        if let Some(invariants_dir) = &self.invariants_dir
-            && (invariants_dir.exists()
-                || rules::loader::is_default_invariants_path(invariants_dir))
-        {
+        if let Some(invariants_dir) = &self.invariants_dir {
             match rules::load_invariant_rules(invariants_dir) {
                 Ok(invs) => {
                     rule_set.invariant_rules = invs;
@@ -292,7 +316,7 @@ impl ScanPipeline {
         }
 
         let (findings, coverage_gaps, reused_from_cache, computed_fresh) =
-            Self::analyze_source_files(
+            Self::analyze_source_files_with_options(
                 &source_files,
                 &package_roots,
                 &rule_set,
@@ -300,6 +324,7 @@ impl ScanPipeline {
                 self.cache_dir.as_deref(),
                 None,
                 self.work_budget,
+                self.honor_suppressions,
             );
 
         if std::env::var("FLOWSCOPE_DEBUG_CACHE").is_ok() {
@@ -338,7 +363,10 @@ pub fn deduplicate_findings(findings: Vec<Finding>) -> Vec<Finding> {
 }
 
 /// Filters findings suppressed by inline comments (`# flowscope: ignore`, `// flowscope: ignore`,
-/// `# noqa`, `# nosec`) on `sink_line`, `sink_line - 1`, or `sink_line + 1`.
+/// `# noqa`, `# nosec`). Note that `extract_comment_suppressions_map` already maps a standalone
+/// comment on line `N - 1` to `N`, so checking `sink_line` covers both trailing same-line
+/// comments and standalone previous-line comments without widening the suppression window to
+/// `N - 1` or `N + 2`.
 pub fn filter_suppressed_findings(
     mut findings: Vec<Finding>,
     source_files: &[SourceFile],
@@ -346,23 +374,11 @@ pub fn filter_suppressed_findings(
     findings.retain(|f| {
         let sink_line = f.code_flow.last().map(|s| s.line).unwrap_or(0);
         let is_suppressed = source_files.iter().any(|sf| {
-            if sf.path == f.file || sf.path.file_name() == f.file.file_name() {
-                if let Some(rules) = sf.comment_suppressions.get(&sink_line)
-                    && rules.iter().any(|r| r == "*" || r == &f.cwe_id)
-                {
-                    return true;
-                }
-                if sink_line > 1
-                    && let Some(rules) = sf.comment_suppressions.get(&(sink_line - 1))
-                    && rules.iter().any(|r| r == "*" || r == &f.cwe_id)
-                {
-                    return true;
-                }
-                if let Some(rules) = sf.comment_suppressions.get(&(sink_line + 1))
-                    && rules.iter().any(|r| r == "*" || r == &f.cwe_id)
-                {
-                    return true;
-                }
+            if (sf.path == f.file || sf.path.file_name() == f.file.file_name())
+                && let Some(rules) = sf.comment_suppressions.get(&sink_line)
+                && rules.iter().any(|r| r == "*" || r == &f.cwe_id)
+            {
+                return true;
             }
             false
         });
@@ -505,30 +521,33 @@ mod tests {
     }
 
     #[test]
-    fn test_filter_suppressed_findings_honors_same_prev_and_next_line_suppressions() {
-        let f_same = make_finding("CWE-078", "app.py", &[1, 10]);
-        let f_prev = make_finding("CWE-089", "app.py", &[1, 20]);
-        let f_next = make_finding("CWE-079", "app.py", &[1, 30]);
-        let f_kept = make_finding("CWE-022", "app.py", &[1, 40]);
+    fn test_filter_suppressed_findings_exact_suppression_window() {
+        let src = "\
+import os
+def f(a, b, c, d):
+    os.system(a)
+    # flowscope: ignore[CWE-078]
+    os.system(b)
+    os.system(c)
+    os.system(d)  # flowscope: ignore[CWE-078]
+";
+        let sf = crate::ir::parser::parse_file(Path::new("app.py"), src).expect("parse");
+        let f_before = make_finding("CWE-078", "app.py", &[2, 3]); // line N-1 (3): NOT suppressed
+        let f_next = make_finding("CWE-078", "app.py", &[2, 5]); // line N+1 (5): suppressed by standalone on line 4
+        let f_after = make_finding("CWE-078", "app.py", &[2, 6]); // line N+2 (6): NOT suppressed
+        let f_inline = make_finding("CWE-078", "app.py", &[2, 7]); // line 7: suppressed by inline comment
 
-        let mut suppressions = HashMap::new();
-        suppressions.insert(10, vec!["CWE-078".to_string()]);
-        suppressions.insert(19, vec!["*".to_string()]);
-        suppressions.insert(31, vec!["CWE-079".to_string()]);
-
-        let sf = SourceFile {
-            path: PathBuf::from("app.py"),
-            functions: Vec::new(),
-            imports: Vec::new(),
-            top_level_stmts: Vec::new(),
-            comment_suppressions: suppressions,
-            interfaces: Vec::new(),
-            class_schemas: Vec::new(),
-        };
-
-        let filtered = filter_suppressed_findings(vec![f_same, f_prev, f_next, f_kept], &[sf]);
-        assert_eq!(filtered.len(), 1);
-        assert_eq!(filtered[0].cwe_id, "CWE-022");
+        let filtered =
+            filter_suppressed_findings(vec![f_before, f_next, f_after, f_inline], &[sf]);
+        let remaining_lines: Vec<usize> = filtered
+            .iter()
+            .map(|f| f.code_flow.last().unwrap().line)
+            .collect();
+        assert_eq!(
+            remaining_lines,
+            vec![3, 6],
+            "comment on line 4 must only suppress line 4/5, not line 3 (N-1) or line 6 (N+2)"
+        );
     }
 
     #[test]
@@ -609,22 +628,11 @@ mod tests {
         )
         .unwrap();
 
-        // Point rules_dir, invariants_dir, and mappings_path at non-existent paths under `root`
-        // matching the default rule directory structure so ScanPipeline exercises compile-time
-        // embedded rule, invariant, and MITRE mapping fallbacks with zero on-disk rule files.
-        let missing_rules = root.join("rules");
-        let missing_invariants = root.join("rules/invariants");
-        let missing_mappings = root.join("rules/mappings/mitre.json");
-        assert!(!missing_rules.exists());
-
         let (scan_run, rule_set, _roots, total_files) =
             crate::engine::ScanPipeline::new(vec![root.to_path_buf()])
-                .with_rules_dir(&missing_rules)
-                .with_invariants_dir(&missing_invariants)
-                .with_mappings_path(&missing_mappings)
                 .with_cache_dir(Some(root.join(".cache")))
                 .execute()
-                .expect("standalone ScanPipeline should succeed via embedded rules");
+                .expect("standalone ScanPipeline should succeed via default rules");
 
         assert_eq!(total_files, 3);
         assert!(scan_run.errors.is_empty());
@@ -636,8 +644,23 @@ mod tests {
             .iter()
             .map(|f| f.function.as_str())
             .collect();
-        assert!(functions.contains("run_py"), "expected Python finding in {functions:?}");
-        assert!(functions.contains("runTs"), "expected TypeScript finding in {functions:?}");
-        assert!(functions.contains("runGo"), "expected Go finding in {functions:?}");
+        assert!(
+            functions.contains("run_py"),
+            "expected Python finding in {functions:?}"
+        );
+        assert!(
+            functions.contains("runTs"),
+            "expected TypeScript finding in {functions:?}"
+        );
+        assert!(
+            functions.contains("runGo"),
+            "expected Go finding in {functions:?}"
+        );
+
+        // Non-default custom rules path that does not exist must return an error.
+        let err = crate::engine::ScanPipeline::new(vec![root.to_path_buf()])
+            .with_rules_dir(root.join("rules"))
+            .execute();
+        assert!(err.is_err());
     }
 }
