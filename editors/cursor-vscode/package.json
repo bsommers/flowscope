@@ -2,7 +2,7 @@
   "name": "flowscope-vscode",
   "displayName": "Flowscope Security Linter",
   "description": "Sub-second real-time SAST taint analysis and vulnerability detection for Cursor and VS Code",
-  "version": "0.4.3",
+  "version": "0.4.4",
   "publisher": "flowscope",
   "license": "Apache-2.0",
   "repository": {

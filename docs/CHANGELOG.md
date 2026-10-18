@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v0.4.4] - 2026-10-18
+
+Resolves the v0.4.3 post-release code review (`.planning/reviews/CLAUDE_CODE_REVIEW_v0.4.3.md`).
+
+### Fixed
+- **Remediation verification ignores suppression comments**: The baseline and post-patch re-scans in `remediation::verify` now both run with inline suppressions disabled (`ScanPipeline::with_suppressions(false)`, `scan_paths_ignoring_suppressions`). A patch that only adds `# nosec`, `# noqa` or `# flowscope: ignore` is no longer reported as `VerifiedResolved`. The target finding is matched on CWE plus enclosing function, so another sink with the same CWE in the file (suppressed or not) no longer blocks a genuine fix.
+- **Remediation retries on malformed LLM replies**: A provider reply that is not valid patch JSON now uses up one attempt and is fed back to the model, instead of aborting the whole run.
+- **Summary order with receiver and constructor calls**: The SCC call graph now includes receiver-method and constructor edges, so a caller is never summarized before the methods it reaches. Results no longer depend on file sort order.
+- **Recursive SCC cap is reported**: A recursive group that hits its round cap before converging now emits a `CoverageGapFinding` instead of stopping silently.
+- **Stale summary cache**: Summary cache keys now include a context hash covering the active rules, DTO schemas and CHA implementers (`compute_key_with_context_hash`), so warm rescans invalidate summaries when cross-file types or rules change.
+- **Dotted TS/JS module names**: `resolve_module_path` now resolves imports such as `./cmd.util` and `./create-user.dto` to `cmd.util.ts` / `create-user.dto.ts` instead of replacing the existing suffix.
+- **Import-aliased constructors**: Receiver binding no longer lets a same-named class in the caller's directory win over an explicitly imported, aliased class.
+- **JS/TS/Go files with syntax errors**: `parse_javascript_file` and `parse_golang_file` are error-tolerant again, so `// @flow` files and files being edited in the LSP keep their findings. Strict validation moved to `check_golang_syntax` and the remediation syntax gate.
+- **Suppression window**: A standalone suppression comment covers only its own line and the next one (`N`, `N+1`) for every language, instead of `N-1` through `N+2` for JS/TS/Go.
+- **MITRE ATT&CK names**: `rules/mappings/mitre.json` now pairs CWE-327 with T1557 "Adversary-in-the-Middle" and CWE-798 with T1552 "Unsecured Credentials".
+- **Rule-source resolution**: Only the default rule, invariant and mapping paths fall back to the embedded packs. A missing custom `FLOWSCOPE_RULES_DIR` is now an error; a missing custom `FLOWSCOPE_INVARIANTS_DIR` prints a warning and skips invariant rules. Built-in Go and JS/TS packs always load from the embedded copies, whatever the working directory.
+- **Absolute paths in docs**: Machine-specific `/home/...` paths were removed from `docs/` and `.planning/`.
+
+### Changed
+- **Indices built once per scan**: `ScanPipeline` builds `FunctionIndex`, `ClassIndex`, `ClassHierarchyIndex`, `ClassSchemaIndex` and a new `BareClassIndex` once (`PrebuiltIndices`) and shares them between summary computation and final propagation. Cross-file bare-name class, schema and CHA lookups are now hash lookups instead of full-repo scans.
+- **LSP summary cache pruning**: The LSP's in-memory `SummaryMap` drops superseded entries for re-analyzed files instead of growing without bound.
+- **Removed unused `WorldIndex` fields**: `call_graph`, `export_map`, `route_index` and `decorators`.
+
+---
+
 ## [v0.4.3] - 2026-10-17
 
 ### Added
