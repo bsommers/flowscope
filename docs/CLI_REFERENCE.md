@@ -417,9 +417,9 @@ flowscope pr https://github.com/org/payment-service --output-dir /tmp/pr-artifac
 
 | Variable | Description |
 | :--- | :--- |
-| `FLOWSCOPE_RULES_DIR` | Override the default directory containing built-in detection rules. |
+| `FLOWSCOPE_RULES_DIR` | Override the default directory containing built-in detection rules. A path that does not exist is an error (`v0.4.4+`); only the default path falls back to the embedded packs. |
 | `FLOWSCOPE_MAPPINGS_PATH` | Override the default path to MITRE ATT&CK and CAPEC mapping files. |
-| `FLOWSCOPE_INVARIANTS_DIR` | Override the default directory for invariant policy rules. |
+| `FLOWSCOPE_INVARIANTS_DIR` | Override the default directory for invariant policy rules. A path that does not exist prints a warning and the scan runs without invariant rules (`v0.4.4+`). |
 | `FLOWSCOPE_CACHE_DIR` | Override the cache directory for function summary reuse. |
 | `FLOWSCOPE_DEBUG_CACHE` | When set to `1`, prints debug summary cache hit/miss statistics to stderr. |
 

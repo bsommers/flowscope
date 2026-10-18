@@ -1,12 +1,12 @@
 # Flowscope Backlog & Strategic Pipeline
 
-**Last Updated**: 2026-10-16  
-**Current Release**: `v0.4.3`  
+**Last Updated**: 2026-10-18  
+**Current Release**: `v0.4.4`  
 **Status**: Active Backlog & Strategic Roadmap  
 
 ---
 
-## 1. Completed Milestones (Shipped in v0.3.0 through v0.4.3)
+## 1. Completed Milestones (Shipped in v0.3.0 through v0.4.4)
 
 ### Phase 9: Developer Tooling & Git / CI Integration (`v0.3.0`)
 *Spec: [`specs/015-developer-tooling-and-git-integration`](specs/015-developer-tooling-and-git-integration/spec.md)*
@@ -226,6 +226,13 @@
 - [x] **Compile-Time Embedded Rules & Cross-File Polyglot OO/DTO Resolution (`EXT-01`, `EXT-02`)**:
   - Embedded all 28 default YAML rule packs and `rules/mappings/mitre.json` into the binary (`src/rules/embedded.rs`) for standalone zero-config execution.
   - Extended `NamingEnvironment`, `ClassHierarchyIndex`, `ClassIndex`, and `ClassSchemaIndex` across file boundaries for Python, JS/TS, and Go imports, and added TypeScript `class`, `interface`, `type` alias, and decorator DTO schema extraction in `src/ir/javascript.rs`.
+
+### Post-Release Code Review Fixes (`v0.4.4`)
+*Review: [`.planning/reviews/CLAUDE_CODE_REVIEW_v0.4.3.md`](../.planning/reviews/CLAUDE_CODE_REVIEW_v0.4.3.md)*
+
+- [x] **Correctness**: Suppression-proof remediation verification, receiver/constructor SCC edges, context-hashed summary cache keys, dotted TS/JS module resolution, import-alias class binding, error-tolerant JS/TS/Go parsing, exact `N`/`N+1` suppression window, reported recursive-SCC caps, and corrected CWE-327/CWE-798 ATT&CK names.
+- [x] **Performance**: Indices built once per scan (`PrebuiltIndices`, `BareClassIndex`) and pruned LSP summary cache.
+- [x] **Hygiene**: Single rule-source resolver (a missing custom rules dir is an error), unused `WorldIndex` fields removed, absolute paths removed from docs.
 
 ---
 

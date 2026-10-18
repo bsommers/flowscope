@@ -1,5 +1,28 @@
 # Flowscope Release Notes
 
+## Flowscope v0.4.4 Release Notes
+
+**Release Version:** `v0.4.4`  
+**Release Date:** October 18, 2026  
+**License:** Apache-2.0  
+
+---
+
+## 🌟 Executive Summary
+
+**Flowscope v0.4.4** is a patch release that fixes the 15 issues from the v0.4.3 post-release code review. There are no new features. See [`CHANGELOG.md`](CHANGELOG.md) for the full list.
+
+## 🔧 Highlights
+
+- **Remediation can't be fooled by suppression comments**: `flowscope fix` verification now ignores `# nosec`, `# noqa` and `# flowscope: ignore` in both its baseline and its re-scan. A patch that only silences a finding is rejected, and an existing unrelated suppression no longer blocks a genuine fix. A malformed LLM reply now costs one attempt instead of ending the run.
+- **No more missed cross-file findings**: Receiver-method and constructor calls are now call-graph edges, so results no longer depend on file sort order. Warm cache runs match cold ones when another file's class, DTO or the rule set changes. TS/JS imports of dotted modules (`./create-user.dto`, `./cmd.util`) resolve.
+- **Files with syntax errors are scanned again**: JS/TS/Go parsing is error-tolerant again, so `// @flow` files and files mid-edit in the LSP keep their findings.
+- **Stricter configuration**: A custom `FLOWSCOPE_RULES_DIR` that doesn't exist is now an error instead of silently loading the embedded packs. A missing custom `FLOWSCOPE_INVARIANTS_DIR` prints a warning and skips invariant rules.
+- **Faster scans**: Whole-program indices are built once per scan and cross-file lookups are hashed, and the LSP summary cache is pruned.
+- **Correct ATT&CK names**: CWE-327 → T1557 Adversary-in-the-Middle, CWE-798 → T1552 Unsecured Credentials.
+
+---
+
 ## Flowscope v0.4.3 Release Notes
 
 **Release Version:** `v0.4.3`  
