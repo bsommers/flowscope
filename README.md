@@ -188,6 +188,7 @@ cargo install --git https://github.com/bsommers/flowscope.git
 | 🔌 **[`docs/LSP_HOWTO.md`](docs/LSP_HOWTO.md)** | **LSP Daemon & Editor How-To** — Setup guides for Cursor, VS Code, Neovim, Zed, and Helix. |
 | 🗺️ **[`docs/BACKLOG.md`](docs/BACKLOG.md)** | **Project Roadmap & Pipeline** — Completed milestones and upcoming feature roadmap. |
 | 📋 **[`docs/CHANGELOG.md`](docs/CHANGELOG.md)** | **Release Changelog** — Comprehensive version history and shipped capabilities. |
+| 🧪 **[`docs/TEST_COVERAGE.md`](docs/TEST_COVERAGE.md)** | **Test Coverage Report** — Measured line/function coverage and prioritized test gaps. |
 | 🛡️ **[`audit/`](audit/)** | **Audit & Peer-Review Reports** — OmniReview academic assessments, benchmark power audits, and telemetry. |
 | 📐 **[`specs/`](specs)** | **Engineering Specifications** — Formal specifications for all architecture phases. |
 
