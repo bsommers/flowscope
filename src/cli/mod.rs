@@ -36,26 +36,6 @@ pub(crate) fn default_rules_dir() -> PathBuf {
     if let Ok(dir) = std::env::var("FLOWSCOPE_RULES_DIR") {
         return PathBuf::from(dir);
     }
-    let cwd_py = PathBuf::from("rules/python");
-    if cwd_py.exists() {
-        return cwd_py;
-    }
-    let cwd_rules = PathBuf::from("rules");
-    if cwd_rules.exists() {
-        return cwd_rules;
-    }
-    if let Ok(exe) = std::env::current_exe() {
-        for ancestor in exe.ancestors().skip(1) {
-            let candidate_py = ancestor.join("rules/python");
-            if candidate_py.exists() {
-                return candidate_py;
-            }
-            let candidate_rules = ancestor.join("rules");
-            if candidate_rules.exists() {
-                return candidate_rules;
-            }
-        }
-    }
     PathBuf::from("rules/python")
 }
 
@@ -63,46 +43,12 @@ fn default_mappings_path() -> PathBuf {
     if let Ok(path) = std::env::var("FLOWSCOPE_MAPPINGS_PATH") {
         return PathBuf::from(path);
     }
-    let rules_dir = default_rules_dir();
-    let candidate1 = rules_dir.join("../mappings/mitre.json");
-    if candidate1.exists() {
-        return candidate1;
-    }
-    let candidate2 = rules_dir.join("mappings/mitre.json");
-    if candidate2.exists() {
-        return candidate2;
-    }
-    if let Ok(exe) = std::env::current_exe() {
-        for ancestor in exe.ancestors().skip(1) {
-            let candidate = ancestor.join("rules/mappings/mitre.json");
-            if candidate.exists() {
-                return candidate;
-            }
-        }
-    }
     PathBuf::from("rules/mappings/mitre.json")
 }
 
 pub(crate) fn default_invariants_dir() -> PathBuf {
     if let Ok(dir) = std::env::var("FLOWSCOPE_INVARIANTS_DIR") {
         return PathBuf::from(dir);
-    }
-    let rules_dir = default_rules_dir();
-    let candidate1 = rules_dir.join("../invariants");
-    if candidate1.exists() {
-        return candidate1;
-    }
-    let candidate2 = rules_dir.join("invariants");
-    if candidate2.exists() {
-        return candidate2;
-    }
-    if let Ok(exe) = std::env::current_exe() {
-        for ancestor in exe.ancestors().skip(1) {
-            let candidate = ancestor.join("rules/invariants");
-            if candidate.exists() {
-                return candidate;
-            }
-        }
     }
     PathBuf::from("rules/invariants")
 }
@@ -648,9 +594,7 @@ fn run_coverage(
     }
 
     let invariants_dir = default_invariants_dir();
-    if (invariants_dir.exists() || rules::loader::is_default_invariants_path(&invariants_dir))
-        && let Ok(invs) = rules::load_invariant_rules(&invariants_dir)
-    {
+    if let Ok(invs) = rules::load_invariant_rules(&invariants_dir) {
         rule_set.invariant_rules = invs;
     }
 

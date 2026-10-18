@@ -275,11 +275,19 @@ pub fn owning_root<'a>(file: &Path, roots: &'a [PathBuf]) -> Option<&'a Path> {
         .map(PathBuf::as_path)
 }
 
+fn append_extension(base: &Path, ext: &str) -> PathBuf {
+    let mut os = base.as_os_str().to_os_string();
+    os.push(".");
+    os.push(ext);
+    PathBuf::from(os)
+}
+
 /// Resolves `module_path`, an absolute dotted path, against every root in `roots` — Rule 1 of
 /// `multi-root-resolution-addendum.md`. Returns the single scanned file it matches, or `None` if
 /// zero or more than one root/file combination matches (Rule 4 — never guessed).
 /// Supports Python (`.py`, `__init__.py`), TypeScript/JavaScript (`.ts`, `.tsx`, `.js`, `.jsx`,
-/// `.mjs`, `.cjs`, `index.*`), and Go (`.go`) module extensions (`EXT-02`).
+/// `.mjs`, `.cjs`, `index.*`), and Go (`.go`) module extensions (`EXT-02`), including dotted
+/// module stems such as `user.dto.ts` and `cmd.util.js`.
 fn resolve_module_path<'a>(
     module_path: &[String],
     roots: &[PathBuf],
@@ -291,19 +299,19 @@ fn resolve_module_path<'a>(
             .iter()
             .fold(root.clone(), |acc, part| acc.join(part));
         let candidates = [
-            joined.with_extension("py"),
+            append_extension(&joined, "py"),
             joined.join("__init__.py"),
-            joined.with_extension("ts"),
-            joined.with_extension("tsx"),
-            joined.with_extension("js"),
-            joined.with_extension("jsx"),
-            joined.with_extension("mjs"),
-            joined.with_extension("cjs"),
+            append_extension(&joined, "ts"),
+            append_extension(&joined, "tsx"),
+            append_extension(&joined, "js"),
+            append_extension(&joined, "jsx"),
+            append_extension(&joined, "mjs"),
+            append_extension(&joined, "cjs"),
             joined.join("index.ts"),
             joined.join("index.tsx"),
             joined.join("index.js"),
             joined.join("index.jsx"),
-            joined.with_extension("go"),
+            append_extension(&joined, "go"),
         ];
         for f in files {
             if candidates.contains(&f.path) && !matches.iter().any(|m| m.path == f.path) {
@@ -993,6 +1001,58 @@ func (f *Foo) Bar() {}
         assert_eq!(
             ctrl_impls,
             Some(&BTreeSet::from(["ShellRunner".to_string()]))
+        );
+    }
+
+    #[test]
+    fn ts_and_js_dotted_module_names_resolve_correctly() {
+        let dto_file = crate::ir::javascript::parse_javascript_file(
+            Path::new("src/user.dto.ts"),
+            "export class CreateUserDto { cmd: string; }\n",
+            true,
+        )
+        .expect("parses user.dto.ts");
+        let svc_file = crate::ir::javascript::parse_javascript_file(
+            Path::new("src/user.service.ts"),
+            "export class UserService { execCmd(x: string) {} }\n",
+            true,
+        )
+        .expect("parses user.service.ts");
+        let util_file = crate::ir::javascript::parse_javascript_file(
+            Path::new("src/cmd.util.js"),
+            "function runShell(x) { return x; }\n",
+            false,
+        )
+        .expect("parses cmd.util.js");
+        let ctrl_file = crate::ir::javascript::parse_javascript_file(
+            Path::new("src/user.controller.ts"),
+            "import { CreateUserDto } from './user.dto';\nimport { UserService } from './user.service';\nimport { runShell } from './cmd.util';\nexport function handle(dto: CreateUserDto, svc: UserService) { svc.execCmd(runShell(dto.cmd)); }\n",
+            true,
+        )
+        .expect("parses user.controller.ts");
+
+        let files = vec![dto_file, svc_file, util_file, ctrl_file];
+        let env = build(&files, &one_root("src"));
+        assert_eq!(
+            env.resolve(Path::new("src/user.controller.ts"), "CreateUserDto"),
+            Some(&Resolution::Resolved {
+                target_file: PathBuf::from("src/user.dto.ts"),
+                target_name: Some("CreateUserDto".to_string()),
+            })
+        );
+        assert_eq!(
+            env.resolve(Path::new("src/user.controller.ts"), "UserService"),
+            Some(&Resolution::Resolved {
+                target_file: PathBuf::from("src/user.service.ts"),
+                target_name: Some("UserService".to_string()),
+            })
+        );
+        assert_eq!(
+            env.resolve(Path::new("src/user.controller.ts"), "runShell"),
+            Some(&Resolution::Resolved {
+                target_file: PathBuf::from("src/cmd.util.js"),
+                target_name: Some("runShell".to_string()),
+            })
         );
     }
 }

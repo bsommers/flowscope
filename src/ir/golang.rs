@@ -32,11 +32,6 @@ pub fn parse_golang_file(path: &Path, source: &str) -> Result<SourceFile, ParseE
         })?;
 
     let root = tree.root_node();
-    if root.has_error() {
-        return Err(ParseError {
-            message: format!("syntax error in {}", path.display()),
-        });
-    }
     let src = source.as_bytes();
     let comment_suppressions = crate::ir::extract_comment_suppressions_map(root, source);
 
@@ -1043,15 +1038,40 @@ fn try_extract_route_call(call_node: Node, src: &[u8]) -> Option<FunctionIr> {
     ))
 }
 
+/// Strictly validates that `source` parses as error-free Go (`SYNT-01`).
+pub fn check_golang_syntax(path: &Path, source: &str) -> Result<(), ParseError> {
+    let mut parser = Parser::new();
+    parser
+        .set_language(&tree_sitter_go::LANGUAGE.into())
+        .map_err(|e| ParseError {
+            message: format!("failed to initialize Go parser for {}: {e}", path.display()),
+        })?;
+    let tree = parser
+        .parse(source.as_bytes(), None)
+        .ok_or_else(|| ParseError {
+            message: format!("tree-sitter failed to parse {}", path.display()),
+        })?;
+    if tree.root_node().has_error() {
+        return Err(ParseError {
+            message: format!("syntax error in {}", path.display()),
+        });
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn test_parse_golang_rejects_syntax_error() {
-        let broken = "package main\nfunc main( { fmt.Println(1) }";
-        let err = parse_golang_file(Path::new("broken.go"), broken)
-            .expect_err("broken Go should fail syntax check");
+    fn test_check_golang_syntax_rejects_broken_and_parse_is_lenient() {
+        let broken = "package main\nfunc ok() {}\nfunc main( { fmt.Println(1) }";
+        let err = check_golang_syntax(Path::new("broken.go"), broken)
+            .expect_err("broken Go should fail strict syntax check");
         assert!(err.message.contains("syntax error"));
+
+        let sf = parse_golang_file(Path::new("broken.go"), broken)
+            .expect("parse_golang_file should remain error-tolerant on partial edits");
+        assert!(!sf.functions.is_empty());
     }
 }

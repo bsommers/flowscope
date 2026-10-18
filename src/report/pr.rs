@@ -181,9 +181,10 @@ pub fn generate_pr_markdown(detail: &FindingDetail) -> String {
     }
 
     if let Some(attack) = resolve_attack(&detail.cwe_id) {
+        let attack_url_path = attack.id.replace('.', "/");
         out.push_str(&format!(
             "- **MITRE ATT&CK Matrix**: [{}: {}](https://attack.mitre.org/techniques/{}/)\n",
-            attack.id, attack.name, attack.id
+            attack.id, attack.name, attack_url_path
         ));
     }
 

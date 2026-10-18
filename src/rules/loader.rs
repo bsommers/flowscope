@@ -182,34 +182,41 @@ pub fn load_embedded_rules() -> Result<RuleSet, RuleLoadError> {
     ])
 }
 
+fn relative_normal_components(path: &Path) -> Option<Vec<&str>> {
+    let mut comps = Vec::new();
+    for c in path.components() {
+        match c {
+            std::path::Component::Normal(s) => comps.push(s.to_str()?),
+            std::path::Component::CurDir => {}
+            _ => return None,
+        }
+    }
+    Some(comps)
+}
+
 fn default_embedded_subdir_for_path(dir: &Path) -> Option<Option<&'static str>> {
-    let comps: Vec<&str> = dir
-        .components()
-        .filter_map(|c| match c {
-            std::path::Component::Normal(s) => s.to_str(),
-            std::path::Component::CurDir => None,
-            _ => None,
-        })
-        .collect();
+    let comps = relative_normal_components(dir)?;
     match comps.as_slice() {
-        [.., "rules", "python"] => Some(Some("python")),
-        [.., "rules", "javascript"] => Some(Some("javascript")),
-        [.., "rules", "go"] | [.., "rules", "golang"] => Some(Some("go")),
-        [.., "rules"] => Some(None),
+        ["rules", "python"] => Some(Some("python")),
+        ["rules", "javascript"] => Some(Some("javascript")),
+        ["rules", "go"] | ["rules", "golang"] => Some(Some("go")),
+        ["rules"] => Some(None),
         _ => None,
     }
 }
 
 pub(crate) fn is_default_mappings_path(path: &Path) -> bool {
-    path == Path::new("rules/mappings/mitre.json")
-        || path.ends_with("rules/mappings/mitre.json")
-        || path.ends_with("mappings/mitre.json")
+    matches!(
+        relative_normal_components(path).as_deref(),
+        Some(["rules", "mappings", "mitre.json"])
+    )
 }
 
 pub(crate) fn is_default_invariants_path(dir: &Path) -> bool {
-    dir == Path::new("rules/invariants")
-        || dir.ends_with("rules/invariants")
-        || dir.ends_with("invariants")
+    matches!(
+        relative_normal_components(dir).as_deref(),
+        Some(["rules", "invariants"])
+    )
 }
 
 pub fn load_rules(dir: &Path) -> Result<RuleSet, RuleLoadError> {
@@ -324,11 +331,8 @@ pub fn load_rules(dir: &Path) -> Result<RuleSet, RuleLoadError> {
 }
 
 pub fn load_invariant_rules(dir: &Path) -> Result<Vec<super::model::InvariantRule>, RuleLoadError> {
-    if !dir.exists() {
-        if is_default_invariants_path(dir) {
-            return load_embedded_invariant_rules();
-        }
-        return Ok(Vec::new());
+    if !dir.exists() && is_default_invariants_path(dir) {
+        return load_embedded_invariant_rules();
     }
     let entries = fs::read_dir(dir).map_err(|e| RuleLoadError {
         message: format!("reading {}: {e}", dir.display()),
@@ -390,7 +394,7 @@ pub fn load_framework_model_file(path: &Path) -> Result<super::model::LoadedMode
     })
 }
 
-/// Discovers model YAML files in `.flowscope/models`, custom directories, and explicit files.
+/// Discovers user/project model YAML files in `.flowscope/models`, custom directories, and explicit files.
 pub fn discover_model_files(
     package_roots: &[std::path::PathBuf],
     custom_dirs: &[std::path::PathBuf],
@@ -399,23 +403,13 @@ pub fn discover_model_files(
     use std::collections::BTreeSet;
     let mut discovered = BTreeSet::new();
 
-    // 1. Check built-in rules/javascript and rules/go directories
-    let js_builtin = std::path::PathBuf::from("rules/javascript");
-    if js_builtin.is_dir() {
-        collect_yaml_files_into(&js_builtin, &mut discovered);
-    }
-    let go_builtin = std::path::PathBuf::from("rules/go");
-    if go_builtin.is_dir() {
-        collect_yaml_files_into(&go_builtin, &mut discovered);
-    }
-
-    // 2. Check .flowscope/models in current working directory
+    // 1. Check .flowscope/models in current working directory
     if let Ok(cwd) = std::env::current_dir() {
         let local_models = cwd.join(".flowscope").join("models");
         collect_yaml_files_into(&local_models, &mut discovered);
     }
 
-    // 3. Check .flowscope/models in all package roots
+    // 2. Check .flowscope/models in all package roots
     for root in package_roots {
         let local_models = root.join(".flowscope").join("models");
         collect_yaml_files_into(&local_models, &mut discovered);
@@ -454,6 +448,8 @@ fn collect_yaml_files_into(dir: &Path, out: &mut std::collections::BTreeSet<std:
 }
 
 /// Discovers, validates, and loads all active framework model packs.
+/// Built-in Go and JavaScript/TypeScript packs are always loaded from compile-time embedded
+/// definitions so behavior is completely independent of the current working directory.
 pub fn discover_and_load_models(
     package_roots: &[std::path::PathBuf],
     custom_dirs: &[std::path::PathBuf],
@@ -461,28 +457,12 @@ pub fn discover_and_load_models(
 ) -> Result<Vec<super::model::LoadedModel>, RuleLoadError> {
     let mut loaded = Vec::new();
 
-    if !Path::new("rules/go").is_dir() {
-        for (file_name, content) in EMBEDDED_GO_RULES {
-            let virtual_path = Path::new("rules/go").join(file_name);
-            let parsed = super::schema::parse_and_validate_str(content, Some(&virtual_path))
-                .map_err(|e| RuleLoadError {
-                    message: format!("validating embedded model {}: {e}", virtual_path.display()),
-                })?;
-            let fallback_name = virtual_path
-                .file_stem()
-                .and_then(|s| s.to_str())
-                .unwrap_or("unnamed_model");
-            let model = parsed.into_framework_model(fallback_name);
-            loaded.push(super::model::LoadedModel {
-                source_path: virtual_path,
-                model,
-            });
-        }
-    }
-
-    if !Path::new("rules/javascript").is_dir() {
-        for (file_name, content) in EMBEDDED_JAVASCRIPT_RULES {
-            let virtual_path = Path::new("rules/javascript").join(file_name);
+    for (subdir, embedded_pack) in [
+        ("rules/go", EMBEDDED_GO_RULES),
+        ("rules/javascript", EMBEDDED_JAVASCRIPT_RULES),
+    ] {
+        for (file_name, content) in embedded_pack {
+            let virtual_path = Path::new(subdir).join(file_name);
             let parsed = super::schema::parse_and_validate_str(content, Some(&virtual_path))
                 .map_err(|e| RuleLoadError {
                     message: format!("validating embedded model {}: {e}", virtual_path.display()),
@@ -665,37 +645,24 @@ mod tests {
     }
 
     #[test]
-    fn test_load_rules_fallback_in_temp_dir_without_on_disk_rules() {
+    fn test_load_rules_fallback_and_typo_rejection() {
         let temp_dir = tempfile::tempdir().expect("tempdir");
         let root = temp_dir.path();
 
-        let fallback_all =
-            load_rules(&root.join("rules")).expect("fallback to embedded polyglot rules");
-        assert!(!fallback_all.rules.is_empty());
-        assert!(!fallback_all.invariant_rules.is_empty());
-        assert!(fallback_all.attack_mappings.is_some());
-
-        let fallback_py =
-            load_rules(&root.join("rules/python")).expect("fallback to embedded python rules");
-        assert!(!fallback_py.rules.is_empty());
-
-        let fallback_js = load_rules(&root.join("rules/javascript"))
-            .expect("fallback to embedded javascript rules");
-        assert!(!fallback_js.rules.is_empty());
-
+        // Default relative path `rules/golang` does not exist on disk (the directory is `rules/go`),
+        // so it must seamlessly fall back to the compile-time embedded Go rules.
+        assert!(!Path::new("rules/golang").exists());
         let fallback_go =
-            load_rules(&root.join("rules/golang")).expect("fallback to embedded golang rules");
+            load_rules(Path::new("rules/golang")).expect("fallback to embedded golang rules");
         assert!(!fallback_go.rules.is_empty());
-        assert!(load_rules(Path::new("rules/golang")).is_ok());
 
-        let fallback_mappings = load_cwe_attack_mappings(&root.join("rules/mappings/mitre.json"))
-            .expect("fallback to embedded mitre.json");
-        assert!(!fallback_mappings.mappings.is_empty());
-
-        let fallback_invariants = load_invariant_rules(&root.join("rules/invariants"))
-            .expect("fallback to embedded invariants");
-        assert!(!fallback_invariants.is_empty());
-
+        // Non-default or typo paths (even if ending in `rules`, `mappings/mitre.json`, or `invariants`)
+        // must fail with an explicit error instead of silently loading embedded packs.
+        assert!(load_rules(&root.join("rules")).is_err());
+        assert!(load_rules(&root.join("rules/python")).is_err());
+        assert!(load_rules(Path::new("rules_typo")).is_err());
+        assert!(load_cwe_attack_mappings(&root.join("rules/mappings/mitre.json")).is_err());
+        assert!(load_invariant_rules(&root.join("rules/invariants")).is_err());
         assert!(load_rules(&root.join("custom_missing_rules")).is_err());
     }
 }

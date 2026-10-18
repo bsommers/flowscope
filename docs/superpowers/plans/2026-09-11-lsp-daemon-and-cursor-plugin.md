@@ -14,7 +14,7 @@
 **Tech Stack:** Rust, `serde`, `serde_json`, TypeScript, VS Code Language Client API.
 
 ## Global Constraints
-- All paths MUST be relative repository paths (no hardcoded `/home/bill/src/...` strings).
+- All paths MUST be relative repository paths (no hardcoded `/home/...` strings).
 - Strictly maintain sub-15ms keystroke latency on in-memory buffers.
 - 100% test pass rate with 0 clippy warnings.
 

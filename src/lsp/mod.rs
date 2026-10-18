@@ -189,8 +189,8 @@ pub fn run_server<R: BufRead, W: Write>(
                         serde_json::from_value::<DidSaveTextDocumentParams>(params_val)
                 {
                     let uri = save_params.text_document.uri;
-                    if let Some(doc) = handler.get_document(&uri) {
-                        let diagnostics = handler.analyze_text(&uri, &doc.content);
+                    if let Some(content) = handler.get_document(&uri).map(|d| d.content.clone()) {
+                        let diagnostics = handler.analyze_text(&uri, &content);
                         let publish = PublishDiagnosticsParams { uri, diagnostics };
                         send_notification(
                             &mut writer,

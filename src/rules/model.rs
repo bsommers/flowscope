@@ -4,7 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct DetectionRule {
     pub cwe_id: String,
     pub kind: Kind,
@@ -12,7 +12,7 @@ pub struct DetectionRule {
     pub description: String,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
     Source,
@@ -22,7 +22,7 @@ pub enum Kind {
     Invariant,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Hash)]
 #[serde(untagged)]
 pub enum GuardPattern {
     Decorator { decorator: String },
@@ -30,7 +30,7 @@ pub enum GuardPattern {
     CallCheck { call: String },
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Hash)]
 pub struct InvariantRule {
     pub cwe_id: String,
     pub description: String,
@@ -48,7 +48,7 @@ pub struct InvariantRule {
 /// *return value* itself, since the corpus has no HTML-rendering call to key off). Both are
 /// still declarative, structural patterns, not hardcoded per-CWE engine logic — see
 /// `engine::propagate` for how each is matched.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Hash)]
 #[serde(untagged)]
 pub enum Pattern {
     /// Matches a call whose flattened dotted name equals `call` (e.g. `"os.system"`,

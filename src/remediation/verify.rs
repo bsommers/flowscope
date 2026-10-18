@@ -7,7 +7,9 @@
 //! longer reproduces in the re-scan. On failure, a description of the failure is fed back into
 //! the conversation history and the provider is asked again, up to `max_attempts` times.
 use crate::engine::model::Finding;
-use crate::remediation::context::{extract_finding_context, scan_paths};
+use crate::remediation::context::{
+    extract_finding_context, scan_paths, scan_paths_ignoring_suppressions,
+};
 use crate::remediation::provider::{
     ConversationMessage, FilePatchCandidate, LlmProvider, RemediationPromptRequest,
 };
@@ -135,6 +137,7 @@ impl RemediationCoordinator {
         // some other reason (or didn't get as far as parsing). Drives the final
         // `VerificationStatus::SyntaxError` vs. `VerificationFailed` choice.
         let mut last_syntax_error: Option<String> = None;
+        let mut last_provider_error: Option<String> = None;
 
         for attempt in 1..=max_attempts {
             let request = RemediationPromptRequest {
@@ -143,7 +146,26 @@ impl RemediationCoordinator {
                 custom_instructions: None,
             };
 
-            let response = self.provider.generate_patch(&request)?;
+            let response = match self.provider.generate_patch(&request) {
+                Ok(resp) => {
+                    last_provider_error = None;
+                    resp
+                }
+                Err(err) => {
+                    if err.contains("API key") || err.contains("environment variable") {
+                        return Err(err);
+                    }
+                    last_provider_error = Some(err.clone());
+                    conversation_history.push(ConversationMessage {
+                        role: "user".to_string(),
+                        content: format!(
+                            "Attempt {attempt}: failed to parse your response ({err}). \
+                             Respond with valid JSON containing a 'patches' array and 'explanation'."
+                        ),
+                    });
+                    continue;
+                }
+            };
             last_explanation = response.explanation.clone();
 
             // An EMPTY patch set is not a candidate. Writing the unmodified original into the
@@ -237,7 +259,7 @@ impl RemediationCoordinator {
             // analysis summaries derived from an unverified, LLM-proposed candidate would persist
             // to a durable, non-sandboxed location, violating this plan's "0 filesystem leakage"
             // constraint even though no source file is touched.
-            match scan_paths(
+            match scan_paths_ignoring_suppressions(
                 &sandbox_paths,
                 &self.rules_dir,
                 &self.invariants_dir,
@@ -308,7 +330,14 @@ impl RemediationCoordinator {
         // target file, the loop's failure isn't "the fix didn't work" — it's "no fix was ever
         // actually applied." Surface that distinctly rather than reporting an indistinguishable
         // generic failure.
-        let reason = if !any_patch_ever_proposed {
+        let reason = if let Some(provider_err) = last_provider_error
+            && !any_patch_ever_proposed
+        {
+            format!(
+                "Failed to eliminate {} after {max_attempts} attempts: {provider_err}",
+                finding.cwe_id
+            )
+        } else if !any_patch_ever_proposed {
             format!(
                 "Failed to eliminate {}: the provider proposed no patch in any of \
                  {max_attempts} attempts",
@@ -432,12 +461,12 @@ fn write_sandbox(
 /// silently drops unparseable files instead of reporting them.
 fn check_syntax(file: &Path, content: &str) -> Result<(), String> {
     let result = match crate::remediation::context::detect_language(file).as_str() {
-        "typescript" => crate::ir::javascript::parse_javascript_file(file, content, true),
-        "javascript" => crate::ir::javascript::parse_javascript_file(file, content, false),
-        "go" => crate::ir::golang::parse_golang_file(file, content),
-        _ => crate::ir::parser::parse_file(file, content),
+        "typescript" => crate::ir::javascript::check_javascript_syntax(file, content, true),
+        "javascript" => crate::ir::javascript::check_javascript_syntax(file, content, false),
+        "go" => crate::ir::golang::check_golang_syntax(file, content),
+        _ => crate::ir::parser::parse_file(file, content).map(|_| ()),
     };
-    result.map(|_| ()).map_err(|e| e.message)
+    result.map_err(|e| e.message)
 }
 
 fn generate_diff(target_files: &[PathBuf], patched: &HashMap<PathBuf, String>) -> String {
@@ -518,5 +547,142 @@ mod tests {
                 "expected error message to mention '..', got: {err}"
             );
         }
+    }
+
+    #[test]
+    fn test_suppression_only_patch_is_rejected_by_verifier() {
+        use crate::remediation::provider::LlmPatchResponse;
+
+        struct SuppressionOnlyProvider {
+            target_file: PathBuf,
+        }
+        impl LlmProvider for SuppressionOnlyProvider {
+            fn name(&self) -> &str {
+                "suppression-test"
+            }
+            fn generate_patch(
+                &self,
+                _request: &RemediationPromptRequest,
+            ) -> Result<LlmPatchResponse, String> {
+                Ok(LlmPatchResponse {
+                    explanation: "Added suppression comment".to_string(),
+                    patches: vec![FilePatchCandidate {
+                        file: self.target_file.clone(),
+                        original_snippet: "    os.system(cmd)".to_string(),
+                        replacement_snippet: "    os.system(cmd)  # nosec".to_string(),
+                        explanation: "Added nosec comment".to_string(),
+                    }],
+                    raw_response: String::new(),
+                })
+            }
+        }
+
+        let dir = tempfile::tempdir().expect("tempdir");
+        let file_path = dir.path().join("vuln.py");
+        let src = "import os\n\ndef run(cmd):\n    os.system(cmd)\n";
+        fs::write(&file_path, src).expect("write vuln.py");
+
+        let rules_dir = PathBuf::from("rules");
+        let invariants_dir = PathBuf::from("rules/invariants");
+        let findings = scan_paths(
+            std::slice::from_ref(&file_path),
+            &rules_dir,
+            &invariants_dir,
+            Some(dir.path()),
+        )
+        .expect("scan_paths");
+        let finding = findings
+            .iter()
+            .find(|f| f.cwe_id == "CWE-078")
+            .expect("initial CWE-078 finding");
+
+        let coordinator = RemediationCoordinator::new(
+            Box::new(SuppressionOnlyProvider {
+                target_file: file_path,
+            }),
+            rules_dir,
+            invariants_dir,
+        );
+        let res = coordinator
+            .coordinate_remediation(finding, dir.path(), 1)
+            .expect("coordinate_remediation");
+        assert!(
+            matches!(res.status, VerificationStatus::VerificationFailed { .. }),
+            "a patch that only adds `# nosec` must NOT be VerifiedResolved: got {:?}",
+            res.status
+        );
+    }
+
+    #[test]
+    fn test_verifier_retries_when_first_llm_reply_errors() {
+        use crate::remediation::provider::LlmPatchResponse;
+        use std::sync::Mutex;
+
+        struct FlakyJsonProvider {
+            target_file: PathBuf,
+            calls: Mutex<usize>,
+        }
+        impl LlmProvider for FlakyJsonProvider {
+            fn name(&self) -> &str {
+                "flaky-json-test"
+            }
+            fn generate_patch(
+                &self,
+                _request: &RemediationPromptRequest,
+            ) -> Result<LlmPatchResponse, String> {
+                let mut count = self.calls.lock().unwrap();
+                *count += 1;
+                if *count == 1 {
+                    return Err("provider reply contained no JSON array or object".to_string());
+                }
+                Ok(LlmPatchResponse {
+                    explanation: "Use shell=False".to_string(),
+                    patches: vec![FilePatchCandidate {
+                        file: self.target_file.clone(),
+                        original_snippet: "import os\n\ndef run(cmd):\n    os.system(cmd)".to_string(),
+                        replacement_snippet: "import subprocess\n\ndef run(cmd):\n    subprocess.run(['echo', cmd], shell=False)".to_string(),
+                        explanation: "Use shell=False".to_string(),
+                    }],
+                    raw_response: String::new(),
+                })
+            }
+        }
+
+        let dir = tempfile::tempdir().expect("tempdir");
+        let file_path = dir.path().join("vuln.py");
+        let src = "import os\n\ndef run(cmd):\n    os.system(cmd)\n";
+        fs::write(&file_path, src).expect("write vuln.py");
+
+        let rules_dir = PathBuf::from("rules");
+        let invariants_dir = PathBuf::from("rules/invariants");
+        let findings = scan_paths(
+            std::slice::from_ref(&file_path),
+            &rules_dir,
+            &invariants_dir,
+            Some(dir.path()),
+        )
+        .expect("scan_paths");
+        let finding = findings
+            .iter()
+            .find(|f| f.cwe_id == "CWE-078")
+            .expect("initial CWE-078 finding");
+
+        let coordinator = RemediationCoordinator::new(
+            Box::new(FlakyJsonProvider {
+                target_file: file_path,
+                calls: Mutex::new(0),
+            }),
+            rules_dir,
+            invariants_dir,
+        );
+        let res = coordinator
+            .coordinate_remediation(finding, dir.path(), 2)
+            .expect("coordinate_remediation");
+        assert_eq!(res.attempts, 2);
+        assert!(
+            matches!(res.status, VerificationStatus::VerifiedResolved),
+            "expected retry after malformed first reply to succeed, got {:?}",
+            res.status
+        );
     }
 }

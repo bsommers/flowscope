@@ -9,7 +9,7 @@
 **Tech Stack:** Rust (1.80+), `serde_json`, `serde_yaml`, Tree-sitter, SARIF v2.1.0 specification.
 
 ## Global Constraints
-- All paths MUST be relative repository paths (no hardcoded `/home/bill/src/...` strings).
+- All paths MUST be relative repository paths (no hardcoded `/home/...` strings).
 - Strictly adhere to official MITRE identifiers (CAPEC-XXX, TXXXX, AML.TXXXX).
 - 100% of the 26 recognized CWEs must have valid mappings.
 - Backward compatibility with existing SARIF consumers and CLI options.

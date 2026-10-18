@@ -22,6 +22,21 @@ pub struct ParseError {
 }
 
 pub fn parse_file(path: &Path, source: &str) -> Result<SourceFile, ParseError> {
+    parse_file_with_mode(path, source, true)
+}
+
+/// Parses `source` into a `SourceFile` without rejecting files that contain partial Tree-sitter
+/// syntax error nodes — used by interactive editor callers (`LspHandler`) so live diagnostics do
+/// not disappear while typing an unclosed `(`.
+pub fn parse_file_lenient(path: &Path, source: &str) -> Result<SourceFile, ParseError> {
+    parse_file_with_mode(path, source, false)
+}
+
+fn parse_file_with_mode(
+    path: &Path,
+    source: &str,
+    strict_python_syntax: bool,
+) -> Result<SourceFile, ParseError> {
     if let Some(ext) = path.extension().and_then(|e| e.to_str()) {
         match ext {
             "js" | "jsx" | "mjs" | "cjs" => {
@@ -47,7 +62,7 @@ pub fn parse_file(path: &Path, source: &str) -> Result<SourceFile, ParseError> {
         message: "tree-sitter returned no parse tree".to_string(),
     })?;
     let root = tree.root_node();
-    if root.has_error() {
+    if strict_python_syntax && root.has_error() {
         // tree-sitter still produces a best-effort tree on a syntax error; Phase 1 treats a
         // file with any parse error as unparseable for FR-008's per-file isolation, rather
         // than risk analyzing a partially-garbled tree.

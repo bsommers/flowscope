@@ -7,7 +7,9 @@ use std::path::Path;
 use crate::engine::naming::{NamingEnvironment, Resolution};
 use crate::ir::{CallTarget, Expr, FStringPart, SourceFile, Stmt};
 
-use super::context::{ClassFieldSchema, ClassIndex, ClassSchemaIndex, FunctionIndex};
+use super::context::{
+    BareClassIndex, ClassFieldSchema, ClassIndex, ClassSchemaIndex, FunctionIndex,
+};
 
 /// Builds `ClassIndex` from `function_index` — call once per whole scan (mirroring
 /// `FunctionIndex` itself, which every caller here already builds once and reuses across every
@@ -87,11 +89,24 @@ pub type ClassFieldList = [(String, Option<String>)];
 
 /// Resolves `class_name` (evaluated in `file`) to its `(defining_file, fields)` schema entry
 /// across file boundaries via `class_schemas` and `naming` (`EXT-02`).
+#[allow(dead_code)]
 pub fn resolve_class_schema<'a>(
     class_name: &str,
     file: &'a Path,
     class_schemas: &'a ClassSchemaIndex,
     naming: Option<&NamingEnvironment>,
+) -> Option<(&'a Path, &'a ClassFieldList)> {
+    resolve_class_schema_with_bare_index(class_name, file, class_schemas, naming, None)
+}
+
+/// Resolves `class_name` to its `(defining_file, fields)` schema entry using the precomputed
+/// [`BareClassIndex`] when available for O(1) bare-name fallback lookups.
+pub fn resolve_class_schema_with_bare_index<'a>(
+    class_name: &str,
+    file: &'a Path,
+    class_schemas: &'a ClassSchemaIndex,
+    naming: Option<&NamingEnvironment>,
+    bare_index: Option<&BareClassIndex>,
 ) -> Option<(&'a Path, &'a ClassFieldList)> {
     if let Some(per_file) = class_schemas.get(file)
         && let Some(fields) = per_file.get(class_name)
@@ -105,10 +120,14 @@ pub fn resolve_class_schema<'a>(
                 target_file,
                 target_name: None,
             }) = env.resolve(file, alias)
-                && let Some((def_path, per_file)) = class_schemas.get_key_value(target_file)
-                && let Some(fields) = per_file.get(rest)
             {
-                return Some((def_path.as_path(), fields.as_slice()));
+                return class_schemas
+                    .get_key_value(target_file)
+                    .and_then(|(def_path, per_file)| {
+                        per_file
+                            .get(rest)
+                            .map(|fields| (def_path.as_path(), fields.as_slice()))
+                    });
             }
         } else if let Some(Resolution::Resolved {
             target_file,
@@ -116,15 +135,44 @@ pub fn resolve_class_schema<'a>(
         }) = env.resolve(file, class_name)
         {
             let lookup_name = target_name.as_deref().unwrap_or(class_name);
-            if let Some((def_path, per_file)) = class_schemas.get_key_value(target_file)
-                && let Some(fields) = per_file.get(lookup_name)
-            {
-                return Some((def_path.as_path(), fields.as_slice()));
-            }
+            return class_schemas
+                .get_key_value(target_file)
+                .and_then(|(def_path, per_file)| {
+                    per_file
+                        .get(lookup_name)
+                        .map(|fields| (def_path.as_path(), fields.as_slice()))
+                });
         }
     }
 
     let bare_name = class_name.rsplit('.').next().unwrap_or(class_name);
+    if let Some(bi) = bare_index {
+        let files = bi.schema_files.get(bare_name)?;
+        let mut matches: Vec<(&Path, &ClassFieldList)> = files
+            .iter()
+            .filter_map(|p| {
+                let (def_path, per_file) = class_schemas.get_key_value(p)?;
+                per_file
+                    .get(bare_name)
+                    .map(|fields| (def_path.as_path(), fields.as_slice()))
+            })
+            .collect();
+        if let [only] = matches.as_slice() {
+            return Some(*only);
+        }
+        if let Some(parent) = file.parent() {
+            let same_dir: Vec<_> = matches
+                .iter()
+                .copied()
+                .filter(|(p, _)| p.parent() == Some(parent))
+                .collect();
+            if let [only] = same_dir.as_slice() {
+                return Some(*only);
+            }
+        }
+        return matches.drain(..).next();
+    }
+
     let mut matches: Vec<(&Path, &ClassFieldList)> = class_schemas
         .iter()
         .filter_map(|(path, per_file)| {
@@ -151,13 +199,14 @@ pub fn resolve_class_schema<'a>(
 }
 
 /// Cross-file recursive DTO field schema collector (`EXT-02`). Resolves the root DTO and any
-/// nested field DTO types across file boundaries via [`resolve_class_schema`].
+/// nested field DTO types across file boundaries via [`resolve_class_schema_with_bare_index`].
 #[allow(clippy::too_many_arguments)]
 pub(super) fn collect_dto_field_names_cross_file(
     class_name: &str,
     file: &Path,
     class_schemas: &ClassSchemaIndex,
     naming: Option<&NamingEnvironment>,
+    bare_index: Option<&BareClassIndex>,
     visited: &mut BTreeSet<String>,
     prefix: &str,
     depth: usize,
@@ -167,7 +216,7 @@ pub(super) fn collect_dto_field_names_cross_file(
         return;
     }
     let Some((defining_file, fields)) =
-        resolve_class_schema(class_name, file, class_schemas, naming)
+        resolve_class_schema_with_bare_index(class_name, file, class_schemas, naming, bare_index)
     else {
         return;
     };
@@ -175,13 +224,21 @@ pub(super) fn collect_dto_field_names_cross_file(
         let full = format!("{prefix}.{field_name}");
         out.insert(full.clone());
         if let Some(ty) = field_type
-            && resolve_class_schema(ty, defining_file, class_schemas, naming).is_some()
+            && resolve_class_schema_with_bare_index(
+                ty,
+                defining_file,
+                class_schemas,
+                naming,
+                bare_index,
+            )
+            .is_some()
         {
             collect_dto_field_names_cross_file(
                 ty,
                 defining_file,
                 class_schemas,
                 naming,
+                bare_index,
                 visited,
                 &full,
                 depth + 1,

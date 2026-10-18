@@ -9,7 +9,7 @@
 **Tech Stack:** Rust, Tree-Sitter (`tree-sitter-python`, `tree-sitter-javascript`, `tree-sitter-typescript`, `tree-sitter-go`), SARIF v2.1.0.
 
 ## Global Constraints
-- All paths MUST be relative repository paths (no hardcoded `/home/bill/src/...` strings).
+- All paths MUST be relative repository paths (no hardcoded `/home/...` strings).
 - Strictly maintain sub-second scan speeds (< 25ms on benchmark suites).
 - 100% test pass rate with 0 clippy warnings.
 

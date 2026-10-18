@@ -200,3 +200,22 @@ pub fn scan_paths(
             .execute()?;
     Ok(scan_run.findings)
 }
+
+/// Re-scans `paths` with inline comment suppressions (`# nosec`, `// flowscope: ignore`) disabled
+/// so an LLM remediation patch that only appends a suppression comment is never accepted as
+/// `VerifiedResolved`.
+pub fn scan_paths_ignoring_suppressions(
+    paths: &[PathBuf],
+    rules_dir: &Path,
+    invariants_dir: &Path,
+    cache_dir: Option<&Path>,
+) -> Result<Vec<Finding>, String> {
+    let (scan_run, _rule_set, _package_roots, _total_files) =
+        crate::engine::pipeline::ScanPipeline::new(paths.to_vec())
+            .with_rules_dir(rules_dir)
+            .with_invariants_dir(invariants_dir)
+            .with_cache_dir(cache_dir.map(Path::to_path_buf))
+            .with_suppressions(false)
+            .execute()?;
+    Ok(scan_run.findings)
+}

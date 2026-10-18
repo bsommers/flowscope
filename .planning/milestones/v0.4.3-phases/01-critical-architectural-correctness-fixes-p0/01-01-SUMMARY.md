@@ -111,10 +111,10 @@ status: complete
 - **Files modified:** 8
 
 ## Accomplishments
-- Added `root.has_error()` syntax validation gates to [`parse_javascript_file`](file:///home/bill/src/flowscope/src/ir/javascript.rs) and [`parse_golang_file`](file:///home/bill/src/flowscope/src/ir/golang.rs), plus explicit `"go"` dispatch in [`check_syntax`](file:///home/bill/src/flowscope/src/remediation/verify.rs) so malformed JS/TS/Go LLM patches are rejected during sandbox verification.
-- Extracted [`compute_summaries_in_memory`](file:///home/bill/src/flowscope/src/engine/summary.rs) and [`SummaryMap`](file:///home/bill/src/flowscope/src/engine/summary.rs) so [`LspHandler`](file:///home/bill/src/flowscope/src/lsp/handler.rs) caches interprocedural function summaries in memory (`Option<SummaryMap>`) without reading or writing `/tmp/summary-cache.json`.
-- Updated [`LspHandler::new`](file:///home/bill/src/flowscope/src/lsp/handler.rs) to load polyglot rules from `rules/` by default (resolving `mappings/mitre.json` and `invariants` whether given `rules` or `rules/python`) and updated [`LspHandler::code_actions`](file:///home/bill/src/flowscope/src/lsp/handler.rs) to emit `// flowscope: ignore` for `.js`, `.jsx`, `.ts`, `.tsx`, `.mjs`, `.cjs`, and `.go`.
-- Added `MAX_LSP_MESSAGE_BYTES` (32 MiB) guard in [`read_message`](file:///home/bill/src/flowscope/src/lsp/mod.rs) to reject oversized `Content-Length` headers with `ErrorKind::InvalidData` before buffer allocation.
+- Added `root.has_error()` syntax validation gates to [`parse_javascript_file`](src/ir/javascript.rs) and [`parse_golang_file`](src/ir/golang.rs), plus explicit `"go"` dispatch in [`check_syntax`](src/remediation/verify.rs) so malformed JS/TS/Go LLM patches are rejected during sandbox verification.
+- Extracted [`compute_summaries_in_memory`](src/engine/summary.rs) and [`SummaryMap`](src/engine/summary.rs) so [`LspHandler`](src/lsp/handler.rs) caches interprocedural function summaries in memory (`Option<SummaryMap>`) without reading or writing `/tmp/summary-cache.json`.
+- Updated [`LspHandler::new`](src/lsp/handler.rs) to load polyglot rules from `rules/` by default (resolving `mappings/mitre.json` and `invariants` whether given `rules` or `rules/python`) and updated [`LspHandler::code_actions`](src/lsp/handler.rs) to emit `// flowscope: ignore` for `.js`, `.jsx`, `.ts`, `.tsx`, `.mjs`, `.cjs`, and `.go`.
+- Added `MAX_LSP_MESSAGE_BYTES` (32 MiB) guard in [`read_message`](src/lsp/mod.rs) to reject oversized `Content-Length` headers with `ErrorKind::InvalidData` before buffer allocation.
 
 ## Task Commits
 

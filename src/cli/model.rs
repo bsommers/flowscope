@@ -7,9 +7,7 @@ use std::process::ExitCode;
 
 use serde::Serialize;
 
-use crate::rules::loader::{
-    discover_model_files, load_framework_model_file, load_invariant_rules, load_rules,
-};
+use crate::rules::loader::{discover_and_load_models, load_invariant_rules, load_rules};
 use crate::rules::model::LoadedModel;
 use crate::rules::schema::{ParsedModel, validate_model_file};
 
@@ -115,9 +113,7 @@ pub fn run_model_list(
     let mut all_models: Vec<LoadedModel> = Vec::new();
 
     // 1. Built-in rules
-    if default_rules_dir.exists()
-        && let Ok(builtin) = load_rules(default_rules_dir)
-    {
+    if let Ok(builtin) = load_rules(default_rules_dir) {
         let sources = builtin
             .rules
             .iter()
@@ -150,8 +146,7 @@ pub fn run_model_list(
     }
 
     // 2. Built-in invariants
-    if default_invariants_dir.exists()
-        && let Ok(invs) = load_invariant_rules(default_invariants_dir)
+    if let Ok(invs) = load_invariant_rules(default_invariants_dir)
         && !invs.is_empty()
     {
         all_models.push(LoadedModel {
@@ -173,11 +168,8 @@ pub fn run_model_list(
 
     // 3. Discovered and custom models
     let package_roots: Vec<PathBuf> = Vec::new();
-    let discovered_paths = discover_model_files(&package_roots, &custom_dirs, &custom_files);
-    for p in discovered_paths {
-        if let Ok(loaded) = load_framework_model_file(&p) {
-            all_models.push(loaded);
-        }
+    if let Ok(models) = discover_and_load_models(&package_roots, &custom_dirs, &custom_files) {
+        all_models.extend(models);
     }
 
     if format == "json" {
