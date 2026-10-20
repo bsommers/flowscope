@@ -28,6 +28,7 @@ performing a baseline comparison (research.md #8, FR-010).
       "precision": 0.0,
       "recall": 0.0,
       "f1": 0.0,
+      "mcc": 0.0,
       "safe_code_false_positive_rate": 0.0
     },
     "by_cwe": {
@@ -35,6 +36,7 @@ performing a baseline comparison (research.md #8, FR-010).
         "precision": 0.0,
         "recall": 0.0,
         "f1": 0.0,
+        "mcc": 0.0,
         "safe_code_false_positive_rate": 0.0,
         "sample_outcome_counts": { "...": "same six keys as top-level" }
       }

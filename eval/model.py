@@ -84,19 +84,21 @@ class ScalingMeasurement:
 
 @dataclass
 class CweMetrics:
-    """Precision/recall/F1 and safe-code false-positive rate for one scope (overall or one CWE)."""
+    """Precision/recall/F1, MCC, and safe-code false-positive rate for one scope (overall or one CWE)."""
 
     precision: float
     recall: float
     f1: float
     safe_code_false_positive_rate: float
     sample_outcome_counts: dict = field(default_factory=SampleOutcome.zero_counts)
+    mcc: float = 0.0
 
     def to_dict(self) -> dict:
         return {
             "precision": self.precision,
             "recall": self.recall,
             "f1": self.f1,
+            "mcc": self.mcc,
             "safe_code_false_positive_rate": self.safe_code_false_positive_rate,
             "sample_outcome_counts": dict(self.sample_outcome_counts),
         }
