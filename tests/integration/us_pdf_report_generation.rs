@@ -3,7 +3,7 @@
 #[path = "../common/mod.rs"]
 mod common;
 
-use common::{repo_root, run_raw, run_raw_with_env};
+use common::{run_raw, run_raw_with_env, synth_python_dir};
 use std::fs;
 
 #[test]
@@ -12,8 +12,7 @@ fn test_pdf_scan_output_to_file() {
     let _ = fs::create_dir_all(&temp_dir);
     let out_pdf = temp_dir.join("report.pdf");
 
-    let synth_file = repo_root()
-        .join("tests/fixtures/synth/corpus/python/cwe-089-sql-injection/vuln_variant_1.py");
+    let synth_file = synth_python_dir("cwe-089-sql-injection").join("vuln_variant_1.py");
     let outcome = run_raw_with_env(
         &[
             "scan",
@@ -79,8 +78,7 @@ fn test_pdf_report_command_from_sarif() {
     let out_pdf = temp_dir.join("converted_report.pdf");
 
     // First generate SARIF
-    let synth_file = repo_root()
-        .join("tests/fixtures/synth/corpus/python/cwe-078-os-command-injection/vuln_variant_1.py");
+    let synth_file = synth_python_dir("cwe-078-os-command-injection").join("vuln_variant_1.py");
     let scan_outcome = run_raw_with_env(
         &[
             "scan",
@@ -134,8 +132,7 @@ fn test_pdf_pagination_with_multiple_findings() {
     let _ = fs::create_dir_all(&temp_dir);
     let out_pdf = temp_dir.join("multipage.pdf");
 
-    // Scan the entire synth python corpus to produce a comprehensive multi-finding report
-    let synth_dir = repo_root().join("tests/fixtures/synth/corpus/python");
+    let synth_dir = synth_python_dir("");
     let outcome = run_raw_with_env(
         &[
             "scan",
