@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - **Ternary Conditional Expression Lowering**: Added `conditional_expression` (`A if C else B`) lowering in `parse_expr`, preserving taint propagation across inline conditional value selections.
   - **Dynamic Worklist Budget Scaling & Fixpoint Convergence**: Scaled interprocedural summary iteration budget dynamically based on function and CWE counts, added fixpoint cache deduplication, and introduced the `--work-budget` CLI flag to eliminate false coverage gaps on large enterprise repositories.
   - **Dynamic Transport & Scheme Audit Rules (SSRF / CWE-918)**: Added sinks for `urlopen` and `urllib.request.Request` to flag unvalidated network transport invocations.
+  - **Matthews Correlation Coefficient (MCC) in Evaluation Metrics (Issue #14)**: Added `mcc` field to `CweMetrics` in `eval/model.py`, implemented MCC calculation in `eval/metrics.py`, serialized to evaluation reports, and surfaced in `eval/harness.py` overall output to provide balanced performance scoring on imbalanced held-out vulnerability datasets.
 
 ### Fixed
 - **Clean Clone Contract & Integration Test Fixture Resolution (Issue #16)**:

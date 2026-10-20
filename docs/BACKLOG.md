@@ -237,7 +237,7 @@
 
 ## 2. Active Feature Pipeline
 
-- [ ] **Issue #14**: Matthews Correlation Coefficient (MCC) & Balanced Accuracy in Evaluation Metrics.
+- [x] **Issue #14**: Matthews Correlation Coefficient (MCC) in Evaluation Metrics Schema.
 - [ ] **Issue #15**: Power Analysis and Statistical Stability Subcommands (`flowscope-eval power`).
 - [ ] **Issue #13**: CI Corpus Syntax Validation Gate across Polyglot Fixtures.
 - [ ] **Issue #12**: Expand Held-Out Benchmark Slices for Low-Sample Strata ($n \ge 15$).

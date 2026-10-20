@@ -61,5 +61,6 @@ def test_evaluation_report_to_dict_shape():
     d = report.to_dict()
     assert d["dataset"] == {"format": "cvefixes", "version": "v1"}
     assert d["metrics"]["overall"]["precision"] == 1.0
+    assert d["metrics"]["overall"]["mcc"] == 0.0
     assert d["baseline_report"] is None
     assert d["scaling"] == []
