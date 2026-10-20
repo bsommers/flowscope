@@ -375,23 +375,23 @@ fn analyze_for_cwe(
                     );
                 }
             }
-            Pattern::Call { call, .. } => {
-                if call.starts_with("request.") && !tainted.contains_key("request") {
-                    let node = dfg.record(
-                        None,
-                        func.start_line,
-                        func.name.clone(),
-                        file.to_path_buf(),
-                        "source: request".to_string(),
-                    );
-                    tainted.insert(
-                        "request".to_string(),
-                        TaintValue {
-                            node,
-                            params: BTreeSet::from(["request".to_string()]),
-                        },
-                    );
-                }
+            Pattern::Call { call, .. }
+                if call.starts_with("request.") && !tainted.contains_key("request") =>
+            {
+                let node = dfg.record(
+                    None,
+                    func.start_line,
+                    func.name.clone(),
+                    file.to_path_buf(),
+                    "source: request".to_string(),
+                );
+                tainted.insert(
+                    "request".to_string(),
+                    TaintValue {
+                        node,
+                        params: BTreeSet::from(["request".to_string()]),
+                    },
+                );
             }
             _ => {}
         }

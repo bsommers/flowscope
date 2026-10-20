@@ -6,12 +6,11 @@
 #[path = "../common/mod.rs"]
 mod common;
 
-use common::{repo_root, run_scan_with_env};
+use common::{run_scan_with_env, synth_python_dir};
 use std::fs;
 
 fn fixture() -> std::path::PathBuf {
-    repo_root()
-        .join("tests/fixtures/synth/corpus/python/cwe-078-os-command-injection/vuln_variant_2.py")
+    synth_python_dir("cwe-078-os-command-injection").join("vuln_variant_2.py")
 }
 
 #[test]

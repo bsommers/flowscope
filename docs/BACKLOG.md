@@ -1,6 +1,6 @@
 # Flowscope Backlog & Strategic Pipeline
 
-**Last Updated**: 2026-09-29  
+**Last Updated**: 2026-10-20  
 **Current Release**: `v0.4.2`  
 **Status**: Active Backlog & Strategic Roadmap  
 
@@ -216,23 +216,30 @@
 
 ---
 
-## 2. Active Feature Pipeline
-
-### Phase 23: Recall Expansion (58% -> 85%+) & Continuous Multi-Dimensional Benchmarking
+### Phase 23: Recall Expansion (58% -> 85%+) & Continuous Multi-Dimensional Benchmarking (`v0.4.2`)
 *Spec: [`docs/superpowers/specs/2026-09-11-recall-expansion-and-continuous-benchmarking-design.md`](superpowers/specs/2026-09-11-recall-expansion-and-continuous-benchmarking-design.md)*  
 *Plan: [`docs/superpowers/plans/2026-09-11-recall-expansion-and-continuous-benchmarking.md`](superpowers/plans/2026-09-11-recall-expansion-and-continuous-benchmarking.md)*
 
-- [ ] **Dimension 1: Language-Agnostic Collection & Comprehension SSA Lowering**:
+- [x] **Dimension 1: Language-Agnostic Collection & Comprehension SSA Lowering**:
   - Synthesizes single-iteration SSA loops in Tree-Sitter IR for list/dict/set comprehensions, `.map()`/`.filter()` transformations, and structured destructuring.
-- [ ] **Dimension 2: Field-Sensitive Class Instance Summaries (`self.*`, `this.*`)**:
+- [x] **Dimension 2: Field-Sensitive Class Instance Summaries (`self.*`, `this.*`)**:
   - Extends `FunctionSummary` with receiver `instance_state_in` and `instance_state_out` sets, tracking inter-method property mutations across sequential method calls on the same object.
-- [ ] **Dimension 3: Ecosystem Rule Pack Expansion**:
+- [x] **Dimension 3: Ecosystem Rule Pack Expansion**:
   - Universal declarative YAML model packs for NoSQL (MongoDB, Redis), LDAP, template engines (Jinja2, Mako, Pug), XML parsers, and Cloud SDKs.
-- [ ] **Dimension 4: Class Hierarchy Analysis (CHA) & Interface Dispatch**:
+- [x] **Dimension 4: Class Hierarchy Analysis (CHA) & Interface Dispatch**:
   - Fast in-memory CHA to resolve interface method invocations across candidate struct and class implementations (Go interfaces, Python ABCs, TypeScript interfaces).
-- [ ] **Dimension 5: Automated Entrypoint & DTO Schema Inference**:
+- [x] **Dimension 5: Automated Entrypoint & DTO Schema Inference**:
   - Automatic recursive field seeding for typed DTO parameters (Pydantic, dataclasses, Go structs, Zod) and CLI argument parsers (`argparse`, `click`, `cobra`).
-- [ ] **Dimension 6: Continuous Scoring Re-evaluation Engine**:
+- [x] **Dimension 6: Continuous Scoring Re-evaluation Engine**:
   - Automated benchmark regression harness asserting precision >= 85%, recall >= 85%, and latency < 25ms whenever new languages or features are introduced (Core Architectural Principle VI).
+
+---
+
+## 2. Active Feature Pipeline
+
+- [ ] **Issue #14**: Matthews Correlation Coefficient (MCC) & Balanced Accuracy in Evaluation Metrics.
+- [ ] **Issue #15**: Power Analysis and Statistical Stability Subcommands (`flowscope-eval power`).
+- [ ] **Issue #13**: CI Corpus Syntax Validation Gate across Polyglot Fixtures.
+- [ ] **Issue #12**: Expand Held-Out Benchmark Slices for Low-Sample Strata ($n \ge 15$).
 
 

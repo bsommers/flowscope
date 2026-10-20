@@ -131,8 +131,8 @@ fn verify_recall_reports_real_measured_numbers_and_fails_the_gate_when_below_flo
         .as_u64()
         .expect("expected metrics.ground_truth_total");
     assert_eq!(
-        ground_truth_total, 50,
-        "expected the real 50-item python gold corpus to be scored, got report: {report}"
+        ground_truth_total, 37,
+        "expected the real 37-item python gold corpus to be scored, got report: {report}"
     );
 
     let precision = report["metrics"]["precision"]

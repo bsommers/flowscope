@@ -4,8 +4,13 @@ use std::process::Command;
 
 #[test]
 fn full_corpus_scan_is_byte_identical_across_runs() {
-    let corpus =
+    let synth =
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/synth/corpus/python");
+    let corpus = if synth.exists() {
+        synth
+    } else {
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/corpus/python")
+    };
     let exe = env!("CARGO_BIN_EXE_flowscope");
 
     let run = || {

@@ -14,9 +14,16 @@ pub fn repo_root() -> PathBuf {
 }
 
 pub fn synth_python_dir(cwe_dir: &str) -> PathBuf {
-    repo_root()
+    let synth = repo_root()
         .join("tests/fixtures/synth/corpus/python")
-        .join(cwe_dir)
+        .join(cwe_dir);
+    if synth.exists() {
+        synth
+    } else {
+        repo_root()
+            .join("tests/fixtures/corpus/python")
+            .join(cwe_dir)
+    }
 }
 
 pub struct ScanOutcome {

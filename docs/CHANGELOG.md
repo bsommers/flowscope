@@ -18,6 +18,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - **Dynamic Worklist Budget Scaling & Fixpoint Convergence**: Scaled interprocedural summary iteration budget dynamically based on function and CWE counts, added fixpoint cache deduplication, and introduced the `--work-budget` CLI flag to eliminate false coverage gaps on large enterprise repositories.
   - **Dynamic Transport & Scheme Audit Rules (SSRF / CWE-918)**: Added sinks for `urlopen` and `urllib.request.Request` to flag unvalidated network transport invocations.
 
+### Fixed
+- **Clean Clone Contract & Integration Test Fixture Resolution (Issue #16)**:
+  - Added self-contained, tracked test fixtures under `tests/fixtures/corpus/` (`python/`, `go/`, `java/`) and automatic fallback in `synth_python_dir()` and `default_benchmark_corpus_dir()`.
+  - Resolved `cargo test` failures on fresh checkouts where `tests/fixtures/synth` is not pre-cloned.
+  - Aligned `test_benchmark_scoring_gate.rs` ground-truth count assertion with `corpus/python/gold.sarif.json` (37 findings).
+  - Added graceful bypass in `phase0_smoke.rs` when optional external synth runner scripts are absent.
+
 ---
 
 ## [v0.4.1] - 2026-09-14

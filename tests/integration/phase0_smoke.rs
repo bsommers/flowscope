@@ -10,6 +10,12 @@ use std::process::Command;
 #[test]
 fn recall_against_synth_gold_meets_the_published_baseline_floor() {
     let synth_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/synth");
+    if !synth_dir.join("tools/evaluate_scanner.py").exists() {
+        eprintln!(
+            "skipping phase0_smoke: external synth runner not found (run 'git clone https://github.com/bsommers/synth tests/fixtures/synth' to run this test)"
+        );
+        return;
+    }
     let exe = env!("CARGO_BIN_EXE_flowscope");
 
     let rules_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("rules/python");
