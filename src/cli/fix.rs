@@ -1,6 +1,7 @@
 //! CLI handler for `flowscope fix` (Phase 9, `specs/015-developer-tooling-and-git-integration`).
 //! Proposes or applies security remediation patches for detected findings.
 
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -80,6 +81,7 @@ pub fn run_fix(
     );
 
     let mut applied_count = 0usize;
+    let mut lines_inserted: HashMap<PathBuf, usize> = HashMap::new();
 
     for (i, p) in selected_proposals.iter().enumerate() {
         println!(
@@ -100,8 +102,10 @@ pub fn run_fix(
         println!();
 
         if apply {
-            match apply_remediation(p) {
-                Ok(()) => {
+            let offset = lines_inserted.entry(p.file.clone()).or_default();
+            match apply_remediation(p, *offset) {
+                Ok(inserted) => {
+                    *offset += inserted;
                     println!("✓ Successfully applied patch to {}", p.file.display());
                     applied_count += 1;
                 }
@@ -121,6 +125,9 @@ pub fn run_fix(
             applied_count,
             selected_proposals.len()
         );
+        if applied_count < selected_proposals.len() {
+            return ExitCode::from(1);
+        }
     }
 
     ExitCode::from(0)
@@ -580,27 +587,119 @@ pub(crate) fn create_proposal_for_finding(
     }
 }
 
-fn apply_remediation(p: &RemediationProposal) -> Result<(), String> {
+/// Applies one proposal to disk. `lines_inserted` is how many lines earlier patches in this run
+/// have already inserted at the top of `p.file` (required imports), so `p.line` — which refers to
+/// the file as scanned — is shifted by that much. Returns the number of lines this patch inserted.
+///
+/// Refuses to write when the target line no longer equals `p.original_line`: overwriting whatever
+/// now sits at that line number would corrupt unrelated code and leave the sink unpatched.
+/// Each line keeps its own terminator, so CRLF files stay CRLF.
+fn apply_remediation(p: &RemediationProposal, lines_inserted: usize) -> Result<usize, String> {
     let content = fs::read_to_string(&p.file).map_err(|e| e.to_string())?;
-    let mut lines: Vec<String> = content.lines().map(String::from).collect();
-    if p.line == 0 || p.line > lines.len() {
-        return Err(format!("line {} out of bounds", p.line));
+    let mut lines: Vec<(&str, &str)> = content
+        .split_inclusive('\n')
+        .map(|l| {
+            let body = l.trim_end_matches('\n').trim_end_matches('\r');
+            (body, &l[body.len()..])
+        })
+        .collect();
+
+    let idx = (p.line + lines_inserted)
+        .checked_sub(1)
+        .filter(|&i| p.line > 0 && i < lines.len())
+        .ok_or_else(|| format!("line {} out of bounds", p.line))?;
+    if lines[idx].0 != p.original_line {
+        return Err(format!(
+            "line {} no longer matches the scanned source (expected `{}`, found `{}`); \
+             re-run `flowscope fix`",
+            p.line,
+            p.original_line.trim(),
+            lines[idx].0.trim()
+        ));
     }
 
-    // Apply line replacement
-    lines[p.line - 1] = p.patched_line.clone();
+    let eol = lines
+        .first()
+        .map(|l| l.1)
+        .filter(|e| !e.is_empty())
+        .unwrap_or("\n");
+    lines[idx].0 = &p.patched_line;
 
-    // Prepend import if needed
+    let mut inserted = 0;
     if let Some(ref imp) = p.required_import
-        && !content.contains(imp)
+        && !content.contains(imp.as_str())
     {
-        lines.insert(0, imp.clone());
+        lines.insert(0, (imp, eol));
+        inserted = 1;
     }
 
-    let mut new_content = lines.join("\n");
-    if content.ends_with('\n') {
-        new_content.push('\n');
+    let new_content: String = lines.iter().flat_map(|(body, end)| [*body, *end]).collect();
+    fs::write(&p.file, new_content).map_err(|e| e.to_string())?;
+    Ok(inserted)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn proposal(file: &Path, line: usize, original: &str, patched: &str) -> RemediationProposal {
+        RemediationProposal {
+            file: file.to_path_buf(),
+            line,
+            cwe_id: "CWE-078".to_string(),
+            function: "run".to_string(),
+            original_line: original.to_string(),
+            patched_line: patched.to_string(),
+            required_import: Some("import shlex".to_string()),
+            explanation: String::new(),
+        }
     }
 
-    fs::write(&p.file, new_content).map_err(|e| e.to_string())
+    #[test]
+    fn test_apply_remediation_refuses_when_line_changed_since_scan() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("app.py");
+        let edited = "import os\n\ndef run(cmd):\n    log(cmd)\n    os.system(cmd)\n";
+        fs::write(&file, edited).unwrap();
+
+        // Scanned before `log(cmd)` was added: line 4 was the sink.
+        let p = proposal(
+            &file,
+            4,
+            "    os.system(cmd)",
+            "    os.system(shlex.quote(cmd))",
+        );
+        let err = apply_remediation(&p, 0).unwrap_err();
+        assert!(err.contains("no longer matches"), "unexpected error: {err}");
+        assert_eq!(
+            fs::read_to_string(&file).unwrap(),
+            edited,
+            "file must be untouched"
+        );
+    }
+
+    #[test]
+    fn test_apply_remediation_shifts_by_lines_already_inserted() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("app.py");
+        fs::write(&file, "import shlex\nimport os\nos.system(cmd)").unwrap();
+
+        // Scanned line 2 is now line 3, after one inserted import. No trailing newline.
+        let p = proposal(&file, 2, "os.system(cmd)", "os.system(shlex.quote(cmd))");
+        assert_eq!(apply_remediation(&p, 1), Ok(0));
+        assert_eq!(
+            fs::read_to_string(&file).unwrap(),
+            "import shlex\nimport os\nos.system(shlex.quote(cmd))"
+        );
+    }
+
+    #[test]
+    fn test_apply_remediation_rejects_line_zero_and_out_of_bounds() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("app.py");
+        fs::write(&file, "os.system(cmd)\n").unwrap();
+
+        assert!(apply_remediation(&proposal(&file, 0, "", ""), 1).is_err());
+        assert!(apply_remediation(&proposal(&file, 2, "", ""), 0).is_err());
+    }
 }

@@ -212,7 +212,9 @@ def caller_two(other_input):
     let fix_outcome = run_raw(&["fix", multi_caller_file.to_str().unwrap()]);
     assert_eq!(fix_outcome.exit_code, 0);
     assert!(
-        fix_outcome.stdout.contains("Found 1 remediable finding(s):"),
+        fix_outcome
+            .stdout
+            .contains("Found 1 remediable finding(s):"),
         "flowscope fix should propose exactly 1 deduplicated remediation, got: {}",
         fix_outcome.stdout
     );
@@ -220,3 +222,79 @@ def caller_two(other_input):
     let _ = fs::remove_dir_all(&temp_dir);
 }
 
+/// Regression (v0.4.4): a CWE-078 patch inserts `import shlex` at the top of the file, which used
+/// to shift every later patch in the same file one line too high — overwriting an unrelated line
+/// and leaving the second sink vulnerable while still reporting it as applied.
+#[test]
+fn test_flowscope_fix_apply_two_sinks_in_one_file() {
+    let temp_dir = std::env::temp_dir().join(format!(
+        "flowscope_test_fix_two_sinks_{}",
+        std::process::id()
+    ));
+    let _ = fs::create_dir_all(&temp_dir);
+
+    let vuln_file = temp_dir.join("two_sinks.py");
+    let code = r#"import os
+
+def a(cmd):
+    os.system(cmd)
+
+def b(cmd2):
+    print("about to run")
+    os.system(cmd2)
+"#;
+    fs::write(&vuln_file, code).expect("write vuln file");
+
+    let outcome = run_raw(&["fix", "--apply", vuln_file.to_str().unwrap()]);
+    assert_eq!(
+        outcome.exit_code, 0,
+        "apply should exit 0: {}",
+        outcome.stdout
+    );
+    assert!(
+        outcome.stdout.contains("Applied 2 of 2"),
+        "both patches should apply: {}",
+        outcome.stdout
+    );
+
+    let expected = r#"import shlex
+import os
+
+def a(cmd):
+    os.system(shlex.quote(cmd))
+
+def b(cmd2):
+    print("about to run")
+    os.system(shlex.quote(cmd2))
+"#;
+    assert_eq!(fs::read_to_string(&vuln_file).unwrap(), expected);
+
+    let _ = fs::remove_dir_all(&temp_dir);
+}
+
+/// Regression (v0.4.4): `--apply` must keep a CRLF file's line endings instead of rewriting the
+/// whole file with LF.
+#[test]
+fn test_flowscope_fix_apply_preserves_crlf_line_endings() {
+    let temp_dir =
+        std::env::temp_dir().join(format!("flowscope_test_fix_crlf_{}", std::process::id()));
+    let _ = fs::create_dir_all(&temp_dir);
+
+    let vuln_file = temp_dir.join("crlf_cmd.py");
+    let code = "import os\r\n\r\ndef run(cmd):\r\n    os.system(cmd)\r\n";
+    fs::write(&vuln_file, code).expect("write vuln file");
+
+    let outcome = run_raw(&["fix", "--apply", vuln_file.to_str().unwrap()]);
+    assert_eq!(
+        outcome.exit_code, 0,
+        "apply should exit 0: {}",
+        outcome.stdout
+    );
+
+    assert_eq!(
+        fs::read_to_string(&vuln_file).unwrap(),
+        "import shlex\r\nimport os\r\n\r\ndef run(cmd):\r\n    os.system(shlex.quote(cmd))\r\n"
+    );
+
+    let _ = fs::remove_dir_all(&temp_dir);
+}

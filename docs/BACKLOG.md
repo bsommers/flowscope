@@ -230,7 +230,7 @@
 ### Post-Release Code Review Fixes (`v0.4.4`)
 *Review: [`.planning/reviews/CLAUDE_CODE_REVIEW_v0.4.3.md`](../.planning/reviews/CLAUDE_CODE_REVIEW_v0.4.3.md)*
 
-- [x] **Correctness**: Suppression-proof remediation verification, receiver/constructor SCC edges, context-hashed summary cache keys, dotted TS/JS module resolution, import-alias class binding, error-tolerant JS/TS/Go parsing, exact `N`/`N+1` suppression window, reported recursive-SCC caps, and corrected CWE-327/CWE-798 ATT&CK names.
+- [x] **Correctness**: `fix --apply` line-drift and CRLF fixes (found by the [coverage audit](TEST_COVERAGE.md)), suppression-proof remediation verification, receiver/constructor SCC edges, context-hashed summary cache keys, dotted TS/JS module resolution, import-alias class binding, error-tolerant JS/TS/Go parsing, exact `N`/`N+1` suppression window, reported recursive-SCC caps, and corrected CWE-327/CWE-798 ATT&CK names.
 - [x] **Performance**: Indices built once per scan (`PrebuiltIndices`, `BareClassIndex`) and pruned LSP summary cache.
 - [x] **Hygiene**: Single rule-source resolver (a missing custom rules dir is an error), unused `WorldIndex` fields removed, absolute paths removed from docs.
 
