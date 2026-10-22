@@ -1,6 +1,6 @@
 # Flowscope Backlog & Strategic Pipeline
 
-**Last Updated**: 2026-10-18  
+**Last Updated**: 2026-10-21  
 **Current Release**: `v0.4.4`  
 **Status**: Active Backlog & Strategic Roadmap  
 
@@ -236,8 +236,6 @@
 
 ---
 
-## 2. Active Feature Pipeline
-
 ### Phase 23: Recall Expansion (58% -> 85%+) & Continuous Multi-Dimensional Benchmarking (`v0.4.3`)
 *Spec: [`docs/superpowers/specs/2026-09-11-recall-expansion-and-continuous-benchmarking-design.md`](superpowers/specs/2026-09-11-recall-expansion-and-continuous-benchmarking-design.md)*  
 *Plan: [`docs/superpowers/plans/2026-09-11-recall-expansion-and-continuous-benchmarking.md`](superpowers/plans/2026-09-11-recall-expansion-and-continuous-benchmarking.md)*
@@ -254,3 +252,13 @@
   - Automatic recursive field seeding for typed DTO parameters (Pydantic, dataclasses, Go structs, TypeScript interfaces/classes/decorators) across file boundaries.
 - [x] **Dimension 6: Continuous Scoring Re-evaluation Engine**:
   - Automated benchmark regression harness asserting precision >= 85%, recall >= 85%, and latency < 25ms whenever new languages or features are introduced (Core Architectural Principle VI).
+
+---
+
+## 2. Active Feature Pipeline
+
+- [x] **Issue #14**: Matthews Correlation Coefficient (MCC) in Evaluation Metrics Schema.
+- [x] **Issue #16**: Self-Contained Tracked Benchmark Corpus Fixtures & Clean-Clone Contract Resolution.
+- [ ] **Issue #15**: Power Analysis and Statistical Stability Subcommands (`flowscope-eval power`).
+- [ ] **Issue #13**: CI Corpus Syntax Validation Gate across Polyglot Fixtures.
+- [ ] **Issue #12**: Expand Held-Out Benchmark Slices for Low-Sample Strata ($n \ge 15$).

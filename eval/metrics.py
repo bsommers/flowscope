@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import math
 from collections import defaultdict
 
 from model import CweMetrics, EvaluationMetrics, SampleOutcome
@@ -26,6 +27,13 @@ def compute_cwe_metrics(counts: dict) -> CweMetrics:
     f1 = _rate(2 * precision * recall, precision + recall) if (precision + recall) else 0.0
     safe_fp_rate = _rate(fp, fp + tn)
 
+    mcc_denominator = (tp + fp) * (tp + fn) * (tn + fp) * (tn + fn)
+    if mcc_denominator > 0:
+        raw_mcc = (tp * tn - fp * fn) / math.sqrt(mcc_denominator)
+        mcc = max(-1.0, min(1.0, raw_mcc))
+    else:
+        mcc = 0.0
+
     full_counts = SampleOutcome.zero_counts()
     full_counts.update(counts)
     return CweMetrics(
@@ -34,6 +42,7 @@ def compute_cwe_metrics(counts: dict) -> CweMetrics:
         f1=f1,
         safe_code_false_positive_rate=safe_fp_rate,
         sample_outcome_counts=full_counts,
+        mcc=mcc,
     )
 
 
