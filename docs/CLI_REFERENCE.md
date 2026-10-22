@@ -198,7 +198,7 @@ flowscope fix [PATHS]... [OPTIONS]
 | Option | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
 | `--sarif <FILE>` | Path | `None` | Input SARIF file containing findings to remediate. |
-| `--apply` | Flag | `false` | Directly modify target source code files. When omitted, runs in **dry-run preview mode** showing proposed diffs. |
+| `--apply` | Flag | `false` | Directly modify target source code files. When omitted, runs in **dry-run preview mode** showing proposed diffs. A patch is skipped when its target line no longer matches the scanned source, and the command then exits `1`. Line endings (LF or CRLF) are preserved. |
 | `--finding <INDEX>` | Integer | `None` | Apply remediation fix to a specific finding index only. |
 | `-h, --help` | Flag | — | Print help information. |
 

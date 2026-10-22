@@ -10,10 +10,11 @@
 
 ## 🌟 Executive Summary
 
-**Flowscope v0.4.4** is a patch release that fixes the 15 issues from the v0.4.3 post-release code review. There are no new features. See [`CHANGELOG.md`](CHANGELOG.md) for the full list.
+**Flowscope v0.4.4** is a patch release that fixes the 15 issues from the v0.4.3 post-release code review, plus a `fix --apply` file-corruption bug found by the coverage audit. There are no new features. See [`CHANGELOG.md`](CHANGELOG.md) for the full list.
 
 ## 🔧 Highlights
 
+- **`flowscope fix --apply` no longer corrupts files with several findings**: Previously the second patch in a file could overwrite an unrelated line and leave the sink vulnerable while reporting success. Each patch now checks that its target line is unchanged before writing, failed patches make the command exit `1`, and CRLF line endings are kept.
 - **Remediation can't be fooled by suppression comments**: `flowscope fix` verification now ignores `# nosec`, `# noqa` and `# flowscope: ignore` in both its baseline and its re-scan. A patch that only silences a finding is rejected, and an existing unrelated suppression no longer blocks a genuine fix. A malformed LLM reply now costs one attempt instead of ending the run.
 - **No more missed cross-file findings**: Receiver-method and constructor calls are now call-graph edges, so results no longer depend on file sort order. Warm cache runs match cold ones when another file's class, DTO or the rule set changes. TS/JS imports of dotted modules (`./create-user.dto`, `./cmd.util`) resolve.
 - **Files with syntax errors are scanned again**: JS/TS/Go parsing is error-tolerant again, so `// @flow` files and files mid-edit in the LSP keep their findings.
