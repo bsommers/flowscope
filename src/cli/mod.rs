@@ -649,7 +649,15 @@ fn default_benchmark_corpus_dir() -> PathBuf {
     if let Ok(dir) = std::env::var("FLOWSCOPE_BENCHMARK_CORPUS_DIR") {
         return PathBuf::from(dir);
     }
-    PathBuf::from("tests/fixtures/synth/corpus")
+    let synth = PathBuf::from("tests/fixtures/synth/corpus");
+    if synth.is_dir() {
+        return synth;
+    }
+    let tracked = PathBuf::from("tests/fixtures/corpus");
+    if tracked.is_dir() {
+        return tracked;
+    }
+    synth
 }
 
 /// Picks the detection rules directory for a `--verify-recall --language <language>` run:

@@ -153,7 +153,8 @@ def _run(args: argparse.Namespace) -> int:
     overall = computed_metrics.overall
     print(
         f"overall: precision={overall.precision:.3f} recall={overall.recall:.3f} "
-        f"f1={overall.f1:.3f} safe_code_false_positive_rate={overall.safe_code_false_positive_rate:.3f}"
+        f"f1={overall.f1:.3f} mcc={overall.mcc:.3f} "
+        f"safe_code_false_positive_rate={overall.safe_code_false_positive_rate:.3f}"
     )
     if any(s.regression for s in scaling_measurements):
         print("scaling: REGRESSION FLAGGED (see report for details)")
