@@ -7,9 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [v0.4.4] - 2026-10-18
+## [v0.4.4] - 2026-10-22
 
-Resolves the v0.4.3 post-release code review (`.planning/reviews/CLAUDE_CODE_REVIEW_v0.4.3.md`).
+Resolves the v0.4.3 post-release code review (`.planning/reviews/CLAUDE_CODE_REVIEW_v0.4.3.md`), fixes a `fix --apply` bug found by the coverage audit, and includes PRs #14 and #16.
+
+### Added
+- **Matthews Correlation Coefficient (MCC) in Evaluation Metrics (Issue #14)**: Added `mcc` field to `CweMetrics` in `eval/model.py`, implemented MCC calculation in `eval/metrics.py`, serialized to evaluation reports, and surfaced in `eval/harness.py` overall output to provide balanced performance scoring on imbalanced held-out vulnerability datasets.
 
 ### Fixed
 - **`fix --apply` patched the wrong line**: When a file had more than one finding, the `import shlex` / `import html` line added by the first patch shifted every later patch up one line. The later patch then overwrote an unrelated line, left the real sink unpatched, and was still counted as applied. Patches now account for lines already inserted in the same file, and a patch is refused (`✗ Failed`, exit code `1`) if its target line no longer matches what was scanned. CRLF files keep their line endings instead of being rewritten with LF.
@@ -25,6 +28,11 @@ Resolves the v0.4.3 post-release code review (`.planning/reviews/CLAUDE_CODE_REV
 - **MITRE ATT&CK names**: `rules/mappings/mitre.json` now pairs CWE-327 with T1557 "Adversary-in-the-Middle" and CWE-798 with T1552 "Unsecured Credentials".
 - **Rule-source resolution**: Only the default rule, invariant and mapping paths fall back to the embedded packs. A missing custom `FLOWSCOPE_RULES_DIR` is now an error; a missing custom `FLOWSCOPE_INVARIANTS_DIR` prints a warning and skips invariant rules. Built-in Go and JS/TS packs always load from the embedded copies, whatever the working directory.
 - **Absolute paths in docs**: Machine-specific `/home/...` paths were removed from `docs/` and `.planning/`.
+- **Clean Clone Contract & Integration Test Fixture Resolution (Issue #16)**:
+  - Added self-contained, tracked test fixtures under `tests/fixtures/corpus/` (`python/`, `go/`, `java/`) and automatic fallback in `synth_python_dir()` and `default_benchmark_corpus_dir()`.
+  - Resolved `cargo test` failures on fresh checkouts where `tests/fixtures/synth` is not pre-cloned.
+  - Aligned `test_benchmark_scoring_gate.rs` ground-truth count assertion with `corpus/python/gold.sarif.json` (37 findings).
+  - Added graceful bypass in `phase0_smoke.rs` when optional external synth runner scripts are absent.
 
 ### Changed
 - **Indices built once per scan**: `ScanPipeline` builds `FunctionIndex`, `ClassIndex`, `ClassHierarchyIndex`, `ClassSchemaIndex` and a new `BareClassIndex` once (`PrebuiltIndices`) and shares them between summary computation and final propagation. Cross-file bare-name class, schema and CHA lookups are now hash lookups instead of full-repo scans.
@@ -67,14 +75,6 @@ Resolves the v0.4.3 post-release code review (`.planning/reviews/CLAUDE_CODE_REV
   - **Ternary Conditional Expression Lowering**: Added `conditional_expression` (`A if C else B`) lowering in `parse_expr`, preserving taint propagation across inline conditional value selections.
   - **Dynamic Worklist Budget Scaling & Fixpoint Convergence**: Scaled interprocedural summary iteration budget dynamically based on function and CWE counts, added fixpoint cache deduplication, and introduced the `--work-budget` CLI flag to eliminate false coverage gaps on large enterprise repositories.
   - **Dynamic Transport & Scheme Audit Rules (SSRF / CWE-918)**: Added sinks for `urlopen` and `urllib.request.Request` to flag unvalidated network transport invocations.
-  - **Matthews Correlation Coefficient (MCC) in Evaluation Metrics (Issue #14)**: Added `mcc` field to `CweMetrics` in `eval/model.py`, implemented MCC calculation in `eval/metrics.py`, serialized to evaluation reports, and surfaced in `eval/harness.py` overall output to provide balanced performance scoring on imbalanced held-out vulnerability datasets.
-
-### Fixed
-- **Clean Clone Contract & Integration Test Fixture Resolution (Issue #16)**:
-  - Added self-contained, tracked test fixtures under `tests/fixtures/corpus/` (`python/`, `go/`, `java/`) and automatic fallback in `synth_python_dir()` and `default_benchmark_corpus_dir()`.
-  - Resolved `cargo test` failures on fresh checkouts where `tests/fixtures/synth` is not pre-cloned.
-  - Aligned `test_benchmark_scoring_gate.rs` ground-truth count assertion with `corpus/python/gold.sarif.json` (37 findings).
-  - Added graceful bypass in `phase0_smoke.rs` when optional external synth runner scripts are absent.
 
 ---
 

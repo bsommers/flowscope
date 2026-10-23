@@ -3,14 +3,14 @@
 ## Flowscope v0.4.4 Release Notes
 
 **Release Version:** `v0.4.4`  
-**Release Date:** October 18, 2026  
+**Release Date:** October 22, 2026  
 **License:** Apache-2.0  
 
 ---
 
 ## 🌟 Executive Summary
 
-**Flowscope v0.4.4** is a patch release that fixes the 15 issues from the v0.4.3 post-release code review, plus a `fix --apply` file-corruption bug found by the coverage audit. There are no new features. See [`CHANGELOG.md`](CHANGELOG.md) for the full list.
+**Flowscope v0.4.4** is a patch release that fixes the 15 issues from the v0.4.3 post-release code review, plus a `fix --apply` file-corruption bug found by the coverage audit. It also adds an MCC score to the evaluation harness (#14) and makes `cargo test` pass on a fresh clone (#16). See [`CHANGELOG.md`](CHANGELOG.md) for the full list.
 
 ## 🔧 Highlights
 
@@ -21,6 +21,7 @@
 - **Stricter configuration**: A custom `FLOWSCOPE_RULES_DIR` that doesn't exist is now an error instead of silently loading the embedded packs. A missing custom `FLOWSCOPE_INVARIANTS_DIR` prints a warning and skips invariant rules.
 - **Faster scans**: Whole-program indices are built once per scan and cross-file lookups are hashed, and the LSP summary cache is pruned.
 - **Correct ATT&CK names**: CWE-327 → T1557 Adversary-in-the-Middle, CWE-798 → T1552 Unsecured Credentials.
+- **Evaluation and clean-clone tests**: The evaluation harness now reports the Matthews correlation coefficient (MCC) per CWE and overall (#14). Benchmark corpus fixtures are tracked under `tests/fixtures/corpus/`, so `cargo test` passes on a fresh clone without the external synth corpus (#16).
 
 ---
 
