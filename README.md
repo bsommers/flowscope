@@ -74,9 +74,19 @@ Evaluated against the ground-truth [`bsommers/synth`](https://github.com/bsommer
 ### 1. Installation
 
 ```bash
+# Linux & macOS (one-line installer — auto-detects x86_64 / arm64 and verifies SHA-256)
+curl -sSL https://raw.githubusercontent.com/bsommers/flowscope/master/scripts/install.sh | sh
+```
+
+```powershell
+# Windows PowerShell (x86_64 — verifies SHA-256 and adds to User PATH)
+irm https://raw.githubusercontent.com/bsommers/flowscope/master/scripts/install.ps1 | iex
+```
+
+```bash
+# Build from source (Rust toolchain)
 git clone https://github.com/bsommers/flowscope.git
-cd flowscope && cargo build --release
-cp target/release/flowscope /usr/local/bin/
+cd flowscope && cargo install --path . --force
 ```
 
 ### 2. Scan Any Local Project, Monorepo, or Remote Git URL

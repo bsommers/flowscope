@@ -84,7 +84,7 @@ if [ -z "$VERSION" ]; then
     if [ -n "$LATEST_TAG" ]; then
         VERSION="$LATEST_TAG"
     else
-        VERSION="v0.4.2"
+        VERSION="v0.4.4"
     fi
 fi
 
@@ -119,6 +119,8 @@ DOWNLOADED=false
 if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
     if gh release download "$TAG_NAME" --repo "$REPO_AUTHORITATIVE" -p "$ARCHIVE_NAME" --dir "$TEMP_DIR" 2>/dev/null || \
        gh release download "$TAG_NAME" --repo "$REPO_FALLBACK" -p "$ARCHIVE_NAME" --dir "$TEMP_DIR" 2>/dev/null; then
+        gh release download "$TAG_NAME" --repo "$REPO_AUTHORITATIVE" -p "${ARCHIVE_NAME}.sha256" --dir "$TEMP_DIR" 2>/dev/null || \
+        gh release download "$TAG_NAME" --repo "$REPO_FALLBACK" -p "${ARCHIVE_NAME}.sha256" --dir "$TEMP_DIR" 2>/dev/null || true
         DOWNLOADED=true
     fi
 fi
@@ -129,11 +131,13 @@ if [ "$DOWNLOADED" = "false" ] && command -v curl >/dev/null 2>&1; then
     if [ -n "$TOKEN" ]; then
         if curl -fsSL -H "Authorization: token $TOKEN" "$DOWNLOAD_URL" -o "${TEMP_DIR}/${ARCHIVE_NAME}" 2>/dev/null || \
            curl -fsSL -H "Authorization: token $TOKEN" "https://github.com/${REPO_FALLBACK}/releases/download/${TAG_NAME}/${ARCHIVE_NAME}" -o "${TEMP_DIR}/${ARCHIVE_NAME}" 2>/dev/null; then
+            curl -fsSL -H "Authorization: token $TOKEN" "${DOWNLOAD_URL}.sha256" -o "${TEMP_DIR}/${ARCHIVE_NAME}.sha256" 2>/dev/null || true
             DOWNLOADED=true
         fi
     else
         if curl -fsSL "$DOWNLOAD_URL" -o "${TEMP_DIR}/${ARCHIVE_NAME}" 2>/dev/null || \
            curl -fsSL "https://github.com/${REPO_FALLBACK}/releases/download/${TAG_NAME}/${ARCHIVE_NAME}" -o "${TEMP_DIR}/${ARCHIVE_NAME}" 2>/dev/null; then
+            curl -fsSL "${DOWNLOAD_URL}.sha256" -o "${TEMP_DIR}/${ARCHIVE_NAME}.sha256" 2>/dev/null || true
             DOWNLOADED=true
         fi
     fi
@@ -143,6 +147,7 @@ fi
 if [ "$DOWNLOADED" = "false" ] && command -v wget >/dev/null 2>&1; then
     if wget -q "$DOWNLOAD_URL" -O "${TEMP_DIR}/${ARCHIVE_NAME}" 2>/dev/null || \
        wget -q "https://github.com/${REPO_FALLBACK}/releases/download/${TAG_NAME}/${ARCHIVE_NAME}" -O "${TEMP_DIR}/${ARCHIVE_NAME}" 2>/dev/null; then
+        wget -q "${DOWNLOAD_URL}.sha256" -O "${TEMP_DIR}/${ARCHIVE_NAME}.sha256" 2>/dev/null || true
         DOWNLOADED=true
     fi
 fi
@@ -151,6 +156,26 @@ if [ "$DOWNLOADED" = "false" ]; then
     echo "Error: Failed to download ${ARCHIVE_NAME} from GitHub Releases." >&2
     echo "       If the repository is private, ensure 'gh auth login' or GITHUB_TOKEN is configured." >&2
     exit 1
+fi
+
+# Verify SHA-256 checksum when present
+if [ -f "${TEMP_DIR}/${ARCHIVE_NAME}.sha256" ]; then
+    EXPECTED_HASH="$(awk '{print $1}' "${TEMP_DIR}/${ARCHIVE_NAME}.sha256" | tr 'A-F' 'a-f')"
+    ACTUAL_HASH=""
+    if command -v sha256sum >/dev/null 2>&1; then
+        ACTUAL_HASH="$(sha256sum "${TEMP_DIR}/${ARCHIVE_NAME}" | awk '{print $1}' | tr 'A-F' 'a-f')"
+    elif command -v shasum >/dev/null 2>&1; then
+        ACTUAL_HASH="$(shasum -a 256 "${TEMP_DIR}/${ARCHIVE_NAME}" | awk '{print $1}' | tr 'A-F' 'a-f')"
+    fi
+    if [ -n "$EXPECTED_HASH" ] && [ -n "$ACTUAL_HASH" ]; then
+        if [ "$EXPECTED_HASH" != "$ACTUAL_HASH" ]; then
+            echo "Error: SHA-256 checksum mismatch for ${ARCHIVE_NAME}!" >&2
+            echo "       Expected: $EXPECTED_HASH" >&2
+            echo "       Actual:   $ACTUAL_HASH" >&2
+            exit 1
+        fi
+        echo "==> Verified SHA-256 checksum ($ACTUAL_HASH)"
+    fi
 fi
 
 echo "==> Extracting archive..."

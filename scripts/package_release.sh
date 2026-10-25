@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
-# Package Flowscope distribution release archive and checksum for current or specified platform.
+# Package Flowscope distribution release archives and SHA-256 checksums across Linux, macOS, and Windows.
 #
 # Usage:
-#   ./scripts/package_release.sh                      # Build and package for current platform
-#   ./scripts/package_release.sh --tag v0.4.2         # Specify release tag
-#   ./scripts/package_release.sh --publish            # Build, package, and upload to GitHub Releases
-#   ./scripts/package_release.sh --publish --both     # Publish to both bsommers/flowscope and nonontic/flowscope
+#   ./scripts/package_release.sh                           # Build and package for current host platform
+#   ./scripts/package_release.sh --all-targets             # Cross-compile and package all platforms
+#   ./scripts/package_release.sh --all-targets --both      # Package all platforms and publish to both GitHub remotes
 #
 set -euo pipefail
 
@@ -16,6 +15,7 @@ cd "$REPO_ROOT"
 TAG="$(grep -m1 '^version = ' Cargo.toml | cut -d '"' -f2)"
 TAG="v${TAG#v}"
 TARGET=""
+ALL_TARGETS=false
 PUBLISH=false
 BOTH_REMOTES=false
 OUTPUT_DIR="$REPO_ROOT/dist"
@@ -29,6 +29,10 @@ while [[ $# -gt 0 ]]; do
         --target)
             TARGET="$2"
             shift 2
+            ;;
+        --all-targets|-a)
+            ALL_TARGETS=true
+            shift
             ;;
         --publish|-p)
             PUBLISH=true
@@ -47,8 +51,9 @@ while [[ $# -gt 0 ]]; do
             echo "Usage: $0 [OPTIONS]"
             echo ""
             echo "Options:"
-            echo "  --tag, -t <TAG>          Release tag (default: from Cargo.toml, e.g. v0.4.2)"
+            echo "  --tag, -t <TAG>          Release tag (default: from Cargo.toml, e.g. v0.4.4)"
             echo "  --target <TARGET>        Rust target triple (default: auto-detected host)"
+            echo "  --all-targets, -a        Build and package all Linux, macOS, and Windows targets"
             echo "  --output-dir, -o <DIR>   Output directory for archives (default: ./dist)"
             echo "  --publish, -p            Upload assets to GitHub release via 'gh'"
             echo "  --both, -b               Upload to both bsommers/flowscope and nonontic/flowscope"
@@ -62,107 +67,149 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-# Detect host target if not specified
-if [[ -z "$TARGET" ]]; then
-    ARCH="$(uname -m)"
-    OS="$(uname -s)"
-    case "$OS" in
+detect_host_target() {
+    local arch os
+    arch="$(uname -m)"
+    os="$(uname -s)"
+    case "$os" in
         Linux)
-            case "$ARCH" in
-                x86_64)  TARGET="x86_64-unknown-linux-gnu" ;;
-                aarch64) TARGET="aarch64-unknown-linux-gnu" ;;
-                *)       TARGET="${ARCH}-unknown-linux-gnu" ;;
+            case "$arch" in
+                x86_64)  echo "x86_64-unknown-linux-gnu" ;;
+                aarch64) echo "aarch64-unknown-linux-gnu" ;;
+                *)       echo "${arch}-unknown-linux-gnu" ;;
             esac
             ;;
         Darwin)
-            case "$ARCH" in
-                arm64)  TARGET="aarch64-apple-darwin" ;;
-                x86_64) TARGET="x86_64-apple-darwin" ;;
-                *)      TARGET="${ARCH}-apple-darwin" ;;
+            case "$arch" in
+                arm64)  echo "aarch64-apple-darwin" ;;
+                x86_64) echo "x86_64-apple-darwin" ;;
+                *)      echo "${arch}-apple-darwin" ;;
             esac
             ;;
         MINGW*|MSYS*|CYGWIN*)
-            TARGET="x86_64-pc-windows-msvc"
+            echo "x86_64-pc-windows-msvc"
             ;;
         *)
-            echo "Unable to auto-detect target for OS: $OS, ARCH: $ARCH. Specify with --target." >&2
+            echo "Unable to auto-detect target for OS: $os, ARCH: $arch. Specify with --target." >&2
             exit 1
             ;;
     esac
-fi
+}
 
-echo "==> Packaging Flowscope Distribution"
-echo "    Version / Tag: $TAG"
-echo "    Target Triple: $TARGET"
-echo "    Output Dir:    $OUTPUT_DIR"
-echo
+HOST_TARGET="$(detect_host_target)"
 
-# Build release binary
-echo "==> Building release binary for $TARGET..."
-if [[ "$TARGET" == *"linux"* && "$(uname -s)" == "Linux" && "$(uname -m)" == *"x86_64"* && "$TARGET" == "x86_64-unknown-linux-gnu" ]] || \
-   [[ "$TARGET" == *"darwin"* && "$(uname -s)" == "Darwin" ]]; then
-    cargo build --release
-    BIN_SRC="target/release/flowscope"
+if [[ "$ALL_TARGETS" == "true" ]]; then
+    TARGETS=(
+        "x86_64-unknown-linux-gnu"
+        "x86_64-unknown-linux-musl"
+        "aarch64-unknown-linux-gnu"
+        "aarch64-unknown-linux-musl"
+        "aarch64-apple-darwin"
+        "x86_64-apple-darwin"
+        "x86_64-pc-windows-gnu"
+    )
+elif [[ -n "$TARGET" ]]; then
+    TARGETS=("$TARGET")
 else
-    cargo build --release --target "$TARGET"
-    BIN_SRC="target/${TARGET}/release/flowscope"
+    TARGETS=("$HOST_TARGET")
 fi
 
-if [[ "$TARGET" == *"windows"* ]]; then
-    BIN_NAME="flowscope.exe"
-    ARCHIVE_EXT="zip"
-else
-    BIN_NAME="flowscope"
-    ARCHIVE_EXT="tar.gz"
-fi
+mkdir -p "$OUTPUT_DIR"
+ARTIFACTS=()
 
-# Prepare staging directory
-ARCHIVE_NAME="flowscope-${TAG}-${TARGET}"
-STAGE_DIR="$OUTPUT_DIR/${ARCHIVE_NAME}"
-rm -rf "$STAGE_DIR"
-mkdir -p "$STAGE_DIR" "$OUTPUT_DIR"
+package_archive_from_binary() {
+    local target_triple="$1"
+    local bin_src="$2"
+    local bin_name archive_ext archive_name stage_dir archive_file checksum_file
 
-echo "==> Staging distribution files..."
-cp "$BIN_SRC" "$STAGE_DIR/${BIN_NAME}"
-chmod +x "$STAGE_DIR/${BIN_NAME}"
-cp README.md LICENSE "$STAGE_DIR/"
-cp -r rules/ "$STAGE_DIR/"
+    if [[ "$target_triple" == *"windows"* ]]; then
+        bin_name="flowscope.exe"
+        archive_ext="zip"
+    else
+        bin_name="flowscope"
+        archive_ext="tar.gz"
+    fi
 
-# Package archive
-ARCHIVE_FILE="$OUTPUT_DIR/${ARCHIVE_NAME}.${ARCHIVE_EXT}"
-CHECKSUM_FILE="${ARCHIVE_FILE}.sha256"
+    archive_name="flowscope-${TAG}-${target_triple}"
+    stage_dir="$OUTPUT_DIR/${archive_name}"
+    rm -rf "$stage_dir"
+    mkdir -p "$stage_dir"
 
-echo "==> Creating archive: $ARCHIVE_FILE..."
-if [[ "$ARCHIVE_EXT" == "zip" ]]; then
-    (cd "$OUTPUT_DIR" && zip -r "${ARCHIVE_NAME}.zip" "${ARCHIVE_NAME}")
-else
-    tar -czf "$ARCHIVE_FILE" -C "$OUTPUT_DIR" "${ARCHIVE_NAME}"
-fi
+    cp "$bin_src" "$stage_dir/${bin_name}"
+    chmod +x "$stage_dir/${bin_name}"
+    cp README.md LICENSE "$stage_dir/"
+    cp -r rules/ "$stage_dir/"
+    cp scripts/install.sh scripts/install.ps1 "$stage_dir/"
 
-# Generate checksum
-echo "==> Generating SHA256 checksum..."
-if command -v sha256sum >/dev/null 2>&1; then
-    (cd "$OUTPUT_DIR" && sha256sum "${ARCHIVE_NAME}.${ARCHIVE_EXT}" > "${ARCHIVE_NAME}.${ARCHIVE_EXT}.sha256")
-elif command -v shasum >/dev/null 2>&1; then
-    (cd "$OUTPUT_DIR" && shasum -a 256 "${ARCHIVE_NAME}.${ARCHIVE_EXT}" > "${ARCHIVE_NAME}.${ARCHIVE_EXT}.sha256")
-else
-    echo "Warning: Neither sha256sum nor shasum found; skipping checksum generation." >&2
-fi
+    archive_file="$OUTPUT_DIR/${archive_name}.${archive_ext}"
+    checksum_file="${archive_file}.sha256"
+    rm -f "$archive_file" "$checksum_file"
 
-# Clean up stage dir
-rm -rf "$STAGE_DIR"
+    if [[ "$archive_ext" == "zip" ]]; then
+        if command -v zip >/dev/null 2>&1; then
+            (cd "$OUTPUT_DIR" && zip -qr "${archive_name}.zip" "${archive_name}")
+        else
+            python3 -m zipfile -c "$archive_file" "$stage_dir"
+        fi
+    else
+        tar -czf "$archive_file" -C "$OUTPUT_DIR" "${archive_name}"
+    fi
 
-echo
-echo "✓ Distribution archive created successfully:"
-echo "    Archive:  $ARCHIVE_FILE ($(du -h "$ARCHIVE_FILE" | cut -f1))"
-if [[ -f "$CHECKSUM_FILE" ]]; then
-    echo "    Checksum: $(cat "$CHECKSUM_FILE")"
-fi
-echo
+    if command -v sha256sum >/dev/null 2>&1; then
+        (cd "$OUTPUT_DIR" && sha256sum "${archive_name}.${archive_ext}" > "${archive_name}.${archive_ext}.sha256")
+    elif command -v shasum >/dev/null 2>&1; then
+        (cd "$OUTPUT_DIR" && shasum -a 256 "${archive_name}.${archive_ext}" > "${archive_name}.${archive_ext}.sha256")
+    fi
 
-# Upload / Publish if requested
+    rm -rf "$stage_dir"
+
+    echo "✓ Created: $archive_file ($(du -h "$archive_file" | cut -f1))"
+    ARTIFACTS+=("$archive_file" "$checksum_file")
+}
+
+for target_triple in "${TARGETS[@]}"; do
+    echo "==> Building release binary for $target_triple..."
+    bin_name="flowscope"
+    if [[ "$target_triple" == *"windows"* ]]; then
+        bin_name="flowscope.exe"
+    fi
+
+    bin_src="target/${target_triple}/release/${bin_name}"
+    if [[ "$target_triple" == "$HOST_TARGET" && -f "target/release/${bin_name}" && ! -f "$bin_src" ]]; then
+        cargo build --release --target "$target_triple"
+    elif [[ ! -f "$bin_src" ]]; then
+        if [[ "$target_triple" == "$HOST_TARGET" ]]; then
+            cargo build --release --target "$target_triple"
+        elif command -v cargo-zigbuild >/dev/null 2>&1; then
+            cargo zigbuild --release --target "$target_triple"
+        else
+            cargo build --release --target "$target_triple"
+        fi
+    else
+        # Rebuild incrementally to ensure binary matches latest source
+        if [[ "$target_triple" == "$HOST_TARGET" ]]; then
+            cargo build --release --target "$target_triple"
+        elif command -v cargo-zigbuild >/dev/null 2>&1; then
+            cargo zigbuild --release --target "$target_triple"
+        else
+            cargo build --release --target "$target_triple"
+        fi
+    fi
+
+    package_archive_from_binary "$target_triple" "$bin_src"
+
+    # Also emit x86_64-pc-windows-msvc archive alias when packaging x86_64-pc-windows-gnu
+    if [[ "$target_triple" == "x86_64-pc-windows-gnu" ]]; then
+        package_archive_from_binary "x86_64-pc-windows-msvc" "$bin_src"
+    fi
+done
+
+# Copy standalone installers to dist/ for direct release attachment
+cp -f scripts/install.sh "$OUTPUT_DIR/install.sh"
+cp -f scripts/install.ps1 "$OUTPUT_DIR/install.ps1"
+ARTIFACTS+=("$OUTPUT_DIR/install.sh" "$OUTPUT_DIR/install.ps1")
+
 if [[ "$PUBLISH" == "true" ]]; then
-    REPOS=()
     if [[ "$BOTH_REMOTES" == "true" ]]; then
         REPOS=("bsommers/flowscope" "nonontic/flowscope")
     else
@@ -170,24 +217,21 @@ if [[ "$PUBLISH" == "true" ]]; then
     fi
 
     for repo in "${REPOS[@]}"; do
-        echo "==> Publishing release assets to $repo ($TAG)..."
-        # Check if release exists
+        echo "==> Publishing ${#ARTIFACTS[@]} release assets to $repo ($TAG)..."
         if gh release view "$TAG" --repo "$repo" >/dev/null 2>&1; then
-            echo "    Release $TAG already exists on $repo. Uploading assets..."
-            gh release upload "$TAG" "$ARCHIVE_FILE" "$CHECKSUM_FILE" --repo "$repo" --clobber
+            gh release upload "$TAG" "${ARTIFACTS[@]}" --repo "$repo" --clobber
         else
-            echo "    Creating new release $TAG on $repo..."
             NOTES_ARG=()
             if [[ -f "docs/RELEASE_NOTES.md" ]]; then
                 NOTES_ARG=(--notes-file "docs/RELEASE_NOTES.md")
             else
                 NOTES_ARG=(--generate-notes)
             fi
-            gh release create "$TAG" "$ARCHIVE_FILE" "$CHECKSUM_FILE" \
+            gh release create "$TAG" "${ARTIFACTS[@]}" \
                 --repo "$repo" \
                 --title "Flowscope $TAG" \
                 "${NOTES_ARG[@]}"
         fi
-        echo "    ✓ Assets published to https://github.com/$repo/releases/tag/$TAG"
+        echo "    ✓ Published to https://github.com/$repo/releases/tag/$TAG"
     done
 fi

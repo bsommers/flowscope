@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release Tag (e.g. v0.4.0)'
+        description: 'Release Tag (e.g. v0.4.4)'
         required: true
-        default: 'v0.4.0'
+        default: 'v0.4.4'
 
 permissions:
   contents: write
@@ -25,27 +25,31 @@ jobs:
         include:
           - target: x86_64-unknown-linux-gnu
             os: ubuntu-latest
-            use_cross: false
+            use_zigbuild: false
             archive_ext: tar.gz
           - target: x86_64-unknown-linux-musl
             os: ubuntu-latest
-            use_cross: true
+            use_zigbuild: true
             archive_ext: tar.gz
           - target: aarch64-unknown-linux-gnu
             os: ubuntu-latest
-            use_cross: true
+            use_zigbuild: true
+            archive_ext: tar.gz
+          - target: aarch64-unknown-linux-musl
+            os: ubuntu-latest
+            use_zigbuild: true
             archive_ext: tar.gz
           - target: x86_64-apple-darwin
-            os: macos-13
-            use_cross: false
+            os: macos-latest
+            use_zigbuild: false
             archive_ext: tar.gz
           - target: aarch64-apple-darwin
             os: macos-latest
-            use_cross: false
+            use_zigbuild: false
             archive_ext: tar.gz
           - target: x86_64-pc-windows-msvc
             os: windows-latest
-            use_cross: false
+            use_zigbuild: false
             archive_ext: zip
 
     steps:
@@ -57,15 +61,19 @@ jobs:
         with:
           targets: ${{ matrix.target }}
 
-      - name: Install cross (if needed)
-        if: matrix.use_cross
-        run: cargo install cross --git https://github.com/cross-rs/cross
+      - name: Setup Zig & cargo-zigbuild (if needed)
+        if: matrix.use_zigbuild
+        shell: bash
+        run: |
+          pip install --quiet ziglang
+          ln -sf "$(which python-zig)" /usr/local/bin/zig
+          cargo install --locked cargo-zigbuild
 
       - name: Build binary
         shell: bash
         run: |
-          if [ "${{ matrix.use_cross }}" = "true" ]; then
-            cross build --release --target ${{ matrix.target }}
+          if [ "${{ matrix.use_zigbuild }}" = "true" ]; then
+            cargo zigbuild --release --target ${{ matrix.target }}
           else
             cargo build --release --target ${{ matrix.target }}
           fi
@@ -74,11 +82,11 @@ jobs:
         if: matrix.os != 'windows-latest'
         shell: bash
         run: |
-          TAG="${{ github.ref_name || github.event.inputs.tag || 'v0.4.0' }}"
+          TAG="${{ github.ref_name || github.event.inputs.tag || 'v0.4.4' }}"
           ARCHIVE_DIR="flowscope-${TAG}-${{ matrix.target }}"
           mkdir -p "${ARCHIVE_DIR}/rules"
           cp "target/${{ matrix.target }}/release/flowscope" "${ARCHIVE_DIR}/"
-          cp README.md LICENSE "${ARCHIVE_DIR}/"
+          cp README.md LICENSE scripts/install.sh scripts/install.ps1 "${ARCHIVE_DIR}/"
           cp -r rules/ "${ARCHIVE_DIR}/"
           tar -czf "${ARCHIVE_DIR}.tar.gz" "${ARCHIVE_DIR}"
           shasum -a 256 "${ARCHIVE_DIR}.tar.gz" > "${ARCHIVE_DIR}.tar.gz.sha256"
@@ -87,14 +95,14 @@ jobs:
         if: matrix.os == 'windows-latest'
         shell: bash
         run: |
-          TAG="${{ github.ref_name || github.event.inputs.tag || 'v0.4.0' }}"
+          TAG="${{ github.ref_name || github.event.inputs.tag || 'v0.4.4' }}"
           ARCHIVE_DIR="flowscope-${TAG}-${{ matrix.target }}"
           mkdir -p "${ARCHIVE_DIR}/rules"
           cp "target/${{ matrix.target }}/release/flowscope.exe" "${ARCHIVE_DIR}/"
-          cp README.md LICENSE "${ARCHIVE_DIR}/"
+          cp README.md LICENSE scripts/install.sh scripts/install.ps1 "${ARCHIVE_DIR}/"
           cp -r rules/ "${ARCHIVE_DIR}/"
           7z a "${ARCHIVE_DIR}.zip" "${ARCHIVE_DIR}"
-          certutil -hashfile "${ARCHIVE_DIR}.zip" SHA256 | grep -v "hash" | grep -v "CertUtil" | tr -d ' \r\n' > "${ARCHIVE_DIR}.zip.sha256"
+          shasum -a 256 "${ARCHIVE_DIR}.zip" > "${ARCHIVE_DIR}.zip.sha256"
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
@@ -118,11 +126,16 @@ jobs:
           path: release-assets
           merge-multiple: true
 
+      - name: Copy standalone installer scripts
+        run: |
+          cp scripts/install.sh release-assets/install.sh
+          cp scripts/install.ps1 release-assets/install.ps1
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_name || github.event.inputs.tag || 'v0.4.0' }}
-          name: Flowscope ${{ github.ref_name || github.event.inputs.tag || 'v0.4.0' }}
+          tag_name: ${{ github.ref_name || github.event.inputs.tag || 'v0.4.4' }}
+          name: Flowscope ${{ github.ref_name || github.event.inputs.tag || 'v0.4.4' }}
           draft: false
           prerelease: false
           generate_release_notes: true
