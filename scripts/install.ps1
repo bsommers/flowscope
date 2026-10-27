@@ -18,7 +18,7 @@ $ErrorActionPreference = "Stop"
 
 $RepoAuthoritative = "bsommers/flowscope"
 $RepoFallback = "nonontic/flowscope"
-$DefaultVersion = "v0.4.4"
+$DefaultVersion = "v0.4.5"
 
 if ([string]::IsNullOrWhiteSpace($InstallDir)) {
     if (-not [string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) {

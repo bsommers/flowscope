@@ -84,7 +84,7 @@ if [ -z "$VERSION" ]; then
     if [ -n "$LATEST_TAG" ]; then
         VERSION="$LATEST_TAG"
     else
-        VERSION="v0.4.4"
+        VERSION="v0.4.5"
     fi
 fi
 

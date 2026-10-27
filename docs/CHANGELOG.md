@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v0.4.5] - 2026-10-27
+
+### Added
+- **Native Windows PowerShell Installer (`scripts/install.ps1`)**: Added a zero-dependency PowerShell installer (`irm https://raw.githubusercontent.com/bsommers/flowscope/master/scripts/install.ps1 | iex`) that resolves the latest release tag (`bsommers/flowscope` with `nonontic/flowscope` fallback), downloads the Windows `.zip` and `.sha256` assets, verifies the SHA-256 hash via `Get-FileHash`, extracts `flowscope.exe` to `%LOCALAPPDATA%\Programs\Flowscope\bin`, and updates the User `PATH`.
+- **Multi-Target Cross-Platform Release Packaging (`scripts/package_release.sh --all-targets`)**: Extended `scripts/package_release.sh` with `--all-targets` (`-a`) and `cargo-zigbuild` integration to build, package, checksum, and publish all 8 distribution archives (`x86_64-unknown-linux-gnu`, `x86_64-unknown-linux-musl`, `aarch64-unknown-linux-gnu`, `aarch64-unknown-linux-musl`, `aarch64-apple-darwin`, `x86_64-apple-darwin`, `x86_64-pc-windows-gnu`, `x86_64-pc-windows-msvc`) plus standalone installer scripts (`install.sh`, `install.ps1`) across both GitHub remotes.
+
+### Changed
+- **Unix Installer SHA-256 Verification (`scripts/install.sh`)**: Updated `scripts/install.sh` to download and verify `${ARCHIVE_NAME}.sha256` via `sha256sum` or `shasum -a 256` before extracting the binary.
+- **GitHub Actions Multi-Arch Release Workflow (`.github/workflows/release.yml`)**: Replaced the retired `macos-13` runner and Docker-based `cross` build with `macos-latest` and `cargo-zigbuild` (`ziglang`), eliminating 24-hour runner queue timeouts and attaching `install.sh` and `install.ps1` to published releases.
+
+---
+
 ## [v0.4.4] - 2026-10-22
 
 Resolves the v0.4.3 post-release code review (`.planning/reviews/CLAUDE_CODE_REVIEW_v0.4.3.md`), fixes a `fix --apply` bug found by the coverage audit, and includes PRs #14 and #16.

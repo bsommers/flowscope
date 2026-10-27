@@ -1,5 +1,26 @@
 # Flowscope Release Notes
 
+## Flowscope v0.4.5 Release Notes
+
+**Release Version:** `v0.4.5`  
+**Release Date:** October 27, 2026  
+**License:** Apache-2.0  
+
+---
+
+## 🌟 Executive Summary
+
+**Flowscope v0.4.5** delivers complete cross-platform binary distribution and one-line installer coverage across **Windows, macOS (Apple Silicon & Intel), and Linux (`x86_64` & `aarch64`, glibc & static musl)** with cryptographic SHA-256 checksum verification. See [`CHANGELOG.md`](CHANGELOG.md) for the full list.
+
+## 🔧 Highlights
+
+- **Native Windows PowerShell Installer (`scripts/install.ps1`)**: Windows users can install Flowscope in one command (`irm https://raw.githubusercontent.com/bsommers/flowscope/master/scripts/install.ps1 | iex`) with automatic SHA-256 verification and User `PATH` registration.
+- **SHA-256 Checksum Verification in `scripts/install.sh`**: The Unix/macOS installer now downloads and verifies `.sha256` digests (`sha256sum` / `shasum -a 256`) prior to binary extraction.
+- **8-Target Cross-Platform Release Packaging (`scripts/package_release.sh --all-targets`)**: Builds and packages release bundles for `x86_64-unknown-linux-gnu`, `x86_64-unknown-linux-musl`, `aarch64-unknown-linux-gnu`, `aarch64-unknown-linux-musl`, `aarch64-apple-darwin`, `x86_64-apple-darwin`, `x86_64-pc-windows-gnu`, and `x86_64-pc-windows-msvc` via `cargo-zigbuild` and publishes all 18 assets across both GitHub remotes.
+- **Hardened GitHub Actions Release Pipeline (`.github/workflows/release.yml`)**: Migrated off the retired `macos-13` runner and Docker-in-Docker `cross` onto `macos-latest` and `cargo-zigbuild`.
+
+---
+
 ## Flowscope v0.4.4 Release Notes
 
 **Release Version:** `v0.4.4`  
