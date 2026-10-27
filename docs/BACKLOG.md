@@ -1,12 +1,12 @@
 # Flowscope Backlog & Strategic Pipeline
 
-**Last Updated**: 2026-10-21  
-**Current Release**: `v0.4.4`  
+**Last Updated**: 2026-10-27  
+**Current Release**: `v0.4.5`  
 **Status**: Active Backlog & Strategic Roadmap  
 
 ---
 
-## 1. Completed Milestones (Shipped in v0.3.0 through v0.4.4)
+## 1. Completed Milestones (Shipped in v0.3.0 through v0.4.5)
 
 ### Phase 9: Developer Tooling & Git / CI Integration (`v0.3.0`)
 *Spec: [`specs/015-developer-tooling-and-git-integration`](specs/015-developer-tooling-and-git-integration/spec.md)*
@@ -233,6 +233,13 @@
 - [x] **Correctness**: `fix --apply` line-drift and CRLF fixes (found by the [coverage audit](TEST_COVERAGE.md)), suppression-proof remediation verification, receiver/constructor SCC edges, context-hashed summary cache keys, dotted TS/JS module resolution, import-alias class binding, error-tolerant JS/TS/Go parsing, exact `N`/`N+1` suppression window, reported recursive-SCC caps, and corrected CWE-327/CWE-798 ATT&CK names.
 - [x] **Performance**: Indices built once per scan (`PrebuiltIndices`, `BareClassIndex`) and pruned LSP summary cache.
 - [x] **Hygiene**: Single rule-source resolver (a missing custom rules dir is an error), unused `WorldIndex` fields removed, absolute paths removed from docs.
+
+### Cross-Platform Installers & Multi-Target Binary Distribution (`v0.4.5`)
+*Guide: [`docs/DISTRIBUTION.md`](DISTRIBUTION.md)*
+
+- [x] **Windows PowerShell Installer (`scripts/install.ps1`)**: Native one-line installer with SHA-256 verification (`Get-FileHash`) and automatic User `PATH` registration.
+- [x] **Unix Installer SHA-256 Verification (`scripts/install.sh`)**: Cryptographic `.sha256` digest verification before extracting release archives.
+- [x] **8-Target Cross-Platform Release Packaging (`scripts/package_release.sh --all-targets`)**: `cargo-zigbuild` multi-target packaging across Linux (`x86_64`/`aarch64`, `gnu`/`musl`), macOS (`aarch64`/`x86_64`), and Windows (`x86_64`), published across both GitHub remotes.
 
 ---
 

@@ -10,9 +10,9 @@ Flowscope is a static application security testing (SAST) engine, written in Rus
 
 | Dimension | Specification |
 |---|---|
-| Version | 0.4.4 |
+| Version | 0.4.5 |
 | License | Apache-2.0 |
-| Language / distribution | Pure Rust; single compiled binary with embedded rule & MITRE catalog, universal installer, Homebrew tap |
+| Language / distribution | Pure Rust; single compiled binary with embedded rule & MITRE catalog, Linux/macOS (`install.sh`) & Windows PowerShell (`install.ps1`) installers, Homebrew tap |
 | Network dependency (core scan) | None — taint-analysis and LSP daemon run entirely local and air-gapped |
 | Languages scanned | Python, JavaScript, TypeScript, Go |
 | Framework-aware rule models | Django, FastAPI, Flask, SQLAlchemy, Celery, RQ (Python); Express, Next.js (JS/TS); Net/HTTP, Gin, Chi, Fiber, Echo, GORM (Go) |

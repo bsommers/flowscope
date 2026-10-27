@@ -8,12 +8,14 @@
 
 ## 1. Overview & Distribution Architecture
 
-Flowscope compiles into a single, high-performance static binary with zero external runtime dependencies. As of `v0.4.2`, the binary uses executable-relative ancestor path discovery (`current_exe()`), allowing distribution archives to bundle the standard detection rules (`rules/`) alongside the binary so that end users can execute `flowscope` from any arbitrary directory without configuring `FLOWSCOPE_RULES_DIR`.
+Flowscope compiles into a single, high-performance static binary with zero external runtime dependencies. All 28 default YAML detection rule packs and the MITRE taxonomy catalog are embedded at compile time (`v0.4.3+`), and distribution archives also bundle the standard `rules/`, `install.sh`, and `install.ps1` files alongside the binary.
 
 ### Archive Bundle Structure
 ```
-flowscope-v0.4.2-<TARGET_TRIPLE>/
+flowscope-v0.4.5-<TARGET_TRIPLE>/
 ├── flowscope              # (or flowscope.exe on Windows) Executable binary
+├── install.sh             # Unix / macOS one-line installer
+├── install.ps1            # Windows PowerShell installer
 ├── README.md              # Project documentation and quickstart
 ├── LICENSE                # Apache 2.0 license
 └── rules/                 # Bundled detection rules & taxonomy mappings
@@ -28,20 +30,21 @@ flowscope-v0.4.2-<TARGET_TRIPLE>/
 
 ## 2. Quickstart: One-Command Packaging (`package_release.sh`)
 
-Flowscope includes a self-contained helper script [`scripts/package_release.sh`](../scripts/package_release.sh) that detects the local host platform, builds the optimized release binary, packages the bundle, generates SHA256 checksums, and optionally uploads the assets to GitHub Releases.
+Flowscope includes a self-contained helper script [`scripts/package_release.sh`](../scripts/package_release.sh) that builds optimized release binaries (for the current host or across all 8 target platforms via `cargo-zigbuild`), packages the bundles, generates SHA256 checksums, and optionally uploads all 18 assets to GitHub Releases.
 
 ### Build and Package for Current Platform
 ```bash
 ./scripts/package_release.sh
 ```
 This produces:
-- `dist/flowscope-v0.4.2-<TARGET_TRIPLE>.tar.gz`
-- `dist/flowscope-v0.4.2-<TARGET_TRIPLE>.tar.gz.sha256`
+- `dist/flowscope-v0.4.5-<TARGET_TRIPLE>.tar.gz`
+- `dist/flowscope-v0.4.5-<TARGET_TRIPLE>.tar.gz.sha256`
 
-### Build, Package, and Publish to Both Remotes
+### Cross-Compile, Package All 8 Targets, and Publish to Both Remotes
 ```bash
-# Publishes to both bsommers/flowscope and nonontic/flowscope
-./scripts/package_release.sh --publish --both
+# Builds Linux (x86_64/aarch64 gnu & musl), macOS (aarch64/x86_64), and Windows (x86_64)
+# and publishes to both bsommers/flowscope and nonontic/flowscope
+./scripts/package_release.sh --all-targets --both
 ```
 
 ---
@@ -179,19 +182,27 @@ gh release upload "$TAG" dist/flowscope-*.tar.gz* dist/flowscope-*.zip* \
 
 ## 5. End-User Installation Instructions
 
-Once published, users without Rust or Cargo can download and install Flowscope in a single command:
+Once published, users without Rust or Cargo can download, verify SHA-256 checksums, and install Flowscope in a single command:
 
-### Linux / macOS One-Liner (Binary Extract)
+### Linux & macOS Universal Installer (`scripts/install.sh`)
 ```bash
-# Example for Linux x86_64
-curl -sSL https://github.com/bsommers/flowscope/releases/download/v0.4.2/flowscope-v0.4.2-x86_64-unknown-linux-gnu.tar.gz | tar -xz
-sudo mv flowscope-v0.4.2-x86_64-unknown-linux-gnu/flowscope /usr/local/bin/
-sudo mkdir -p /usr/local/share/flowscope
-sudo mv flowscope-v0.4.2-x86_64-unknown-linux-gnu/rules /usr/local/share/flowscope/
+curl -sSL https://raw.githubusercontent.com/bsommers/flowscope/master/scripts/install.sh | sh
 ```
 
-### macOS Apple Silicon One-Liner
+### Windows PowerShell Universal Installer (`scripts/install.ps1`)
+```powershell
+irm https://raw.githubusercontent.com/bsommers/flowscope/master/scripts/install.ps1 | iex
+```
+
+### Direct Archive Extraction (Linux / macOS)
 ```bash
-curl -sSL https://github.com/bsommers/flowscope/releases/download/v0.4.2/flowscope-v0.4.2-aarch64-apple-darwin.tar.gz | tar -xz
-sudo mv flowscope-v0.4.2-aarch64-apple-darwin/flowscope /usr/local/bin/
+# Example for Linux x86_64
+curl -sSL https://github.com/bsommers/flowscope/releases/download/v0.4.5/flowscope-v0.4.5-x86_64-unknown-linux-gnu.tar.gz | tar -xz
+sudo mv flowscope-v0.4.5-x86_64-unknown-linux-gnu/flowscope /usr/local/bin/
+```
+
+### macOS Apple Silicon Direct Extract
+```bash
+curl -sSL https://github.com/bsommers/flowscope/releases/download/v0.4.5/flowscope-v0.4.5-aarch64-apple-darwin.tar.gz | tar -xz
+sudo mv flowscope-v0.4.5-aarch64-apple-darwin/flowscope /usr/local/bin/
 ```
