@@ -1,12 +1,12 @@
 ---
 gsd_state_version: 1.0
-milestone: v0.4.4
-milestone_name: Post-Release Code Review & Hardening
+milestone: v0.4.5
+milestone_name: Cross-Platform Installers & Multi-Target Distribution
 status: Complete (Awaiting next milestone)
-stopped_at: Released v0.4.4, installed local binary, and prepared context handoff checkpoint (.planning/HANDOFF_CHECKPOINT.md)
-last_updated: "2026-10-25T16:15:00Z"
-last_activity: 2026-10-25
-last_activity_desc: Milestone v0.4.4 released, local binary installed, context checkpoint written
+stopped_at: Released v0.4.5, published 8 cross-platform binary archives, installed local binary, and wrote checkpoint (.planning/HANDOFF_CHECKPOINT.md)
+last_updated: "2026-10-28T20:01:00Z"
+last_activity: 2026-10-28
+last_activity_desc: Milestone v0.4.5 released, 18 assets published to GitHub Releases, context checkpoint updated
 progress:
   total_phases: 4
   completed_phases: 4
@@ -24,14 +24,14 @@ current_phase_name: Polyglot Extensibility & Standalone Packaging (P3)
 See: [.planning/PROJECT.md](PROJECT.md) and [.planning/HANDOFF_CHECKPOINT.md](HANDOFF_CHECKPOINT.md)
 
 **Core value:** Deliver sub-25ms, zero-build interprocedural taint analysis with 100% SARIF dataflow trace fidelity and >85% precision across Python, JavaScript/TypeScript, and Go while upholding strict modular boundaries and zero-telemetry local execution.
-**Current focus:** Release `v0.4.4` complete — awaiting next milestone or backlog item (`#12`, `#13`, `#15`).
+**Current focus:** Release `v0.4.5` complete — awaiting next milestone or backlog item (`#12`, `#13`, `#15`).
 
 ## Current Position
 
-Phase: `v0.4.4` shipped and installed locally
+Phase: `v0.4.5` shipped, 8-target binaries published to GitHub Releases, and installed locally
 Plan: —
 Status: Clean working tree, awaiting next milestone
-Last activity: 2026-10-25 — Context compaction checkpoint created at `.planning/HANDOFF_CHECKPOINT.md`
+Last activity: 2026-10-28 — Context compaction checkpoint updated at `.planning/HANDOFF_CHECKPOINT.md`
 
 ## Accumulated Context
 
