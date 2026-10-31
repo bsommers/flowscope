@@ -11,11 +11,11 @@ use std::path::Path;
 #[test]
 fn test_real_world_local_workspace_scans() {
     // Scan real repositories on developer machine if present
-    let real_repos = [
-        "/home/bill/src/hivemq-metrics-extension",
-        "/home/bill/src/floppy-music",
-        "/home/bill/src/voicebox",
-    ];
+    let home = std::env::var("HOME").unwrap_or_default();
+    let repo1 = format!("{home}/src/hivemq-metrics-extension");
+    let repo2 = format!("{home}/src/floppy-music");
+    let repo3 = format!("{home}/src/voicebox");
+    let real_repos = [&repo1, &repo2, &repo3];
 
     let temp_out = std::env::temp_dir().join(format!(
         "flowscope_real_world_dashboard_{}.html",
@@ -23,7 +23,7 @@ fn test_real_world_local_workspace_scans() {
     ));
 
     for repo in &real_repos {
-        let path = Path::new(repo);
+        let path = Path::new(repo.as_str());
         if path.exists() {
             // 1. Test SARIF scan
             let outcome = run_scan(&[path]);

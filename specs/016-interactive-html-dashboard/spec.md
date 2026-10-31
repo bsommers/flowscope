@@ -70,9 +70,9 @@ The dashboard allows developers, security engineers, and auditors to:
 ## 3. Architecture & Data Model
 
 ### Module Location
-- [`src/report/html.rs`](file:///home/bill/src/flowscope/src/report/html.rs)
-- Exported in [`src/report/mod.rs`](file:///home/bill/src/flowscope/src/report/mod.rs) as `pub fn render_html(run: &ScanRun, rules: &RuleSet, roots: &[PathBuf]) -> String`.
-- Also supported from SARIF parsing in [`src/report/html.rs`](file:///home/bill/src/flowscope/src/report/html.rs) via `pub fn render_html_from_sarif_json(sarif_json: &str) -> Result<String, String>`.
+- [`src/report/html.rs`](../../src/report/html.rs)
+- Exported in [`src/report/mod.rs`](../../src/report/mod.rs) as `pub fn render_html(run: &ScanRun, rules: &RuleSet, roots: &[PathBuf]) -> String`.
+- Also supported from SARIF parsing in [`src/report/html.rs`](../../src/report/html.rs) via `pub fn render_html_from_sarif_json(sarif_json: &str) -> Result<String, String>`.
 
 ### Data Flow
 

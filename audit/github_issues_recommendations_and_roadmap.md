@@ -8,10 +8,10 @@ This document compiles the GitHub issues categorized by **Category**, **GitHub L
 - **Category:** `Recommendation`
 - **GitHub Labels:** `documentation`, `enhancement`
 - **Priority:** High (Pre-Submission Mandate)
-- **Target Component:** [`docs/BENCHMARK_REPORT.md`](file:///home/bill/src/security/testing/flowscope/docs/BENCHMARK_REPORT.md), [`docs/flowscope-one-pager.md`](file:///home/bill/src/security/testing/flowscope/docs/flowscope-one-pager.md)
+- **Target Component:** [`docs/BENCHMARK_REPORT.md`](../docs/BENCHMARK_REPORT.md), [`docs/flowscope-one-pager.md`](../docs/flowscope-one-pager.md)
 
 #### Description
-OmniReview Academic flagged multiple narrative claims in [`docs/BENCHMARK_REPORT.md`](file:///home/bill/src/security/testing/flowscope/docs/BENCHMARK_REPORT.md) asserting empirical performance (e.g. 0.8788 precision, ~58× latency speedup) without explicit point-by-point table references or confidence intervals.
+OmniReview Academic flagged multiple narrative claims in [`docs/BENCHMARK_REPORT.md`](../docs/BENCHMARK_REPORT.md) asserting empirical performance (e.g. 0.8788 precision, ~58× latency speedup) without explicit point-by-point table references or confidence intervals.
 
 #### Proposed Action
 1. Compute 95% bootstrap confidence intervals for precision (e.g., $0.8788 \pm 0.042$) and recall ($0.5800 \pm 0.051$).
@@ -24,10 +24,10 @@ OmniReview Academic flagged multiple narrative claims in [`docs/BENCHMARK_REPORT
 - **Category:** `Task`
 - **GitHub Labels:** `enhancement`, `good first issue`
 - **Priority:** Medium
-- **Target Component:** [`eval/harness.py`](file:///home/bill/src/security/testing/flowscope/eval/harness.py)
+- **Target Component:** [`eval/harness.py`](../eval/harness.py)
 
 #### Description
-The AST complexity validator identified [`eval/harness.py:_run`](file:///home/bill/src/security/testing/flowscope/eval/harness.py) as exceeding the recommended McCabe cyclomatic complexity limit ($V(G) = 11 > 10$).
+The AST complexity validator identified [`eval/harness.py:_run`](../eval/harness.py) as exceeding the recommended McCabe cyclomatic complexity limit ($V(G) = 11 > 10$).
 
 #### Proposed Action
 1. Extract sample result classification and outcome counting into discrete helper functions (`_classify_sample_outcome`, `_record_metric_event`).
@@ -40,10 +40,10 @@ The AST complexity validator identified [`eval/harness.py:_run`](file:///home/bi
 - **Category:** `Task`
 - **GitHub Labels:** `enhancement`
 - **Priority:** Medium
-- **Target Component:** [`eval/tests/test_run_integration.py`](file:///home/bill/src/security/testing/flowscope/eval/tests/test_run_integration.py)
+- **Target Component:** [`eval/tests/test_run_integration.py`](../eval/tests/test_run_integration.py)
 
 #### Description
-The test `test_run_end_to_end_produces_populated_accuracy_metrics` in [`eval/tests/test_run_integration.py`](file:///home/bill/src/security/testing/flowscope/eval/tests/test_run_integration.py) has a cyclomatic complexity of 11, combining dataset preparation, execution, SARIF parsing, and multi-CWE matrix assertions in a single monolithic test body.
+The test `test_run_end_to_end_produces_populated_accuracy_metrics` in [`eval/tests/test_run_integration.py`](../eval/tests/test_run_integration.py) has a cyclomatic complexity of 11, combining dataset preparation, execution, SARIF parsing, and multi-CWE matrix assertions in a single monolithic test body.
 
 #### Proposed Action
 1. Split into parametric sub-tests per CWE validation domain.

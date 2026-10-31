@@ -1,5 +1,5 @@
 # Academic Peer-Review & Scientific Claim Assessment Report
-**Project Target:** `/home/bill/src/security/testing/flowscope`  
+**Project Target:** `flowscope`  
 **Evaluation Date:** 2026-09-12T22:36:14.989633+00:00  
 **Review Engine:** OmniReview Academic (meta-reviewer-v1)  
 **Meta-Review Verdict:** **ACCEPT / STRONG REPRODUCIBLE CONTRIBUTION**

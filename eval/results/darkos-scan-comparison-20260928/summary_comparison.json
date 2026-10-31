@@ -22,7 +22,7 @@
         {
           "test_id": "B202",
           "issue_text": "tarfile.extractall used without any validation. Please check and discard dangerous members.",
-          "filename": "/home/bill/ecosystem/autonomous-ai/factory_instructions/src/darkos/quarantine/archiver.py",
+          "filename": "src/darkos/quarantine/archiver.py",
           "line_number": 185,
           "cwe": {
             "id": 22,
