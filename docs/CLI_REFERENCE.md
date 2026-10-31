@@ -24,6 +24,7 @@ flowscope [COMMAND] [OPTIONS]
 | [`flowscope compare`](#8-flowscope-compare) | Multi-scanner comparative benchmark report generation | `--format`, `--output` |
 | [`flowscope lsp`](#9-flowscope-lsp) | Language Server Protocol (LSP 3.17) daemon for IDE live linting | `--models-dir` |
 | [`flowscope pr`](#10-flowscope-pr) | Automatically generate GitHub Pull Requests and verified patches for detected vulnerabilities | `--output-dir`, `--script`, `--create-pr`, `--dry-run`, `--per-finding`, `--cwe` |
+| [`flowscope-eval power` / `stability`](#13-evaluation-harness-flowscope-eval) | Statistical power, Wilson CI, MDE, and measurement-stability analysis (Python eval harness) | `--report`, `--csv`, `--margin`, `--format`, `--fail-on-underpowered` |
 
 ---
 
@@ -433,3 +434,53 @@ flowscope pr https://github.com/org/payment-service --output-dir /tmp/pr-artifac
 | `1` | **Vulnerabilities Found**: Scan completed and detected unsuppressed security findings under `--fail-on-findings`. |
 | `2` | **Execution Error**: Invalid CLI arguments, unparseable configuration, or fatal file I/O error. |
 
+
+---
+
+## 13. Evaluation Harness (`flowscope-eval`)
+
+The held-out evaluation harness is a separate, standard-library-only Python CLI in [`eval/`](../eval/README.md). Besides `run` (scores a `flowscope` binary against a dataset), it provides two analysis subcommands.
+
+### `power`
+
+Computes a per-stratum (overall + each covered CWE) power matrix over an evaluation report written by `run`.
+
+```text
+python3 eval/harness.py power --report <report.json> [OPTIONS]
+```
+
+| Flag | Default | Description |
+| :--- | :--- | :--- |
+| `--report <path>` | *(required)* | Evaluation report JSON produced by `flowscope-eval run`. |
+| `--confidence <f>` | `0.95` | Confidence level for Wilson score intervals (`alpha = 1 - confidence`). |
+| `--power <f>` | `0.80` | Target statistical power for minimum detectable effect (MDE). |
+| `--margin <f>` | `0.15` | Target CI half-width; derives `required_n` (worst case `p = 0.5`). |
+| `--format <fmt>` | `markdown` | `markdown` or `json`. |
+| `--out <path>` | stdout | Write output to a file. |
+| `--fail-on-underpowered` | off | Exit `1` if any stratum is underpowered. |
+
+For each stratum it reports precision, recall, and safe-code false-positive rate with 95% Wilson intervals, the recall MDE, and `additional_vulnerable_needed`. A stratum is **underpowered** when `n_vulnerable < required_n`, or when any metric's observed half-width exceeds `--margin`. `parse_coverage_gap` and `cwe_not_covered` samples are excluded from every denominator.
+
+### `stability`
+
+Computes mean, sample standard deviation, min/max, and coefficient of variation (CV) per numeric column of a repeated-measurement CSV (e.g. `eval/benchmark_data.csv`). Non-numeric columns are skipped.
+
+```text
+python3 eval/harness.py stability --csv <measurements.csv> [--cv-threshold 5.0] [--format markdown|json] [--out <path>] [--fail-on-unstable]
+```
+
+### Exit Codes
+
+| Exit Code | Meaning |
+| :---: | :--- |
+| `0` | Analysis completed (and no gate tripped). |
+| `1` | Unreadable/malformed input, or `--fail-on-underpowered` / `--fail-on-unstable` tripped. |
+| `2` | Invalid CLI arguments (argparse). |
+
+### Examples
+
+```bash
+python3 eval/harness.py power --report eval/results/diversevul-sample-v1__flowscope-0.2.0__2026-09-08T23-40-17.json
+python3 eval/harness.py power --report report.json --format json --out power.json --fail-on-underpowered
+python3 eval/harness.py stability --csv eval/benchmark_data.csv --cv-threshold 5.0
+```

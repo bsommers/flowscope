@@ -1,6 +1,6 @@
 # Flowscope Backlog & Strategic Pipeline
 
-**Last Updated**: 2026-10-27  
+**Last Updated**: 2026-10-30  
 **Current Release**: `v0.4.5`  
 **Status**: Active Backlog & Strategic Roadmap  
 
@@ -266,6 +266,6 @@
 
 - [x] **Issue #14**: Matthews Correlation Coefficient (MCC) in Evaluation Metrics Schema.
 - [x] **Issue #16**: Self-Contained Tracked Benchmark Corpus Fixtures & Clean-Clone Contract Resolution.
-- [ ] **Issue #15**: Power Analysis and Statistical Stability Subcommands (`flowscope-eval power`).
+- [x] **Issue #15**: Power Analysis and Statistical Stability Subcommands (`flowscope-eval power`, `flowscope-eval stability`).
 - [ ] **Issue #13**: CI Corpus Syntax Validation Gate across Polyglot Fixtures.
 - [ ] **Issue #12**: Expand Held-Out Benchmark Slices for Low-Sample Strata ($n \ge 15$).

@@ -1,5 +1,11 @@
 # Flowscope Release Notes
 
+## Unreleased
+
+- **Statistical power & stability analysis in the eval harness (#15)**: `python3 eval/harness.py power --report <report.json>` prints Wilson 95% intervals, recall MDE, and required sample size per CWE, flagging underpowered strata. `python3 eval/harness.py stability --csv <file>` reports coefficient of variation per measurement column. See [`CLI_REFERENCE.md`](CLI_REFERENCE.md#13-evaluation-harness-flowscope-eval).
+
+---
+
 ## Flowscope v0.4.5 Release Notes
 
 **Release Version:** `v0.4.5`  
