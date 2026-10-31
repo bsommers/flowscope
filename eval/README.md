@@ -43,6 +43,18 @@ python3 eval/harness.py run \
 
 Full CLI contract: `specs/006-evaluation-harness/contracts/harness-cli-interface.md`.
 
+## Statistical Power & Stability (Issue #15)
+
+```bash
+# Per-CWE power matrix: Wilson 95% CIs, recall MDE, required n for a ±0.15 margin
+python3 eval/harness.py power --report eval/results/<report>.json [--format json] [--fail-on-underpowered]
+
+# Coefficient-of-variation stability over repeated measurements
+python3 eval/harness.py stability --csv eval/benchmark_data.csv [--cv-threshold 5.0] [--fail-on-unstable]
+```
+
+Implementation: `eval/power.py`. Flag reference: `docs/CLI_REFERENCE.md` §13.
+
 ## Running the harness's own tests
 
 ```bash

@@ -3,11 +3,14 @@
 
 Usage: python3 eval/harness.py run --flowscope-bin <path> --dataset <path>
        --dataset-format cvefixes --dataset-version <label> [--out <report.json>]
+       python3 eval/harness.py power --report <report.json> [--format markdown|json]
+       python3 eval/harness.py stability --csv <measurements.csv> [--cv-threshold 5.0]
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import subprocess
 import sys
 import tempfile
@@ -20,6 +23,7 @@ import coverage
 import flowscope_runner
 import materialize
 import metrics
+import power as power_module
 import report as report_module
 import scaling as scaling_module
 from ingest import cvefixes, diversevul, primevul
@@ -67,7 +71,65 @@ def _build_parser() -> argparse.ArgumentParser:
     run_parser.add_argument("--scaling-tolerance", type=float, default=20.0)
     run_parser.add_argument("--out", default=None)
 
+    # Issue #15: statistical power / Wilson CI / MDE matrix over a `run` evaluation report.
+    power_parser = subparsers.add_parser("power")
+    power_parser.add_argument("--report", required=True, help="evaluation report JSON from `run`")
+    power_parser.add_argument("--confidence", type=float, default=0.95)
+    power_parser.add_argument("--power", type=float, default=0.80)
+    power_parser.add_argument("--margin", type=float, default=0.15, help="target CI half-width")
+    power_parser.add_argument("--format", choices=["markdown", "json"], default="markdown")
+    power_parser.add_argument("--out", default=None)
+    power_parser.add_argument("--fail-on-underpowered", action="store_true")
+
+    # Issue #15: coefficient-of-variation stability over repeated-measurement CSVs.
+    stability_parser = subparsers.add_parser("stability")
+    stability_parser.add_argument("--csv", required=True)
+    stability_parser.add_argument("--cv-threshold", type=float, default=5.0, help="max CV %%")
+    stability_parser.add_argument("--format", choices=["markdown", "json"], default="markdown")
+    stability_parser.add_argument("--out", default=None)
+    stability_parser.add_argument("--fail-on-unstable", action="store_true")
+
     return parser
+
+
+def _emit(text: str, out_path: str | None) -> None:
+    if out_path is None:
+        sys.stdout.write(text)
+        return
+    os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
+    with open(out_path, "w", encoding="utf-8") as f:
+        f.write(text)
+    print(f"written to {out_path}", file=sys.stderr)
+
+
+def _power(args: argparse.Namespace) -> int:
+    try:
+        analysis = power_module.analyze_report(
+            report_module.read_report(args.report), args.confidence, args.power, args.margin
+        )
+    except (OSError, ValueError) as e:  # json.JSONDecodeError is a ValueError
+        print(f"error: could not analyze report {args.report!r}: {e}", file=sys.stderr)
+        return 1
+    if args.format == "json":
+        text = json.dumps(analysis, indent=2, sort_keys=True) + "\n"
+    else:
+        text = power_module.render_power_markdown(analysis)
+    _emit(text, args.out)
+    return 1 if args.fail_on_underpowered and analysis["summary"]["underpowered_strata"] else 0
+
+
+def _stability(args: argparse.Namespace) -> int:
+    try:
+        analysis = power_module.analyze_stability(args.csv, args.cv_threshold)
+    except (OSError, ValueError) as e:
+        print(f"error: could not analyze {args.csv!r}: {e}", file=sys.stderr)
+        return 1
+    if args.format == "json":
+        text = json.dumps(analysis, indent=2, sort_keys=True) + "\n"
+    else:
+        text = power_module.render_stability_markdown(analysis)
+    _emit(text, args.out)
+    return 1 if args.fail_on_unstable and analysis["summary"]["unstable_columns"] else 0
 
 
 def _load_ingested_samples(
@@ -167,6 +229,10 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.command == "run":
         return _run(args)
+    if args.command == "power":
+        return _power(args)
+    if args.command == "stability":
+        return _stability(args)
     parser.error(f"unknown command: {args.command}")
     return 2
 

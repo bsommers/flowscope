@@ -188,7 +188,7 @@ cargo install --git https://github.com/bsommers/flowscope.git
 
 | Document | Description |
 | :--- | :--- |
-| 📖 **[`docs/CLI_REFERENCE.md`](docs/CLI_REFERENCE.md)** | **Complete CLI Reference Manual** — All subcommands (`scan`, `report`, `pr`, `coverage`, `init`, `fix`, `lsp`, `model`, `diagram`, `compare`), arguments, and flags. |
+| 📖 **[`docs/CLI_REFERENCE.md`](docs/CLI_REFERENCE.md)** | **Complete CLI Reference Manual** — All subcommands (`scan`, `report`, `pr`, `coverage`, `init`, `fix`, `lsp`, `model`, `diagram`, `compare`), arguments, and flags, plus the `flowscope-eval` harness. |
 | 🔄 **[`docs/INTEGRATIONS.md`](docs/INTEGRATIONS.md)** | **CI/CD & Developer Workflows** — Pre-commit hooks, GitHub Actions, baseline CI gating, and comment suppressions. |
 | 📦 **[`docs/DISTRIBUTION.md`](docs/DISTRIBUTION.md)** | **Binary Distribution & Packaging Guide** — Multi-platform release packaging for Linux, macOS (Apple Silicon / Intel), and Windows. |
 | 📊 **[`docs/BENCHMARK_REPORT.md`](docs/BENCHMARK_REPORT.md)** | **Benchmark Matrix** — Detailed performance & accuracy scores vs CodeQL, Semgrep, Bearer, Bandit, gosec, flawfinder. |
@@ -198,6 +198,7 @@ cargo install --git https://github.com/bsommers/flowscope.git
 | 🔌 **[`docs/LSP_HOWTO.md`](docs/LSP_HOWTO.md)** | **LSP Daemon & Editor How-To** — Setup guides for Cursor, VS Code, Neovim, Zed, and Helix. |
 | 🗺️ **[`docs/BACKLOG.md`](docs/BACKLOG.md)** | **Project Roadmap & Pipeline** — Completed milestones and upcoming feature roadmap. |
 | 📋 **[`docs/CHANGELOG.md`](docs/CHANGELOG.md)** | **Release Changelog** — Comprehensive version history and shipped capabilities. |
+| 📈 **[`eval/README.md`](eval/README.md)** | **Evaluation Harness** — Held-out CVE benchmarking (`run`), statistical power matrix (`power`), and measurement stability (`stability`). |
 | 🧪 **[`docs/TEST_COVERAGE.md`](docs/TEST_COVERAGE.md)** | **Test Coverage Report** — Measured line/function coverage and prioritized test gaps. |
 | 🛡️ **[`audit/`](audit/)** | **Audit & Peer-Review Reports** — OmniReview academic assessments, benchmark power audits, and telemetry. |
 | 📐 **[`specs/`](specs)** | **Engineering Specifications** — Formal specifications for all architecture phases. |
