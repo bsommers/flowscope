@@ -268,4 +268,4 @@
 - [x] **Issue #16**: Self-Contained Tracked Benchmark Corpus Fixtures & Clean-Clone Contract Resolution.
 - [x] **Issue #15**: Power Analysis and Statistical Stability Subcommands (`flowscope-eval power`, `flowscope-eval stability`).
 - [ ] **Issue #13**: CI Corpus Syntax Validation Gate across Polyglot Fixtures.
-- [ ] **Issue #12**: Expand Held-Out Benchmark Slices for Low-Sample Strata ($n \ge 15$).
+- [ ] **Issue #12**: Expand Held-Out Benchmark Slices for Low-Sample Strata ($n \ge 39$).

@@ -1,6 +1,6 @@
 # Flowscope Benchmark & Corpus Audit Report
 
-**Audit Target:** [`flowscope`](file:///home/bill/src/security/testing/flowscope) (`eval/` harness & benchmark suites)  
+**Audit Target:** `flowscope` (`eval/` harness & benchmark suites)  
 **Evaluator Tooling:** `audit_compilation.sh`, `power_analysis.py`, `stress_evaluator.py`, `pytest`  
 **Status:** 54/54 Eval Tests Passing (100%), 125/125 Rust Suites Passing (100%)  
 
@@ -65,8 +65,8 @@ flowchart TD
 
 | ID | Title | Tier | Target File | Status |
 |---|---|---|---|---|
-| `AUDIT-01` | SARIF ThreadFlowLocation message extraction KeyError | `[defect]` | [`eval/flowscope_runner.py`](file:///home/bill/src/security/testing/flowscope/eval/flowscope_runner.py) | **Fixed & Verified** |
-| `AUDIT-02` | `Finding.source_step` cross-file origin attribution | `[defect]` | [`eval/tests/test_flowscope_runner.py`](file:///home/bill/src/security/testing/flowscope/eval/tests/test_flowscope_runner.py) | **Fixed & Verified** |
+| `AUDIT-01` | SARIF ThreadFlowLocation message extraction KeyError | `[defect]` | [`eval/flowscope_runner.py`](../eval/flowscope_runner.py) | **Fixed & Verified** |
+| `AUDIT-02` | `Finding.source_step` cross-file origin attribution | `[defect]` | [`eval/tests/test_flowscope_runner.py`](../eval/tests/test_flowscope_runner.py) | **Fixed & Verified** |
 | `AUDIT-03` | Corpus syntax validation across 105 fixture files | `[stats]` | `tests/fixtures/` | **Audited (104/104 Clean)** |
 | `AUDIT-04` | Small stratum $n \le 4$ confidence interval width warnings | `[stats]` | `docs/BENCHMARK_REPORT.md` | **Annotated with CIs** |
 | `AUDIT-05` | Low-latency variance stability ($CV = 1.6\% \le 5.0\%$) | `[quick-fix]` | `eval/scaling.py` | **Verified** |

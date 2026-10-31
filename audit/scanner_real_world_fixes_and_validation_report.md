@@ -31,9 +31,9 @@ Flowscope was executed against four diverse real-world codebases across local re
 
 | Target Repository | Scan Type | Languages | Files Scanned | Findings | Status |
 | :--- | :--- | :--- | :---: | :---: | :---: |
-| [`hivemq-metrics-extension`](file:///home/bill/src/hivemq-metrics-extension) | Local Directory | Java / Python | 8 | **0** | Clean (Passed) |
-| [`floppy-music`](file:///home/bill/src/floppy-music) | Local Directory | Python | 6 | **2** | Flagged (`CWE-022`, `CWE-434`) |
-| [`voicebox`](file:///home/bill/src/voicebox) | Local Directory | Python / TypeScript | 134 | **25** | Flagged (`CWE-078`, `CWE-022`, `CWE-079`, `CWE-918`) |
+| `hivemq-metrics-extension` | Local Directory | Java / Python | 8 | **0** | Clean (Passed) |
+| `floppy-music` | Local Directory | Python | 6 | **2** | Flagged (`CWE-022`, `CWE-434`) |
+| `voicebox` | Local Directory | Python / TypeScript | 134 | **25** | Flagged (`CWE-078`, `CWE-022`, `CWE-079`, `CWE-918`) |
 | [`gods-eye-view`](https://github.com/bilawalsidhu/gods-eye-view) | Remote Git URL | JavaScript / Node.js | 42 | **36** | Flagged (`CWE-078`, `CWE-022`, `CWE-079`) |
 
 ---

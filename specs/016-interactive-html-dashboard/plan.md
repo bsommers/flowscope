@@ -1,13 +1,13 @@
 # Implementation Plan: Phase 16 Interactive HTML Dashboard
 
-**Spec**: [`specs/016-interactive-html-dashboard/spec.md`](file:///home/bill/src/flowscope/specs/016-interactive-html-dashboard/spec.md)  
+**Spec**: [`specs/016-interactive-html-dashboard/spec.md`](spec.md)  
 **Parent Epic**: Reporting & Visual Provenance  
 
 ---
 
 ## 1. Work Breakdown Structure
 
-### Task 1: HTML Report Renderer Implementation ([`src/report/html.rs`](file:///home/bill/src/flowscope/src/report/html.rs))
+### Task 1: HTML Report Renderer Implementation ([`src/report/html.rs`](../../src/report/html.rs))
 - [x] Create `src/report/html.rs` with `render_html(run: &ScanRun, rules: &RuleSet, roots: &[PathBuf]) -> String` and `render_html_from_sarif_json(sarif_json: &str) -> Result<String, String>`.
 - [x] Embed modern, high-contrast dark/light responsive CSS design with cards, badges, timeline steppers, and metric tiles.
 - [x] Embed client-side vanilla JavaScript for real-time search, severity filtering, CWE selection, and collapsible codeflow accordions.
