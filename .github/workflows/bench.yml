@@ -29,6 +29,22 @@ jobs:
         with:
           python-version: "3.11"
 
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "stable"
+
+      - name: Install esbuild for TypeScript Syntax Checking
+        run: npm install -g esbuild
+
+      - name: Run Corpus Syntax & Compilation Validation
+        run: bash scripts/audit_compilation.sh
+
       - name: Build Flowscope Release Binary
         run: cargo build --release
 

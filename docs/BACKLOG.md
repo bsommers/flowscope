@@ -267,5 +267,5 @@
 - [x] **Issue #14**: Matthews Correlation Coefficient (MCC) in Evaluation Metrics Schema.
 - [x] **Issue #16**: Self-Contained Tracked Benchmark Corpus Fixtures & Clean-Clone Contract Resolution.
 - [x] **Issue #15**: Power Analysis and Statistical Stability Subcommands (`flowscope-eval power`, `flowscope-eval stability`).
-- [ ] **Issue #13**: CI Corpus Syntax Validation Gate across Polyglot Fixtures.
+- [x] **Issue #13**: CI Corpus Syntax Validation Gate across Polyglot Fixtures (`scripts/audit_compilation.sh` in `.github/workflows/bench.yml`).
 - [ ] **Issue #12**: Expand Held-Out Benchmark Slices for Low-Sample Strata ($n \ge 39$).

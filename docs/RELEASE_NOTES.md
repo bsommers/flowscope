@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Corpus compilation & syntax validation CI gate (#13)**: `scripts/audit_compilation.sh` validates all polyglot fixtures in `tests/fixtures/` (`.py`, `.js`, `.ts`, `.go`, `.c`) with explicit bypass for intentional test fixtures, integrated into `.github/workflows/bench.yml`.
 - **Statistical power & stability analysis in the eval harness (#15)**: `python3 eval/harness.py power --report <report.json>` prints Wilson 95% intervals, recall MDE, and required sample size per CWE, flagging underpowered strata. `python3 eval/harness.py stability --csv <file>` reports coefficient of variation per measurement column. See [`CLI_REFERENCE.md`](CLI_REFERENCE.md#13-evaluation-harness-flowscope-eval).
 
 ---
