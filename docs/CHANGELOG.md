@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - **Statistical Power & Stability Subcommands (Issue #15)**: Added `flowscope-eval power` and `flowscope-eval stability` to `eval/harness.py`, backed by the new standard-library-only `eval/power.py`. `power` reads an evaluation report and prints a per-stratum (overall + per-CWE) matrix of precision, recall, and safe-code false-positive rate with Wilson score intervals, recall minimum detectable effect (MDE), worst-case `required_n` for a target CI margin (default ±0.15 → n = 39), and an `UNDERPOWERED` flag with additional samples needed. `stability` reports mean, sample stdev, and coefficient of variation per CSV column. Both emit Markdown or JSON (`--format`) and support CI gating (`--fail-on-underpowered`, `--fail-on-unstable`). Replaces the out-of-tree `power_analysis.py` script referenced in `audit/benchmark_audit_report.md`.
+- **Corpus Compilation & Syntax Validation CI Gate (Issue #13)**: Added polyglot fixture syntax audit script (`scripts/audit_compilation.sh`) checking Python (`py_compile`), JavaScript (`node --check`), TypeScript (`esbuild`/`tsc`), Go (`gofmt`), and C (`gcc -fsyntax-only`) with explicit bypass for intentional test fixtures (`tests/fixtures/edge_cases/syntax_error.py`). Integrated into `.github/workflows/bench.yml` to prevent malformed test fixtures from entering the repository.
 
 ---
 
