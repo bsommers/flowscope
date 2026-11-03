@@ -8,18 +8,18 @@
 
 ## 1. Current Baseline & Sample Deficits
 
-| Corpus Slice | CWEs | Current $n_{\text{vuln}}$ | Current $n_{\text{safe}}$ | Aggregate Deficit (to $n \ge 39$) | Per-CWE Deficit (to $n \ge 39$) |
+| Corpus Slice | CWEs | Current $n_{\text{vuln}}$ | Current $n_{\text{safe}}$ | Aggregate Status (to $n \ge 39$) | Per-CWE Deficit (to $n \ge 39$) |
 | :--- | :---: | :---: | :---: | :--- | :--- |
-| `corpus/python` | 17 | 50 | 26 | **+0 vuln / +13 safe** | ~36 vuln / ~37 safe per CWE |
-| `corpus/javascript` | 17 | 50 | 37 | **+0 vuln / +2 safe** | ~36 vuln / ~37 safe per CWE |
-| `corpus/typescript` | 17 | 50 | 35 | **+0 vuln / +4 safe** | ~36 vuln / ~37 safe per CWE |
-| `corpus/php` | 17 | 50 | 35 | **+0 vuln / +4 safe** | ~36 vuln / ~37 safe per CWE |
-| `corpus/go` | 20 | 57 | 30 | **+0 vuln / +9 safe** | ~36 vuln / ~37 safe per CWE |
-| `corpus/java` | 20 | 57 | 30 | **+0 vuln / +9 safe** | ~36 vuln / ~37 safe per CWE |
-| `corpus/csharp` | 20 | 57 | 39 | 0 (Powered) | ~36 vuln / ~37 safe per CWE |
-| `corpus/c`, `cpp`, `rust`, `zig` | 23 | 65 | 39–44 | 0 (Powered) | ~36 vuln / ~37 safe per CWE |
-| `corpus/solidity` | 10 | 32 | 27 | **+7 vuln / +12 safe** | ~36 vuln / ~36 safe per CWE |
-| Framework Mirrors (`python-flask`, `go-gin`, `java-spring`, `javascript-express`, `csharp-aspnet`) | 10 | 32 | 19 | **+7 vuln / +20 safe each** | ~36 vuln / ~37 safe per CWE |
+| `corpus/python` | 17 | 50 | 39 | **0 (Powered — Phase 1 Complete)** | ~36 vuln / ~36 safe per CWE |
+| `corpus/javascript` | 17 | 50 | 39 | **0 (Powered — Phase 1 Complete)** | ~36 vuln / ~36 safe per CWE |
+| `corpus/typescript` | 17 | 50 | 39 | **0 (Powered — Phase 1 Complete)** | ~36 vuln / ~36 safe per CWE |
+| `corpus/php` | 17 | 50 | 39 | **0 (Powered — Phase 1 Complete)** | ~36 vuln / ~36 safe per CWE |
+| `corpus/go` | 20 | 57 | 39 | **0 (Powered — Phase 1 Complete)** | ~36 vuln / ~36 safe per CWE |
+| `corpus/java` | 20 | 57 | 39 | **0 (Powered — Phase 1 Complete)** | ~36 vuln / ~36 safe per CWE |
+| `corpus/csharp` | 20 | 57 | 39 | **0 (Powered)** | ~36 vuln / ~37 safe per CWE |
+| `corpus/c`, `cpp`, `rust`, `zig` | 23 | 65 | 39–44 | **0 (Powered)** | ~36 vuln / ~37 safe per CWE |
+| `corpus/solidity` | 10 | 39 | 39 | **0 (Powered — Phase 1 Complete)** | ~35 vuln / ~35 safe per CWE |
+| Framework Mirrors (`python-flask`, `go-gin`, `java-spring`, `javascript-express`, `csharp-aspnet`) | 10 | 32 | 19 | **+7 vuln / +20 safe each (Phase 2)** | ~36 vuln / ~37 safe per CWE |
 
 ---
 

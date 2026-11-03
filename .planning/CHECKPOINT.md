@@ -32,15 +32,19 @@
    - Added `mcc` to overall `jq` summary and per-CWE TSV table in `scripts/run_benchmark.sh`.
    - Added `TN` and `MCC` columns to multi-scanner benchmark matrices in `docs/BENCHMARK_REPORT.md` and `README.md`.
 
-4. **Synth Corpus Statistical Power Expansion Plan**:
+4. **Synth Corpus Statistical Power Expansion Plan & Phase 1 Execution**:
    - Audited all 17 language directories in `synth` (`tests/fixtures/synth/corpus/`) for sample counts ($n_{\text{vuln}}$, $n_{\text{safe}}$, per-CWE strata).
    - Authored `docs/CORPUS_EXPANSION_PLAN.md` in `synth` and `docs/SYNTH_CORPUS_EXPANSION_PLAN.md` in `flowscope`, specifying a 5-dimensional structural diversity matrix (`D1` Ecosystem Sink Breadth, `D2` Collection & Container Flow Depth, `D3` Class & Instance Mutation State, `D4` Dynamic Dispatch & Async/Interface Resolution, `D5` Entrypoint, DTO & Sanitizer Trap Nuance) and 3-phase execution plan with AST structural novelty gates (`J(T_a, T_b) < 0.65`).
+   - **Executed Phase 1 across all 12 core languages ($n_{\text{vuln}} \ge 39, n_{\text{safe}} \ge 39$)**:
+     - Added 53 structurally distinct negative controls and 7 Solidity interprocedural/cross-file depth samples across `python` ($26 \rightarrow 39$ safe), `go` ($30 \rightarrow 39$ safe), `java` ($30 \rightarrow 39$ safe), `typescript` ($35 \rightarrow 39$ safe), `php` ($35 \rightarrow 39$ safe), `javascript` ($37 \rightarrow 39$ safe), and `solidity` ($32 \rightarrow 39$ vuln, $27 \rightarrow 39$ safe).
+     - Regenerated `corpus/solidity/gold.sarif.json` (39 findings) and updated SHA-256 contract pins.
 
 5. **Full Verification Suite Passed**:
    - `cargo test`: 100% passing (including `test_compute_mcc_extremes_and_degenerate_denominators`, `us_compare_reports`, and `test_benchmark_scoring_gate`).
    - `cargo clippy --all-targets -- -D warnings`: 0 warnings.
-   - `pytest -q eval/tests`: 81 passed in 0.26s (100%).
-   - Polyglot fixture validation (`scripts/audit_compilation.sh`): 895/895 passed (100%).
+   - `pytest -q eval/tests` (`flowscope`): 81 passed in 0.26s (100%).
+   - `pytest -q tests/` (`synth`): 579 passed in 6.07s (100%).
+   - Polyglot fixture validation (`scripts/audit_compilation.sh`): 923/923 passed (100%).
 
 ---
 
