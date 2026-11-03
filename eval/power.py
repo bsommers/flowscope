@@ -114,6 +114,9 @@ def _stratum(name: str, counts: dict, params: dict) -> dict:
         "safe_code_false_positive_rate": _metric(fp, fp + tn, conf, alpha, pw),
     }
     n_vulnerable = tp + fn
+    n_safe = fp + tn
+    mcc_denom = (tp + fp) * (tp + fn) * (tn + fp) * (tn + fn)
+    mcc = max(-1.0, min(1.0, (tp * tn - fp * fn) / math.sqrt(mcc_denom))) if mcc_denom > 0 else 0.0
     reasons = []
     if n_vulnerable < req:
         reasons.append(f"n_vulnerable={n_vulnerable} < required_n={req}")
@@ -123,8 +126,9 @@ def _stratum(name: str, counts: dict, params: dict) -> dict:
     return {
         "stratum": name,
         "n_vulnerable": n_vulnerable,
-        "n_safe": fp + tn,
+        "n_safe": n_safe,
         "excluded": sum(int(counts.get(key, 0)) for key in _EXCLUDED),
+        "mcc": mcc,
         "metrics": metrics,
         "underpowered": bool(reasons),
         "underpowered_reasons": reasons,
@@ -196,8 +200,8 @@ def render_power_markdown(analysis: dict) -> str:
         f" · **Target margin:** ±{p['margin']:.3f} · **Required n per stratum:** {p['required_n']}",
         "",
         "| Stratum | n vuln | n safe | Precision [95% CI] | Recall [95% CI] | Safe FP rate [95% CI]"
-        " | Recall MDE | Status |",
-        "|---|---:|---:|---|---|---|---:|---|",
+        " | MCC | Recall MDE | Status |",
+        "|---|---:|---:|---|---|---|---:|---:|---|",
     ]
     for s in analysis["strata"]:
         m = s["metrics"]
@@ -207,7 +211,7 @@ def render_power_markdown(analysis: dict) -> str:
         lines.append(
             f"| {s['stratum']} | {s['n_vulnerable']} | {s['n_safe']} | {_fmt_metric(m['precision'])}"
             f" | {_fmt_metric(m['recall'])} | {_fmt_metric(m['safe_code_false_positive_rate'])}"
-            f" | {_fmt_mde(m['recall'])} | {status} |"
+            f" | {s.get('mcc', 0.0):.3f} | {_fmt_mde(m['recall'])} | {status} |"
         )
     summary = analysis["summary"]
     lines += [

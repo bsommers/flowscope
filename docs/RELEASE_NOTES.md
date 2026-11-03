@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **End-to-End Matthews Correlation Coefficient (MCC) Across Benchmarking & Reporting**: Added `TN` and `MCC` calculation and rendering across `flowscope compare` (`src/report/compare.rs` text, Markdown, HTML), `flowscope-eval power` (`eval/power.py`), `scripts/run_benchmark.sh`, `docs/BENCHMARK_REPORT.md`, and `README.md`.
+- **Synth Corpus Statistical Power Expansion Plan (`docs/SYNTH_CORPUS_EXPANSION_PLAN.md`)**: Authored a 5-dimensional structural diversity plan (synchronized with `synth/docs/CORPUS_EXPANSION_PLAN.md`) to expand language negative controls, `solidity` and framework mirrors, and per-CWE strata to $n \ge 39$ without duplicating weakness patterns.
 - **Held-Out Benchmark Slices Expansion (#12)**: Expanded held-out vulnerability datasets (`eval/data/sample_diversevul.jsonl` and `eval/data/sample_primevul.jsonl`) to 720 samples each ($n \ge 39$ per covered CWE stratum), achieving Wilson score interval half-widths $\le \pm 0.044$ (exceeding the target margin of $\le \pm 0.150$ at $\alpha = 0.05$) with zero underpowered strata under `flowscope-eval power`.
 - **High-Tech Branding Assets & GitHub About Metadata**: Created official cybernetic vector logo, icons (multi-res 16px–512px, favicon.ico), and OpenGraph hero banner in `assets/`. Added `docs/GITHUB_ABOUT.md` reference and synchronized GitHub repository About descriptions, homepage URLs, and topics across both `bsommers/flowscope` and `nonontic/flowscope`.
 - **Corpus compilation & syntax validation CI gate (#13)**: `scripts/audit_compilation.sh` validates all polyglot fixtures in `tests/fixtures/` (`.py`, `.js`, `.ts`, `.go`, `.c`) with explicit bypass for intentional test fixtures, integrated into `.github/workflows/bench.yml`.

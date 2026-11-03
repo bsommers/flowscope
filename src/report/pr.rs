@@ -33,7 +33,11 @@ pub use crate::report::mitre::{
 };
 
 /// Returns a target-language unit test template tailored to the vulnerability class.
-pub fn generate_unit_test_template(language: &str, cwe_id: &str, cwe_name: &str) -> (String, String) {
+pub fn generate_unit_test_template(
+    language: &str,
+    cwe_id: &str,
+    cwe_name: &str,
+) -> (String, String) {
     let lang_norm = language.trim().to_lowercase();
     let sample_payload = match cwe_id {
         "CWE-089" => "' OR '1'='1",
@@ -127,10 +131,16 @@ pub fn generate_pr_markdown(detail: &FindingDetail) -> String {
 
     // 1. Executive Summary
     out.push_str("## 1. Executive Summary\n");
-    out.push_str(&format!("- **Vulnerability**: {} ({})\n", detail.cwe_name, detail.cwe_id));
+    out.push_str(&format!(
+        "- **Vulnerability**: {} ({})\n",
+        detail.cwe_name, detail.cwe_id
+    ));
     out.push_str(&format!("- **Severity**: `{}`\n", detail.severity));
     out.push_str("- **Scanner**: [Flowscope SAST](https://github.com/nonontic/flowscope)\n");
-    out.push_str(&format!("- **Impacted File**: `{}:{}`\n", detail.file_path, detail.sink_line));
+    out.push_str(&format!(
+        "- **Impacted File**: `{}:{}`\n",
+        detail.file_path, detail.sink_line
+    ));
     out.push_str("- **Remediation Status**: Verified automatically via zero-regression AST sandbox re-scan.\n\n");
     out.push_str("---\n\n");
 
@@ -219,12 +229,15 @@ pub fn generate_pr_markdown(detail: &FindingDetail) -> String {
     // 5. Verification & Testing Instructions
     out.push_str("## 5. Verification & Testing Instructions\n\n");
     out.push_str("### A. Static SAST Verification (Flowscope)\n");
-    out.push_str("Run Flowscope to confirm the vulnerability is completely eliminated with 0 findings:\n");
+    out.push_str(
+        "Run Flowscope to confirm the vulnerability is completely eliminated with 0 findings:\n",
+    );
     out.push_str("```bash\n");
     out.push_str(&format!("flowscope scan {}\n", detail.file_path));
     out.push_str("```\n\n");
 
-    let (lang_fence, unit_test_code) = generate_unit_test_template(&detail.language, &detail.cwe_id, &detail.cwe_name);
+    let (lang_fence, unit_test_code) =
+        generate_unit_test_template(&detail.language, &detail.cwe_id, &detail.cwe_name);
     out.push_str("### B. Automated Unit Test Guide\n");
     out.push_str("Add this regression test to your test suite:\n");
     out.push_str(&format!("```{lang_fence}\n"));
@@ -235,7 +248,9 @@ pub fn generate_pr_markdown(detail: &FindingDetail) -> String {
     out.push_str("### C. Dynamic / Manual Reproduction Check\n");
     out.push_str("Verify that malicious payloads are safely rejected/escaped:\n");
     out.push_str("```bash\n");
-    out.push_str(&format!("curl -X POST \"http://localhost:8000/api\" -d '{curl_payload}'\n"));
+    out.push_str(&format!(
+        "curl -X POST \"http://localhost:8000/api\" -d '{curl_payload}'\n"
+    ));
     out.push_str("```\n\n");
 
     out.push_str("---\n\n");
@@ -264,7 +279,10 @@ pub fn generate_consolidated_pr_markdown(findings: &[FindingDetail]) -> String {
 
     // 1. Executive Summary
     out.push_str("## 1. Executive Summary\n");
-    out.push_str(&format!("- **Total Vulnerabilities**: {}\n", findings.len()));
+    out.push_str(&format!(
+        "- **Total Vulnerabilities**: {}\n",
+        findings.len()
+    ));
     out.push_str("- **Scanner**: [Flowscope SAST](https://github.com/nonontic/flowscope)\n");
     out.push_str("- **Remediation Status**: Verified automatically via zero-regression AST sandbox re-scans.\n\n");
 
@@ -291,7 +309,10 @@ pub fn generate_consolidated_pr_markdown(findings: &[FindingDetail]) -> String {
             f.cwe_name,
             f.cwe_id
         ));
-        out.push_str(&format!("- **Location**: `{}:{}`\n", f.file_path, f.sink_line));
+        out.push_str(&format!(
+            "- **Location**: `{}:{}`\n",
+            f.file_path, f.sink_line
+        ));
         out.push_str(&format!("- **Severity**: `{}`\n\n", f.severity));
 
         out.push_str("### Dataflow Trace (`codeFlows`)\n");
@@ -366,7 +387,9 @@ pub fn generate_consolidated_pr_markdown(findings: &[FindingDetail]) -> String {
     // Verification & Testing Instructions
     out.push_str("## Verification & Testing Instructions\n\n");
     out.push_str("### A. Static SAST Verification (Flowscope)\n");
-    out.push_str("Run Flowscope to confirm all vulnerabilities are completely eliminated with 0 findings:\n");
+    out.push_str(
+        "Run Flowscope to confirm all vulnerabilities are completely eliminated with 0 findings:\n",
+    );
     out.push_str("```bash\nflowscope scan .\n```\n\n");
 
     out.push_str("### B. Automated Unit Test Guide\n");
@@ -624,7 +647,9 @@ pub fn execute_git_dispatch(plan: &PrPlan, repo_root: &std::path::Path) -> Resul
         .unwrap_or(false);
 
     if !gh_available {
-        let token_opt = std::env::var("GH_TOKEN").ok().or_else(|| std::env::var("GITHUB_TOKEN").ok());
+        let token_opt = std::env::var("GH_TOKEN")
+            .ok()
+            .or_else(|| std::env::var("GITHUB_TOKEN").ok());
         if let Some(token) = token_opt {
             let remote_url_out = Command::new("git")
                 .args(["config", "--get", "remote.origin.url"])
@@ -648,11 +673,15 @@ pub fn execute_git_dispatch(plan: &PrPlan, repo_root: &std::path::Path) -> Resul
                 match resp {
                     Ok(r) => {
                         if let Ok(json_val) = r.into_json::<serde_json::Value>()
-                            && let Some(html_url) = json_val.get("html_url").and_then(|v| v.as_str())
+                            && let Some(html_url) =
+                                json_val.get("html_url").and_then(|v| v.as_str())
                         {
                             return Ok(html_url.to_string());
                         }
-                        return Ok(format!("Pull request created for branch '{}'", plan.branch_name));
+                        return Ok(format!(
+                            "Pull request created for branch '{}'",
+                            plan.branch_name
+                        ));
                     }
                     Err(e) => {
                         return Err(format!("GitHub REST API PR creation failed: {e}"));
@@ -689,7 +718,10 @@ pub fn execute_git_dispatch(plan: &PrPlan, repo_root: &std::path::Path) -> Resul
     if gh_res.status.success() {
         let output_str = String::from_utf8_lossy(&gh_res.stdout).trim().to_string();
         if output_str.is_empty() {
-            Ok(format!("Pull request created for branch '{}'", plan.branch_name))
+            Ok(format!(
+                "Pull request created for branch '{}'",
+                plan.branch_name
+            ))
         } else {
             Ok(output_str)
         }
@@ -794,4 +826,3 @@ mod tests {
         assert!(script.contains("diff content"));
     }
 }
-

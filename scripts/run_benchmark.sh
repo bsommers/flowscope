@@ -54,6 +54,7 @@ if command -v jq >/dev/null 2>&1; then
     precision: .metrics.overall.precision,
     recall: .metrics.overall.recall,
     f1: .metrics.overall.f1,
+    mcc: .metrics.overall.mcc,
     true_positives: .sample_outcome_counts.true_positive,
     false_positives: .sample_outcome_counts.false_positive,
     false_negatives: .sample_outcome_counts.false_negative,
@@ -63,13 +64,14 @@ if command -v jq >/dev/null 2>&1; then
   echo ""
   echo "--- Per-CWE Performance ---"
   jq -r '
-    ["CWE", "Precision", "Recall", "F1", "TP", "FP", "FN", "TN"],
-    ["---", "---------", "------", "--", "--", "--", "--", "--"],
+    ["CWE", "Precision", "Recall", "F1", "MCC", "TP", "FP", "FN", "TN"],
+    ["---", "---------", "------", "--", "---", "--", "--", "--", "--"],
     (.metrics.by_cwe | to_entries[] | [
       .key,
       ((.value.precision * 1000 | round) / 1000),
       ((.value.recall * 1000 | round) / 1000),
       ((.value.f1 * 1000 | round) / 1000),
+      ((.value.mcc * 1000 | round) / 1000),
       .value.sample_outcome_counts.true_positive,
       .value.sample_outcome_counts.false_positive,
       .value.sample_outcome_counts.false_negative,
