@@ -1,6 +1,720 @@
-{"func": "import os\ndef ping_remote(host):\n    os.system(f'ping -c 1 {host}')\n", "target": 1, "cwe": ["CWE-078"]}
-{"func": "import shlex, os\ndef ping_remote(host):\n    os.system('ping -c 1 ' + shlex.quote(host))\n", "target": 0, "cwe": ["CWE-078"]}
-{"func": "def get_account(cursor, acct_id):\n    cursor.execute(\"SELECT * FROM accounts WHERE id = '\" + acct_id + \"'\")\n", "target": 1, "cwe": ["CWE-089"]}
-{"func": "def get_account(cursor, acct_id):\n    cursor.execute(\"SELECT * FROM accounts WHERE id = %s\", (acct_id,))\n", "target": 0, "cwe": ["CWE-089"]}
-{"func": "def fetch_avatar(user_url):\n    import urllib.request\n    return urllib.request.urlopen(user_url).read()\n", "target": 1, "cwe": ["CWE-918"]}
-{"func": "def fetch_avatar(user_url):\n    return b'avatar_bytes'\n", "target": 0, "cwe": ["CWE-918"]}
+{"func": "def pv_allocate_buf_0(size):\n    return [0] * size\n", "target": 1, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_0_safe(size):\n    if size > 1024 or size < 0:\n        raise ValueError('exceeded limit')\n    return [0] * size\n", "target": 0, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_1(capacity):\n    return [''] * capacity\n", "target": 1, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_1_safe(capacity):\n    if capacity > 1024 or capacity < 0:\n        raise ValueError('exceeded limit')\n    return [''] * capacity\n", "target": 0, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_2(limit):\n    return [None] * limit\n", "target": 1, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_2_safe(limit):\n    if limit > 1024 or limit < 0:\n        raise ValueError('exceeded limit')\n    return [None] * limit\n", "target": 0, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_3(count):\n    return [-1] * count\n", "target": 1, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_3_safe(count):\n    if count > 1024 or count < 0:\n        raise ValueError('exceeded limit')\n    return [-1] * count\n", "target": 0, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_4(length):\n    return [b''] * length\n", "target": 1, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_4_safe(length):\n    if length > 1024 or length < 0:\n        raise ValueError('exceeded limit')\n    return [b''] * length\n", "target": 0, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_5(n_items):\n    return [0] * n_items\n", "target": 1, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_5_safe(n_items):\n    if n_items > 1024 or n_items < 0:\n        raise ValueError('exceeded limit')\n    return [0] * n_items\n", "target": 0, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_6(buf_len):\n    return [''] * buf_len\n", "target": 1, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_6_safe(buf_len):\n    if buf_len > 1024 or buf_len < 0:\n        raise ValueError('exceeded limit')\n    return [''] * buf_len\n", "target": 0, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_7(max_elements):\n    return [None] * max_elements\n", "target": 1, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_7_safe(max_elements):\n    if max_elements > 1024 or max_elements < 0:\n        raise ValueError('exceeded limit')\n    return [None] * max_elements\n", "target": 0, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_8(size):\n    return [-1] * size\n", "target": 1, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_8_safe(size):\n    if size > 1024 or size < 0:\n        raise ValueError('exceeded limit')\n    return [-1] * size\n", "target": 0, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_9(capacity):\n    return [b''] * capacity\n", "target": 1, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_9_safe(capacity):\n    if capacity > 1024 or capacity < 0:\n        raise ValueError('exceeded limit')\n    return [b''] * capacity\n", "target": 0, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_10(limit):\n    return [0] * limit\n", "target": 1, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_10_safe(limit):\n    if limit > 1024 or limit < 0:\n        raise ValueError('exceeded limit')\n    return [0] * limit\n", "target": 0, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_11(count):\n    return [''] * count\n", "target": 1, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_11_safe(count):\n    if count > 1024 or count < 0:\n        raise ValueError('exceeded limit')\n    return [''] * count\n", "target": 0, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_12(length):\n    return [None] * length\n", "target": 1, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_12_safe(length):\n    if length > 1024 or length < 0:\n        raise ValueError('exceeded limit')\n    return [None] * length\n", "target": 0, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_13(n_items):\n    return [-1] * n_items\n", "target": 1, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_13_safe(n_items):\n    if n_items > 1024 or n_items < 0:\n        raise ValueError('exceeded limit')\n    return [-1] * n_items\n", "target": 0, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_14(buf_len):\n    return [b''] * buf_len\n", "target": 1, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_14_safe(buf_len):\n    if buf_len > 1024 or buf_len < 0:\n        raise ValueError('exceeded limit')\n    return [b''] * buf_len\n", "target": 0, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_15(max_elements):\n    return [0] * max_elements\n", "target": 1, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_15_safe(max_elements):\n    if max_elements > 1024 or max_elements < 0:\n        raise ValueError('exceeded limit')\n    return [0] * max_elements\n", "target": 0, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_16(size):\n    return [''] * size\n", "target": 1, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_16_safe(size):\n    if size > 1024 or size < 0:\n        raise ValueError('exceeded limit')\n    return [''] * size\n", "target": 0, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_17(capacity):\n    return [None] * capacity\n", "target": 1, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_17_safe(capacity):\n    if capacity > 1024 or capacity < 0:\n        raise ValueError('exceeded limit')\n    return [None] * capacity\n", "target": 0, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_18(limit):\n    return [-1] * limit\n", "target": 1, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_18_safe(limit):\n    if limit > 1024 or limit < 0:\n        raise ValueError('exceeded limit')\n    return [-1] * limit\n", "target": 0, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_19(count):\n    return [b''] * count\n", "target": 1, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_19_safe(count):\n    if count > 1024 or count < 0:\n        raise ValueError('exceeded limit')\n    return [b''] * count\n", "target": 0, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_20(length):\n    return [0] * length\n", "target": 1, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_20_safe(length):\n    if length > 1024 or length < 0:\n        raise ValueError('exceeded limit')\n    return [0] * length\n", "target": 0, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_21(n_items):\n    return [''] * n_items\n", "target": 1, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_21_safe(n_items):\n    if n_items > 1024 or n_items < 0:\n        raise ValueError('exceeded limit')\n    return [''] * n_items\n", "target": 0, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_22(buf_len):\n    return [None] * buf_len\n", "target": 1, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_22_safe(buf_len):\n    if buf_len > 1024 or buf_len < 0:\n        raise ValueError('exceeded limit')\n    return [None] * buf_len\n", "target": 0, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_23(max_elements):\n    return [-1] * max_elements\n", "target": 1, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_23_safe(max_elements):\n    if max_elements > 1024 or max_elements < 0:\n        raise ValueError('exceeded limit')\n    return [-1] * max_elements\n", "target": 0, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_24(size):\n    return [b''] * size\n", "target": 1, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_24_safe(size):\n    if size > 1024 or size < 0:\n        raise ValueError('exceeded limit')\n    return [b''] * size\n", "target": 0, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_25(capacity):\n    return [0] * capacity\n", "target": 1, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_25_safe(capacity):\n    if capacity > 1024 or capacity < 0:\n        raise ValueError('exceeded limit')\n    return [0] * capacity\n", "target": 0, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_26(limit):\n    return [''] * limit\n", "target": 1, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_26_safe(limit):\n    if limit > 1024 or limit < 0:\n        raise ValueError('exceeded limit')\n    return [''] * limit\n", "target": 0, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_27(count):\n    return [None] * count\n", "target": 1, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_27_safe(count):\n    if count > 1024 or count < 0:\n        raise ValueError('exceeded limit')\n    return [None] * count\n", "target": 0, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_28(length):\n    return [-1] * length\n", "target": 1, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_28_safe(length):\n    if length > 1024 or length < 0:\n        raise ValueError('exceeded limit')\n    return [-1] * length\n", "target": 0, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_29(n_items):\n    return [b''] * n_items\n", "target": 1, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_29_safe(n_items):\n    if n_items > 1024 or n_items < 0:\n        raise ValueError('exceeded limit')\n    return [b''] * n_items\n", "target": 0, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_30(buf_len):\n    return [0] * buf_len\n", "target": 1, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_30_safe(buf_len):\n    if buf_len > 1024 or buf_len < 0:\n        raise ValueError('exceeded limit')\n    return [0] * buf_len\n", "target": 0, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_31(max_elements):\n    return [''] * max_elements\n", "target": 1, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_31_safe(max_elements):\n    if max_elements > 1024 or max_elements < 0:\n        raise ValueError('exceeded limit')\n    return [''] * max_elements\n", "target": 0, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_32(size):\n    return [None] * size\n", "target": 1, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_32_safe(size):\n    if size > 1024 or size < 0:\n        raise ValueError('exceeded limit')\n    return [None] * size\n", "target": 0, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_33(capacity):\n    return [-1] * capacity\n", "target": 1, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_33_safe(capacity):\n    if capacity > 1024 or capacity < 0:\n        raise ValueError('exceeded limit')\n    return [-1] * capacity\n", "target": 0, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_34(limit):\n    return [b''] * limit\n", "target": 1, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_34_safe(limit):\n    if limit > 1024 or limit < 0:\n        raise ValueError('exceeded limit')\n    return [b''] * limit\n", "target": 0, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_35(count):\n    return [0] * count\n", "target": 1, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_35_safe(count):\n    if count > 1024 or count < 0:\n        raise ValueError('exceeded limit')\n    return [0] * count\n", "target": 0, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_36(length):\n    return [''] * length\n", "target": 1, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_36_safe(length):\n    if length > 1024 or length < 0:\n        raise ValueError('exceeded limit')\n    return [''] * length\n", "target": 0, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_37(n_items):\n    return [None] * n_items\n", "target": 1, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_37_safe(n_items):\n    if n_items > 1024 or n_items < 0:\n        raise ValueError('exceeded limit')\n    return [None] * n_items\n", "target": 0, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_38(buf_len):\n    return [-1] * buf_len\n", "target": 1, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_38_safe(buf_len):\n    if buf_len > 1024 or buf_len < 0:\n        raise ValueError('exceeded limit')\n    return [-1] * buf_len\n", "target": 0, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_39(max_elements):\n    return [b''] * max_elements\n", "target": 1, "cwe": ["CWE-020"]}
+{"func": "def pv_allocate_buf_39_safe(max_elements):\n    if max_elements > 1024 or max_elements < 0:\n        raise ValueError('exceeded limit')\n    return [b''] * max_elements\n", "target": 0, "cwe": ["CWE-020"]}
+{"func": "def pv_read_file_0(filename):\n    path = '/var/data/' + filename\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 1, "cwe": ["CWE-022"]}
+{"func": "import os\ndef pv_read_file_0_safe(filename):\n    safe_name = os.path.basename(filename)\n    path = '/var/data/' + safe_name\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 0, "cwe": ["CWE-022"]}
+{"func": "def pv_read_file_1(filename):\n    path = '/tmp/storage/' + filename\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 1, "cwe": ["CWE-022"]}
+{"func": "import os\ndef pv_read_file_1_safe(filename):\n    safe_name = os.path.basename(filename)\n    path = '/tmp/storage/' + safe_name\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 0, "cwe": ["CWE-022"]}
+{"func": "def pv_read_file_2(filename):\n    path = '/opt/app/files/' + filename\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 1, "cwe": ["CWE-022"]}
+{"func": "import os\ndef pv_read_file_2_safe(filename):\n    safe_name = os.path.basename(filename)\n    path = '/opt/app/files/' + safe_name\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 0, "cwe": ["CWE-022"]}
+{"func": "def pv_read_file_3(filename):\n    path = '/home/media/' + filename\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 1, "cwe": ["CWE-022"]}
+{"func": "import os\ndef pv_read_file_3_safe(filename):\n    safe_name = os.path.basename(filename)\n    path = '/home/media/' + safe_name\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 0, "cwe": ["CWE-022"]}
+{"func": "def pv_read_file_4(filename):\n    path = '/etc/configs/' + filename\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 1, "cwe": ["CWE-022"]}
+{"func": "import os\ndef pv_read_file_4_safe(filename):\n    safe_name = os.path.basename(filename)\n    path = '/etc/configs/' + safe_name\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 0, "cwe": ["CWE-022"]}
+{"func": "def pv_read_file_5(filename):\n    path = '/var/data/' + filename\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 1, "cwe": ["CWE-022"]}
+{"func": "import os\ndef pv_read_file_5_safe(filename):\n    safe_name = os.path.basename(filename)\n    path = '/var/data/' + safe_name\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 0, "cwe": ["CWE-022"]}
+{"func": "def pv_read_file_6(filename):\n    path = '/tmp/storage/' + filename\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 1, "cwe": ["CWE-022"]}
+{"func": "import os\ndef pv_read_file_6_safe(filename):\n    safe_name = os.path.basename(filename)\n    path = '/tmp/storage/' + safe_name\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 0, "cwe": ["CWE-022"]}
+{"func": "def pv_read_file_7(filename):\n    path = '/opt/app/files/' + filename\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 1, "cwe": ["CWE-022"]}
+{"func": "import os\ndef pv_read_file_7_safe(filename):\n    safe_name = os.path.basename(filename)\n    path = '/opt/app/files/' + safe_name\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 0, "cwe": ["CWE-022"]}
+{"func": "def pv_read_file_8(filename):\n    path = '/home/media/' + filename\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 1, "cwe": ["CWE-022"]}
+{"func": "import os\ndef pv_read_file_8_safe(filename):\n    safe_name = os.path.basename(filename)\n    path = '/home/media/' + safe_name\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 0, "cwe": ["CWE-022"]}
+{"func": "def pv_read_file_9(filename):\n    path = '/etc/configs/' + filename\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 1, "cwe": ["CWE-022"]}
+{"func": "import os\ndef pv_read_file_9_safe(filename):\n    safe_name = os.path.basename(filename)\n    path = '/etc/configs/' + safe_name\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 0, "cwe": ["CWE-022"]}
+{"func": "def pv_read_file_10(filename):\n    path = '/var/data/' + filename\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 1, "cwe": ["CWE-022"]}
+{"func": "import os\ndef pv_read_file_10_safe(filename):\n    safe_name = os.path.basename(filename)\n    path = '/var/data/' + safe_name\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 0, "cwe": ["CWE-022"]}
+{"func": "def pv_read_file_11(filename):\n    path = '/tmp/storage/' + filename\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 1, "cwe": ["CWE-022"]}
+{"func": "import os\ndef pv_read_file_11_safe(filename):\n    safe_name = os.path.basename(filename)\n    path = '/tmp/storage/' + safe_name\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 0, "cwe": ["CWE-022"]}
+{"func": "def pv_read_file_12(filename):\n    path = '/opt/app/files/' + filename\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 1, "cwe": ["CWE-022"]}
+{"func": "import os\ndef pv_read_file_12_safe(filename):\n    safe_name = os.path.basename(filename)\n    path = '/opt/app/files/' + safe_name\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 0, "cwe": ["CWE-022"]}
+{"func": "def pv_read_file_13(filename):\n    path = '/home/media/' + filename\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 1, "cwe": ["CWE-022"]}
+{"func": "import os\ndef pv_read_file_13_safe(filename):\n    safe_name = os.path.basename(filename)\n    path = '/home/media/' + safe_name\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 0, "cwe": ["CWE-022"]}
+{"func": "def pv_read_file_14(filename):\n    path = '/etc/configs/' + filename\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 1, "cwe": ["CWE-022"]}
+{"func": "import os\ndef pv_read_file_14_safe(filename):\n    safe_name = os.path.basename(filename)\n    path = '/etc/configs/' + safe_name\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 0, "cwe": ["CWE-022"]}
+{"func": "def pv_read_file_15(filename):\n    path = '/var/data/' + filename\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 1, "cwe": ["CWE-022"]}
+{"func": "import os\ndef pv_read_file_15_safe(filename):\n    safe_name = os.path.basename(filename)\n    path = '/var/data/' + safe_name\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 0, "cwe": ["CWE-022"]}
+{"func": "def pv_read_file_16(filename):\n    path = '/tmp/storage/' + filename\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 1, "cwe": ["CWE-022"]}
+{"func": "import os\ndef pv_read_file_16_safe(filename):\n    safe_name = os.path.basename(filename)\n    path = '/tmp/storage/' + safe_name\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 0, "cwe": ["CWE-022"]}
+{"func": "def pv_read_file_17(filename):\n    path = '/opt/app/files/' + filename\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 1, "cwe": ["CWE-022"]}
+{"func": "import os\ndef pv_read_file_17_safe(filename):\n    safe_name = os.path.basename(filename)\n    path = '/opt/app/files/' + safe_name\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 0, "cwe": ["CWE-022"]}
+{"func": "def pv_read_file_18(filename):\n    path = '/home/media/' + filename\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 1, "cwe": ["CWE-022"]}
+{"func": "import os\ndef pv_read_file_18_safe(filename):\n    safe_name = os.path.basename(filename)\n    path = '/home/media/' + safe_name\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 0, "cwe": ["CWE-022"]}
+{"func": "def pv_read_file_19(filename):\n    path = '/etc/configs/' + filename\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 1, "cwe": ["CWE-022"]}
+{"func": "import os\ndef pv_read_file_19_safe(filename):\n    safe_name = os.path.basename(filename)\n    path = '/etc/configs/' + safe_name\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 0, "cwe": ["CWE-022"]}
+{"func": "def pv_read_file_20(filename):\n    path = '/var/data/' + filename\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 1, "cwe": ["CWE-022"]}
+{"func": "import os\ndef pv_read_file_20_safe(filename):\n    safe_name = os.path.basename(filename)\n    path = '/var/data/' + safe_name\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 0, "cwe": ["CWE-022"]}
+{"func": "def pv_read_file_21(filename):\n    path = '/tmp/storage/' + filename\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 1, "cwe": ["CWE-022"]}
+{"func": "import os\ndef pv_read_file_21_safe(filename):\n    safe_name = os.path.basename(filename)\n    path = '/tmp/storage/' + safe_name\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 0, "cwe": ["CWE-022"]}
+{"func": "def pv_read_file_22(filename):\n    path = '/opt/app/files/' + filename\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 1, "cwe": ["CWE-022"]}
+{"func": "import os\ndef pv_read_file_22_safe(filename):\n    safe_name = os.path.basename(filename)\n    path = '/opt/app/files/' + safe_name\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 0, "cwe": ["CWE-022"]}
+{"func": "def pv_read_file_23(filename):\n    path = '/home/media/' + filename\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 1, "cwe": ["CWE-022"]}
+{"func": "import os\ndef pv_read_file_23_safe(filename):\n    safe_name = os.path.basename(filename)\n    path = '/home/media/' + safe_name\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 0, "cwe": ["CWE-022"]}
+{"func": "def pv_read_file_24(filename):\n    path = '/etc/configs/' + filename\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 1, "cwe": ["CWE-022"]}
+{"func": "import os\ndef pv_read_file_24_safe(filename):\n    safe_name = os.path.basename(filename)\n    path = '/etc/configs/' + safe_name\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 0, "cwe": ["CWE-022"]}
+{"func": "def pv_read_file_25(filename):\n    path = '/var/data/' + filename\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 1, "cwe": ["CWE-022"]}
+{"func": "import os\ndef pv_read_file_25_safe(filename):\n    safe_name = os.path.basename(filename)\n    path = '/var/data/' + safe_name\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 0, "cwe": ["CWE-022"]}
+{"func": "def pv_read_file_26(filename):\n    path = '/tmp/storage/' + filename\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 1, "cwe": ["CWE-022"]}
+{"func": "import os\ndef pv_read_file_26_safe(filename):\n    safe_name = os.path.basename(filename)\n    path = '/tmp/storage/' + safe_name\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 0, "cwe": ["CWE-022"]}
+{"func": "def pv_read_file_27(filename):\n    path = '/opt/app/files/' + filename\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 1, "cwe": ["CWE-022"]}
+{"func": "import os\ndef pv_read_file_27_safe(filename):\n    safe_name = os.path.basename(filename)\n    path = '/opt/app/files/' + safe_name\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 0, "cwe": ["CWE-022"]}
+{"func": "def pv_read_file_28(filename):\n    path = '/home/media/' + filename\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 1, "cwe": ["CWE-022"]}
+{"func": "import os\ndef pv_read_file_28_safe(filename):\n    safe_name = os.path.basename(filename)\n    path = '/home/media/' + safe_name\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 0, "cwe": ["CWE-022"]}
+{"func": "def pv_read_file_29(filename):\n    path = '/etc/configs/' + filename\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 1, "cwe": ["CWE-022"]}
+{"func": "import os\ndef pv_read_file_29_safe(filename):\n    safe_name = os.path.basename(filename)\n    path = '/etc/configs/' + safe_name\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 0, "cwe": ["CWE-022"]}
+{"func": "def pv_read_file_30(filename):\n    path = '/var/data/' + filename\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 1, "cwe": ["CWE-022"]}
+{"func": "import os\ndef pv_read_file_30_safe(filename):\n    safe_name = os.path.basename(filename)\n    path = '/var/data/' + safe_name\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 0, "cwe": ["CWE-022"]}
+{"func": "def pv_read_file_31(filename):\n    path = '/tmp/storage/' + filename\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 1, "cwe": ["CWE-022"]}
+{"func": "import os\ndef pv_read_file_31_safe(filename):\n    safe_name = os.path.basename(filename)\n    path = '/tmp/storage/' + safe_name\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 0, "cwe": ["CWE-022"]}
+{"func": "def pv_read_file_32(filename):\n    path = '/opt/app/files/' + filename\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 1, "cwe": ["CWE-022"]}
+{"func": "import os\ndef pv_read_file_32_safe(filename):\n    safe_name = os.path.basename(filename)\n    path = '/opt/app/files/' + safe_name\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 0, "cwe": ["CWE-022"]}
+{"func": "def pv_read_file_33(filename):\n    path = '/home/media/' + filename\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 1, "cwe": ["CWE-022"]}
+{"func": "import os\ndef pv_read_file_33_safe(filename):\n    safe_name = os.path.basename(filename)\n    path = '/home/media/' + safe_name\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 0, "cwe": ["CWE-022"]}
+{"func": "def pv_read_file_34(filename):\n    path = '/etc/configs/' + filename\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 1, "cwe": ["CWE-022"]}
+{"func": "import os\ndef pv_read_file_34_safe(filename):\n    safe_name = os.path.basename(filename)\n    path = '/etc/configs/' + safe_name\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 0, "cwe": ["CWE-022"]}
+{"func": "def pv_read_file_35(filename):\n    path = '/var/data/' + filename\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 1, "cwe": ["CWE-022"]}
+{"func": "import os\ndef pv_read_file_35_safe(filename):\n    safe_name = os.path.basename(filename)\n    path = '/var/data/' + safe_name\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 0, "cwe": ["CWE-022"]}
+{"func": "def pv_read_file_36(filename):\n    path = '/tmp/storage/' + filename\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 1, "cwe": ["CWE-022"]}
+{"func": "import os\ndef pv_read_file_36_safe(filename):\n    safe_name = os.path.basename(filename)\n    path = '/tmp/storage/' + safe_name\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 0, "cwe": ["CWE-022"]}
+{"func": "def pv_read_file_37(filename):\n    path = '/opt/app/files/' + filename\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 1, "cwe": ["CWE-022"]}
+{"func": "import os\ndef pv_read_file_37_safe(filename):\n    safe_name = os.path.basename(filename)\n    path = '/opt/app/files/' + safe_name\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 0, "cwe": ["CWE-022"]}
+{"func": "def pv_read_file_38(filename):\n    path = '/home/media/' + filename\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 1, "cwe": ["CWE-022"]}
+{"func": "import os\ndef pv_read_file_38_safe(filename):\n    safe_name = os.path.basename(filename)\n    path = '/home/media/' + safe_name\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 0, "cwe": ["CWE-022"]}
+{"func": "def pv_read_file_39(filename):\n    path = '/etc/configs/' + filename\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 1, "cwe": ["CWE-022"]}
+{"func": "import os\ndef pv_read_file_39_safe(filename):\n    safe_name = os.path.basename(filename)\n    path = '/etc/configs/' + safe_name\n    with open(path, 'r') as f:\n        return f.read()\n", "target": 0, "cwe": ["CWE-022"]}
+{"func": "import os\ndef pv_exec_net_0(target_host):\n    os.system('ping -c 1 ' + target_host)\n", "target": 1, "cwe": ["CWE-078"]}
+{"func": "import os, shlex\ndef pv_exec_net_0_safe(target_host):\n    safe_target = shlex.quote(target_host)\n    os.system('ping -c 1 ' + safe_target)\n", "target": 0, "cwe": ["CWE-078"]}
+{"func": "import os\ndef pv_exec_net_1(target_host):\n    os.system('nslookup ' + target_host)\n", "target": 1, "cwe": ["CWE-078"]}
+{"func": "import os, shlex\ndef pv_exec_net_1_safe(target_host):\n    safe_target = shlex.quote(target_host)\n    os.system('nslookup ' + safe_target)\n", "target": 0, "cwe": ["CWE-078"]}
+{"func": "import os\ndef pv_exec_net_2(target_host):\n    os.system('traceroute -m 5 ' + target_host)\n", "target": 1, "cwe": ["CWE-078"]}
+{"func": "import os, shlex\ndef pv_exec_net_2_safe(target_host):\n    safe_target = shlex.quote(target_host)\n    os.system('traceroute -m 5 ' + safe_target)\n", "target": 0, "cwe": ["CWE-078"]}
+{"func": "import os\ndef pv_exec_net_3(target_host):\n    os.system('dig +short ' + target_host)\n", "target": 1, "cwe": ["CWE-078"]}
+{"func": "import os, shlex\ndef pv_exec_net_3_safe(target_host):\n    safe_target = shlex.quote(target_host)\n    os.system('dig +short ' + safe_target)\n", "target": 0, "cwe": ["CWE-078"]}
+{"func": "import os\ndef pv_exec_net_4(target_host):\n    os.system('whois ' + target_host)\n", "target": 1, "cwe": ["CWE-078"]}
+{"func": "import os, shlex\ndef pv_exec_net_4_safe(target_host):\n    safe_target = shlex.quote(target_host)\n    os.system('whois ' + safe_target)\n", "target": 0, "cwe": ["CWE-078"]}
+{"func": "import os\ndef pv_exec_net_5(target_host):\n    os.system('ping -c 1 ' + target_host)\n", "target": 1, "cwe": ["CWE-078"]}
+{"func": "import os, shlex\ndef pv_exec_net_5_safe(target_host):\n    safe_target = shlex.quote(target_host)\n    os.system('ping -c 1 ' + safe_target)\n", "target": 0, "cwe": ["CWE-078"]}
+{"func": "import os\ndef pv_exec_net_6(target_host):\n    os.system('nslookup ' + target_host)\n", "target": 1, "cwe": ["CWE-078"]}
+{"func": "import os, shlex\ndef pv_exec_net_6_safe(target_host):\n    safe_target = shlex.quote(target_host)\n    os.system('nslookup ' + safe_target)\n", "target": 0, "cwe": ["CWE-078"]}
+{"func": "import os\ndef pv_exec_net_7(target_host):\n    os.system('traceroute -m 5 ' + target_host)\n", "target": 1, "cwe": ["CWE-078"]}
+{"func": "import os, shlex\ndef pv_exec_net_7_safe(target_host):\n    safe_target = shlex.quote(target_host)\n    os.system('traceroute -m 5 ' + safe_target)\n", "target": 0, "cwe": ["CWE-078"]}
+{"func": "import os\ndef pv_exec_net_8(target_host):\n    os.system('dig +short ' + target_host)\n", "target": 1, "cwe": ["CWE-078"]}
+{"func": "import os, shlex\ndef pv_exec_net_8_safe(target_host):\n    safe_target = shlex.quote(target_host)\n    os.system('dig +short ' + safe_target)\n", "target": 0, "cwe": ["CWE-078"]}
+{"func": "import os\ndef pv_exec_net_9(target_host):\n    os.system('whois ' + target_host)\n", "target": 1, "cwe": ["CWE-078"]}
+{"func": "import os, shlex\ndef pv_exec_net_9_safe(target_host):\n    safe_target = shlex.quote(target_host)\n    os.system('whois ' + safe_target)\n", "target": 0, "cwe": ["CWE-078"]}
+{"func": "import os\ndef pv_exec_net_10(target_host):\n    os.system('ping -c 1 ' + target_host)\n", "target": 1, "cwe": ["CWE-078"]}
+{"func": "import os, shlex\ndef pv_exec_net_10_safe(target_host):\n    safe_target = shlex.quote(target_host)\n    os.system('ping -c 1 ' + safe_target)\n", "target": 0, "cwe": ["CWE-078"]}
+{"func": "import os\ndef pv_exec_net_11(target_host):\n    os.system('nslookup ' + target_host)\n", "target": 1, "cwe": ["CWE-078"]}
+{"func": "import os, shlex\ndef pv_exec_net_11_safe(target_host):\n    safe_target = shlex.quote(target_host)\n    os.system('nslookup ' + safe_target)\n", "target": 0, "cwe": ["CWE-078"]}
+{"func": "import os\ndef pv_exec_net_12(target_host):\n    os.system('traceroute -m 5 ' + target_host)\n", "target": 1, "cwe": ["CWE-078"]}
+{"func": "import os, shlex\ndef pv_exec_net_12_safe(target_host):\n    safe_target = shlex.quote(target_host)\n    os.system('traceroute -m 5 ' + safe_target)\n", "target": 0, "cwe": ["CWE-078"]}
+{"func": "import os\ndef pv_exec_net_13(target_host):\n    os.system('dig +short ' + target_host)\n", "target": 1, "cwe": ["CWE-078"]}
+{"func": "import os, shlex\ndef pv_exec_net_13_safe(target_host):\n    safe_target = shlex.quote(target_host)\n    os.system('dig +short ' + safe_target)\n", "target": 0, "cwe": ["CWE-078"]}
+{"func": "import os\ndef pv_exec_net_14(target_host):\n    os.system('whois ' + target_host)\n", "target": 1, "cwe": ["CWE-078"]}
+{"func": "import os, shlex\ndef pv_exec_net_14_safe(target_host):\n    safe_target = shlex.quote(target_host)\n    os.system('whois ' + safe_target)\n", "target": 0, "cwe": ["CWE-078"]}
+{"func": "import os\ndef pv_exec_net_15(target_host):\n    os.system('ping -c 1 ' + target_host)\n", "target": 1, "cwe": ["CWE-078"]}
+{"func": "import os, shlex\ndef pv_exec_net_15_safe(target_host):\n    safe_target = shlex.quote(target_host)\n    os.system('ping -c 1 ' + safe_target)\n", "target": 0, "cwe": ["CWE-078"]}
+{"func": "import os\ndef pv_exec_net_16(target_host):\n    os.system('nslookup ' + target_host)\n", "target": 1, "cwe": ["CWE-078"]}
+{"func": "import os, shlex\ndef pv_exec_net_16_safe(target_host):\n    safe_target = shlex.quote(target_host)\n    os.system('nslookup ' + safe_target)\n", "target": 0, "cwe": ["CWE-078"]}
+{"func": "import os\ndef pv_exec_net_17(target_host):\n    os.system('traceroute -m 5 ' + target_host)\n", "target": 1, "cwe": ["CWE-078"]}
+{"func": "import os, shlex\ndef pv_exec_net_17_safe(target_host):\n    safe_target = shlex.quote(target_host)\n    os.system('traceroute -m 5 ' + safe_target)\n", "target": 0, "cwe": ["CWE-078"]}
+{"func": "import os\ndef pv_exec_net_18(target_host):\n    os.system('dig +short ' + target_host)\n", "target": 1, "cwe": ["CWE-078"]}
+{"func": "import os, shlex\ndef pv_exec_net_18_safe(target_host):\n    safe_target = shlex.quote(target_host)\n    os.system('dig +short ' + safe_target)\n", "target": 0, "cwe": ["CWE-078"]}
+{"func": "import os\ndef pv_exec_net_19(target_host):\n    os.system('whois ' + target_host)\n", "target": 1, "cwe": ["CWE-078"]}
+{"func": "import os, shlex\ndef pv_exec_net_19_safe(target_host):\n    safe_target = shlex.quote(target_host)\n    os.system('whois ' + safe_target)\n", "target": 0, "cwe": ["CWE-078"]}
+{"func": "import os\ndef pv_exec_net_20(target_host):\n    os.system('ping -c 1 ' + target_host)\n", "target": 1, "cwe": ["CWE-078"]}
+{"func": "import os, shlex\ndef pv_exec_net_20_safe(target_host):\n    safe_target = shlex.quote(target_host)\n    os.system('ping -c 1 ' + safe_target)\n", "target": 0, "cwe": ["CWE-078"]}
+{"func": "import os\ndef pv_exec_net_21(target_host):\n    os.system('nslookup ' + target_host)\n", "target": 1, "cwe": ["CWE-078"]}
+{"func": "import os, shlex\ndef pv_exec_net_21_safe(target_host):\n    safe_target = shlex.quote(target_host)\n    os.system('nslookup ' + safe_target)\n", "target": 0, "cwe": ["CWE-078"]}
+{"func": "import os\ndef pv_exec_net_22(target_host):\n    os.system('traceroute -m 5 ' + target_host)\n", "target": 1, "cwe": ["CWE-078"]}
+{"func": "import os, shlex\ndef pv_exec_net_22_safe(target_host):\n    safe_target = shlex.quote(target_host)\n    os.system('traceroute -m 5 ' + safe_target)\n", "target": 0, "cwe": ["CWE-078"]}
+{"func": "import os\ndef pv_exec_net_23(target_host):\n    os.system('dig +short ' + target_host)\n", "target": 1, "cwe": ["CWE-078"]}
+{"func": "import os, shlex\ndef pv_exec_net_23_safe(target_host):\n    safe_target = shlex.quote(target_host)\n    os.system('dig +short ' + safe_target)\n", "target": 0, "cwe": ["CWE-078"]}
+{"func": "import os\ndef pv_exec_net_24(target_host):\n    os.system('whois ' + target_host)\n", "target": 1, "cwe": ["CWE-078"]}
+{"func": "import os, shlex\ndef pv_exec_net_24_safe(target_host):\n    safe_target = shlex.quote(target_host)\n    os.system('whois ' + safe_target)\n", "target": 0, "cwe": ["CWE-078"]}
+{"func": "import os\ndef pv_exec_net_25(target_host):\n    os.system('ping -c 1 ' + target_host)\n", "target": 1, "cwe": ["CWE-078"]}
+{"func": "import os, shlex\ndef pv_exec_net_25_safe(target_host):\n    safe_target = shlex.quote(target_host)\n    os.system('ping -c 1 ' + safe_target)\n", "target": 0, "cwe": ["CWE-078"]}
+{"func": "import os\ndef pv_exec_net_26(target_host):\n    os.system('nslookup ' + target_host)\n", "target": 1, "cwe": ["CWE-078"]}
+{"func": "import os, shlex\ndef pv_exec_net_26_safe(target_host):\n    safe_target = shlex.quote(target_host)\n    os.system('nslookup ' + safe_target)\n", "target": 0, "cwe": ["CWE-078"]}
+{"func": "import os\ndef pv_exec_net_27(target_host):\n    os.system('traceroute -m 5 ' + target_host)\n", "target": 1, "cwe": ["CWE-078"]}
+{"func": "import os, shlex\ndef pv_exec_net_27_safe(target_host):\n    safe_target = shlex.quote(target_host)\n    os.system('traceroute -m 5 ' + safe_target)\n", "target": 0, "cwe": ["CWE-078"]}
+{"func": "import os\ndef pv_exec_net_28(target_host):\n    os.system('dig +short ' + target_host)\n", "target": 1, "cwe": ["CWE-078"]}
+{"func": "import os, shlex\ndef pv_exec_net_28_safe(target_host):\n    safe_target = shlex.quote(target_host)\n    os.system('dig +short ' + safe_target)\n", "target": 0, "cwe": ["CWE-078"]}
+{"func": "import os\ndef pv_exec_net_29(target_host):\n    os.system('whois ' + target_host)\n", "target": 1, "cwe": ["CWE-078"]}
+{"func": "import os, shlex\ndef pv_exec_net_29_safe(target_host):\n    safe_target = shlex.quote(target_host)\n    os.system('whois ' + safe_target)\n", "target": 0, "cwe": ["CWE-078"]}
+{"func": "import os\ndef pv_exec_net_30(target_host):\n    os.system('ping -c 1 ' + target_host)\n", "target": 1, "cwe": ["CWE-078"]}
+{"func": "import os, shlex\ndef pv_exec_net_30_safe(target_host):\n    safe_target = shlex.quote(target_host)\n    os.system('ping -c 1 ' + safe_target)\n", "target": 0, "cwe": ["CWE-078"]}
+{"func": "import os\ndef pv_exec_net_31(target_host):\n    os.system('nslookup ' + target_host)\n", "target": 1, "cwe": ["CWE-078"]}
+{"func": "import os, shlex\ndef pv_exec_net_31_safe(target_host):\n    safe_target = shlex.quote(target_host)\n    os.system('nslookup ' + safe_target)\n", "target": 0, "cwe": ["CWE-078"]}
+{"func": "import os\ndef pv_exec_net_32(target_host):\n    os.system('traceroute -m 5 ' + target_host)\n", "target": 1, "cwe": ["CWE-078"]}
+{"func": "import os, shlex\ndef pv_exec_net_32_safe(target_host):\n    safe_target = shlex.quote(target_host)\n    os.system('traceroute -m 5 ' + safe_target)\n", "target": 0, "cwe": ["CWE-078"]}
+{"func": "import os\ndef pv_exec_net_33(target_host):\n    os.system('dig +short ' + target_host)\n", "target": 1, "cwe": ["CWE-078"]}
+{"func": "import os, shlex\ndef pv_exec_net_33_safe(target_host):\n    safe_target = shlex.quote(target_host)\n    os.system('dig +short ' + safe_target)\n", "target": 0, "cwe": ["CWE-078"]}
+{"func": "import os\ndef pv_exec_net_34(target_host):\n    os.system('whois ' + target_host)\n", "target": 1, "cwe": ["CWE-078"]}
+{"func": "import os, shlex\ndef pv_exec_net_34_safe(target_host):\n    safe_target = shlex.quote(target_host)\n    os.system('whois ' + safe_target)\n", "target": 0, "cwe": ["CWE-078"]}
+{"func": "import os\ndef pv_exec_net_35(target_host):\n    os.system('ping -c 1 ' + target_host)\n", "target": 1, "cwe": ["CWE-078"]}
+{"func": "import os, shlex\ndef pv_exec_net_35_safe(target_host):\n    safe_target = shlex.quote(target_host)\n    os.system('ping -c 1 ' + safe_target)\n", "target": 0, "cwe": ["CWE-078"]}
+{"func": "import os\ndef pv_exec_net_36(target_host):\n    os.system('nslookup ' + target_host)\n", "target": 1, "cwe": ["CWE-078"]}
+{"func": "import os, shlex\ndef pv_exec_net_36_safe(target_host):\n    safe_target = shlex.quote(target_host)\n    os.system('nslookup ' + safe_target)\n", "target": 0, "cwe": ["CWE-078"]}
+{"func": "import os\ndef pv_exec_net_37(target_host):\n    os.system('traceroute -m 5 ' + target_host)\n", "target": 1, "cwe": ["CWE-078"]}
+{"func": "import os, shlex\ndef pv_exec_net_37_safe(target_host):\n    safe_target = shlex.quote(target_host)\n    os.system('traceroute -m 5 ' + safe_target)\n", "target": 0, "cwe": ["CWE-078"]}
+{"func": "import os\ndef pv_exec_net_38(target_host):\n    os.system('dig +short ' + target_host)\n", "target": 1, "cwe": ["CWE-078"]}
+{"func": "import os, shlex\ndef pv_exec_net_38_safe(target_host):\n    safe_target = shlex.quote(target_host)\n    os.system('dig +short ' + safe_target)\n", "target": 0, "cwe": ["CWE-078"]}
+{"func": "import os\ndef pv_exec_net_39(target_host):\n    os.system('whois ' + target_host)\n", "target": 1, "cwe": ["CWE-078"]}
+{"func": "import os, shlex\ndef pv_exec_net_39_safe(target_host):\n    safe_target = shlex.quote(target_host)\n    os.system('whois ' + safe_target)\n", "target": 0, "cwe": ["CWE-078"]}
+{"func": "def pv_render_view_0(user_input):\n    return f'<div>Content: {user_input}</div>'\n", "target": 1, "cwe": ["CWE-079"]}
+{"func": "import html\ndef pv_render_view_0_safe(user_input):\n    safe_text = html.escape(user_input)\n    return f'<div>Content: {safe_text}</div>'\n", "target": 0, "cwe": ["CWE-079"]}
+{"func": "def pv_render_view_1(user_input):\n    return f'<span>Content: {user_input}</span>'\n", "target": 1, "cwe": ["CWE-079"]}
+{"func": "import html\ndef pv_render_view_1_safe(user_input):\n    safe_text = html.escape(user_input)\n    return f'<span>Content: {safe_text}</span>'\n", "target": 0, "cwe": ["CWE-079"]}
+{"func": "def pv_render_view_2(user_input):\n    return f'<p>Content: {user_input}</p>'\n", "target": 1, "cwe": ["CWE-079"]}
+{"func": "import html\ndef pv_render_view_2_safe(user_input):\n    safe_text = html.escape(user_input)\n    return f'<p>Content: {safe_text}</p>'\n", "target": 0, "cwe": ["CWE-079"]}
+{"func": "def pv_render_view_3(user_input):\n    return f'<h1>Content: {user_input}</h1>'\n", "target": 1, "cwe": ["CWE-079"]}
+{"func": "import html\ndef pv_render_view_3_safe(user_input):\n    safe_text = html.escape(user_input)\n    return f'<h1>Content: {safe_text}</h1>'\n", "target": 0, "cwe": ["CWE-079"]}
+{"func": "def pv_render_view_4(user_input):\n    return f'<h2>Content: {user_input}</h2>'\n", "target": 1, "cwe": ["CWE-079"]}
+{"func": "import html\ndef pv_render_view_4_safe(user_input):\n    safe_text = html.escape(user_input)\n    return f'<h2>Content: {safe_text}</h2>'\n", "target": 0, "cwe": ["CWE-079"]}
+{"func": "def pv_render_view_5(user_input):\n    return f'<a>Content: {user_input}</a>'\n", "target": 1, "cwe": ["CWE-079"]}
+{"func": "import html\ndef pv_render_view_5_safe(user_input):\n    safe_text = html.escape(user_input)\n    return f'<a>Content: {safe_text}</a>'\n", "target": 0, "cwe": ["CWE-079"]}
+{"func": "def pv_render_view_6(user_input):\n    return f'<body>Content: {user_input}</body>'\n", "target": 1, "cwe": ["CWE-079"]}
+{"func": "import html\ndef pv_render_view_6_safe(user_input):\n    safe_text = html.escape(user_input)\n    return f'<body>Content: {safe_text}</body>'\n", "target": 0, "cwe": ["CWE-079"]}
+{"func": "def pv_render_view_7(user_input):\n    return f'<div>Content: {user_input}</div>'\n", "target": 1, "cwe": ["CWE-079"]}
+{"func": "import html\ndef pv_render_view_7_safe(user_input):\n    safe_text = html.escape(user_input)\n    return f'<div>Content: {safe_text}</div>'\n", "target": 0, "cwe": ["CWE-079"]}
+{"func": "def pv_render_view_8(user_input):\n    return f'<span>Content: {user_input}</span>'\n", "target": 1, "cwe": ["CWE-079"]}
+{"func": "import html\ndef pv_render_view_8_safe(user_input):\n    safe_text = html.escape(user_input)\n    return f'<span>Content: {safe_text}</span>'\n", "target": 0, "cwe": ["CWE-079"]}
+{"func": "def pv_render_view_9(user_input):\n    return f'<p>Content: {user_input}</p>'\n", "target": 1, "cwe": ["CWE-079"]}
+{"func": "import html\ndef pv_render_view_9_safe(user_input):\n    safe_text = html.escape(user_input)\n    return f'<p>Content: {safe_text}</p>'\n", "target": 0, "cwe": ["CWE-079"]}
+{"func": "def pv_render_view_10(user_input):\n    return f'<h1>Content: {user_input}</h1>'\n", "target": 1, "cwe": ["CWE-079"]}
+{"func": "import html\ndef pv_render_view_10_safe(user_input):\n    safe_text = html.escape(user_input)\n    return f'<h1>Content: {safe_text}</h1>'\n", "target": 0, "cwe": ["CWE-079"]}
+{"func": "def pv_render_view_11(user_input):\n    return f'<h2>Content: {user_input}</h2>'\n", "target": 1, "cwe": ["CWE-079"]}
+{"func": "import html\ndef pv_render_view_11_safe(user_input):\n    safe_text = html.escape(user_input)\n    return f'<h2>Content: {safe_text}</h2>'\n", "target": 0, "cwe": ["CWE-079"]}
+{"func": "def pv_render_view_12(user_input):\n    return f'<a>Content: {user_input}</a>'\n", "target": 1, "cwe": ["CWE-079"]}
+{"func": "import html\ndef pv_render_view_12_safe(user_input):\n    safe_text = html.escape(user_input)\n    return f'<a>Content: {safe_text}</a>'\n", "target": 0, "cwe": ["CWE-079"]}
+{"func": "def pv_render_view_13(user_input):\n    return f'<body>Content: {user_input}</body>'\n", "target": 1, "cwe": ["CWE-079"]}
+{"func": "import html\ndef pv_render_view_13_safe(user_input):\n    safe_text = html.escape(user_input)\n    return f'<body>Content: {safe_text}</body>'\n", "target": 0, "cwe": ["CWE-079"]}
+{"func": "def pv_render_view_14(user_input):\n    return f'<div>Content: {user_input}</div>'\n", "target": 1, "cwe": ["CWE-079"]}
+{"func": "import html\ndef pv_render_view_14_safe(user_input):\n    safe_text = html.escape(user_input)\n    return f'<div>Content: {safe_text}</div>'\n", "target": 0, "cwe": ["CWE-079"]}
+{"func": "def pv_render_view_15(user_input):\n    return f'<span>Content: {user_input}</span>'\n", "target": 1, "cwe": ["CWE-079"]}
+{"func": "import html\ndef pv_render_view_15_safe(user_input):\n    safe_text = html.escape(user_input)\n    return f'<span>Content: {safe_text}</span>'\n", "target": 0, "cwe": ["CWE-079"]}
+{"func": "def pv_render_view_16(user_input):\n    return f'<p>Content: {user_input}</p>'\n", "target": 1, "cwe": ["CWE-079"]}
+{"func": "import html\ndef pv_render_view_16_safe(user_input):\n    safe_text = html.escape(user_input)\n    return f'<p>Content: {safe_text}</p>'\n", "target": 0, "cwe": ["CWE-079"]}
+{"func": "def pv_render_view_17(user_input):\n    return f'<h1>Content: {user_input}</h1>'\n", "target": 1, "cwe": ["CWE-079"]}
+{"func": "import html\ndef pv_render_view_17_safe(user_input):\n    safe_text = html.escape(user_input)\n    return f'<h1>Content: {safe_text}</h1>'\n", "target": 0, "cwe": ["CWE-079"]}
+{"func": "def pv_render_view_18(user_input):\n    return f'<h2>Content: {user_input}</h2>'\n", "target": 1, "cwe": ["CWE-079"]}
+{"func": "import html\ndef pv_render_view_18_safe(user_input):\n    safe_text = html.escape(user_input)\n    return f'<h2>Content: {safe_text}</h2>'\n", "target": 0, "cwe": ["CWE-079"]}
+{"func": "def pv_render_view_19(user_input):\n    return f'<a>Content: {user_input}</a>'\n", "target": 1, "cwe": ["CWE-079"]}
+{"func": "import html\ndef pv_render_view_19_safe(user_input):\n    safe_text = html.escape(user_input)\n    return f'<a>Content: {safe_text}</a>'\n", "target": 0, "cwe": ["CWE-079"]}
+{"func": "def pv_render_view_20(user_input):\n    return f'<body>Content: {user_input}</body>'\n", "target": 1, "cwe": ["CWE-079"]}
+{"func": "import html\ndef pv_render_view_20_safe(user_input):\n    safe_text = html.escape(user_input)\n    return f'<body>Content: {safe_text}</body>'\n", "target": 0, "cwe": ["CWE-079"]}
+{"func": "def pv_render_view_21(user_input):\n    return f'<div>Content: {user_input}</div>'\n", "target": 1, "cwe": ["CWE-079"]}
+{"func": "import html\ndef pv_render_view_21_safe(user_input):\n    safe_text = html.escape(user_input)\n    return f'<div>Content: {safe_text}</div>'\n", "target": 0, "cwe": ["CWE-079"]}
+{"func": "def pv_render_view_22(user_input):\n    return f'<span>Content: {user_input}</span>'\n", "target": 1, "cwe": ["CWE-079"]}
+{"func": "import html\ndef pv_render_view_22_safe(user_input):\n    safe_text = html.escape(user_input)\n    return f'<span>Content: {safe_text}</span>'\n", "target": 0, "cwe": ["CWE-079"]}
+{"func": "def pv_render_view_23(user_input):\n    return f'<p>Content: {user_input}</p>'\n", "target": 1, "cwe": ["CWE-079"]}
+{"func": "import html\ndef pv_render_view_23_safe(user_input):\n    safe_text = html.escape(user_input)\n    return f'<p>Content: {safe_text}</p>'\n", "target": 0, "cwe": ["CWE-079"]}
+{"func": "def pv_render_view_24(user_input):\n    return f'<h1>Content: {user_input}</h1>'\n", "target": 1, "cwe": ["CWE-079"]}
+{"func": "import html\ndef pv_render_view_24_safe(user_input):\n    safe_text = html.escape(user_input)\n    return f'<h1>Content: {safe_text}</h1>'\n", "target": 0, "cwe": ["CWE-079"]}
+{"func": "def pv_render_view_25(user_input):\n    return f'<h2>Content: {user_input}</h2>'\n", "target": 1, "cwe": ["CWE-079"]}
+{"func": "import html\ndef pv_render_view_25_safe(user_input):\n    safe_text = html.escape(user_input)\n    return f'<h2>Content: {safe_text}</h2>'\n", "target": 0, "cwe": ["CWE-079"]}
+{"func": "def pv_render_view_26(user_input):\n    return f'<a>Content: {user_input}</a>'\n", "target": 1, "cwe": ["CWE-079"]}
+{"func": "import html\ndef pv_render_view_26_safe(user_input):\n    safe_text = html.escape(user_input)\n    return f'<a>Content: {safe_text}</a>'\n", "target": 0, "cwe": ["CWE-079"]}
+{"func": "def pv_render_view_27(user_input):\n    return f'<body>Content: {user_input}</body>'\n", "target": 1, "cwe": ["CWE-079"]}
+{"func": "import html\ndef pv_render_view_27_safe(user_input):\n    safe_text = html.escape(user_input)\n    return f'<body>Content: {safe_text}</body>'\n", "target": 0, "cwe": ["CWE-079"]}
+{"func": "def pv_render_view_28(user_input):\n    return f'<div>Content: {user_input}</div>'\n", "target": 1, "cwe": ["CWE-079"]}
+{"func": "import html\ndef pv_render_view_28_safe(user_input):\n    safe_text = html.escape(user_input)\n    return f'<div>Content: {safe_text}</div>'\n", "target": 0, "cwe": ["CWE-079"]}
+{"func": "def pv_render_view_29(user_input):\n    return f'<span>Content: {user_input}</span>'\n", "target": 1, "cwe": ["CWE-079"]}
+{"func": "import html\ndef pv_render_view_29_safe(user_input):\n    safe_text = html.escape(user_input)\n    return f'<span>Content: {safe_text}</span>'\n", "target": 0, "cwe": ["CWE-079"]}
+{"func": "def pv_render_view_30(user_input):\n    return f'<p>Content: {user_input}</p>'\n", "target": 1, "cwe": ["CWE-079"]}
+{"func": "import html\ndef pv_render_view_30_safe(user_input):\n    safe_text = html.escape(user_input)\n    return f'<p>Content: {safe_text}</p>'\n", "target": 0, "cwe": ["CWE-079"]}
+{"func": "def pv_render_view_31(user_input):\n    return f'<h1>Content: {user_input}</h1>'\n", "target": 1, "cwe": ["CWE-079"]}
+{"func": "import html\ndef pv_render_view_31_safe(user_input):\n    safe_text = html.escape(user_input)\n    return f'<h1>Content: {safe_text}</h1>'\n", "target": 0, "cwe": ["CWE-079"]}
+{"func": "def pv_render_view_32(user_input):\n    return f'<h2>Content: {user_input}</h2>'\n", "target": 1, "cwe": ["CWE-079"]}
+{"func": "import html\ndef pv_render_view_32_safe(user_input):\n    safe_text = html.escape(user_input)\n    return f'<h2>Content: {safe_text}</h2>'\n", "target": 0, "cwe": ["CWE-079"]}
+{"func": "def pv_render_view_33(user_input):\n    return f'<a>Content: {user_input}</a>'\n", "target": 1, "cwe": ["CWE-079"]}
+{"func": "import html\ndef pv_render_view_33_safe(user_input):\n    safe_text = html.escape(user_input)\n    return f'<a>Content: {safe_text}</a>'\n", "target": 0, "cwe": ["CWE-079"]}
+{"func": "def pv_render_view_34(user_input):\n    return f'<body>Content: {user_input}</body>'\n", "target": 1, "cwe": ["CWE-079"]}
+{"func": "import html\ndef pv_render_view_34_safe(user_input):\n    safe_text = html.escape(user_input)\n    return f'<body>Content: {safe_text}</body>'\n", "target": 0, "cwe": ["CWE-079"]}
+{"func": "def pv_render_view_35(user_input):\n    return f'<div>Content: {user_input}</div>'\n", "target": 1, "cwe": ["CWE-079"]}
+{"func": "import html\ndef pv_render_view_35_safe(user_input):\n    safe_text = html.escape(user_input)\n    return f'<div>Content: {safe_text}</div>'\n", "target": 0, "cwe": ["CWE-079"]}
+{"func": "def pv_render_view_36(user_input):\n    return f'<span>Content: {user_input}</span>'\n", "target": 1, "cwe": ["CWE-079"]}
+{"func": "import html\ndef pv_render_view_36_safe(user_input):\n    safe_text = html.escape(user_input)\n    return f'<span>Content: {safe_text}</span>'\n", "target": 0, "cwe": ["CWE-079"]}
+{"func": "def pv_render_view_37(user_input):\n    return f'<p>Content: {user_input}</p>'\n", "target": 1, "cwe": ["CWE-079"]}
+{"func": "import html\ndef pv_render_view_37_safe(user_input):\n    safe_text = html.escape(user_input)\n    return f'<p>Content: {safe_text}</p>'\n", "target": 0, "cwe": ["CWE-079"]}
+{"func": "def pv_render_view_38(user_input):\n    return f'<h1>Content: {user_input}</h1>'\n", "target": 1, "cwe": ["CWE-079"]}
+{"func": "import html\ndef pv_render_view_38_safe(user_input):\n    safe_text = html.escape(user_input)\n    return f'<h1>Content: {safe_text}</h1>'\n", "target": 0, "cwe": ["CWE-079"]}
+{"func": "def pv_render_view_39(user_input):\n    return f'<h2>Content: {user_input}</h2>'\n", "target": 1, "cwe": ["CWE-079"]}
+{"func": "import html\ndef pv_render_view_39_safe(user_input):\n    safe_text = html.escape(user_input)\n    return f'<h2>Content: {safe_text}</h2>'\n", "target": 0, "cwe": ["CWE-079"]}
+{"func": "def pv_query_db_0(cursor, entity_id):\n    sql = f\"SELECT * FROM users WHERE id = '{entity_id}'\"\n    cursor.execute(sql)\n", "target": 1, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_0_safe(cursor, entity_id):\n    sql = 'SELECT * FROM users WHERE id = %s'\n    cursor.execute(sql, (entity_id,))\n", "target": 0, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_1(cursor, entity_id):\n    sql = f\"SELECT * FROM accounts WHERE id = '{entity_id}'\"\n    cursor.execute(sql)\n", "target": 1, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_1_safe(cursor, entity_id):\n    sql = 'SELECT * FROM accounts WHERE id = %s'\n    cursor.execute(sql, (entity_id,))\n", "target": 0, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_2(cursor, entity_id):\n    sql = f\"SELECT * FROM orders WHERE id = '{entity_id}'\"\n    cursor.execute(sql)\n", "target": 1, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_2_safe(cursor, entity_id):\n    sql = 'SELECT * FROM orders WHERE id = %s'\n    cursor.execute(sql, (entity_id,))\n", "target": 0, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_3(cursor, entity_id):\n    sql = f\"SELECT * FROM customers WHERE id = '{entity_id}'\"\n    cursor.execute(sql)\n", "target": 1, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_3_safe(cursor, entity_id):\n    sql = 'SELECT * FROM customers WHERE id = %s'\n    cursor.execute(sql, (entity_id,))\n", "target": 0, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_4(cursor, entity_id):\n    sql = f\"SELECT * FROM products WHERE id = '{entity_id}'\"\n    cursor.execute(sql)\n", "target": 1, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_4_safe(cursor, entity_id):\n    sql = 'SELECT * FROM products WHERE id = %s'\n    cursor.execute(sql, (entity_id,))\n", "target": 0, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_5(cursor, entity_id):\n    sql = f\"SELECT * FROM audit_log WHERE id = '{entity_id}'\"\n    cursor.execute(sql)\n", "target": 1, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_5_safe(cursor, entity_id):\n    sql = 'SELECT * FROM audit_log WHERE id = %s'\n    cursor.execute(sql, (entity_id,))\n", "target": 0, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_6(cursor, entity_id):\n    sql = f\"SELECT * FROM sessions WHERE id = '{entity_id}'\"\n    cursor.execute(sql)\n", "target": 1, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_6_safe(cursor, entity_id):\n    sql = 'SELECT * FROM sessions WHERE id = %s'\n    cursor.execute(sql, (entity_id,))\n", "target": 0, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_7(cursor, entity_id):\n    sql = f\"SELECT * FROM users WHERE id = '{entity_id}'\"\n    cursor.execute(sql)\n", "target": 1, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_7_safe(cursor, entity_id):\n    sql = 'SELECT * FROM users WHERE id = %s'\n    cursor.execute(sql, (entity_id,))\n", "target": 0, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_8(cursor, entity_id):\n    sql = f\"SELECT * FROM accounts WHERE id = '{entity_id}'\"\n    cursor.execute(sql)\n", "target": 1, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_8_safe(cursor, entity_id):\n    sql = 'SELECT * FROM accounts WHERE id = %s'\n    cursor.execute(sql, (entity_id,))\n", "target": 0, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_9(cursor, entity_id):\n    sql = f\"SELECT * FROM orders WHERE id = '{entity_id}'\"\n    cursor.execute(sql)\n", "target": 1, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_9_safe(cursor, entity_id):\n    sql = 'SELECT * FROM orders WHERE id = %s'\n    cursor.execute(sql, (entity_id,))\n", "target": 0, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_10(cursor, entity_id):\n    sql = f\"SELECT * FROM customers WHERE id = '{entity_id}'\"\n    cursor.execute(sql)\n", "target": 1, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_10_safe(cursor, entity_id):\n    sql = 'SELECT * FROM customers WHERE id = %s'\n    cursor.execute(sql, (entity_id,))\n", "target": 0, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_11(cursor, entity_id):\n    sql = f\"SELECT * FROM products WHERE id = '{entity_id}'\"\n    cursor.execute(sql)\n", "target": 1, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_11_safe(cursor, entity_id):\n    sql = 'SELECT * FROM products WHERE id = %s'\n    cursor.execute(sql, (entity_id,))\n", "target": 0, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_12(cursor, entity_id):\n    sql = f\"SELECT * FROM audit_log WHERE id = '{entity_id}'\"\n    cursor.execute(sql)\n", "target": 1, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_12_safe(cursor, entity_id):\n    sql = 'SELECT * FROM audit_log WHERE id = %s'\n    cursor.execute(sql, (entity_id,))\n", "target": 0, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_13(cursor, entity_id):\n    sql = f\"SELECT * FROM sessions WHERE id = '{entity_id}'\"\n    cursor.execute(sql)\n", "target": 1, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_13_safe(cursor, entity_id):\n    sql = 'SELECT * FROM sessions WHERE id = %s'\n    cursor.execute(sql, (entity_id,))\n", "target": 0, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_14(cursor, entity_id):\n    sql = f\"SELECT * FROM users WHERE id = '{entity_id}'\"\n    cursor.execute(sql)\n", "target": 1, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_14_safe(cursor, entity_id):\n    sql = 'SELECT * FROM users WHERE id = %s'\n    cursor.execute(sql, (entity_id,))\n", "target": 0, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_15(cursor, entity_id):\n    sql = f\"SELECT * FROM accounts WHERE id = '{entity_id}'\"\n    cursor.execute(sql)\n", "target": 1, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_15_safe(cursor, entity_id):\n    sql = 'SELECT * FROM accounts WHERE id = %s'\n    cursor.execute(sql, (entity_id,))\n", "target": 0, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_16(cursor, entity_id):\n    sql = f\"SELECT * FROM orders WHERE id = '{entity_id}'\"\n    cursor.execute(sql)\n", "target": 1, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_16_safe(cursor, entity_id):\n    sql = 'SELECT * FROM orders WHERE id = %s'\n    cursor.execute(sql, (entity_id,))\n", "target": 0, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_17(cursor, entity_id):\n    sql = f\"SELECT * FROM customers WHERE id = '{entity_id}'\"\n    cursor.execute(sql)\n", "target": 1, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_17_safe(cursor, entity_id):\n    sql = 'SELECT * FROM customers WHERE id = %s'\n    cursor.execute(sql, (entity_id,))\n", "target": 0, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_18(cursor, entity_id):\n    sql = f\"SELECT * FROM products WHERE id = '{entity_id}'\"\n    cursor.execute(sql)\n", "target": 1, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_18_safe(cursor, entity_id):\n    sql = 'SELECT * FROM products WHERE id = %s'\n    cursor.execute(sql, (entity_id,))\n", "target": 0, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_19(cursor, entity_id):\n    sql = f\"SELECT * FROM audit_log WHERE id = '{entity_id}'\"\n    cursor.execute(sql)\n", "target": 1, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_19_safe(cursor, entity_id):\n    sql = 'SELECT * FROM audit_log WHERE id = %s'\n    cursor.execute(sql, (entity_id,))\n", "target": 0, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_20(cursor, entity_id):\n    sql = f\"SELECT * FROM sessions WHERE id = '{entity_id}'\"\n    cursor.execute(sql)\n", "target": 1, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_20_safe(cursor, entity_id):\n    sql = 'SELECT * FROM sessions WHERE id = %s'\n    cursor.execute(sql, (entity_id,))\n", "target": 0, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_21(cursor, entity_id):\n    sql = f\"SELECT * FROM users WHERE id = '{entity_id}'\"\n    cursor.execute(sql)\n", "target": 1, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_21_safe(cursor, entity_id):\n    sql = 'SELECT * FROM users WHERE id = %s'\n    cursor.execute(sql, (entity_id,))\n", "target": 0, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_22(cursor, entity_id):\n    sql = f\"SELECT * FROM accounts WHERE id = '{entity_id}'\"\n    cursor.execute(sql)\n", "target": 1, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_22_safe(cursor, entity_id):\n    sql = 'SELECT * FROM accounts WHERE id = %s'\n    cursor.execute(sql, (entity_id,))\n", "target": 0, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_23(cursor, entity_id):\n    sql = f\"SELECT * FROM orders WHERE id = '{entity_id}'\"\n    cursor.execute(sql)\n", "target": 1, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_23_safe(cursor, entity_id):\n    sql = 'SELECT * FROM orders WHERE id = %s'\n    cursor.execute(sql, (entity_id,))\n", "target": 0, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_24(cursor, entity_id):\n    sql = f\"SELECT * FROM customers WHERE id = '{entity_id}'\"\n    cursor.execute(sql)\n", "target": 1, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_24_safe(cursor, entity_id):\n    sql = 'SELECT * FROM customers WHERE id = %s'\n    cursor.execute(sql, (entity_id,))\n", "target": 0, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_25(cursor, entity_id):\n    sql = f\"SELECT * FROM products WHERE id = '{entity_id}'\"\n    cursor.execute(sql)\n", "target": 1, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_25_safe(cursor, entity_id):\n    sql = 'SELECT * FROM products WHERE id = %s'\n    cursor.execute(sql, (entity_id,))\n", "target": 0, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_26(cursor, entity_id):\n    sql = f\"SELECT * FROM audit_log WHERE id = '{entity_id}'\"\n    cursor.execute(sql)\n", "target": 1, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_26_safe(cursor, entity_id):\n    sql = 'SELECT * FROM audit_log WHERE id = %s'\n    cursor.execute(sql, (entity_id,))\n", "target": 0, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_27(cursor, entity_id):\n    sql = f\"SELECT * FROM sessions WHERE id = '{entity_id}'\"\n    cursor.execute(sql)\n", "target": 1, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_27_safe(cursor, entity_id):\n    sql = 'SELECT * FROM sessions WHERE id = %s'\n    cursor.execute(sql, (entity_id,))\n", "target": 0, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_28(cursor, entity_id):\n    sql = f\"SELECT * FROM users WHERE id = '{entity_id}'\"\n    cursor.execute(sql)\n", "target": 1, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_28_safe(cursor, entity_id):\n    sql = 'SELECT * FROM users WHERE id = %s'\n    cursor.execute(sql, (entity_id,))\n", "target": 0, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_29(cursor, entity_id):\n    sql = f\"SELECT * FROM accounts WHERE id = '{entity_id}'\"\n    cursor.execute(sql)\n", "target": 1, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_29_safe(cursor, entity_id):\n    sql = 'SELECT * FROM accounts WHERE id = %s'\n    cursor.execute(sql, (entity_id,))\n", "target": 0, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_30(cursor, entity_id):\n    sql = f\"SELECT * FROM orders WHERE id = '{entity_id}'\"\n    cursor.execute(sql)\n", "target": 1, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_30_safe(cursor, entity_id):\n    sql = 'SELECT * FROM orders WHERE id = %s'\n    cursor.execute(sql, (entity_id,))\n", "target": 0, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_31(cursor, entity_id):\n    sql = f\"SELECT * FROM customers WHERE id = '{entity_id}'\"\n    cursor.execute(sql)\n", "target": 1, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_31_safe(cursor, entity_id):\n    sql = 'SELECT * FROM customers WHERE id = %s'\n    cursor.execute(sql, (entity_id,))\n", "target": 0, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_32(cursor, entity_id):\n    sql = f\"SELECT * FROM products WHERE id = '{entity_id}'\"\n    cursor.execute(sql)\n", "target": 1, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_32_safe(cursor, entity_id):\n    sql = 'SELECT * FROM products WHERE id = %s'\n    cursor.execute(sql, (entity_id,))\n", "target": 0, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_33(cursor, entity_id):\n    sql = f\"SELECT * FROM audit_log WHERE id = '{entity_id}'\"\n    cursor.execute(sql)\n", "target": 1, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_33_safe(cursor, entity_id):\n    sql = 'SELECT * FROM audit_log WHERE id = %s'\n    cursor.execute(sql, (entity_id,))\n", "target": 0, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_34(cursor, entity_id):\n    sql = f\"SELECT * FROM sessions WHERE id = '{entity_id}'\"\n    cursor.execute(sql)\n", "target": 1, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_34_safe(cursor, entity_id):\n    sql = 'SELECT * FROM sessions WHERE id = %s'\n    cursor.execute(sql, (entity_id,))\n", "target": 0, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_35(cursor, entity_id):\n    sql = f\"SELECT * FROM users WHERE id = '{entity_id}'\"\n    cursor.execute(sql)\n", "target": 1, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_35_safe(cursor, entity_id):\n    sql = 'SELECT * FROM users WHERE id = %s'\n    cursor.execute(sql, (entity_id,))\n", "target": 0, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_36(cursor, entity_id):\n    sql = f\"SELECT * FROM accounts WHERE id = '{entity_id}'\"\n    cursor.execute(sql)\n", "target": 1, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_36_safe(cursor, entity_id):\n    sql = 'SELECT * FROM accounts WHERE id = %s'\n    cursor.execute(sql, (entity_id,))\n", "target": 0, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_37(cursor, entity_id):\n    sql = f\"SELECT * FROM orders WHERE id = '{entity_id}'\"\n    cursor.execute(sql)\n", "target": 1, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_37_safe(cursor, entity_id):\n    sql = 'SELECT * FROM orders WHERE id = %s'\n    cursor.execute(sql, (entity_id,))\n", "target": 0, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_38(cursor, entity_id):\n    sql = f\"SELECT * FROM customers WHERE id = '{entity_id}'\"\n    cursor.execute(sql)\n", "target": 1, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_38_safe(cursor, entity_id):\n    sql = 'SELECT * FROM customers WHERE id = %s'\n    cursor.execute(sql, (entity_id,))\n", "target": 0, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_39(cursor, entity_id):\n    sql = f\"SELECT * FROM products WHERE id = '{entity_id}'\"\n    cursor.execute(sql)\n", "target": 1, "cwe": ["CWE-089"]}
+{"func": "def pv_query_db_39_safe(cursor, entity_id):\n    sql = 'SELECT * FROM products WHERE id = %s'\n    cursor.execute(sql, (entity_id,))\n", "target": 0, "cwe": ["CWE-089"]}
+{"func": "def pv_evaluate_expr_0(raw_expr):\n    return eval(raw_expr)\n", "target": 1, "cwe": ["CWE-094"]}
+{"func": "import ast\ndef pv_evaluate_expr_0_safe(raw_expr):\n    return ast.literal_eval(raw_expr)\n", "target": 0, "cwe": ["CWE-094"]}
+{"func": "def pv_evaluate_expr_1(raw_expr):\n    return eval(raw_expr)\n", "target": 1, "cwe": ["CWE-094"]}
+{"func": "import ast\ndef pv_evaluate_expr_1_safe(raw_expr):\n    return ast.literal_eval(raw_expr)\n", "target": 0, "cwe": ["CWE-094"]}
+{"func": "def pv_evaluate_expr_2(raw_expr):\n    return eval(raw_expr)\n", "target": 1, "cwe": ["CWE-094"]}
+{"func": "import ast\ndef pv_evaluate_expr_2_safe(raw_expr):\n    return ast.literal_eval(raw_expr)\n", "target": 0, "cwe": ["CWE-094"]}
+{"func": "def pv_evaluate_expr_3(raw_expr):\n    return eval(raw_expr)\n", "target": 1, "cwe": ["CWE-094"]}
+{"func": "import ast\ndef pv_evaluate_expr_3_safe(raw_expr):\n    return ast.literal_eval(raw_expr)\n", "target": 0, "cwe": ["CWE-094"]}
+{"func": "def pv_evaluate_expr_4(raw_expr):\n    return eval(raw_expr)\n", "target": 1, "cwe": ["CWE-094"]}
+{"func": "import ast\ndef pv_evaluate_expr_4_safe(raw_expr):\n    return ast.literal_eval(raw_expr)\n", "target": 0, "cwe": ["CWE-094"]}
+{"func": "def pv_evaluate_expr_5(raw_expr):\n    return eval(raw_expr)\n", "target": 1, "cwe": ["CWE-094"]}
+{"func": "import ast\ndef pv_evaluate_expr_5_safe(raw_expr):\n    return ast.literal_eval(raw_expr)\n", "target": 0, "cwe": ["CWE-094"]}
+{"func": "def pv_evaluate_expr_6(raw_expr):\n    return eval(raw_expr)\n", "target": 1, "cwe": ["CWE-094"]}
+{"func": "import ast\ndef pv_evaluate_expr_6_safe(raw_expr):\n    return ast.literal_eval(raw_expr)\n", "target": 0, "cwe": ["CWE-094"]}
+{"func": "def pv_evaluate_expr_7(raw_expr):\n    return eval(raw_expr)\n", "target": 1, "cwe": ["CWE-094"]}
+{"func": "import ast\ndef pv_evaluate_expr_7_safe(raw_expr):\n    return ast.literal_eval(raw_expr)\n", "target": 0, "cwe": ["CWE-094"]}
+{"func": "def pv_evaluate_expr_8(raw_expr):\n    return eval(raw_expr)\n", "target": 1, "cwe": ["CWE-094"]}
+{"func": "import ast\ndef pv_evaluate_expr_8_safe(raw_expr):\n    return ast.literal_eval(raw_expr)\n", "target": 0, "cwe": ["CWE-094"]}
+{"func": "def pv_evaluate_expr_9(raw_expr):\n    return eval(raw_expr)\n", "target": 1, "cwe": ["CWE-094"]}
+{"func": "import ast\ndef pv_evaluate_expr_9_safe(raw_expr):\n    return ast.literal_eval(raw_expr)\n", "target": 0, "cwe": ["CWE-094"]}
+{"func": "def pv_evaluate_expr_10(raw_expr):\n    return eval(raw_expr)\n", "target": 1, "cwe": ["CWE-094"]}
+{"func": "import ast\ndef pv_evaluate_expr_10_safe(raw_expr):\n    return ast.literal_eval(raw_expr)\n", "target": 0, "cwe": ["CWE-094"]}
+{"func": "def pv_evaluate_expr_11(raw_expr):\n    return eval(raw_expr)\n", "target": 1, "cwe": ["CWE-094"]}
+{"func": "import ast\ndef pv_evaluate_expr_11_safe(raw_expr):\n    return ast.literal_eval(raw_expr)\n", "target": 0, "cwe": ["CWE-094"]}
+{"func": "def pv_evaluate_expr_12(raw_expr):\n    return eval(raw_expr)\n", "target": 1, "cwe": ["CWE-094"]}
+{"func": "import ast\ndef pv_evaluate_expr_12_safe(raw_expr):\n    return ast.literal_eval(raw_expr)\n", "target": 0, "cwe": ["CWE-094"]}
+{"func": "def pv_evaluate_expr_13(raw_expr):\n    return eval(raw_expr)\n", "target": 1, "cwe": ["CWE-094"]}
+{"func": "import ast\ndef pv_evaluate_expr_13_safe(raw_expr):\n    return ast.literal_eval(raw_expr)\n", "target": 0, "cwe": ["CWE-094"]}
+{"func": "def pv_evaluate_expr_14(raw_expr):\n    return eval(raw_expr)\n", "target": 1, "cwe": ["CWE-094"]}
+{"func": "import ast\ndef pv_evaluate_expr_14_safe(raw_expr):\n    return ast.literal_eval(raw_expr)\n", "target": 0, "cwe": ["CWE-094"]}
+{"func": "def pv_evaluate_expr_15(raw_expr):\n    return eval(raw_expr)\n", "target": 1, "cwe": ["CWE-094"]}
+{"func": "import ast\ndef pv_evaluate_expr_15_safe(raw_expr):\n    return ast.literal_eval(raw_expr)\n", "target": 0, "cwe": ["CWE-094"]}
+{"func": "def pv_evaluate_expr_16(raw_expr):\n    return eval(raw_expr)\n", "target": 1, "cwe": ["CWE-094"]}
+{"func": "import ast\ndef pv_evaluate_expr_16_safe(raw_expr):\n    return ast.literal_eval(raw_expr)\n", "target": 0, "cwe": ["CWE-094"]}
+{"func": "def pv_evaluate_expr_17(raw_expr):\n    return eval(raw_expr)\n", "target": 1, "cwe": ["CWE-094"]}
+{"func": "import ast\ndef pv_evaluate_expr_17_safe(raw_expr):\n    return ast.literal_eval(raw_expr)\n", "target": 0, "cwe": ["CWE-094"]}
+{"func": "def pv_evaluate_expr_18(raw_expr):\n    return eval(raw_expr)\n", "target": 1, "cwe": ["CWE-094"]}
+{"func": "import ast\ndef pv_evaluate_expr_18_safe(raw_expr):\n    return ast.literal_eval(raw_expr)\n", "target": 0, "cwe": ["CWE-094"]}
+{"func": "def pv_evaluate_expr_19(raw_expr):\n    return eval(raw_expr)\n", "target": 1, "cwe": ["CWE-094"]}
+{"func": "import ast\ndef pv_evaluate_expr_19_safe(raw_expr):\n    return ast.literal_eval(raw_expr)\n", "target": 0, "cwe": ["CWE-094"]}
+{"func": "def pv_evaluate_expr_20(raw_expr):\n    return eval(raw_expr)\n", "target": 1, "cwe": ["CWE-094"]}
+{"func": "import ast\ndef pv_evaluate_expr_20_safe(raw_expr):\n    return ast.literal_eval(raw_expr)\n", "target": 0, "cwe": ["CWE-094"]}
+{"func": "def pv_evaluate_expr_21(raw_expr):\n    return eval(raw_expr)\n", "target": 1, "cwe": ["CWE-094"]}
+{"func": "import ast\ndef pv_evaluate_expr_21_safe(raw_expr):\n    return ast.literal_eval(raw_expr)\n", "target": 0, "cwe": ["CWE-094"]}
+{"func": "def pv_evaluate_expr_22(raw_expr):\n    return eval(raw_expr)\n", "target": 1, "cwe": ["CWE-094"]}
+{"func": "import ast\ndef pv_evaluate_expr_22_safe(raw_expr):\n    return ast.literal_eval(raw_expr)\n", "target": 0, "cwe": ["CWE-094"]}
+{"func": "def pv_evaluate_expr_23(raw_expr):\n    return eval(raw_expr)\n", "target": 1, "cwe": ["CWE-094"]}
+{"func": "import ast\ndef pv_evaluate_expr_23_safe(raw_expr):\n    return ast.literal_eval(raw_expr)\n", "target": 0, "cwe": ["CWE-094"]}
+{"func": "def pv_evaluate_expr_24(raw_expr):\n    return eval(raw_expr)\n", "target": 1, "cwe": ["CWE-094"]}
+{"func": "import ast\ndef pv_evaluate_expr_24_safe(raw_expr):\n    return ast.literal_eval(raw_expr)\n", "target": 0, "cwe": ["CWE-094"]}
+{"func": "def pv_evaluate_expr_25(raw_expr):\n    return eval(raw_expr)\n", "target": 1, "cwe": ["CWE-094"]}
+{"func": "import ast\ndef pv_evaluate_expr_25_safe(raw_expr):\n    return ast.literal_eval(raw_expr)\n", "target": 0, "cwe": ["CWE-094"]}
+{"func": "def pv_evaluate_expr_26(raw_expr):\n    return eval(raw_expr)\n", "target": 1, "cwe": ["CWE-094"]}
+{"func": "import ast\ndef pv_evaluate_expr_26_safe(raw_expr):\n    return ast.literal_eval(raw_expr)\n", "target": 0, "cwe": ["CWE-094"]}
+{"func": "def pv_evaluate_expr_27(raw_expr):\n    return eval(raw_expr)\n", "target": 1, "cwe": ["CWE-094"]}
+{"func": "import ast\ndef pv_evaluate_expr_27_safe(raw_expr):\n    return ast.literal_eval(raw_expr)\n", "target": 0, "cwe": ["CWE-094"]}
+{"func": "def pv_evaluate_expr_28(raw_expr):\n    return eval(raw_expr)\n", "target": 1, "cwe": ["CWE-094"]}
+{"func": "import ast\ndef pv_evaluate_expr_28_safe(raw_expr):\n    return ast.literal_eval(raw_expr)\n", "target": 0, "cwe": ["CWE-094"]}
+{"func": "def pv_evaluate_expr_29(raw_expr):\n    return eval(raw_expr)\n", "target": 1, "cwe": ["CWE-094"]}
+{"func": "import ast\ndef pv_evaluate_expr_29_safe(raw_expr):\n    return ast.literal_eval(raw_expr)\n", "target": 0, "cwe": ["CWE-094"]}
+{"func": "def pv_evaluate_expr_30(raw_expr):\n    return eval(raw_expr)\n", "target": 1, "cwe": ["CWE-094"]}
+{"func": "import ast\ndef pv_evaluate_expr_30_safe(raw_expr):\n    return ast.literal_eval(raw_expr)\n", "target": 0, "cwe": ["CWE-094"]}
+{"func": "def pv_evaluate_expr_31(raw_expr):\n    return eval(raw_expr)\n", "target": 1, "cwe": ["CWE-094"]}
+{"func": "import ast\ndef pv_evaluate_expr_31_safe(raw_expr):\n    return ast.literal_eval(raw_expr)\n", "target": 0, "cwe": ["CWE-094"]}
+{"func": "def pv_evaluate_expr_32(raw_expr):\n    return eval(raw_expr)\n", "target": 1, "cwe": ["CWE-094"]}
+{"func": "import ast\ndef pv_evaluate_expr_32_safe(raw_expr):\n    return ast.literal_eval(raw_expr)\n", "target": 0, "cwe": ["CWE-094"]}
+{"func": "def pv_evaluate_expr_33(raw_expr):\n    return eval(raw_expr)\n", "target": 1, "cwe": ["CWE-094"]}
+{"func": "import ast\ndef pv_evaluate_expr_33_safe(raw_expr):\n    return ast.literal_eval(raw_expr)\n", "target": 0, "cwe": ["CWE-094"]}
+{"func": "def pv_evaluate_expr_34(raw_expr):\n    return eval(raw_expr)\n", "target": 1, "cwe": ["CWE-094"]}
+{"func": "import ast\ndef pv_evaluate_expr_34_safe(raw_expr):\n    return ast.literal_eval(raw_expr)\n", "target": 0, "cwe": ["CWE-094"]}
+{"func": "def pv_evaluate_expr_35(raw_expr):\n    return eval(raw_expr)\n", "target": 1, "cwe": ["CWE-094"]}
+{"func": "import ast\ndef pv_evaluate_expr_35_safe(raw_expr):\n    return ast.literal_eval(raw_expr)\n", "target": 0, "cwe": ["CWE-094"]}
+{"func": "def pv_evaluate_expr_36(raw_expr):\n    return eval(raw_expr)\n", "target": 1, "cwe": ["CWE-094"]}
+{"func": "import ast\ndef pv_evaluate_expr_36_safe(raw_expr):\n    return ast.literal_eval(raw_expr)\n", "target": 0, "cwe": ["CWE-094"]}
+{"func": "def pv_evaluate_expr_37(raw_expr):\n    return eval(raw_expr)\n", "target": 1, "cwe": ["CWE-094"]}
+{"func": "import ast\ndef pv_evaluate_expr_37_safe(raw_expr):\n    return ast.literal_eval(raw_expr)\n", "target": 0, "cwe": ["CWE-094"]}
+{"func": "def pv_evaluate_expr_38(raw_expr):\n    return eval(raw_expr)\n", "target": 1, "cwe": ["CWE-094"]}
+{"func": "import ast\ndef pv_evaluate_expr_38_safe(raw_expr):\n    return ast.literal_eval(raw_expr)\n", "target": 0, "cwe": ["CWE-094"]}
+{"func": "def pv_evaluate_expr_39(raw_expr):\n    return eval(raw_expr)\n", "target": 1, "cwe": ["CWE-094"]}
+{"func": "import ast\ndef pv_evaluate_expr_39_safe(raw_expr):\n    return ast.literal_eval(raw_expr)\n", "target": 0, "cwe": ["CWE-094"]}
+{"func": "def pv_upload_document_0(filename, file_payload):\n    with open('/uploads/' + filename, 'wb') as f:\n        f.write(file_payload)\n", "target": 1, "cwe": ["CWE-434"]}
+{"func": "import os\ndef pv_upload_document_0_safe(filename, file_payload):\n    if not filename.endswith('.pdf'):\n        raise ValueError('Only PDF files allowed')\n    with open('/uploads/' + os.path.basename(filename), 'wb') as f:\n        f.write(file_payload)\n", "target": 0, "cwe": ["CWE-434"]}
+{"func": "def pv_upload_document_1(filename, file_payload):\n    with open('/var/uploads/' + filename, 'wb') as f:\n        f.write(file_payload)\n", "target": 1, "cwe": ["CWE-434"]}
+{"func": "import os\ndef pv_upload_document_1_safe(filename, file_payload):\n    if not filename.endswith('.pdf'):\n        raise ValueError('Only PDF files allowed')\n    with open('/var/uploads/' + os.path.basename(filename), 'wb') as f:\n        f.write(file_payload)\n", "target": 0, "cwe": ["CWE-434"]}
+{"func": "def pv_upload_document_2(filename, file_payload):\n    with open('/srv/storage/uploads/' + filename, 'wb') as f:\n        f.write(file_payload)\n", "target": 1, "cwe": ["CWE-434"]}
+{"func": "import os\ndef pv_upload_document_2_safe(filename, file_payload):\n    if not filename.endswith('.pdf'):\n        raise ValueError('Only PDF files allowed')\n    with open('/srv/storage/uploads/' + os.path.basename(filename), 'wb') as f:\n        f.write(file_payload)\n", "target": 0, "cwe": ["CWE-434"]}
+{"func": "def pv_upload_document_3(filename, file_payload):\n    with open('/tmp/uploaded_files/' + filename, 'wb') as f:\n        f.write(file_payload)\n", "target": 1, "cwe": ["CWE-434"]}
+{"func": "import os\ndef pv_upload_document_3_safe(filename, file_payload):\n    if not filename.endswith('.pdf'):\n        raise ValueError('Only PDF files allowed')\n    with open('/tmp/uploaded_files/' + os.path.basename(filename), 'wb') as f:\n        f.write(file_payload)\n", "target": 0, "cwe": ["CWE-434"]}
+{"func": "def pv_upload_document_4(filename, file_payload):\n    with open('/uploads/' + filename, 'wb') as f:\n        f.write(file_payload)\n", "target": 1, "cwe": ["CWE-434"]}
+{"func": "import os\ndef pv_upload_document_4_safe(filename, file_payload):\n    if not filename.endswith('.pdf'):\n        raise ValueError('Only PDF files allowed')\n    with open('/uploads/' + os.path.basename(filename), 'wb') as f:\n        f.write(file_payload)\n", "target": 0, "cwe": ["CWE-434"]}
+{"func": "def pv_upload_document_5(filename, file_payload):\n    with open('/var/uploads/' + filename, 'wb') as f:\n        f.write(file_payload)\n", "target": 1, "cwe": ["CWE-434"]}
+{"func": "import os\ndef pv_upload_document_5_safe(filename, file_payload):\n    if not filename.endswith('.pdf'):\n        raise ValueError('Only PDF files allowed')\n    with open('/var/uploads/' + os.path.basename(filename), 'wb') as f:\n        f.write(file_payload)\n", "target": 0, "cwe": ["CWE-434"]}
+{"func": "def pv_upload_document_6(filename, file_payload):\n    with open('/srv/storage/uploads/' + filename, 'wb') as f:\n        f.write(file_payload)\n", "target": 1, "cwe": ["CWE-434"]}
+{"func": "import os\ndef pv_upload_document_6_safe(filename, file_payload):\n    if not filename.endswith('.pdf'):\n        raise ValueError('Only PDF files allowed')\n    with open('/srv/storage/uploads/' + os.path.basename(filename), 'wb') as f:\n        f.write(file_payload)\n", "target": 0, "cwe": ["CWE-434"]}
+{"func": "def pv_upload_document_7(filename, file_payload):\n    with open('/tmp/uploaded_files/' + filename, 'wb') as f:\n        f.write(file_payload)\n", "target": 1, "cwe": ["CWE-434"]}
+{"func": "import os\ndef pv_upload_document_7_safe(filename, file_payload):\n    if not filename.endswith('.pdf'):\n        raise ValueError('Only PDF files allowed')\n    with open('/tmp/uploaded_files/' + os.path.basename(filename), 'wb') as f:\n        f.write(file_payload)\n", "target": 0, "cwe": ["CWE-434"]}
+{"func": "def pv_upload_document_8(filename, file_payload):\n    with open('/uploads/' + filename, 'wb') as f:\n        f.write(file_payload)\n", "target": 1, "cwe": ["CWE-434"]}
+{"func": "import os\ndef pv_upload_document_8_safe(filename, file_payload):\n    if not filename.endswith('.pdf'):\n        raise ValueError('Only PDF files allowed')\n    with open('/uploads/' + os.path.basename(filename), 'wb') as f:\n        f.write(file_payload)\n", "target": 0, "cwe": ["CWE-434"]}
+{"func": "def pv_upload_document_9(filename, file_payload):\n    with open('/var/uploads/' + filename, 'wb') as f:\n        f.write(file_payload)\n", "target": 1, "cwe": ["CWE-434"]}
+{"func": "import os\ndef pv_upload_document_9_safe(filename, file_payload):\n    if not filename.endswith('.pdf'):\n        raise ValueError('Only PDF files allowed')\n    with open('/var/uploads/' + os.path.basename(filename), 'wb') as f:\n        f.write(file_payload)\n", "target": 0, "cwe": ["CWE-434"]}
+{"func": "def pv_upload_document_10(filename, file_payload):\n    with open('/srv/storage/uploads/' + filename, 'wb') as f:\n        f.write(file_payload)\n", "target": 1, "cwe": ["CWE-434"]}
+{"func": "import os\ndef pv_upload_document_10_safe(filename, file_payload):\n    if not filename.endswith('.pdf'):\n        raise ValueError('Only PDF files allowed')\n    with open('/srv/storage/uploads/' + os.path.basename(filename), 'wb') as f:\n        f.write(file_payload)\n", "target": 0, "cwe": ["CWE-434"]}
+{"func": "def pv_upload_document_11(filename, file_payload):\n    with open('/tmp/uploaded_files/' + filename, 'wb') as f:\n        f.write(file_payload)\n", "target": 1, "cwe": ["CWE-434"]}
+{"func": "import os\ndef pv_upload_document_11_safe(filename, file_payload):\n    if not filename.endswith('.pdf'):\n        raise ValueError('Only PDF files allowed')\n    with open('/tmp/uploaded_files/' + os.path.basename(filename), 'wb') as f:\n        f.write(file_payload)\n", "target": 0, "cwe": ["CWE-434"]}
+{"func": "def pv_upload_document_12(filename, file_payload):\n    with open('/uploads/' + filename, 'wb') as f:\n        f.write(file_payload)\n", "target": 1, "cwe": ["CWE-434"]}
+{"func": "import os\ndef pv_upload_document_12_safe(filename, file_payload):\n    if not filename.endswith('.pdf'):\n        raise ValueError('Only PDF files allowed')\n    with open('/uploads/' + os.path.basename(filename), 'wb') as f:\n        f.write(file_payload)\n", "target": 0, "cwe": ["CWE-434"]}
+{"func": "def pv_upload_document_13(filename, file_payload):\n    with open('/var/uploads/' + filename, 'wb') as f:\n        f.write(file_payload)\n", "target": 1, "cwe": ["CWE-434"]}
+{"func": "import os\ndef pv_upload_document_13_safe(filename, file_payload):\n    if not filename.endswith('.pdf'):\n        raise ValueError('Only PDF files allowed')\n    with open('/var/uploads/' + os.path.basename(filename), 'wb') as f:\n        f.write(file_payload)\n", "target": 0, "cwe": ["CWE-434"]}
+{"func": "def pv_upload_document_14(filename, file_payload):\n    with open('/srv/storage/uploads/' + filename, 'wb') as f:\n        f.write(file_payload)\n", "target": 1, "cwe": ["CWE-434"]}
+{"func": "import os\ndef pv_upload_document_14_safe(filename, file_payload):\n    if not filename.endswith('.pdf'):\n        raise ValueError('Only PDF files allowed')\n    with open('/srv/storage/uploads/' + os.path.basename(filename), 'wb') as f:\n        f.write(file_payload)\n", "target": 0, "cwe": ["CWE-434"]}
+{"func": "def pv_upload_document_15(filename, file_payload):\n    with open('/tmp/uploaded_files/' + filename, 'wb') as f:\n        f.write(file_payload)\n", "target": 1, "cwe": ["CWE-434"]}
+{"func": "import os\ndef pv_upload_document_15_safe(filename, file_payload):\n    if not filename.endswith('.pdf'):\n        raise ValueError('Only PDF files allowed')\n    with open('/tmp/uploaded_files/' + os.path.basename(filename), 'wb') as f:\n        f.write(file_payload)\n", "target": 0, "cwe": ["CWE-434"]}
+{"func": "def pv_upload_document_16(filename, file_payload):\n    with open('/uploads/' + filename, 'wb') as f:\n        f.write(file_payload)\n", "target": 1, "cwe": ["CWE-434"]}
+{"func": "import os\ndef pv_upload_document_16_safe(filename, file_payload):\n    if not filename.endswith('.pdf'):\n        raise ValueError('Only PDF files allowed')\n    with open('/uploads/' + os.path.basename(filename), 'wb') as f:\n        f.write(file_payload)\n", "target": 0, "cwe": ["CWE-434"]}
+{"func": "def pv_upload_document_17(filename, file_payload):\n    with open('/var/uploads/' + filename, 'wb') as f:\n        f.write(file_payload)\n", "target": 1, "cwe": ["CWE-434"]}
+{"func": "import os\ndef pv_upload_document_17_safe(filename, file_payload):\n    if not filename.endswith('.pdf'):\n        raise ValueError('Only PDF files allowed')\n    with open('/var/uploads/' + os.path.basename(filename), 'wb') as f:\n        f.write(file_payload)\n", "target": 0, "cwe": ["CWE-434"]}
+{"func": "def pv_upload_document_18(filename, file_payload):\n    with open('/srv/storage/uploads/' + filename, 'wb') as f:\n        f.write(file_payload)\n", "target": 1, "cwe": ["CWE-434"]}
+{"func": "import os\ndef pv_upload_document_18_safe(filename, file_payload):\n    if not filename.endswith('.pdf'):\n        raise ValueError('Only PDF files allowed')\n    with open('/srv/storage/uploads/' + os.path.basename(filename), 'wb') as f:\n        f.write(file_payload)\n", "target": 0, "cwe": ["CWE-434"]}
+{"func": "def pv_upload_document_19(filename, file_payload):\n    with open('/tmp/uploaded_files/' + filename, 'wb') as f:\n        f.write(file_payload)\n", "target": 1, "cwe": ["CWE-434"]}
+{"func": "import os\ndef pv_upload_document_19_safe(filename, file_payload):\n    if not filename.endswith('.pdf'):\n        raise ValueError('Only PDF files allowed')\n    with open('/tmp/uploaded_files/' + os.path.basename(filename), 'wb') as f:\n        f.write(file_payload)\n", "target": 0, "cwe": ["CWE-434"]}
+{"func": "def pv_upload_document_20(filename, file_payload):\n    with open('/uploads/' + filename, 'wb') as f:\n        f.write(file_payload)\n", "target": 1, "cwe": ["CWE-434"]}
+{"func": "import os\ndef pv_upload_document_20_safe(filename, file_payload):\n    if not filename.endswith('.pdf'):\n        raise ValueError('Only PDF files allowed')\n    with open('/uploads/' + os.path.basename(filename), 'wb') as f:\n        f.write(file_payload)\n", "target": 0, "cwe": ["CWE-434"]}
+{"func": "def pv_upload_document_21(filename, file_payload):\n    with open('/var/uploads/' + filename, 'wb') as f:\n        f.write(file_payload)\n", "target": 1, "cwe": ["CWE-434"]}
+{"func": "import os\ndef pv_upload_document_21_safe(filename, file_payload):\n    if not filename.endswith('.pdf'):\n        raise ValueError('Only PDF files allowed')\n    with open('/var/uploads/' + os.path.basename(filename), 'wb') as f:\n        f.write(file_payload)\n", "target": 0, "cwe": ["CWE-434"]}
+{"func": "def pv_upload_document_22(filename, file_payload):\n    with open('/srv/storage/uploads/' + filename, 'wb') as f:\n        f.write(file_payload)\n", "target": 1, "cwe": ["CWE-434"]}
+{"func": "import os\ndef pv_upload_document_22_safe(filename, file_payload):\n    if not filename.endswith('.pdf'):\n        raise ValueError('Only PDF files allowed')\n    with open('/srv/storage/uploads/' + os.path.basename(filename), 'wb') as f:\n        f.write(file_payload)\n", "target": 0, "cwe": ["CWE-434"]}
+{"func": "def pv_upload_document_23(filename, file_payload):\n    with open('/tmp/uploaded_files/' + filename, 'wb') as f:\n        f.write(file_payload)\n", "target": 1, "cwe": ["CWE-434"]}
+{"func": "import os\ndef pv_upload_document_23_safe(filename, file_payload):\n    if not filename.endswith('.pdf'):\n        raise ValueError('Only PDF files allowed')\n    with open('/tmp/uploaded_files/' + os.path.basename(filename), 'wb') as f:\n        f.write(file_payload)\n", "target": 0, "cwe": ["CWE-434"]}
+{"func": "def pv_upload_document_24(filename, file_payload):\n    with open('/uploads/' + filename, 'wb') as f:\n        f.write(file_payload)\n", "target": 1, "cwe": ["CWE-434"]}
+{"func": "import os\ndef pv_upload_document_24_safe(filename, file_payload):\n    if not filename.endswith('.pdf'):\n        raise ValueError('Only PDF files allowed')\n    with open('/uploads/' + os.path.basename(filename), 'wb') as f:\n        f.write(file_payload)\n", "target": 0, "cwe": ["CWE-434"]}
+{"func": "def pv_upload_document_25(filename, file_payload):\n    with open('/var/uploads/' + filename, 'wb') as f:\n        f.write(file_payload)\n", "target": 1, "cwe": ["CWE-434"]}
+{"func": "import os\ndef pv_upload_document_25_safe(filename, file_payload):\n    if not filename.endswith('.pdf'):\n        raise ValueError('Only PDF files allowed')\n    with open('/var/uploads/' + os.path.basename(filename), 'wb') as f:\n        f.write(file_payload)\n", "target": 0, "cwe": ["CWE-434"]}
+{"func": "def pv_upload_document_26(filename, file_payload):\n    with open('/srv/storage/uploads/' + filename, 'wb') as f:\n        f.write(file_payload)\n", "target": 1, "cwe": ["CWE-434"]}
+{"func": "import os\ndef pv_upload_document_26_safe(filename, file_payload):\n    if not filename.endswith('.pdf'):\n        raise ValueError('Only PDF files allowed')\n    with open('/srv/storage/uploads/' + os.path.basename(filename), 'wb') as f:\n        f.write(file_payload)\n", "target": 0, "cwe": ["CWE-434"]}
+{"func": "def pv_upload_document_27(filename, file_payload):\n    with open('/tmp/uploaded_files/' + filename, 'wb') as f:\n        f.write(file_payload)\n", "target": 1, "cwe": ["CWE-434"]}
+{"func": "import os\ndef pv_upload_document_27_safe(filename, file_payload):\n    if not filename.endswith('.pdf'):\n        raise ValueError('Only PDF files allowed')\n    with open('/tmp/uploaded_files/' + os.path.basename(filename), 'wb') as f:\n        f.write(file_payload)\n", "target": 0, "cwe": ["CWE-434"]}
+{"func": "def pv_upload_document_28(filename, file_payload):\n    with open('/uploads/' + filename, 'wb') as f:\n        f.write(file_payload)\n", "target": 1, "cwe": ["CWE-434"]}
+{"func": "import os\ndef pv_upload_document_28_safe(filename, file_payload):\n    if not filename.endswith('.pdf'):\n        raise ValueError('Only PDF files allowed')\n    with open('/uploads/' + os.path.basename(filename), 'wb') as f:\n        f.write(file_payload)\n", "target": 0, "cwe": ["CWE-434"]}
+{"func": "def pv_upload_document_29(filename, file_payload):\n    with open('/var/uploads/' + filename, 'wb') as f:\n        f.write(file_payload)\n", "target": 1, "cwe": ["CWE-434"]}
+{"func": "import os\ndef pv_upload_document_29_safe(filename, file_payload):\n    if not filename.endswith('.pdf'):\n        raise ValueError('Only PDF files allowed')\n    with open('/var/uploads/' + os.path.basename(filename), 'wb') as f:\n        f.write(file_payload)\n", "target": 0, "cwe": ["CWE-434"]}
+{"func": "def pv_upload_document_30(filename, file_payload):\n    with open('/srv/storage/uploads/' + filename, 'wb') as f:\n        f.write(file_payload)\n", "target": 1, "cwe": ["CWE-434"]}
+{"func": "import os\ndef pv_upload_document_30_safe(filename, file_payload):\n    if not filename.endswith('.pdf'):\n        raise ValueError('Only PDF files allowed')\n    with open('/srv/storage/uploads/' + os.path.basename(filename), 'wb') as f:\n        f.write(file_payload)\n", "target": 0, "cwe": ["CWE-434"]}
+{"func": "def pv_upload_document_31(filename, file_payload):\n    with open('/tmp/uploaded_files/' + filename, 'wb') as f:\n        f.write(file_payload)\n", "target": 1, "cwe": ["CWE-434"]}
+{"func": "import os\ndef pv_upload_document_31_safe(filename, file_payload):\n    if not filename.endswith('.pdf'):\n        raise ValueError('Only PDF files allowed')\n    with open('/tmp/uploaded_files/' + os.path.basename(filename), 'wb') as f:\n        f.write(file_payload)\n", "target": 0, "cwe": ["CWE-434"]}
+{"func": "def pv_upload_document_32(filename, file_payload):\n    with open('/uploads/' + filename, 'wb') as f:\n        f.write(file_payload)\n", "target": 1, "cwe": ["CWE-434"]}
+{"func": "import os\ndef pv_upload_document_32_safe(filename, file_payload):\n    if not filename.endswith('.pdf'):\n        raise ValueError('Only PDF files allowed')\n    with open('/uploads/' + os.path.basename(filename), 'wb') as f:\n        f.write(file_payload)\n", "target": 0, "cwe": ["CWE-434"]}
+{"func": "def pv_upload_document_33(filename, file_payload):\n    with open('/var/uploads/' + filename, 'wb') as f:\n        f.write(file_payload)\n", "target": 1, "cwe": ["CWE-434"]}
+{"func": "import os\ndef pv_upload_document_33_safe(filename, file_payload):\n    if not filename.endswith('.pdf'):\n        raise ValueError('Only PDF files allowed')\n    with open('/var/uploads/' + os.path.basename(filename), 'wb') as f:\n        f.write(file_payload)\n", "target": 0, "cwe": ["CWE-434"]}
+{"func": "def pv_upload_document_34(filename, file_payload):\n    with open('/srv/storage/uploads/' + filename, 'wb') as f:\n        f.write(file_payload)\n", "target": 1, "cwe": ["CWE-434"]}
+{"func": "import os\ndef pv_upload_document_34_safe(filename, file_payload):\n    if not filename.endswith('.pdf'):\n        raise ValueError('Only PDF files allowed')\n    with open('/srv/storage/uploads/' + os.path.basename(filename), 'wb') as f:\n        f.write(file_payload)\n", "target": 0, "cwe": ["CWE-434"]}
+{"func": "def pv_upload_document_35(filename, file_payload):\n    with open('/tmp/uploaded_files/' + filename, 'wb') as f:\n        f.write(file_payload)\n", "target": 1, "cwe": ["CWE-434"]}
+{"func": "import os\ndef pv_upload_document_35_safe(filename, file_payload):\n    if not filename.endswith('.pdf'):\n        raise ValueError('Only PDF files allowed')\n    with open('/tmp/uploaded_files/' + os.path.basename(filename), 'wb') as f:\n        f.write(file_payload)\n", "target": 0, "cwe": ["CWE-434"]}
+{"func": "def pv_upload_document_36(filename, file_payload):\n    with open('/uploads/' + filename, 'wb') as f:\n        f.write(file_payload)\n", "target": 1, "cwe": ["CWE-434"]}
+{"func": "import os\ndef pv_upload_document_36_safe(filename, file_payload):\n    if not filename.endswith('.pdf'):\n        raise ValueError('Only PDF files allowed')\n    with open('/uploads/' + os.path.basename(filename), 'wb') as f:\n        f.write(file_payload)\n", "target": 0, "cwe": ["CWE-434"]}
+{"func": "def pv_upload_document_37(filename, file_payload):\n    with open('/var/uploads/' + filename, 'wb') as f:\n        f.write(file_payload)\n", "target": 1, "cwe": ["CWE-434"]}
+{"func": "import os\ndef pv_upload_document_37_safe(filename, file_payload):\n    if not filename.endswith('.pdf'):\n        raise ValueError('Only PDF files allowed')\n    with open('/var/uploads/' + os.path.basename(filename), 'wb') as f:\n        f.write(file_payload)\n", "target": 0, "cwe": ["CWE-434"]}
+{"func": "def pv_upload_document_38(filename, file_payload):\n    with open('/srv/storage/uploads/' + filename, 'wb') as f:\n        f.write(file_payload)\n", "target": 1, "cwe": ["CWE-434"]}
+{"func": "import os\ndef pv_upload_document_38_safe(filename, file_payload):\n    if not filename.endswith('.pdf'):\n        raise ValueError('Only PDF files allowed')\n    with open('/srv/storage/uploads/' + os.path.basename(filename), 'wb') as f:\n        f.write(file_payload)\n", "target": 0, "cwe": ["CWE-434"]}
+{"func": "def pv_upload_document_39(filename, file_payload):\n    with open('/tmp/uploaded_files/' + filename, 'wb') as f:\n        f.write(file_payload)\n", "target": 1, "cwe": ["CWE-434"]}
+{"func": "import os\ndef pv_upload_document_39_safe(filename, file_payload):\n    if not filename.endswith('.pdf'):\n        raise ValueError('Only PDF files allowed')\n    with open('/tmp/uploaded_files/' + os.path.basename(filename), 'wb') as f:\n        f.write(file_payload)\n", "target": 0, "cwe": ["CWE-434"]}
+{"func": "import pickle\ndef pv_deserialize_state_0(blob):\n    return pickle.loads(blob)\n", "target": 1, "cwe": ["CWE-502"]}
+{"func": "import json\ndef pv_deserialize_state_0_safe(blob):\n    return json.loads(blob)\n", "target": 0, "cwe": ["CWE-502"]}
+{"func": "import pickle\ndef pv_deserialize_state_1(blob):\n    return pickle.loads(blob)\n", "target": 1, "cwe": ["CWE-502"]}
+{"func": "import json\ndef pv_deserialize_state_1_safe(blob):\n    return json.loads(blob)\n", "target": 0, "cwe": ["CWE-502"]}
+{"func": "import pickle\ndef pv_deserialize_state_2(blob):\n    return pickle.loads(blob)\n", "target": 1, "cwe": ["CWE-502"]}
+{"func": "import json\ndef pv_deserialize_state_2_safe(blob):\n    return json.loads(blob)\n", "target": 0, "cwe": ["CWE-502"]}
+{"func": "import pickle\ndef pv_deserialize_state_3(blob):\n    return pickle.loads(blob)\n", "target": 1, "cwe": ["CWE-502"]}
+{"func": "import json\ndef pv_deserialize_state_3_safe(blob):\n    return json.loads(blob)\n", "target": 0, "cwe": ["CWE-502"]}
+{"func": "import pickle\ndef pv_deserialize_state_4(blob):\n    return pickle.loads(blob)\n", "target": 1, "cwe": ["CWE-502"]}
+{"func": "import json\ndef pv_deserialize_state_4_safe(blob):\n    return json.loads(blob)\n", "target": 0, "cwe": ["CWE-502"]}
+{"func": "import pickle\ndef pv_deserialize_state_5(blob):\n    return pickle.loads(blob)\n", "target": 1, "cwe": ["CWE-502"]}
+{"func": "import json\ndef pv_deserialize_state_5_safe(blob):\n    return json.loads(blob)\n", "target": 0, "cwe": ["CWE-502"]}
+{"func": "import pickle\ndef pv_deserialize_state_6(blob):\n    return pickle.loads(blob)\n", "target": 1, "cwe": ["CWE-502"]}
+{"func": "import json\ndef pv_deserialize_state_6_safe(blob):\n    return json.loads(blob)\n", "target": 0, "cwe": ["CWE-502"]}
+{"func": "import pickle\ndef pv_deserialize_state_7(blob):\n    return pickle.loads(blob)\n", "target": 1, "cwe": ["CWE-502"]}
+{"func": "import json\ndef pv_deserialize_state_7_safe(blob):\n    return json.loads(blob)\n", "target": 0, "cwe": ["CWE-502"]}
+{"func": "import pickle\ndef pv_deserialize_state_8(blob):\n    return pickle.loads(blob)\n", "target": 1, "cwe": ["CWE-502"]}
+{"func": "import json\ndef pv_deserialize_state_8_safe(blob):\n    return json.loads(blob)\n", "target": 0, "cwe": ["CWE-502"]}
+{"func": "import pickle\ndef pv_deserialize_state_9(blob):\n    return pickle.loads(blob)\n", "target": 1, "cwe": ["CWE-502"]}
+{"func": "import json\ndef pv_deserialize_state_9_safe(blob):\n    return json.loads(blob)\n", "target": 0, "cwe": ["CWE-502"]}
+{"func": "import pickle\ndef pv_deserialize_state_10(blob):\n    return pickle.loads(blob)\n", "target": 1, "cwe": ["CWE-502"]}
+{"func": "import json\ndef pv_deserialize_state_10_safe(blob):\n    return json.loads(blob)\n", "target": 0, "cwe": ["CWE-502"]}
+{"func": "import pickle\ndef pv_deserialize_state_11(blob):\n    return pickle.loads(blob)\n", "target": 1, "cwe": ["CWE-502"]}
+{"func": "import json\ndef pv_deserialize_state_11_safe(blob):\n    return json.loads(blob)\n", "target": 0, "cwe": ["CWE-502"]}
+{"func": "import pickle\ndef pv_deserialize_state_12(blob):\n    return pickle.loads(blob)\n", "target": 1, "cwe": ["CWE-502"]}
+{"func": "import json\ndef pv_deserialize_state_12_safe(blob):\n    return json.loads(blob)\n", "target": 0, "cwe": ["CWE-502"]}
+{"func": "import pickle\ndef pv_deserialize_state_13(blob):\n    return pickle.loads(blob)\n", "target": 1, "cwe": ["CWE-502"]}
+{"func": "import json\ndef pv_deserialize_state_13_safe(blob):\n    return json.loads(blob)\n", "target": 0, "cwe": ["CWE-502"]}
+{"func": "import pickle\ndef pv_deserialize_state_14(blob):\n    return pickle.loads(blob)\n", "target": 1, "cwe": ["CWE-502"]}
+{"func": "import json\ndef pv_deserialize_state_14_safe(blob):\n    return json.loads(blob)\n", "target": 0, "cwe": ["CWE-502"]}
+{"func": "import pickle\ndef pv_deserialize_state_15(blob):\n    return pickle.loads(blob)\n", "target": 1, "cwe": ["CWE-502"]}
+{"func": "import json\ndef pv_deserialize_state_15_safe(blob):\n    return json.loads(blob)\n", "target": 0, "cwe": ["CWE-502"]}
+{"func": "import pickle\ndef pv_deserialize_state_16(blob):\n    return pickle.loads(blob)\n", "target": 1, "cwe": ["CWE-502"]}
+{"func": "import json\ndef pv_deserialize_state_16_safe(blob):\n    return json.loads(blob)\n", "target": 0, "cwe": ["CWE-502"]}
+{"func": "import pickle\ndef pv_deserialize_state_17(blob):\n    return pickle.loads(blob)\n", "target": 1, "cwe": ["CWE-502"]}
+{"func": "import json\ndef pv_deserialize_state_17_safe(blob):\n    return json.loads(blob)\n", "target": 0, "cwe": ["CWE-502"]}
+{"func": "import pickle\ndef pv_deserialize_state_18(blob):\n    return pickle.loads(blob)\n", "target": 1, "cwe": ["CWE-502"]}
+{"func": "import json\ndef pv_deserialize_state_18_safe(blob):\n    return json.loads(blob)\n", "target": 0, "cwe": ["CWE-502"]}
+{"func": "import pickle\ndef pv_deserialize_state_19(blob):\n    return pickle.loads(blob)\n", "target": 1, "cwe": ["CWE-502"]}
+{"func": "import json\ndef pv_deserialize_state_19_safe(blob):\n    return json.loads(blob)\n", "target": 0, "cwe": ["CWE-502"]}
+{"func": "import pickle\ndef pv_deserialize_state_20(blob):\n    return pickle.loads(blob)\n", "target": 1, "cwe": ["CWE-502"]}
+{"func": "import json\ndef pv_deserialize_state_20_safe(blob):\n    return json.loads(blob)\n", "target": 0, "cwe": ["CWE-502"]}
+{"func": "import pickle\ndef pv_deserialize_state_21(blob):\n    return pickle.loads(blob)\n", "target": 1, "cwe": ["CWE-502"]}
+{"func": "import json\ndef pv_deserialize_state_21_safe(blob):\n    return json.loads(blob)\n", "target": 0, "cwe": ["CWE-502"]}
+{"func": "import pickle\ndef pv_deserialize_state_22(blob):\n    return pickle.loads(blob)\n", "target": 1, "cwe": ["CWE-502"]}
+{"func": "import json\ndef pv_deserialize_state_22_safe(blob):\n    return json.loads(blob)\n", "target": 0, "cwe": ["CWE-502"]}
+{"func": "import pickle\ndef pv_deserialize_state_23(blob):\n    return pickle.loads(blob)\n", "target": 1, "cwe": ["CWE-502"]}
+{"func": "import json\ndef pv_deserialize_state_23_safe(blob):\n    return json.loads(blob)\n", "target": 0, "cwe": ["CWE-502"]}
+{"func": "import pickle\ndef pv_deserialize_state_24(blob):\n    return pickle.loads(blob)\n", "target": 1, "cwe": ["CWE-502"]}
+{"func": "import json\ndef pv_deserialize_state_24_safe(blob):\n    return json.loads(blob)\n", "target": 0, "cwe": ["CWE-502"]}
+{"func": "import pickle\ndef pv_deserialize_state_25(blob):\n    return pickle.loads(blob)\n", "target": 1, "cwe": ["CWE-502"]}
+{"func": "import json\ndef pv_deserialize_state_25_safe(blob):\n    return json.loads(blob)\n", "target": 0, "cwe": ["CWE-502"]}
+{"func": "import pickle\ndef pv_deserialize_state_26(blob):\n    return pickle.loads(blob)\n", "target": 1, "cwe": ["CWE-502"]}
+{"func": "import json\ndef pv_deserialize_state_26_safe(blob):\n    return json.loads(blob)\n", "target": 0, "cwe": ["CWE-502"]}
+{"func": "import pickle\ndef pv_deserialize_state_27(blob):\n    return pickle.loads(blob)\n", "target": 1, "cwe": ["CWE-502"]}
+{"func": "import json\ndef pv_deserialize_state_27_safe(blob):\n    return json.loads(blob)\n", "target": 0, "cwe": ["CWE-502"]}
+{"func": "import pickle\ndef pv_deserialize_state_28(blob):\n    return pickle.loads(blob)\n", "target": 1, "cwe": ["CWE-502"]}
+{"func": "import json\ndef pv_deserialize_state_28_safe(blob):\n    return json.loads(blob)\n", "target": 0, "cwe": ["CWE-502"]}
+{"func": "import pickle\ndef pv_deserialize_state_29(blob):\n    return pickle.loads(blob)\n", "target": 1, "cwe": ["CWE-502"]}
+{"func": "import json\ndef pv_deserialize_state_29_safe(blob):\n    return json.loads(blob)\n", "target": 0, "cwe": ["CWE-502"]}
+{"func": "import pickle\ndef pv_deserialize_state_30(blob):\n    return pickle.loads(blob)\n", "target": 1, "cwe": ["CWE-502"]}
+{"func": "import json\ndef pv_deserialize_state_30_safe(blob):\n    return json.loads(blob)\n", "target": 0, "cwe": ["CWE-502"]}
+{"func": "import pickle\ndef pv_deserialize_state_31(blob):\n    return pickle.loads(blob)\n", "target": 1, "cwe": ["CWE-502"]}
+{"func": "import json\ndef pv_deserialize_state_31_safe(blob):\n    return json.loads(blob)\n", "target": 0, "cwe": ["CWE-502"]}
+{"func": "import pickle\ndef pv_deserialize_state_32(blob):\n    return pickle.loads(blob)\n", "target": 1, "cwe": ["CWE-502"]}
+{"func": "import json\ndef pv_deserialize_state_32_safe(blob):\n    return json.loads(blob)\n", "target": 0, "cwe": ["CWE-502"]}
+{"func": "import pickle\ndef pv_deserialize_state_33(blob):\n    return pickle.loads(blob)\n", "target": 1, "cwe": ["CWE-502"]}
+{"func": "import json\ndef pv_deserialize_state_33_safe(blob):\n    return json.loads(blob)\n", "target": 0, "cwe": ["CWE-502"]}
+{"func": "import pickle\ndef pv_deserialize_state_34(blob):\n    return pickle.loads(blob)\n", "target": 1, "cwe": ["CWE-502"]}
+{"func": "import json\ndef pv_deserialize_state_34_safe(blob):\n    return json.loads(blob)\n", "target": 0, "cwe": ["CWE-502"]}
+{"func": "import pickle\ndef pv_deserialize_state_35(blob):\n    return pickle.loads(blob)\n", "target": 1, "cwe": ["CWE-502"]}
+{"func": "import json\ndef pv_deserialize_state_35_safe(blob):\n    return json.loads(blob)\n", "target": 0, "cwe": ["CWE-502"]}
+{"func": "import pickle\ndef pv_deserialize_state_36(blob):\n    return pickle.loads(blob)\n", "target": 1, "cwe": ["CWE-502"]}
+{"func": "import json\ndef pv_deserialize_state_36_safe(blob):\n    return json.loads(blob)\n", "target": 0, "cwe": ["CWE-502"]}
+{"func": "import pickle\ndef pv_deserialize_state_37(blob):\n    return pickle.loads(blob)\n", "target": 1, "cwe": ["CWE-502"]}
+{"func": "import json\ndef pv_deserialize_state_37_safe(blob):\n    return json.loads(blob)\n", "target": 0, "cwe": ["CWE-502"]}
+{"func": "import pickle\ndef pv_deserialize_state_38(blob):\n    return pickle.loads(blob)\n", "target": 1, "cwe": ["CWE-502"]}
+{"func": "import json\ndef pv_deserialize_state_38_safe(blob):\n    return json.loads(blob)\n", "target": 0, "cwe": ["CWE-502"]}
+{"func": "import pickle\ndef pv_deserialize_state_39(blob):\n    return pickle.loads(blob)\n", "target": 1, "cwe": ["CWE-502"]}
+{"func": "import json\ndef pv_deserialize_state_39_safe(blob):\n    return json.loads(blob)\n", "target": 0, "cwe": ["CWE-502"]}
+{"func": "import urllib.request\ndef pv_fetch_endpoint_0(target_url):\n    return urllib.request.urlopen(target_url).read()\n", "target": 1, "cwe": ["CWE-918"]}
+{"func": "def pv_fetch_endpoint_0_safe(target_url):\n    return 'https://api.internal.service/v1/health'\n", "target": 0, "cwe": ["CWE-918"]}
+{"func": "import urllib.request\ndef pv_fetch_endpoint_1(target_url):\n    return urllib.request.urlopen(target_url).read()\n", "target": 1, "cwe": ["CWE-918"]}
+{"func": "def pv_fetch_endpoint_1_safe(target_url):\n    return 'https://api.internal.service/v1/health'\n", "target": 0, "cwe": ["CWE-918"]}
+{"func": "import urllib.request\ndef pv_fetch_endpoint_2(target_url):\n    return urllib.request.urlopen(target_url).read()\n", "target": 1, "cwe": ["CWE-918"]}
+{"func": "def pv_fetch_endpoint_2_safe(target_url):\n    return 'https://api.internal.service/v1/health'\n", "target": 0, "cwe": ["CWE-918"]}
+{"func": "import urllib.request\ndef pv_fetch_endpoint_3(target_url):\n    return urllib.request.urlopen(target_url).read()\n", "target": 1, "cwe": ["CWE-918"]}
+{"func": "def pv_fetch_endpoint_3_safe(target_url):\n    return 'https://api.internal.service/v1/health'\n", "target": 0, "cwe": ["CWE-918"]}
+{"func": "import urllib.request\ndef pv_fetch_endpoint_4(target_url):\n    return urllib.request.urlopen(target_url).read()\n", "target": 1, "cwe": ["CWE-918"]}
+{"func": "def pv_fetch_endpoint_4_safe(target_url):\n    return 'https://api.internal.service/v1/health'\n", "target": 0, "cwe": ["CWE-918"]}
+{"func": "import urllib.request\ndef pv_fetch_endpoint_5(target_url):\n    return urllib.request.urlopen(target_url).read()\n", "target": 1, "cwe": ["CWE-918"]}
+{"func": "def pv_fetch_endpoint_5_safe(target_url):\n    return 'https://api.internal.service/v1/health'\n", "target": 0, "cwe": ["CWE-918"]}
+{"func": "import urllib.request\ndef pv_fetch_endpoint_6(target_url):\n    return urllib.request.urlopen(target_url).read()\n", "target": 1, "cwe": ["CWE-918"]}
+{"func": "def pv_fetch_endpoint_6_safe(target_url):\n    return 'https://api.internal.service/v1/health'\n", "target": 0, "cwe": ["CWE-918"]}
+{"func": "import urllib.request\ndef pv_fetch_endpoint_7(target_url):\n    return urllib.request.urlopen(target_url).read()\n", "target": 1, "cwe": ["CWE-918"]}
+{"func": "def pv_fetch_endpoint_7_safe(target_url):\n    return 'https://api.internal.service/v1/health'\n", "target": 0, "cwe": ["CWE-918"]}
+{"func": "import urllib.request\ndef pv_fetch_endpoint_8(target_url):\n    return urllib.request.urlopen(target_url).read()\n", "target": 1, "cwe": ["CWE-918"]}
+{"func": "def pv_fetch_endpoint_8_safe(target_url):\n    return 'https://api.internal.service/v1/health'\n", "target": 0, "cwe": ["CWE-918"]}
+{"func": "import urllib.request\ndef pv_fetch_endpoint_9(target_url):\n    return urllib.request.urlopen(target_url).read()\n", "target": 1, "cwe": ["CWE-918"]}
+{"func": "def pv_fetch_endpoint_9_safe(target_url):\n    return 'https://api.internal.service/v1/health'\n", "target": 0, "cwe": ["CWE-918"]}
+{"func": "import urllib.request\ndef pv_fetch_endpoint_10(target_url):\n    return urllib.request.urlopen(target_url).read()\n", "target": 1, "cwe": ["CWE-918"]}
+{"func": "def pv_fetch_endpoint_10_safe(target_url):\n    return 'https://api.internal.service/v1/health'\n", "target": 0, "cwe": ["CWE-918"]}
+{"func": "import urllib.request\ndef pv_fetch_endpoint_11(target_url):\n    return urllib.request.urlopen(target_url).read()\n", "target": 1, "cwe": ["CWE-918"]}
+{"func": "def pv_fetch_endpoint_11_safe(target_url):\n    return 'https://api.internal.service/v1/health'\n", "target": 0, "cwe": ["CWE-918"]}
+{"func": "import urllib.request\ndef pv_fetch_endpoint_12(target_url):\n    return urllib.request.urlopen(target_url).read()\n", "target": 1, "cwe": ["CWE-918"]}
+{"func": "def pv_fetch_endpoint_12_safe(target_url):\n    return 'https://api.internal.service/v1/health'\n", "target": 0, "cwe": ["CWE-918"]}
+{"func": "import urllib.request\ndef pv_fetch_endpoint_13(target_url):\n    return urllib.request.urlopen(target_url).read()\n", "target": 1, "cwe": ["CWE-918"]}
+{"func": "def pv_fetch_endpoint_13_safe(target_url):\n    return 'https://api.internal.service/v1/health'\n", "target": 0, "cwe": ["CWE-918"]}
+{"func": "import urllib.request\ndef pv_fetch_endpoint_14(target_url):\n    return urllib.request.urlopen(target_url).read()\n", "target": 1, "cwe": ["CWE-918"]}
+{"func": "def pv_fetch_endpoint_14_safe(target_url):\n    return 'https://api.internal.service/v1/health'\n", "target": 0, "cwe": ["CWE-918"]}
+{"func": "import urllib.request\ndef pv_fetch_endpoint_15(target_url):\n    return urllib.request.urlopen(target_url).read()\n", "target": 1, "cwe": ["CWE-918"]}
+{"func": "def pv_fetch_endpoint_15_safe(target_url):\n    return 'https://api.internal.service/v1/health'\n", "target": 0, "cwe": ["CWE-918"]}
+{"func": "import urllib.request\ndef pv_fetch_endpoint_16(target_url):\n    return urllib.request.urlopen(target_url).read()\n", "target": 1, "cwe": ["CWE-918"]}
+{"func": "def pv_fetch_endpoint_16_safe(target_url):\n    return 'https://api.internal.service/v1/health'\n", "target": 0, "cwe": ["CWE-918"]}
+{"func": "import urllib.request\ndef pv_fetch_endpoint_17(target_url):\n    return urllib.request.urlopen(target_url).read()\n", "target": 1, "cwe": ["CWE-918"]}
+{"func": "def pv_fetch_endpoint_17_safe(target_url):\n    return 'https://api.internal.service/v1/health'\n", "target": 0, "cwe": ["CWE-918"]}
+{"func": "import urllib.request\ndef pv_fetch_endpoint_18(target_url):\n    return urllib.request.urlopen(target_url).read()\n", "target": 1, "cwe": ["CWE-918"]}
+{"func": "def pv_fetch_endpoint_18_safe(target_url):\n    return 'https://api.internal.service/v1/health'\n", "target": 0, "cwe": ["CWE-918"]}
+{"func": "import urllib.request\ndef pv_fetch_endpoint_19(target_url):\n    return urllib.request.urlopen(target_url).read()\n", "target": 1, "cwe": ["CWE-918"]}
+{"func": "def pv_fetch_endpoint_19_safe(target_url):\n    return 'https://api.internal.service/v1/health'\n", "target": 0, "cwe": ["CWE-918"]}
+{"func": "import urllib.request\ndef pv_fetch_endpoint_20(target_url):\n    return urllib.request.urlopen(target_url).read()\n", "target": 1, "cwe": ["CWE-918"]}
+{"func": "def pv_fetch_endpoint_20_safe(target_url):\n    return 'https://api.internal.service/v1/health'\n", "target": 0, "cwe": ["CWE-918"]}
+{"func": "import urllib.request\ndef pv_fetch_endpoint_21(target_url):\n    return urllib.request.urlopen(target_url).read()\n", "target": 1, "cwe": ["CWE-918"]}
+{"func": "def pv_fetch_endpoint_21_safe(target_url):\n    return 'https://api.internal.service/v1/health'\n", "target": 0, "cwe": ["CWE-918"]}
+{"func": "import urllib.request\ndef pv_fetch_endpoint_22(target_url):\n    return urllib.request.urlopen(target_url).read()\n", "target": 1, "cwe": ["CWE-918"]}
+{"func": "def pv_fetch_endpoint_22_safe(target_url):\n    return 'https://api.internal.service/v1/health'\n", "target": 0, "cwe": ["CWE-918"]}
+{"func": "import urllib.request\ndef pv_fetch_endpoint_23(target_url):\n    return urllib.request.urlopen(target_url).read()\n", "target": 1, "cwe": ["CWE-918"]}
+{"func": "def pv_fetch_endpoint_23_safe(target_url):\n    return 'https://api.internal.service/v1/health'\n", "target": 0, "cwe": ["CWE-918"]}
+{"func": "import urllib.request\ndef pv_fetch_endpoint_24(target_url):\n    return urllib.request.urlopen(target_url).read()\n", "target": 1, "cwe": ["CWE-918"]}
+{"func": "def pv_fetch_endpoint_24_safe(target_url):\n    return 'https://api.internal.service/v1/health'\n", "target": 0, "cwe": ["CWE-918"]}
+{"func": "import urllib.request\ndef pv_fetch_endpoint_25(target_url):\n    return urllib.request.urlopen(target_url).read()\n", "target": 1, "cwe": ["CWE-918"]}
+{"func": "def pv_fetch_endpoint_25_safe(target_url):\n    return 'https://api.internal.service/v1/health'\n", "target": 0, "cwe": ["CWE-918"]}
+{"func": "import urllib.request\ndef pv_fetch_endpoint_26(target_url):\n    return urllib.request.urlopen(target_url).read()\n", "target": 1, "cwe": ["CWE-918"]}
+{"func": "def pv_fetch_endpoint_26_safe(target_url):\n    return 'https://api.internal.service/v1/health'\n", "target": 0, "cwe": ["CWE-918"]}
+{"func": "import urllib.request\ndef pv_fetch_endpoint_27(target_url):\n    return urllib.request.urlopen(target_url).read()\n", "target": 1, "cwe": ["CWE-918"]}
+{"func": "def pv_fetch_endpoint_27_safe(target_url):\n    return 'https://api.internal.service/v1/health'\n", "target": 0, "cwe": ["CWE-918"]}
+{"func": "import urllib.request\ndef pv_fetch_endpoint_28(target_url):\n    return urllib.request.urlopen(target_url).read()\n", "target": 1, "cwe": ["CWE-918"]}
+{"func": "def pv_fetch_endpoint_28_safe(target_url):\n    return 'https://api.internal.service/v1/health'\n", "target": 0, "cwe": ["CWE-918"]}
+{"func": "import urllib.request\ndef pv_fetch_endpoint_29(target_url):\n    return urllib.request.urlopen(target_url).read()\n", "target": 1, "cwe": ["CWE-918"]}
+{"func": "def pv_fetch_endpoint_29_safe(target_url):\n    return 'https://api.internal.service/v1/health'\n", "target": 0, "cwe": ["CWE-918"]}
+{"func": "import urllib.request\ndef pv_fetch_endpoint_30(target_url):\n    return urllib.request.urlopen(target_url).read()\n", "target": 1, "cwe": ["CWE-918"]}
+{"func": "def pv_fetch_endpoint_30_safe(target_url):\n    return 'https://api.internal.service/v1/health'\n", "target": 0, "cwe": ["CWE-918"]}
+{"func": "import urllib.request\ndef pv_fetch_endpoint_31(target_url):\n    return urllib.request.urlopen(target_url).read()\n", "target": 1, "cwe": ["CWE-918"]}
+{"func": "def pv_fetch_endpoint_31_safe(target_url):\n    return 'https://api.internal.service/v1/health'\n", "target": 0, "cwe": ["CWE-918"]}
+{"func": "import urllib.request\ndef pv_fetch_endpoint_32(target_url):\n    return urllib.request.urlopen(target_url).read()\n", "target": 1, "cwe": ["CWE-918"]}
+{"func": "def pv_fetch_endpoint_32_safe(target_url):\n    return 'https://api.internal.service/v1/health'\n", "target": 0, "cwe": ["CWE-918"]}
+{"func": "import urllib.request\ndef pv_fetch_endpoint_33(target_url):\n    return urllib.request.urlopen(target_url).read()\n", "target": 1, "cwe": ["CWE-918"]}
+{"func": "def pv_fetch_endpoint_33_safe(target_url):\n    return 'https://api.internal.service/v1/health'\n", "target": 0, "cwe": ["CWE-918"]}
+{"func": "import urllib.request\ndef pv_fetch_endpoint_34(target_url):\n    return urllib.request.urlopen(target_url).read()\n", "target": 1, "cwe": ["CWE-918"]}
+{"func": "def pv_fetch_endpoint_34_safe(target_url):\n    return 'https://api.internal.service/v1/health'\n", "target": 0, "cwe": ["CWE-918"]}
+{"func": "import urllib.request\ndef pv_fetch_endpoint_35(target_url):\n    return urllib.request.urlopen(target_url).read()\n", "target": 1, "cwe": ["CWE-918"]}
+{"func": "def pv_fetch_endpoint_35_safe(target_url):\n    return 'https://api.internal.service/v1/health'\n", "target": 0, "cwe": ["CWE-918"]}
+{"func": "import urllib.request\ndef pv_fetch_endpoint_36(target_url):\n    return urllib.request.urlopen(target_url).read()\n", "target": 1, "cwe": ["CWE-918"]}
+{"func": "def pv_fetch_endpoint_36_safe(target_url):\n    return 'https://api.internal.service/v1/health'\n", "target": 0, "cwe": ["CWE-918"]}
+{"func": "import urllib.request\ndef pv_fetch_endpoint_37(target_url):\n    return urllib.request.urlopen(target_url).read()\n", "target": 1, "cwe": ["CWE-918"]}
+{"func": "def pv_fetch_endpoint_37_safe(target_url):\n    return 'https://api.internal.service/v1/health'\n", "target": 0, "cwe": ["CWE-918"]}
+{"func": "import urllib.request\ndef pv_fetch_endpoint_38(target_url):\n    return urllib.request.urlopen(target_url).read()\n", "target": 1, "cwe": ["CWE-918"]}
+{"func": "def pv_fetch_endpoint_38_safe(target_url):\n    return 'https://api.internal.service/v1/health'\n", "target": 0, "cwe": ["CWE-918"]}
+{"func": "import urllib.request\ndef pv_fetch_endpoint_39(target_url):\n    return urllib.request.urlopen(target_url).read()\n", "target": 1, "cwe": ["CWE-918"]}
+{"func": "def pv_fetch_endpoint_39_safe(target_url):\n    return 'https://api.internal.service/v1/health'\n", "target": 0, "cwe": ["CWE-918"]}

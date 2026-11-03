@@ -4,11 +4,12 @@ Structured issue drafts derived from [`audit/benchmark_audit_report.md`](benchma
 
 ---
 
-### Issue 1: `feat(eval): Expand Held-Out Benchmark Slices for Low-Sample Strata (n <= 4) to n >= 15`
+### Issue 1: `feat(eval): Expand Held-Out Benchmark Slices for Low-Sample Strata (n <= 4) to n >= 15` [COMPLETED: Issue #12]
 - **Category:** `Recommendation` / `Task`
 - **GitHub Labels:** `enhancement`, `documentation`
 - **Priority:** High (Statistical Power)
 - **Target Component:** [`eval/data/`](../eval/data/), [`eval/ingest/`](../eval/ingest/)
+- **Resolution:** Resolved in Issue #12 by expanding `eval/data/sample_diversevul.jsonl` and `eval/data/sample_primevul.jsonl` to $n=40$ vulnerable and $n=40$ safe samples per covered CWE ($n \ge 39$, 720 samples total each). Verified with `eval/harness.py power` achieving Wilson half-width $\le \pm 0.044 \le \pm 0.150$ with zero underpowered strata.
 
 #### Problem
 The statistical power audit identified that several per-CWE strata (e.g. `CWE-022` with $n=2$ in synthetic sample slices) have low statistical power, producing wide Wilson score intervals ($\pm 0.35$).

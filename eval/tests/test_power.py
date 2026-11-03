@@ -1,9 +1,11 @@
 """Statistical power, Wilson interval, MDE and stability analysis (issue #15)."""
 
 import json
+import os
 
 import pytest
 
+import coverage
 import harness
 import power
 
@@ -207,3 +209,43 @@ def test_cli_stability_fail_on_unstable(tmp_path, capsys):
     csv_path.write_text("a\n1\n100\n", encoding="utf-8")
     assert harness.main(["stability", "--csv", str(csv_path), "--fail-on-unstable"]) == 1
     assert harness.main(["stability", "--csv", str(csv_path)]) == 0
+
+
+# --- Issue #12: Held-out sample strata power verification -----------------------------------
+
+
+def test_held_out_dataset_slices_meet_sample_size_target():
+    """Issue #12: Verify held-out benchmark slices provide >= 39 test cases per covered CWE."""
+    eval_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    repo_root = os.path.dirname(eval_dir)
+    covered = coverage.covered_cwes(repo_root)
+
+    for filename in ("sample_diversevul.jsonl", "sample_primevul.jsonl"):
+        path = os.path.join(eval_dir, "data", filename)
+        assert os.path.isfile(path), f"missing dataset slice: {path}"
+        
+        counts: dict[str, dict[str, int]] = {cwe: {"vulnerable": 0, "safe": 0} for cwe in covered}
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                if not line.strip():
+                    continue
+                item = json.loads(line)
+                cwes = item.get("cwe", [])
+                if isinstance(cwes, str):
+                    cwes = [cwes]
+                is_vuln = bool(item.get("target"))
+                for cwe in cwes:
+                    if cwe in counts:
+                        key = "vulnerable" if is_vuln else "safe"
+                        counts[cwe][key] += 1
+
+        for cwe in covered:
+            vuln_n = counts[cwe]["vulnerable"]
+            safe_n = counts[cwe]["safe"]
+            assert vuln_n >= 39, (
+                f"{filename} stratum {cwe} has {vuln_n} vulnerable samples, expected >= 39"
+            )
+            assert safe_n >= 39, (
+                f"{filename} stratum {cwe} has {safe_n} safe samples, expected >= 39"
+            )
+

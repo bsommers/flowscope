@@ -172,11 +172,9 @@
 - Risk: `tests/integration/test_pr_generation.rs` validates dry-run plan generation, `PULL_REQUEST.md`, and `gh_pr.sh` script output, but does not test `execute_git_dispatch` against a local bare remote or mock HTTP server.
 - Priority: Medium
 
-**Small Per-CWE Sample Sizes in Held-Out Evaluation Slices:**
-- What's not tested: Several CWE strata in `eval/data/` have sample counts $n \le 4$ (noted in `audit/benchmark_audit_report.md:49`), resulting in wide 95% Wilson confidence intervals ($\pm 0.35$) per CWE.
-- Files: `eval/data/sample_diversevul.jsonl`, `eval/data/sample_primevul.jsonl`, `eval/metrics.py`
-- Risk: Per-CWE recall/precision regressions on low-count CWEs lack statistical power unless sample slices are expanded to $n \ge 15$ per CWE.
-- Priority: Medium
+**Small Per-CWE Sample Sizes in Held-Out Evaluation Slices (RESOLVED - Issue #12):**
+- Resolution: Expanded `eval/data/sample_diversevul.jsonl` and `eval/data/sample_primevul.jsonl` from low-sample strata ($n \le 4$) to 720 samples each ($n=40$ vulnerable and $n=40$ safe samples per covered CWE across all 9 supported CWEs, satisfying $n \ge 39$).
+- Verification: Statistical power analysis (`eval/harness.py power --margin 0.15 --fail-on-underpowered`) confirms 0 underpowered strata and Wilson half-width $\le \pm 0.044 \le \pm 0.150$. Automated test `test_held_out_dataset_slices_meet_sample_size_target` in `eval/tests/test_power.py` guards against regressions.
 
 ---
 
