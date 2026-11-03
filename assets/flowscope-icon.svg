@@ -1,0 +1,157 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="100%" height="100%">
+  <defs>
+    <!-- Background Gradient -->
+    <radialGradient id="bgGrad" cx="50%" cy="50%" r="70%">
+      <stop offset="0%" stop-color="#111827"/>
+      <stop offset="60%" stop-color="#090d16"/>
+      <stop offset="100%" stop-color="#030712"/>
+    </radialGradient>
+
+    <!-- Cyber Neon Glow Gradients -->
+    <linearGradient id="flowCyan" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00f5ff"/>
+      <stop offset="50%" stop-color="#00bbf9"/>
+      <stop offset="100%" stop-color="#3b82f6"/>
+    </linearGradient>
+
+    <linearGradient id="flowViolet" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#8b5cf6"/>
+      <stop offset="50%" stop-color="#ec4899"/>
+      <stop offset="100%" stop-color="#f43f5e"/>
+    </linearGradient>
+
+    <linearGradient id="radarEmerald" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#10b981"/>
+      <stop offset="100%" stop-color="#06b6d4"/>
+    </linearGradient>
+
+    <linearGradient id="shieldGrad" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#1e293b" stop-opacity="0.8"/>
+      <stop offset="100%" stop-color="#0f172a" stop-opacity="0.95"/>
+    </linearGradient>
+
+    <!-- Filters for Glow & Neon Bloom -->
+    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="8" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+
+    <filter id="softGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="16" result="blur2"/>
+      <feMerge>
+        <feMergeNode in="blur2"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+
+    <filter id="subtleGlow" x="-10%" y="-10%" width="120%" height="120%">
+      <feGaussianBlur stdDeviation="4" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Background Base with Rounded App Icon Corners -->
+  <rect width="512" height="512" rx="112" fill="url(#bgGrad)"/>
+  <rect width="510" height="510" x="1" y="1" rx="111" fill="none" stroke="#1e293b" stroke-width="2"/>
+
+  <!-- Ambient Background Glow -->
+  <circle cx="256" cy="256" r="160" fill="#00f5ff" opacity="0.06" filter="url(#softGlow)"/>
+  <circle cx="256" cy="256" r="100" fill="#8b5cf6" opacity="0.08" filter="url(#softGlow)"/>
+
+  <!-- Cybernetic Grid Elements -->
+  <g opacity="0.15" stroke="#38bdf8" stroke-width="1">
+    <line x1="128" y1="64" x2="128" y2="448" stroke-dasharray="4 8"/>
+    <line x1="384" y1="64" x2="384" y2="448" stroke-dasharray="4 8"/>
+    <line x1="64" y1="128" x2="448" y2="128" stroke-dasharray="4 8"/>
+    <line x1="64" y1="384" x2="448" y2="384" stroke-dasharray="4 8"/>
+  </g>
+
+  <!-- Scope Reticle Circles -->
+  <circle cx="256" cy="256" r="186" fill="none" stroke="#1e293b" stroke-width="2"/>
+  <circle cx="256" cy="256" r="150" fill="none" stroke="#334155" stroke-width="1.5" stroke-dasharray="6 6"/>
+  <circle cx="256" cy="256" r="110" fill="none" stroke="#00f5ff" stroke-width="1.5" opacity="0.4"/>
+  <circle cx="256" cy="256" r="60" fill="none" stroke="#8b5cf6" stroke-width="1.5" opacity="0.6"/>
+
+  <!-- Tactical Scope Crosshairs -->
+  <g stroke="#38bdf8" stroke-width="2" opacity="0.7">
+    <!-- North -->
+    <line x1="256" y1="56" x2="256" y2="96"/>
+    <!-- South -->
+    <line x1="256" y1="416" x2="256" y2="456"/>
+    <!-- West -->
+    <line x1="56" y1="256" x2="96" y2="256"/>
+    <!-- East -->
+    <line x1="416" y1="256" x2="456" y2="256"/>
+
+    <!-- Reticle Ticks -->
+    <circle cx="256" cy="100" r="2.5" fill="#38bdf8"/>
+    <circle cx="256" cy="412" r="2.5" fill="#38bdf8"/>
+    <circle cx="100" cy="256" r="2.5" fill="#38bdf8"/>
+    <circle cx="412" cy="256" r="2.5" fill="#38bdf8"/>
+  </g>
+
+  <!-- Aperture Outer Brackets -->
+  <g fill="none" stroke="url(#flowCyan)" stroke-width="4" stroke-linecap="round">
+    <!-- Top-Left -->
+    <path d="M 120 170 A 170 170 0 0 1 170 120"/>
+    <!-- Top-Right -->
+    <path d="M 342 120 A 170 170 0 0 1 392 170"/>
+    <!-- Bottom-Right -->
+    <path d="M 392 342 A 170 170 0 0 1 342 392"/>
+    <!-- Bottom-Left -->
+    <path d="M 170 392 A 170 170 0 0 1 120 342"/>
+  </g>
+
+  <!-- Central Shield / Security Prism Geometry -->
+  <g filter="url(#glow)">
+    <polygon points="256,125 365,185 365,315 256,387 147,315 147,185" 
+             fill="url(#shieldGrad)" stroke="url(#flowCyan)" stroke-width="2.5"/>
+  </g>
+
+  <!-- Dynamic Taint Dataflow Vector (Source to Sink Stream) -->
+  <g filter="url(#glow)">
+    <!-- Primary Flow Stream -->
+    <path d="M 180 320 C 180 230, 230 270, 256 195 C 275 140, 335 180, 335 285" 
+          fill="none" stroke="url(#flowViolet)" stroke-width="7" stroke-linecap="round"/>
+    
+    <!-- Secondary Interprocedural Hop Stream -->
+    <path d="M 170 200 C 210 190, 230 230, 256 256 C 285 285, 305 320, 345 315" 
+          fill="none" stroke="url(#flowCyan)" stroke-width="4" stroke-linecap="round" stroke-dasharray="10 5"/>
+  </g>
+
+  <!-- Flow Vector Nodes: Source, Propagators, Sanitizer, Sink -->
+  <!-- Source Node (Untrusted Ingress) -->
+  <g filter="url(#subtleGlow)">
+    <circle cx="180" cy="320" r="12" fill="#030712" stroke="#f43f5e" stroke-width="3"/>
+    <circle cx="180" cy="320" r="5" fill="#f43f5e"/>
+  </g>
+
+  <!-- Midpoint Propagator / Synthesis Node -->
+  <g filter="url(#subtleGlow)">
+    <circle cx="256" cy="195" r="10" fill="#030712" stroke="#00f5ff" stroke-width="2.5"/>
+    <circle cx="256" cy="195" r="4" fill="#00f5ff"/>
+  </g>
+
+  <!-- Target / Sink Node (Zero-Build Verified) -->
+  <g filter="url(#glow)">
+    <circle cx="335" cy="285" r="14" fill="#030712" stroke="#10b981" stroke-width="3.5"/>
+    <circle cx="335" cy="285" r="6" fill="#10b981"/>
+    <!-- Concentric radar ring -->
+    <circle cx="335" cy="285" r="22" fill="none" stroke="#10b981" stroke-width="1.5" stroke-dasharray="3 3"/>
+  </g>
+
+  <!-- Rust Hex Core Accent (Center) -->
+  <polygon points="256,242 268,249 268,263 256,270 244,263 244,249" 
+           fill="#f97316" opacity="0.9" filter="url(#subtleGlow)"/>
+
+  <!-- High-Precision Metric Corner Accents -->
+  <text x="140" y="155" fill="#00f5ff" font-family="system-ui, -apple-system, sans-serif" font-weight="700" font-size="11" letter-spacing="2" opacity="0.8">SAST::21MS</text>
+  <text x="310" y="375" fill="#a78bfa" font-family="system-ui, -apple-system, sans-serif" font-weight="700" font-size="11" letter-spacing="2" opacity="0.8">SARIF::100%</text>
+</svg>

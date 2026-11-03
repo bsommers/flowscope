@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Held-Out Benchmark Slices Expansion (#12)**: Expanded held-out vulnerability datasets (`eval/data/sample_diversevul.jsonl` and `eval/data/sample_primevul.jsonl`) to 720 samples each ($n \ge 39$ per covered CWE stratum), achieving Wilson score interval half-widths $\le \pm 0.044$ (exceeding the target margin of $\le \pm 0.150$ at $\alpha = 0.05$) with zero underpowered strata under `flowscope-eval power`.
+- **High-Tech Branding Assets & GitHub About Metadata**: Created official cybernetic vector logo, icons (multi-res 16px–512px, favicon.ico), and OpenGraph hero banner in `assets/`. Added `docs/GITHUB_ABOUT.md` reference and synchronized GitHub repository About descriptions, homepage URLs, and topics across both `bsommers/flowscope` and `nonontic/flowscope`.
 - **Corpus compilation & syntax validation CI gate (#13)**: `scripts/audit_compilation.sh` validates all polyglot fixtures in `tests/fixtures/` (`.py`, `.js`, `.ts`, `.go`, `.c`) with explicit bypass for intentional test fixtures, integrated into `.github/workflows/bench.yml`.
 - **Statistical power & stability analysis in the eval harness (#15)**: `python3 eval/harness.py power --report <report.json>` prints Wilson 95% intervals, recall MDE, and required sample size per CWE, flagging underpowered strata. `python3 eval/harness.py stability --csv <file>` reports coefficient of variation per measurement column. See [`CLI_REFERENCE.md`](CLI_REFERENCE.md#13-evaluation-harness-flowscope-eval).
 

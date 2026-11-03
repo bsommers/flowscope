@@ -11,6 +11,10 @@
   ░▒▓█ TAINT ANALYZER // PURE RUST VECTOR ENGINE █▓▒░
 ```
 
+<p align="center">
+  <img src="assets/flowscope-banner.png" alt="Flowscope: Sub-Second Interprocedural SAST Engine in Pure Rust" width="850"/>
+</p>
+
 # Flowscope: Sub-Second Interprocedural SAST Engine
 
 [![Version](https://img.shields.io/badge/version-v0.4.5-blue.svg)](Cargo.toml)
@@ -198,6 +202,7 @@ cargo install --git https://github.com/bsommers/flowscope.git
 | 🔌 **[`docs/LSP_HOWTO.md`](docs/LSP_HOWTO.md)** | **LSP Daemon & Editor How-To** — Setup guides for Cursor, VS Code, Neovim, Zed, and Helix. |
 | 🗺️ **[`docs/BACKLOG.md`](docs/BACKLOG.md)** | **Project Roadmap & Pipeline** — Completed milestones and upcoming feature roadmap. |
 | 📋 **[`docs/CHANGELOG.md`](docs/CHANGELOG.md)** | **Release Changelog** — Comprehensive version history and shipped capabilities. |
+| 🏷️ **[`docs/GITHUB_ABOUT.md`](docs/GITHUB_ABOUT.md)** | **GitHub Settings & Branding** — About section description, topics, URLs, and vector asset guidelines. |
 | 📈 **[`eval/README.md`](eval/README.md)** | **Evaluation Harness** — Held-out CVE benchmarking (`run`), statistical power matrix (`power`), and measurement stability (`stability`). |
 | 🧪 **[`docs/TEST_COVERAGE.md`](docs/TEST_COVERAGE.md)** | **Test Coverage Report** — Measured line/function coverage and prioritized test gaps. |
 | 🛡️ **[`audit/`](audit/)** | **Audit & Peer-Review Reports** — OmniReview academic assessments, benchmark power audits, and telemetry. |

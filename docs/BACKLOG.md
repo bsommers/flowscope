@@ -1,6 +1,6 @@
 # Flowscope Backlog & Strategic Pipeline
 
-**Last Updated**: 2026-10-30  
+**Last Updated**: 2026-11-02  
 **Current Release**: `v0.4.5`  
 **Status**: Active Backlog & Strategic Roadmap  
 
@@ -268,4 +268,5 @@
 - [x] **Issue #16**: Self-Contained Tracked Benchmark Corpus Fixtures & Clean-Clone Contract Resolution.
 - [x] **Issue #15**: Power Analysis and Statistical Stability Subcommands (`flowscope-eval power`, `flowscope-eval stability`).
 - [x] **Issue #13**: CI Corpus Syntax Validation Gate across Polyglot Fixtures (`scripts/audit_compilation.sh` in `.github/workflows/bench.yml`).
-- [ ] **Issue #12**: Expand Held-Out Benchmark Slices for Low-Sample Strata ($n \ge 39$).
+- [x] **Issue #12**: Expand Held-Out Benchmark Slices for Low-Sample Strata ($n \ge 39$): Expanded `eval/data/sample_diversevul.jsonl` and `eval/data/sample_primevul.jsonl` to 720 samples each (40 vuln, 40 safe per covered CWE across 9 CWEs), achieving Wilson half-width $\le \pm 0.044 \le \pm 0.15$ with 0 underpowered strata.
+- [x] **Branding & Assets**: High-tech cybernetic vector logo, icons (multi-res 16px–512px, favicon.ico), OpenGraph hero banner, and GitHub "About" metadata synchronization (`docs/GITHUB_ABOUT.md`) across `bsommers/flowscope` and `nonontic/flowscope`.
