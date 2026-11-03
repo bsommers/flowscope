@@ -50,10 +50,10 @@
 
 ## 3. Working-Tree State & Next Steps
 
-- **Branch:** `master` (clean, synced to `upstream` `bsommers/flowscope` and `origin` `nonontic/flowscope`).
+- **Branch:** `master` (release `v0.4.6` committed and tagged locally).
 - **Background Tasks:** None running.
-- **Next Command (if executing Phase 1 of Synth Corpus Expansion):**
+- **Next Command (Phase 2 of Synth Corpus Expansion):**
   ```bash
-  # Inspect Phase 1 negative-control expansion targets in synth
+  # Inspect Phase 2 vulnerable-sample expansion targets in synth
   cat docs/SYNTH_CORPUS_EXPANSION_PLAN.md
   ```
