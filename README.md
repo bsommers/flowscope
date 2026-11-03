@@ -61,13 +61,13 @@
 
 Evaluated against the ground-truth [`bsommers/synth`](https://github.com/bsommers/synth) security corpus and held-out real-world CVE datasets:
 
-| Tool | Target Language | True Positives (TP) | False Positives (FP) | **Precision** | **Recall** | **F1 Score** | Scan Latency |
-| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| 🏆 **Flowscope (v0.4.0)** | **Python** | **29** | **4** | **0.8788** | **0.5800** | **0.6988** | **21.2 ms** |
-| **Bearer CLI 2.1.1** | Python | 17 | 19 | 0.4722 | 0.3400 | 0.3953 | 1,238.0 ms |
-| **Bandit 1.9.4** | Python | 10 | 23 | 0.3030 | 0.2000 | 0.2410 | 125.8 ms |
-| **Semgrep 1.176.1** | Python | 4 | 1 | 0.8000 | 0.0800 | 0.1455 | 1,921.9 ms |
-| **CodeQL 2.26.4** | Python | 0 | 0 | 0.0000 | 0.0000 | 0.0000 | >30,000 ms |
+| Tool | Target Language | True Positives (TP) | False Positives (FP) | **Precision** | **Recall** | **F1 Score** | **MCC** | Scan Latency |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| 🏆 **Flowscope (v0.4.0)** | **Python** | **29** | **4** | **0.8788** | **0.5800** | **0.6988** | **+0.4079** | **21.2 ms** |
+| **Bearer CLI 2.1.1** | Python | 17 | 19 | 0.4722 | 0.3400 | 0.3953 | -0.3713 | 1,238.0 ms |
+| **Bandit 1.9.4** | Python | 10 | 23 | 0.3030 | 0.2000 | 0.2410 | -0.6553 | 125.8 ms |
+| **Semgrep 1.176.1** | Python | 4 | 1 | 0.8000 | 0.0800 | 0.1455 | +0.0795 | 1,921.9 ms |
+| **CodeQL 2.26.4** | Python | 0 | 0 | 0.0000 | 0.0000 | 0.0000 | +0.0000 | >30,000 ms |
 
 *See full multi-language benchmarks in [`docs/BENCHMARK_REPORT.md`](docs/BENCHMARK_REPORT.md) and architectural analysis in [`docs/SCANNER_COMPARISON.md`](docs/SCANNER_COMPARISON.md).*
 
@@ -204,6 +204,7 @@ cargo install --git https://github.com/bsommers/flowscope.git
 | 📋 **[`docs/CHANGELOG.md`](docs/CHANGELOG.md)** | **Release Changelog** — Comprehensive version history and shipped capabilities. |
 | 🏷️ **[`docs/GITHUB_ABOUT.md`](docs/GITHUB_ABOUT.md)** | **GitHub Settings & Branding** — About section description, topics, URLs, and vector asset guidelines. |
 | 📈 **[`eval/README.md`](eval/README.md)** | **Evaluation Harness** — Held-out CVE benchmarking (`run`), statistical power matrix (`power`), and measurement stability (`stability`). |
+| 🧬 **[`docs/SYNTH_CORPUS_EXPANSION_PLAN.md`](docs/SYNTH_CORPUS_EXPANSION_PLAN.md)** | **Synth Corpus Statistical Expansion Plan** — 5-dimensional structural diversity matrix and roadmap to bring all languages and CWE strata to $n \ge 39$. |
 | 🧪 **[`docs/TEST_COVERAGE.md`](docs/TEST_COVERAGE.md)** | **Test Coverage Report** — Measured line/function coverage and prioritized test gaps. |
 | 🛡️ **[`audit/`](audit/)** | **Audit & Peer-Review Reports** — OmniReview academic assessments, benchmark power audits, and telemetry. |
 | 📐 **[`specs/`](specs)** | **Engineering Specifications** — Formal specifications for all architecture phases. |

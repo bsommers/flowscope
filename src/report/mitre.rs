@@ -177,10 +177,10 @@ mod tests {
     fn test_mitre_mapper_resolves_all_26_cwes() {
         let mapper = MitreMapper::global();
         let expected_cwes = [
-            "CWE-020", "CWE-022", "CWE-078", "CWE-079", "CWE-089", "CWE-094", "CWE-125",
-            "CWE-190", "CWE-269", "CWE-276", "CWE-287", "CWE-306", "CWE-327", "CWE-328",
-            "CWE-352", "CWE-362", "CWE-416", "CWE-434", "CWE-476", "CWE-502", "CWE-601",
-            "CWE-787", "CWE-798", "CWE-862", "CWE-863", "CWE-918",
+            "CWE-020", "CWE-022", "CWE-078", "CWE-079", "CWE-089", "CWE-094", "CWE-125", "CWE-190",
+            "CWE-269", "CWE-276", "CWE-287", "CWE-306", "CWE-327", "CWE-328", "CWE-352", "CWE-362",
+            "CWE-416", "CWE-434", "CWE-476", "CWE-502", "CWE-601", "CWE-787", "CWE-798", "CWE-862",
+            "CWE-863", "CWE-918",
         ];
         for cwe in expected_cwes {
             let capec = mapper

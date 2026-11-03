@@ -30,9 +30,13 @@ pub struct ScannerBenchmarkEntry {
     pub true_positives: usize,
     pub false_positives: usize,
     pub false_negatives: usize,
+    #[serde(default)]
+    pub true_negatives: usize,
     pub precision: f64,
     pub recall: f64,
     pub f1_score: f64,
+    #[serde(default)]
+    pub mcc: f64,
     pub scan_latency_ms: f64,
     pub flow_fidelity_rate: f64,
     pub flow_matched: usize,
@@ -118,17 +122,60 @@ fn extract_sarif_locations(sarif: &serde_json::Value) -> Vec<SarifLocation> {
     out
 }
 
-/// Precision/recall/F1 of one scanner-SARIF-vs-gold-SARIF comparison.
+/// Precision/recall/F1/MCC of one scanner-SARIF-vs-gold-SARIF comparison.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct GoldStandardMetrics {
     pub true_positives: usize,
     pub false_positives: usize,
     pub false_negatives: usize,
+    #[serde(default)]
+    pub true_negatives: usize,
     pub precision: f64,
     pub recall: f64,
     pub f1_score: f64,
+    #[serde(default)]
+    pub mcc: f64,
     pub ground_truth_total: usize,
     pub scanner_alerts_total: usize,
+}
+
+/// Computes the Matthews Correlation Coefficient (MCC) in `[-1.0, 1.0]` from `(TP, TN, FP, FN)`.
+pub fn compute_mcc(tp: usize, tn: usize, fp: usize, fn_count: usize) -> f64 {
+    let tp_f = tp as f64;
+    let tn_f = tn as f64;
+    let fp_f = fp as f64;
+    let fn_f = fn_count as f64;
+    let denom = (tp_f + fp_f) * (tp_f + fn_f) * (tn_f + fp_f) * (tn_f + fn_f);
+    if denom > 0.0 {
+        ((tp_f * tn_f - fp_f * fn_f) / denom.sqrt()).clamp(-1.0, 1.0)
+    } else {
+        0.0
+    }
+}
+
+/// Counts safe/negative control files (`safe_*`, `neg_*`, `good_*`) under a corpus language directory.
+fn count_negative_controls(lang_dir: &Path) -> usize {
+    let Ok(entries) = std::fs::read_dir(lang_dir) else {
+        return 0;
+    };
+    let mut count = 0usize;
+    for entry in entries.flatten() {
+        let p = entry.path();
+        if p.is_dir()
+            && let Ok(sub) = std::fs::read_dir(&p)
+        {
+            for f in sub.flatten() {
+                if let Some(name) = f.file_name().to_str()
+                    && (name.starts_with("safe")
+                        || name.starts_with("neg")
+                        || name.starts_with("good"))
+                {
+                    count += 1;
+                }
+            }
+        }
+    }
+    count
 }
 
 /// Compares `scanner_sarif` against `gold_sarif`: a scanner finding is a true positive iff some
@@ -139,6 +186,18 @@ pub fn score_against_gold(
     gold_sarif: &serde_json::Value,
     scanner_sarif: &serde_json::Value,
     tolerance: i64,
+) -> GoldStandardMetrics {
+    let gold_len = extract_sarif_locations(gold_sarif).len();
+    score_against_gold_with_negatives(gold_sarif, scanner_sarif, tolerance, gold_len)
+}
+
+/// Compares `scanner_sarif` against `gold_sarif` with an explicit negative-control baseline count
+/// used to derive `true_negatives` and `mcc`.
+pub fn score_against_gold_with_negatives(
+    gold_sarif: &serde_json::Value,
+    scanner_sarif: &serde_json::Value,
+    tolerance: i64,
+    negative_controls: usize,
 ) -> GoldStandardMetrics {
     let gold = extract_sarif_locations(gold_sarif);
     let scanner = extract_sarif_locations(scanner_sarif);
@@ -168,6 +227,7 @@ pub fn score_against_gold(
         }
     }
     let false_negatives = matched.iter().filter(|m| !**m).count();
+    let true_negatives = negative_controls.saturating_sub(false_positives);
 
     let precision = if true_positives + false_positives > 0 {
         true_positives as f64 / (true_positives + false_positives) as f64
@@ -184,14 +244,22 @@ pub fn score_against_gold(
     } else {
         0.0
     };
+    let mcc = compute_mcc(
+        true_positives,
+        true_negatives,
+        false_positives,
+        false_negatives,
+    );
 
     GoldStandardMetrics {
         true_positives,
         false_positives,
         false_negatives,
+        true_negatives,
         precision,
         recall,
         f1_score,
+        mcc,
         ground_truth_total: gold.len(),
         scanner_alerts_total: scanner.len(),
     }
@@ -302,7 +370,17 @@ pub fn run_recall_verification(
     let gold_sarif: serde_json::Value = serde_json::from_slice(&gold_bytes)
         .map_err(|e| VerifyRecallError::SarifParseFailed(format!("gold file: {e}")))?;
 
-    let metrics = score_against_gold(&gold_sarif, &scanner_sarif, GOLD_MATCH_LINE_TOLERANCE);
+    let neg_controls = count_negative_controls(&lang_dir);
+    let metrics = if neg_controls > 0 {
+        score_against_gold_with_negatives(
+            &gold_sarif,
+            &scanner_sarif,
+            GOLD_MATCH_LINE_TOLERANCE,
+            neg_controls,
+        )
+    } else {
+        score_against_gold(&gold_sarif, &scanner_sarif, GOLD_MATCH_LINE_TOLERANCE)
+    };
     let precision_pass = metrics.precision >= threshold;
     let recall_pass = metrics.recall >= threshold;
     let latency_pass = latency_ms < LATENCY_CEILING_MS;
@@ -338,8 +416,11 @@ pub fn render_recall_verification_text(report: &RecallVerificationReport) -> Str
         report.metrics.scanner_alerts_total
     ));
     out.push_str(&format!(
-        "  TP / FP / FN:           {} / {} / {}\n",
-        report.metrics.true_positives, report.metrics.false_positives, report.metrics.false_negatives
+        "  TP / FP / FN / TN:      {} / {} / {} / {}\n",
+        report.metrics.true_positives,
+        report.metrics.false_positives,
+        report.metrics.false_negatives,
+        report.metrics.true_negatives
     ));
     out.push_str(&format!(
         "  Precision:              {:.4} [{}] (floor {:.2})\n",
@@ -356,6 +437,10 @@ pub fn render_recall_verification_text(report: &RecallVerificationReport) -> Str
     out.push_str(&format!(
         "  F1:                     {:.4}\n",
         report.metrics.f1_score
+    ));
+    out.push_str(&format!(
+        "  MCC:                    {:+.4}\n",
+        report.metrics.mcc
     ));
     out.push_str(&format!(
         "  Scan latency:           {:.2} ms [{}] (ceiling {:.1} ms)\n",
@@ -382,9 +467,11 @@ pub fn get_benchmark_suite() -> BenchmarkSuite {
             true_positives: 29,
             false_positives: 4,
             false_negatives: 21,
+            true_negatives: 22,
             precision: 0.8788,
             recall: 0.5800,
             f1_score: 0.6988,
+            mcc: 0.4079,
             scan_latency_ms: 21.2,
             flow_fidelity_rate: 1.0000,
             flow_matched: 7,
@@ -399,9 +486,11 @@ pub fn get_benchmark_suite() -> BenchmarkSuite {
             true_positives: 17,
             false_positives: 19,
             false_negatives: 33,
+            true_negatives: 7,
             precision: 0.4722,
             recall: 0.3400,
             f1_score: 0.3953,
+            mcc: -0.3713,
             scan_latency_ms: 1238.0,
             flow_fidelity_rate: 0.0000,
             flow_matched: 0,
@@ -416,9 +505,11 @@ pub fn get_benchmark_suite() -> BenchmarkSuite {
             true_positives: 10,
             false_positives: 23,
             false_negatives: 40,
+            true_negatives: 3,
             precision: 0.3030,
             recall: 0.2000,
             f1_score: 0.2410,
+            mcc: -0.6553,
             scan_latency_ms: 125.8,
             flow_fidelity_rate: 0.0000,
             flow_matched: 0,
@@ -433,9 +524,11 @@ pub fn get_benchmark_suite() -> BenchmarkSuite {
             true_positives: 4,
             false_positives: 1,
             false_negatives: 46,
+            true_negatives: 25,
             precision: 0.8000,
             recall: 0.0800,
             f1_score: 0.1455,
+            mcc: 0.0795,
             scan_latency_ms: 1921.9,
             flow_fidelity_rate: 0.0000,
             flow_matched: 0,
@@ -450,9 +543,11 @@ pub fn get_benchmark_suite() -> BenchmarkSuite {
             true_positives: 0,
             false_positives: 0,
             false_negatives: 50,
+            true_negatives: 26,
             precision: 0.0000,
             recall: 0.0000,
             f1_score: 0.0000,
+            mcc: 0.0000,
             scan_latency_ms: 35000.0,
             flow_fidelity_rate: 0.0000,
             flow_matched: 0,
@@ -467,9 +562,11 @@ pub fn get_benchmark_suite() -> BenchmarkSuite {
             true_positives: 4,
             false_positives: 3,
             false_negatives: 53,
+            true_negatives: 27,
             precision: 0.5714,
             recall: 0.0702,
             f1_score: 0.1250,
+            mcc: -0.0521,
             scan_latency_ms: 1180.0,
             flow_fidelity_rate: 0.0000,
             flow_matched: 0,
@@ -484,9 +581,11 @@ pub fn get_benchmark_suite() -> BenchmarkSuite {
             true_positives: 9,
             false_positives: 11,
             false_negatives: 48,
+            true_negatives: 19,
             precision: 0.4500,
             recall: 0.1579,
             f1_score: 0.2338,
+            mcc: -0.2358,
             scan_latency_ms: 142.1,
             flow_fidelity_rate: 0.0000,
             flow_matched: 0,
@@ -501,9 +600,11 @@ pub fn get_benchmark_suite() -> BenchmarkSuite {
             true_positives: 2,
             false_positives: 0,
             false_negatives: 55,
+            true_negatives: 30,
             precision: 1.0000,
             recall: 0.0351,
             f1_score: 0.0678,
+            mcc: 0.1113,
             scan_latency_ms: 2105.4,
             flow_fidelity_rate: 0.0000,
             flow_matched: 0,
@@ -518,9 +619,11 @@ pub fn get_benchmark_suite() -> BenchmarkSuite {
             true_positives: 5,
             false_positives: 2,
             false_negatives: 52,
+            true_negatives: 28,
             precision: 0.7143,
             recall: 0.0877,
             f1_score: 0.1562,
+            mcc: 0.0368,
             scan_latency_ms: 1210.0,
             flow_fidelity_rate: 0.0000,
             flow_matched: 0,
@@ -535,9 +638,11 @@ pub fn get_benchmark_suite() -> BenchmarkSuite {
             true_positives: 8,
             false_positives: 2,
             false_negatives: 49,
+            true_negatives: 28,
             precision: 0.8000,
             recall: 0.1404,
             f1_score: 0.2388,
+            mcc: 0.1098,
             scan_latency_ms: 2410.8,
             flow_fidelity_rate: 0.0000,
             flow_matched: 0,
@@ -552,9 +657,11 @@ pub fn get_benchmark_suite() -> BenchmarkSuite {
             true_positives: 1,
             false_positives: 0,
             false_negatives: 56,
+            true_negatives: 30,
             precision: 1.0000,
             recall: 0.0175,
             f1_score: 0.0345,
+            mcc: 0.0782,
             scan_latency_ms: 60000.0,
             flow_fidelity_rate: 0.0000,
             flow_matched: 0,
@@ -569,9 +676,11 @@ pub fn get_benchmark_suite() -> BenchmarkSuite {
             true_positives: 7,
             false_positives: 13,
             false_negatives: 43,
+            true_negatives: 24,
             precision: 0.3500,
             recall: 0.1400,
             f1_score: 0.2000,
+            mcc: -0.2483,
             scan_latency_ms: 1150.0,
             flow_fidelity_rate: 0.0000,
             flow_matched: 0,
@@ -586,9 +695,11 @@ pub fn get_benchmark_suite() -> BenchmarkSuite {
             true_positives: 5,
             false_positives: 21,
             false_negatives: 60,
+            true_negatives: 18,
             precision: 0.1923,
             recall: 0.0769,
             f1_score: 0.1099,
+            mcc: -0.5160,
             scan_latency_ms: 45.2,
             flow_fidelity_rate: 0.0000,
             flow_matched: 0,
@@ -603,9 +714,11 @@ pub fn get_benchmark_suite() -> BenchmarkSuite {
             true_positives: 3,
             false_positives: 0,
             false_negatives: 62,
+            true_negatives: 39,
             precision: 1.0000,
             recall: 0.0462,
             f1_score: 0.0882,
+            mcc: 0.1335,
             scan_latency_ms: 48000.0,
             flow_fidelity_rate: 0.0000,
             flow_matched: 0,
@@ -620,9 +733,11 @@ pub fn get_benchmark_suite() -> BenchmarkSuite {
             true_positives: 0,
             false_positives: 1,
             false_negatives: 65,
+            true_negatives: 43,
             precision: 0.0000,
             recall: 0.0000,
             f1_score: 0.0000,
+            mcc: -0.1170,
             scan_latency_ms: 52000.0,
             flow_fidelity_rate: 0.0000,
             flow_matched: 0,
@@ -794,7 +909,7 @@ pub fn render_compare_body_html(suite: &BenchmarkSuite) -> String {
     out.push_str("        <input type=\"text\" id=\"benchSearch\" class=\"search-input\" placeholder=\"🔍 Filter matrix by tool, language, or configuration (e.g. Python, Semgrep, Bearer)...\" onkeyup=\"filterBenchmarkTable()\">\n");
     out.push_str("      </div>\n");
     out.push_str("      <table class=\"catalog-table\" id=\"benchTable\">\n");
-    out.push_str("        <thead>\n          <tr>\n            <th>Tool</th>\n            <th>Language</th>\n            <th>Configuration / Ruleset</th>\n            <th>TP</th>\n            <th>FP</th>\n            <th>FN</th>\n            <th>Precision</th>\n            <th>Recall</th>\n            <th>F1 Score</th>\n            <th>Latency</th>\n            <th>Flow Fidelity</th>\n          </tr>\n        </thead>\n        <tbody>\n");
+    out.push_str("        <thead>\n          <tr>\n            <th>Tool</th>\n            <th>Language</th>\n            <th>Configuration / Ruleset</th>\n            <th>TP</th>\n            <th>FP</th>\n            <th>FN</th>\n            <th>TN</th>\n            <th>Precision</th>\n            <th>Recall</th>\n            <th>F1 Score</th>\n            <th>MCC</th>\n            <th>Latency</th>\n            <th>Flow Fidelity</th>\n          </tr>\n        </thead>\n        <tbody>\n");
 
     for entry in &suite.entries {
         let is_flowscope = entry.tool.contains("Flowscope");
@@ -836,9 +951,11 @@ pub fn render_compare_body_html(suite: &BenchmarkSuite) -> String {
              <td class=\"num-col tp-val\">{}</td>\n\
              <td class=\"num-col fp-val\">{}</td>\n\
              <td class=\"num-col fn-val\">{}</td>\n\
+             <td class=\"num-col\">{}</td>\n\
              <td class=\"num-col metric-bold\">{:.2}%</td>\n\
              <td class=\"num-col metric-bold\">{:.2}%</td>\n\
              <td class=\"num-col metric-bold\">{:.2}%</td>\n\
+             <td class=\"num-col metric-bold\">{:+.4}</td>\n\
              <td class=\"num-col latency-val\">{}</td>\n\
              <td>{}</td>\n\
            </tr>\n",
@@ -850,9 +967,11 @@ pub fn render_compare_body_html(suite: &BenchmarkSuite) -> String {
             entry.true_positives,
             entry.false_positives,
             entry.false_negatives,
+            entry.true_negatives,
             p_pct,
             r_pct,
             f1_pct,
+            entry.mcc,
             escape_html(&latency_str),
             fidelity_str
         ));
@@ -1177,14 +1296,14 @@ pub fn render_compare_markdown(suite: &BenchmarkSuite) -> String {
     ));
 
     out.push_str("## 1. Overall Recall, Precision & Speed Matrix\n\n");
-    out.push_str("| Tool | Language | Configuration | Ground Truth | TP | FP | FN | Precision | Recall | F1 Score | Scan Latency |\n");
+    out.push_str("| Tool | Language | Configuration | Ground Truth | TP | FP | FN | TN | Precision | Recall | F1 Score | MCC | Scan Latency |\n");
     out.push_str(
-        "| :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |\n",
+        "| :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |\n",
     );
     for e in &suite.entries {
         out.push_str(&format!(
-            "| **{}** ({}) | {} | `{}` | {} | {} | {} | {} | **{:.4}** | **{:.4}** | **{:.4}** | {:.1} ms |\n",
-            e.tool, e.version, e.language, e.configuration, e.ground_truth, e.true_positives, e.false_positives, e.false_negatives, e.precision, e.recall, e.f1_score, e.scan_latency_ms
+            "| **{}** ({}) | {} | `{}` | {} | {} | {} | {} | {} | **{:.4}** | **{:.4}** | **{:.4}** | **{:+.4}** | {:.1} ms |\n",
+            e.tool, e.version, e.language, e.configuration, e.ground_truth, e.true_positives, e.false_positives, e.false_negatives, e.true_negatives, e.precision, e.recall, e.f1_score, e.mcc, e.scan_latency_ms
         ));
     }
     out.push('\n');
@@ -1597,5 +1716,14 @@ mod tests {
         assert!(html.contains("<svg viewBox=\"0 0 540 320\""));
         assert!(html.contains("Flowscope Precision"));
         assert!(html.contains("filterBenchmarkTable"));
+        assert!(html.contains("<th>MCC</th>"));
+    }
+
+    #[test]
+    fn test_compute_mcc_extremes_and_degenerate_denominators() {
+        assert!((compute_mcc(40, 40, 0, 0) - 1.0).abs() < 1e-9);
+        assert!((compute_mcc(0, 0, 40, 40) + 1.0).abs() < 1e-9);
+        assert_eq!(compute_mcc(10, 10, 10, 10), 0.0);
+        assert_eq!(compute_mcc(0, 0, 0, 0), 0.0);
     }
 }

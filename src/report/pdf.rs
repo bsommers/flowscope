@@ -1540,7 +1540,9 @@ pub fn render_pdf_from_sarif_json(sarif_json: &str) -> Result<Vec<u8>, String> {
     };
 
     let mut rules = RuleSet::default();
-    if let Ok(mappings) = crate::rules::loader::load_attack_mappings(Path::new("rules/mappings/mitre.json")) {
+    if let Ok(mappings) =
+        crate::rules::loader::load_attack_mappings(Path::new("rules/mappings/mitre.json"))
+    {
         rules.attack_mappings = Some(mappings);
     }
     Ok(render_pdf(&scan_run, &rules, &[]))

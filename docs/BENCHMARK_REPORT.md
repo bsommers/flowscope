@@ -46,26 +46,26 @@ Evaluated via `tools/evaluate_scanner.py` (Flowscope rows via the equivalent, Ru
 SARIF ground truth ($\pm 3$ line tolerance). **Flowscope rows are real numbers measured
 2026-09-13; all other rows are carried over unchanged from the prior comparative pass.**
 
-| Tool | Target Language | Configuration / Ruleset | Ground Truth | True Positives (TP) | False Positives (FP) | False Negatives (FN) | **Precision** | **Recall** | **F1 Score** | Scan Latency |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :---: |
-| 🏆 **Flowscope (v0.4.0)** | **Python** | `rules/python` (default) | **50** | **30** | **9** | **20** | **0.7692** | **0.6000** | **0.6742** | **~96 ms** |
-| **Flowscope (v0.4.0)** | **Go** | `rules/go` (default) | **57** | **5** | **3** | **52** | **0.6250** | **0.0877** | **0.1538** | **~140 ms** |
-| **Flowscope (v0.4.0)** | **JavaScript** | `rules/javascript` (default) | **50** | **19** | **6** | **31** | **0.7600** | **0.3800** | **0.5067** | **~70 ms** |
-| **Flowscope (v0.4.0)** | **TypeScript** | `rules/javascript` (default) | **50** | **18** | **7** | **32** | **0.7200** | **0.3600** | **0.4800** | **~82 ms** |
-| **Bearer CLI 2.1.1** | Python | default rules | 50 | 17 | 19 | 33 | 0.4722 | 0.3400 | 0.3953 | 1,238.0 ms |
-| **Bandit 1.9.4** | Python | default | 50 | 10 | 23 | 40 | 0.3030 | 0.2000 | 0.2410 | 125.8 ms |
-| **Semgrep 1.176.1** | Python | `p/security-audit` | 50 | 4 | 1 | 46 | 0.8000 | 0.0800 | 0.1455 | 1,921.9 ms |
-| **CodeQL 2.26.4** | Python | `python-security-extended.qls` | 50 | 0 | 0 | 50 | 0.0000 | 0.0000 | 0.0000 | >30,000 ms |
-| **Bearer CLI 2.1.1** | Go | default rules | 57 | 4 | 3 | 53 | 0.5714 | 0.0702 | 0.1250 | 1,180.0 ms |
-| **gosec (latest)** | Go | default | 57 | 9 | 11 | 48 | 0.4500 | 0.1579 | 0.2338 | 142.1 ms |
-| **Semgrep 1.176.1** | Go | `p/security-audit` | 57 | 2 | 0 | 55 | **1.0000** | 0.0351 | 0.0678 | 2,105.4 ms |
-| **Bearer CLI 2.1.1** | Java | default rules | 57 | 5 | 2 | 52 | 0.7143 | 0.0877 | 0.1562 | 1,210.0 ms |
-| **Semgrep 1.176.1** | Java | `p/security-audit` | 57 | 8 | 2 | 49 | 0.8000 | 0.1404 | 0.2388 | 2,410.8 ms |
-| **CodeQL 2.26.4** | Java | `java-security-and-quality.qls` | 57 | 1 | 0 | 56 | **1.0000** | 0.0175 | 0.0345 | >60,000 ms |
-| **Bearer CLI 2.1.1** | JavaScript | default rules | 50 | 7 | 13 | 43 | 0.3500 | 0.1400 | 0.2000 | 1,150.0 ms |
-| **flawfinder 2.0.20** | C | `--sarif` | 65 | 5 | 21 | 60 | 0.1923 | 0.0769 | 0.1099 | 45.2 ms |
-| **CodeQL 2.26.4** | C | `cpp-security-and-quality.qls` | 65 | 3 | 0 | 62 | **1.0000** | 0.0462 | 0.0882 | >45,000 ms |
-| **CodeQL 2.26.4** | C++ | `cpp-security-and-quality.qls` | 65 | 0 | 1 | 65 | 0.0000 | 0.0000 | 0.0000 | >45,000 ms |
+| Tool | Target Language | Configuration / Ruleset | Ground Truth | TP | FP | FN | TN | **Precision** | **Recall** | **F1 Score** | **MCC** | Scan Latency |
+| :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| 🏆 **Flowscope (v0.4.0)** | **Python** | `rules/python` (default) | **50** | **30** | **9** | **20** | **17** | **0.7692** | **0.6000** | **0.6742** | **+0.2409** | **~96 ms** |
+| **Flowscope (v0.4.0)** | **Go** | `rules/go` (default) | **57** | **5** | **3** | **52** | **27** | **0.6250** | **0.0877** | **0.1538** | **-0.0202** | **~140 ms** |
+| **Flowscope (v0.4.0)** | **JavaScript** | `rules/javascript` (default) | **50** | **19** | **6** | **31** | **31** | **0.7600** | **0.3800** | **0.5067** | **+0.2380** | **~70 ms** |
+| **Flowscope (v0.4.0)** | **TypeScript** | `rules/javascript` (default) | **50** | **18** | **7** | **32** | **28** | **0.7200** | **0.3600** | **0.4800** | **+0.1728** | **~82 ms** |
+| **Bearer CLI 2.1.1** | Python | default rules | 50 | 17 | 19 | 33 | 7 | 0.4722 | 0.3400 | 0.3953 | -0.3713 | 1,238.0 ms |
+| **Bandit 1.9.4** | Python | default | 50 | 10 | 23 | 40 | 3 | 0.3030 | 0.2000 | 0.2410 | -0.6553 | 125.8 ms |
+| **Semgrep 1.176.1** | Python | `p/security-audit` | 50 | 4 | 1 | 46 | 25 | 0.8000 | 0.0800 | 0.1455 | +0.0795 | 1,921.9 ms |
+| **CodeQL 2.26.4** | Python | `python-security-extended.qls` | 50 | 0 | 0 | 50 | 26 | 0.0000 | 0.0000 | 0.0000 | +0.0000 | >30,000 ms |
+| **Bearer CLI 2.1.1** | Go | default rules | 57 | 4 | 3 | 53 | 27 | 0.5714 | 0.0702 | 0.1250 | -0.0521 | 1,180.0 ms |
+| **gosec (latest)** | Go | default | 57 | 9 | 11 | 48 | 19 | 0.4500 | 0.1579 | 0.2338 | -0.2358 | 142.1 ms |
+| **Semgrep 1.176.1** | Go | `p/security-audit` | 57 | 2 | 0 | 55 | 30 | **1.0000** | 0.0351 | 0.0678 | +0.1113 | 2,105.4 ms |
+| **Bearer CLI 2.1.1** | Java | default rules | 57 | 5 | 2 | 52 | 28 | 0.7143 | 0.0877 | 0.1562 | +0.0368 | 1,210.0 ms |
+| **Semgrep 1.176.1** | Java | `p/security-audit` | 57 | 8 | 2 | 49 | 28 | 0.8000 | 0.1404 | 0.2388 | +0.1098 | 2,410.8 ms |
+| **CodeQL 2.26.4** | Java | `java-security-and-quality.qls` | 57 | 1 | 0 | 56 | 30 | **1.0000** | 0.0175 | 0.0345 | +0.0782 | >60,000 ms |
+| **Bearer CLI 2.1.1** | JavaScript | default rules | 50 | 7 | 13 | 43 | 24 | 0.3500 | 0.1400 | 0.2000 | -0.2483 | 1,150.0 ms |
+| **flawfinder 2.0.20** | C | `--sarif` | 65 | 5 | 21 | 60 | 18 | 0.1923 | 0.0769 | 0.1099 | -0.5160 | 45.2 ms |
+| **CodeQL 2.26.4** | C | `cpp-security-and-quality.qls` | 65 | 3 | 0 | 62 | 39 | **1.0000** | 0.0462 | 0.0882 | +0.1335 | >45,000 ms |
+| **CodeQL 2.26.4** | C++ | `cpp-security-and-quality.qls` | 65 | 0 | 1 | 65 | 43 | 0.0000 | 0.0000 | 0.0000 | -0.1170 | >45,000 ms |
 
 ---
 

@@ -9,18 +9,18 @@ pub mod mitre;
 pub mod pdf;
 pub mod pr;
 
-
+pub use crate::engine::model::{CodeFlowStep, CoverageGapFinding, Finding, ScanError, ScanRun};
 pub use compare::{
     BenchmarkSuite, DepthResilienceEntry, GOLD_MATCH_LINE_TOLERANCE, GoldStandardMetrics,
     LATENCY_CEILING_MS, RecallVerificationReport, ScannerBenchmarkEntry, VerifyRecallError,
-    get_benchmark_suite, render_compare_html, render_compare_json, render_compare_markdown,
-    render_recall_verification_text, run_recall_verification, score_against_gold,
+    compute_mcc, get_benchmark_suite, render_compare_html, render_compare_json,
+    render_compare_markdown, render_recall_verification_text, run_recall_verification,
+    score_against_gold, score_against_gold_with_negatives,
 };
 pub use coverage::{
     CoverageMatrix, CweCoverageEntry, LanguageCoverage, build_coverage_matrix,
     render_coverage_html, render_coverage_json, render_coverage_markdown,
 };
-pub use crate::engine::model::{CodeFlowStep, CoverageGapFinding, Finding, ScanError, ScanRun};
 pub use html::{render_html, render_html_from_sarif_json};
 pub use pdf::{
     PdfDocument, PdfPage, Rgb, generate_pdf_report, render_pdf, render_pdf_from_sarif_json,
@@ -32,11 +32,7 @@ use crate::rules::RuleSet;
 use escape::escape_markdown;
 
 /// Converts findings and rules into a SARIF v2.1.0 `serde_json::Value` document.
-pub fn findings_to_sarif(
-    findings: &[Finding],
-    rules: &RuleSet,
-    root: &Path,
-) -> serde_json::Value {
+pub fn findings_to_sarif(findings: &[Finding], rules: &RuleSet, root: &Path) -> serde_json::Value {
     let run = ScanRun {
         tool_version: env!("CARGO_PKG_VERSION").to_string(),
         findings: findings.to_vec(),
@@ -54,7 +50,9 @@ pub fn cwe_name(cwe_id: &str) -> &'static str {
         "CWE-078" => "OS Command Injection",
         "CWE-079" => "Cross-Site Scripting",
         "CWE-089" => "SQL Injection",
-        "CWE-090" => "Improper Neutralization of Special Elements used in an LDAP Query (LDAP Injection)",
+        "CWE-090" => {
+            "Improper Neutralization of Special Elements used in an LDAP Query (LDAP Injection)"
+        }
         "CWE-094" => "Code Injection",
         "CWE-125" => "Out-of-bounds Read",
         "CWE-190" => "Integer Overflow or Wraparound",
