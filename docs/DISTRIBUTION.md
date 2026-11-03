@@ -12,7 +12,7 @@ Flowscope compiles into a single, high-performance static binary with zero exter
 
 ### Archive Bundle Structure
 ```
-flowscope-v0.4.5-<TARGET_TRIPLE>/
+flowscope-v0.4.6-<TARGET_TRIPLE>/
 ├── flowscope              # (or flowscope.exe on Windows) Executable binary
 ├── install.sh             # Unix / macOS one-line installer
 ├── install.ps1            # Windows PowerShell installer
@@ -37,8 +37,8 @@ Flowscope includes a self-contained helper script [`scripts/package_release.sh`]
 ./scripts/package_release.sh
 ```
 This produces:
-- `dist/flowscope-v0.4.5-<TARGET_TRIPLE>.tar.gz`
-- `dist/flowscope-v0.4.5-<TARGET_TRIPLE>.tar.gz.sha256`
+- `dist/flowscope-v0.4.6-<TARGET_TRIPLE>.tar.gz`
+- `dist/flowscope-v0.4.6-<TARGET_TRIPLE>.tar.gz.sha256`
 
 ### Cross-Compile, Package All 8 Targets, and Publish to Both Remotes
 ```bash
@@ -197,12 +197,12 @@ irm https://raw.githubusercontent.com/bsommers/flowscope/master/scripts/install.
 ### Direct Archive Extraction (Linux / macOS)
 ```bash
 # Example for Linux x86_64
-curl -sSL https://github.com/bsommers/flowscope/releases/download/v0.4.5/flowscope-v0.4.5-x86_64-unknown-linux-gnu.tar.gz | tar -xz
-sudo mv flowscope-v0.4.5-x86_64-unknown-linux-gnu/flowscope /usr/local/bin/
+curl -sSL https://github.com/bsommers/flowscope/releases/download/v0.4.6/flowscope-v0.4.6-x86_64-unknown-linux-gnu.tar.gz | tar -xz
+sudo mv flowscope-v0.4.6-x86_64-unknown-linux-gnu/flowscope /usr/local/bin/
 ```
 
 ### macOS Apple Silicon Direct Extract
 ```bash
-curl -sSL https://github.com/bsommers/flowscope/releases/download/v0.4.5/flowscope-v0.4.5-aarch64-apple-darwin.tar.gz | tar -xz
-sudo mv flowscope-v0.4.5-aarch64-apple-darwin/flowscope /usr/local/bin/
+curl -sSL https://github.com/bsommers/flowscope/releases/download/v0.4.6/flowscope-v0.4.6-aarch64-apple-darwin.tar.gz | tar -xz
+sudo mv flowscope-v0.4.6-aarch64-apple-darwin/flowscope /usr/local/bin/
 ```

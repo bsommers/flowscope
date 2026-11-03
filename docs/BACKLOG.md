@@ -1,12 +1,12 @@
 # Flowscope Backlog & Strategic Pipeline
 
 **Last Updated**: 2026-11-02  
-**Current Release**: `v0.4.5`  
+**Current Release**: `v0.4.6`  
 **Status**: Active Backlog & Strategic Roadmap  
 
 ---
 
-## 1. Completed Milestones (Shipped in v0.3.0 through v0.4.5)
+## 1. Completed Milestones (Shipped in v0.3.0 through v0.4.6)
 
 ### Phase 9: Developer Tooling & Git / CI Integration (`v0.3.0`)
 *Spec: [`specs/015-developer-tooling-and-git-integration`](specs/015-developer-tooling-and-git-integration/spec.md)*

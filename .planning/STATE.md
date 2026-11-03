@@ -1,12 +1,12 @@
 ---
 gsd_state_version: 1.0
-milestone: v0.4.5
-milestone_name: Cross-Platform Installers & Multi-Target Distribution
+milestone: v0.4.6
+milestone_name: Statistical Power, MCC Telemetry & Synth Corpus Expansion
 status: Complete (Awaiting next milestone)
-stopped_at: Released v0.4.5, published 8 cross-platform binary archives, installed local binary, and wrote checkpoint (.planning/HANDOFF_CHECKPOINT.md)
-last_updated: "2026-10-28T20:01:00Z"
-last_activity: 2026-10-28
-last_activity_desc: Milestone v0.4.5 released, 18 assets published to GitHub Releases, context checkpoint updated
+stopped_at: Released v0.4.6 — issues #12, #13, #15 complete, MCC integrated, Synth Phase 1 corpus expanded
+last_updated: "2026-11-02T23:25:00Z"
+last_activity: 2026-11-02
+last_activity_desc: Milestone v0.4.6 tagged with statistical power gates, MCC reporting, and 923-fixture Synth corpus
 progress:
   total_phases: 4
   completed_phases: 4
@@ -21,17 +21,17 @@ current_phase_name: Polyglot Extensibility & Standalone Packaging (P3)
 
 ## Project Reference
 
-See: [.planning/PROJECT.md](PROJECT.md) and [.planning/HANDOFF_CHECKPOINT.md](HANDOFF_CHECKPOINT.md)
+See: [.planning/PROJECT.md](PROJECT.md) and [.planning/CHECKPOINT.md](CHECKPOINT.md)
 
 **Core value:** Deliver sub-25ms, zero-build interprocedural taint analysis with 100% SARIF dataflow trace fidelity and >85% precision across Python, JavaScript/TypeScript, and Go while upholding strict modular boundaries and zero-telemetry local execution.
-**Current focus:** Release `v0.4.5` complete — awaiting next milestone or backlog item (`#12`, `#13`, `#15`).
+**Current focus:** Release `v0.4.6` complete — all backlog items (`#12`, `#13`, `#15`) shipped.
 
 ## Current Position
 
-Phase: `v0.4.5` shipped, 8-target binaries published to GitHub Releases, and installed locally
+Phase: `v0.4.6` tagged locally
 Plan: —
-Status: Clean working tree, awaiting next milestone
-Last activity: 2026-10-28 — Context compaction checkpoint updated at `.planning/HANDOFF_CHECKPOINT.md`
+Status: Clean working tree, awaiting push confirmation
+Last activity: 2026-11-02 — Release `v0.4.6` prepared and tagged
 
 ## Accumulated Context
 
@@ -52,9 +52,9 @@ Last activity: 2026-10-28 — Context compaction checkpoint updated at `.plannin
 
 ### Pending Todos (from `docs/BACKLOG.md`)
 
-- [ ] **Issue #15**: Power Analysis and Statistical Stability Subcommands (`flowscope-eval power`).
-- [ ] **Issue #13**: CI Corpus Syntax Validation Gate across Polyglot Fixtures.
-- [ ] **Issue #12**: Expand Held-Out Benchmark Slices for Low-Sample Strata ($n \ge 15$).
+- [x] **Issue #15**: Power Analysis and Statistical Stability Subcommands (`flowscope-eval power`).
+- [x] **Issue #13**: CI Corpus Syntax Validation Gate across Polyglot Fixtures.
+- [x] **Issue #12**: Expand Held-Out Benchmark Slices for Low-Sample Strata ($n \ge 15$).
 
 ### Blockers/Concerns
 
@@ -62,6 +62,6 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-10-25
-Stopped at: Context compaction pre-flight complete (`v0.4.4` released and installed locally)
-Resume file: `.planning/HANDOFF_CHECKPOINT.md`
+Last session: 2026-11-02
+Stopped at: Release `v0.4.6` prepared and tagged
+Resume file: `.planning/CHECKPOINT.md`

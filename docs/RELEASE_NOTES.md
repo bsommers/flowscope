@@ -1,7 +1,20 @@
 # Flowscope Release Notes
 
-## Unreleased
+## Flowscope v0.4.6 Release Notes
 
+**Release Version:** `v0.4.6`  
+**Release Date:** November 2, 2026  
+**License:** Apache-2.0  
+
+---
+
+## 🌟 Executive Summary
+
+**Flowscope v0.4.6** delivers statistical power & stability verification (`flowscope-eval power` / `stability`), end-to-end Matthews Correlation Coefficient (`MCC`) and True Negative (`TN`) reporting across `flowscope compare` and the evaluation harness, 720-sample held-out DiverseVul and PrimeVul benchmark slices ($n \ge 39$ per CWE stratum), Phase 1 Synth corpus statistical power expansion across all 12 core languages ($n_{\text{vuln}} \ge 39, n_{\text{safe}} \ge 39$), polyglot fixture syntax/compilation CI gating (`scripts/audit_compilation.sh`), and official vector branding assets (`assets/`). See [`CHANGELOG.md`](CHANGELOG.md) for the full list.
+
+## 🔧 Highlights
+
+- **Phase 1 Synth Corpus Statistical Power Expansion ($n_{\text{vuln}} \ge 39, n_{\text{safe}} \ge 39$)**: Expanded structurally distinct negative controls and Solidity interprocedural/cross-file depth samples across `python`, `go`, `java`, `typescript`, `php`, `javascript`, and `solidity` so all 12 core languages meet $n \ge 39$ ($923/923$ fixtures passing `scripts/audit_compilation.sh`).
 - **End-to-End Matthews Correlation Coefficient (MCC) Across Benchmarking & Reporting**: Added `TN` and `MCC` calculation and rendering across `flowscope compare` (`src/report/compare.rs` text, Markdown, HTML), `flowscope-eval power` (`eval/power.py`), `scripts/run_benchmark.sh`, `docs/BENCHMARK_REPORT.md`, and `README.md`.
 - **Synth Corpus Statistical Power Expansion Plan (`docs/SYNTH_CORPUS_EXPANSION_PLAN.md`)**: Authored a 5-dimensional structural diversity plan (synchronized with `synth/docs/CORPUS_EXPANSION_PLAN.md`) to expand language negative controls, `solidity` and framework mirrors, and per-CWE strata to $n \ge 39$ without duplicating weakness patterns.
 - **Held-Out Benchmark Slices Expansion (#12)**: Expanded held-out vulnerability datasets (`eval/data/sample_diversevul.jsonl` and `eval/data/sample_primevul.jsonl`) to 720 samples each ($n \ge 39$ per covered CWE stratum), achieving Wilson score interval half-widths $\le \pm 0.044$ (exceeding the target margin of $\le \pm 0.150$ at $\alpha = 0.05$) with zero underpowered strata under `flowscope-eval power`.

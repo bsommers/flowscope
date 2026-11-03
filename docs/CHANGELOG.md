@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+---
+
+## [v0.4.6] - 2026-11-02
+
 ### Added
 - **Phase 1 Synth Corpus Statistical Power Expansion ($n_{\text{vuln}} \ge 39, n_{\text{safe}} \ge 39$ Across All 12 Core Languages)**: Executed Phase 1 of `docs/SYNTH_CORPUS_EXPANSION_PLAN.md` across `synth` and `tests/fixtures/synth/corpus/`, adding 53 structurally distinct safe negative controls and 7 Solidity interprocedural/cross-file depth samples (`python` $26 \rightarrow 39$ safe, `go` $30 \rightarrow 39$ safe, `java` $30 \rightarrow 39$ safe, `typescript` $35 \rightarrow 39$ safe, `php` $35 \rightarrow 39$ safe, `javascript` $37 \rightarrow 39$ safe, `solidity` $32 \rightarrow 39$ vuln and $27 \rightarrow 39$ safe). Verified 100% syntax and compiler validity (`923/923` in `scripts/audit_compilation.sh`) and 100% contract test compliance (`579/579` in `synth`).
 - **End-to-End Matthews Correlation Coefficient (MCC) Across Benchmarking & Reporting**: Extended `src/report/compare.rs` (`compute_mcc`, `score_against_gold_with_negatives`, `count_negative_controls`, `ScannerBenchmarkEntry`, `GoldStandardMetrics`, and text/Markdown/HTML comparative report renderers), `eval/power.py`, `scripts/run_benchmark.sh`, `docs/BENCHMARK_REPORT.md`, and `README.md` with True Negatives (`TN`) and Matthews Correlation Coefficient (`MCC`) scoring.
