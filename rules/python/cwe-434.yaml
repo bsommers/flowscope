@@ -5,13 +5,12 @@
 # pattern as CWE-022, since both are "a tainted path reaches a file operation"; a fixture
 # matching both is expected to produce both findings, not a bug (see tests/integration/cwe_434.rs).
 #
-# Known, disclosed limitation: the negative sample only validates the *filename* parameter's
-# extension (`if not filename.lower().endswith(ALLOWED_EXTENSIONS): raise`); the *directory*
-# parameter (`upload_dir`) is never checked at all and flows to `open` unmodified. This engine
-# soundly (if conservatively) still flags that sample: per constitution Principle IV, detection
-# logic is not tuned to make a specific corpus sample pass, and a per-function analyzer with no
-# caller context cannot know `upload_dir` is meant to be a trusted, pre-configured value rather
-# than attacker-influenced. See `engine::propagate`'s module doc.
+# Final-component rule: the file's type is decided by the last path component. When it is
+# untainted (extension-validated or generated, e.g. `str(uuid.uuid4()) + ext`), a tainted
+# directory prefix (`upload_dir + "/" + name` or `os.path.join(upload_dir, name)`) is not
+# reported as CWE-434. Note: CWE-022 skips write-mode `open`, so such a directory prefix is
+# currently not reported by any rule. See `is_cwe_434_upload_open` in
+# src/engine/propagate/sinks.rs and tests/integration/cwe_434.rs.
 
 - cwe_id: CWE-434
   kind: source

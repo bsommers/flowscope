@@ -213,9 +213,20 @@ pub(super) fn is_cwe_434_upload_open(
     let Some(arg0) = args.first() else {
         return false;
     };
-    if let Expr::BinOp { right, op, .. } = arg0
-        && op == "+"
-        && eval_taint(right, tainted, ctx).is_none()
+    // The written file's type is decided by its final path component. When that component
+    // is untainted (validated or generated), a tainted directory prefix does not make this an
+    // unrestricted-type upload.
+    let final_component = match arg0 {
+        Expr::BinOp { right, op, .. } if op == "+" => Some(&**right),
+        Expr::Call {
+            target,
+            args: parts,
+            ..
+        } if call_dotted_name(target) == Some("os.path.join") => parts.last(),
+        _ => None,
+    };
+    if let Some(last) = final_component
+        && eval_taint(last, tainted, ctx).is_none()
     {
         return false;
     }
