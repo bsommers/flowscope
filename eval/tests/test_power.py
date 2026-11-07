@@ -15,7 +15,7 @@ def _report(by_cwe: dict, overall: dict) -> dict:
         return {"sample_outcome_counts": counts}
 
     return {
-        "flowscope_build": "flowscope 0.4.5",
+        "flowscope_build": "flowscope 0.0.0-test",
         "dataset": {"format": "diversevul", "version": "v1"},
         "metrics": {"overall": wrap(overall), "by_cwe": {k: wrap(v) for k, v in by_cwe.items()}},
     }

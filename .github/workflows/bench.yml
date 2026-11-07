@@ -42,8 +42,33 @@ jobs:
       - name: Install esbuild for TypeScript Syntax Checking
         run: npm install -g esbuild
 
+      # tests/fixtures/synth is gitignored (cloned, never vendored), so fetch it at the
+      # pinned commit; otherwise the gate below would only see the tracked fixtures.
+      # bsommers/synth is private: SYNTH_TOKEN must be a read-only token for it.
+      - name: Clone Synth Corpus at Pinned Commit
+        env:
+          SYNTH_TOKEN: ${{ secrets.SYNTH_TOKEN }}
+        run: |
+          set -euo pipefail
+          PIN="$(tr -d '[:space:]' < tests/fixtures/SYNTH_COMMIT)"
+          if [ -z "${SYNTH_TOKEN}" ]; then
+            echo "::error::SYNTH_TOKEN secret is not set; cannot clone the private synth corpus for the compilation gate."
+            exit 1
+          fi
+          rm -rf tests/fixtures/synth
+          git init -q tests/fixtures/synth
+          git -C tests/fixtures/synth remote add origin "https://x-access-token:${SYNTH_TOKEN}@github.com/bsommers/synth.git"
+          git -C tests/fixtures/synth fetch -q --depth 1 origin "${PIN}"
+          git -C tests/fixtures/synth checkout -q FETCH_HEAD
+          test "$(git -C tests/fixtures/synth rev-parse HEAD)" = "${PIN}"
+          git -C tests/fixtures/synth remote remove origin
+          echo "synth corpus checked out at ${PIN}"
+
       - name: Run Corpus Syntax & Compilation Validation
-        run: bash scripts/audit_compilation.sh
+        run: |
+          set -euo pipefail
+          test -d tests/fixtures/synth/corpus || { echo "::error::synth corpus missing"; exit 1; }
+          bash scripts/audit_compilation.sh
 
       - name: Build Flowscope Release Binary
         run: cargo build --release

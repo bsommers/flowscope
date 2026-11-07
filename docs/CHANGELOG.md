@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `scripts/check_version_sync.sh`: fails when any hand-maintained version literal (README badge, VS Code extension, one-pager, BACKLOG, DISTRIBUTION download URLs, installer fallbacks, logo/banner artwork, `Cargo.lock`) or the release tag disagrees with `Cargo.toml`. Runs as the `version-sync` gate before `release.yml` builds.
+
+### Fixed
+- `scripts/install.sh` and `scripts/install.ps1` fell back to `v0.4.5` when the GitHub API lookup failed; both now fall back to `v0.4.6` and print a warning instead of silently installing an older release.
+- `tests/fixtures/SYNTH_COMMIT` advanced from `bf0d954` to `9e90d89`, the synth commit that contains the Phase 1 negative-control expansion.
+- `bench.yml` corpus gate now clones the synth corpus at the pinned commit (requires the `SYNTH_TOKEN` secret). Previously the gitignored `tests/fixtures/synth` was absent in CI and only the tracked fixtures were checked.
+- Logo and banner artwork version labels updated to `v0.4.6`.
+
 ---
 
 ## [v0.4.6] - 2026-11-02

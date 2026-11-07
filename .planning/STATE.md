@@ -28,10 +28,10 @@ See: [.planning/PROJECT.md](PROJECT.md) and [.planning/CHECKPOINT.md](CHECKPOINT
 
 ## Current Position
 
-Phase: `v0.4.6` tagged locally
+Phase: `v0.4.6` shipped (tag `v0.4.6` on `upstream` and `origin`; GitHub release published 2026-11-03)
 Plan: —
-Status: Clean working tree, awaiting push confirmation
-Last activity: 2026-11-02 — Release `v0.4.6` prepared and tagged
+Status: Pushed and published. Open item: the v0.4.6 GitHub release has no binary assets attached, so `scripts/install.sh` cannot download it until they are uploaded
+Last activity: 2026-11-07 — Post-release review fixes (installer fallback, synth pin, CI synth clone, version-sync gate)
 
 ## Accumulated Context
 

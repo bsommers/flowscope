@@ -15,8 +15,20 @@ permissions:
   contents: write
 
 jobs:
+  version-sync:
+    name: Version Literal Sync Gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify every tracked version literal matches Cargo.toml and the tag
+        run: bash scripts/check_version_sync.sh "${{ github.event.inputs.tag || github.ref_name }}"
+
   build-release:
     name: Build (${{ matrix.target }})
+    needs: version-sync
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:

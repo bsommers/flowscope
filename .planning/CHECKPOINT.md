@@ -50,7 +50,7 @@
 
 ## 3. Working-Tree State & Next Steps
 
-- **Branch:** `master` (release `v0.4.6` committed and tagged locally).
+- **Branch:** `master` (release `v0.4.6` pushed to `upstream` and `origin` and published on GitHub 2026-11-03; release assets still need uploading).
 - **Background Tasks:** None running.
 - **Next Command (Phase 2 of Synth Corpus Expansion):**
   ```bash
