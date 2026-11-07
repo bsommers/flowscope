@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `tests/fixtures/SYNTH_COMMIT` advanced from `bf0d954` to `9e90d89`, the synth commit that contains the Phase 1 negative-control expansion.
 - `bench.yml` corpus gate now clones the synth corpus at the pinned commit (requires the `SYNTH_TOKEN` secret). Previously the gitignored `tests/fixtures/synth` was absent in CI and only the tracked fixtures were checked.
 - Logo and banner artwork version labels updated to `v0.4.6`.
+- CWE-434 (Python): `open(os.path.join(upload_dir, name), "wb")` is no longer flagged when the final path component is validated or generated, matching the existing behavior for `upload_dir + "/" + name`. Removes the false positive on synth `cwe-434-unrestricted-file-upload/negative_1.py` (restoring `cwe_434::negative_sample_not_flagged`); unvalidated `os.path.join` uploads are still flagged (new tracked fixtures in `tests/fixtures/edge_cases/cwe_434_join/`).
 
 ---
 
