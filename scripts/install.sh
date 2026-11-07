@@ -7,6 +7,7 @@
 set -e
 
 REPO_AUTHORITATIVE="bsommers/flowscope"
+FALLBACK_VERSION="v0.4.6"  # release-version-check: keep in sync with Cargo.toml
 REPO_FALLBACK="nonontic/flowscope"
 VERSION=""
 INSTALL_DIR=""
@@ -84,7 +85,8 @@ if [ -z "$VERSION" ]; then
     if [ -n "$LATEST_TAG" ]; then
         VERSION="$LATEST_TAG"
     else
-        VERSION="v0.4.5"
+        VERSION="${FALLBACK_VERSION}"
+        echo "warning: could not resolve the latest release from the GitHub API; falling back to ${VERSION}" >&2
     fi
 fi
 

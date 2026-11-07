@@ -128,7 +128,7 @@
     <!-- Terminal Category Pill -->
     <rect x="0" y="44" width="135" height="24" rx="12" fill="#1e293b" stroke="#334155" stroke-width="1"/>
     <circle cx="12" cy="56" r="4" fill="#00f5ff"/>
-    <text x="24" y="60" fill="#38bdf8" font-family="'JetBrains Mono', 'Fira Code', monospace" font-size="11" font-weight="700" letter-spacing="1.5">v0.4.5 :: STABLE</text>
+    <text x="24" y="60" fill="#38bdf8" font-family="'JetBrains Mono', 'Fira Code', monospace" font-size="11" font-weight="700" letter-spacing="1.5">v0.4.6 :: STABLE</text>
 
     <!-- Main Title "FLOWSCOPE" -->
     <text x="0" y="128" fill="url(#textGrad)" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="64" font-weight="900" letter-spacing="3.5">

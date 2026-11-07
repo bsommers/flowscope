@@ -18,7 +18,7 @@ $ErrorActionPreference = "Stop"
 
 $RepoAuthoritative = "bsommers/flowscope"
 $RepoFallback = "nonontic/flowscope"
-$DefaultVersion = "v0.4.5"
+$DefaultVersion = "v0.4.6"  # release-version-check: keep in sync with Cargo.toml
 
 if ([string]::IsNullOrWhiteSpace($InstallDir)) {
     if (-not [string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) {
@@ -46,9 +46,10 @@ if ([string]::IsNullOrWhiteSpace($Version)) {
             $Version = $ReleaseInfo.tag_name
         }
     } catch {
-        $Version = $DefaultVersion
+        $Version = $null
     }
     if ([string]::IsNullOrWhiteSpace($Version)) {
+        Write-Warning "Could not resolve the latest release from the GitHub API; falling back to $DefaultVersion"
         $Version = $DefaultVersion
     }
 }

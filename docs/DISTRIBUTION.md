@@ -150,6 +150,12 @@ gh release upload $TAG "dist\$ARCHIVE.zip" "dist\$ARCHIVE.zip.sha256" --repo non
 
 ## 4. Manual `gh` Release Creation & Asset Management
 
+Before tagging, confirm every tracked version literal matches `Cargo.toml` (the `release.yml` `version-sync` job runs the same check and blocks the build on a mismatch):
+
+```bash
+bash scripts/check_version_sync.sh "$TAG"   # e.g. TAG=v0.4.7; omit the argument to skip the tag check
+```
+
 If uploading manually without the script:
 
 ```bash
