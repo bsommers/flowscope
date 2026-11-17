@@ -8,6 +8,22 @@ Flowscope is a fast, deterministic, zero-build interprocedural dataflow and tain
 
 Deliver sub-25ms, zero-build interprocedural taint analysis with 100% SARIF dataflow trace fidelity and >85% precision across Python, JavaScript/TypeScript, and Go while upholding strict modular boundaries and zero-telemetry local execution.
 
+## Current Milestone: v0.5.0 Frontend Taint Fidelity, Real-World Ground Truth & Opt-in LLM Triage
+
+**Goal:** Raise real-world vulnerability recall by stopping the Python/JS/TS/Go frontends from silently dropping taint, re-baseline on honest real-CVE ground truth (accepting lower headline numbers), and add an opt-in LLM layer for semantic detectors and false-positive triage.
+
+**Target features:**
+- Honest baseline: corrected README/BENCHMARK numbers, relabelled "held-out" data, refreshed roadmap docs
+- Frontend taint fidelity (unknown expr/stmt conservatism, `elif`/`while`/`+=`/closures/match/try/await lowering) gated by a 60-probe CI suite
+- Real-world repo-level CVE ground truth (vuln/fixed commit pairs) with file+CWE and flow-step matching
+- Go/JS/TS rule-pack parity (CWE-020/434/502/918, Go 094)
+- Framework-aware source/sink model rework (receiver-typed sinks, fewer corpus-fitted rules, richer sanitizers)
+- Opt-in LLM layer (flagged, cached verdicts, local Ollama option) for authorization CWEs and FP triage
+- Re-scoped synth corpus expansion (Phases 2-3) and `SYNTH_TOKEN` CI secret
+- Java is the next language after these (deferred to a later milestone)
+
+**Source:** `docs/NEXT_MILESTONE_INPUT_PLAN.md`. Owner decisions (2026-11-16): lower headline numbers accepted; opt-in LLM layer accepted.
+
 ## Requirements
 
 ### Validated
@@ -34,7 +50,7 @@ Deliver sub-25ms, zero-build interprocedural taint analysis with 100% SARIF data
 
 ### Active
 
-- None (Milestone v0.4.3 complete).
+- [ ] v0.5.0 scope — see `.planning/REQUIREMENTS.md` (defined from `docs/NEXT_MILESTONE_INPUT_PLAN.md`).
 
 ### Out of Scope
 
@@ -84,4 +100,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-10-16 after Phase 04 completion*
+*Last updated: 2026-11-16 after starting milestone v0.5.0*

@@ -1,20 +1,16 @@
 ---
-gsd_state_version: 1.0
-milestone: v0.4.6
-milestone_name: Statistical Power, MCC Telemetry & Synth Corpus Expansion
-status: Complete (Awaiting next milestone)
-stopped_at: Released v0.4.6 — issues #12, #13, #15 complete, MCC integrated, Synth Phase 1 corpus expanded
-last_updated: "2026-11-02T23:25:00Z"
-last_activity: 2026-11-02
-last_activity_desc: Milestone v0.4.6 tagged with statistical power gates, MCC reporting, and 923-fixture Synth corpus
+gsd_state_version: "1.0"
+milestone: v0.5.0
+milestone_name: Frontend Taint Fidelity, Real-World Ground Truth & Opt-in LLM Triage
+status: planning
+last_updated: "2026-11-17T04:13:01.079Z"
+last_activity: 2026-11-16
 progress:
-  total_phases: 4
-  completed_phases: 4
-  total_plans: 9
-  completed_plans: 9
-  percent: 100
-current_phase: 04
-current_phase_name: Polyglot Extensibility & Standalone Packaging (P3)
+  total_phases: 0
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
 ---
 
 # Project State
@@ -28,10 +24,10 @@ See: [.planning/PROJECT.md](PROJECT.md) and [.planning/CHECKPOINT.md](CHECKPOINT
 
 ## Current Position
 
-Phase: `v0.4.6` shipped (tag `v0.4.6` on `upstream` and `origin`; GitHub release published 2026-11-03)
+Phase: Not started (defining requirements)
 Plan: —
-Status: Pushed and published. Open item: the v0.4.6 GitHub release has no binary assets attached, so `scripts/install.sh` cannot download it until they are uploaded
-Last activity: 2026-11-07 — Post-release review fixes (installer fallback, synth pin, CI synth clone, version-sync gate)
+Status: Defining requirements
+Last activity: 2026-11-16 — Milestone v0.5.0 started
 
 ## Accumulated Context
 
