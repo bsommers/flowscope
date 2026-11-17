@@ -3,10 +3,10 @@ gsd_state_version: "1.0"
 milestone: v0.5.0
 milestone_name: Frontend Taint Fidelity, Real-World Ground Truth & Opt-in LLM Triage
 status: planning
-last_updated: "2026-11-17T04:13:01.079Z"
+last_updated: "2026-11-17T04:30:00.000Z"
 last_activity: 2026-11-16
 progress:
-  total_phases: 0
+  total_phases: 8
   completed_phases: 0
   total_plans: 0
   completed_plans: 0
@@ -17,47 +17,77 @@ progress:
 
 ## Project Reference
 
-See: [.planning/PROJECT.md](PROJECT.md) and [.planning/CHECKPOINT.md](CHECKPOINT.md)
+See: [.planning/PROJECT.md](PROJECT.md) (updated 2026-11-16) and [.planning/CHECKPOINT.md](CHECKPOINT.md)
 
 **Core value:** Deliver sub-25ms, zero-build interprocedural taint analysis with 100% SARIF dataflow trace fidelity and >85% precision across Python, JavaScript/TypeScript, and Go while upholding strict modular boundaries and zero-telemetry local execution.
-**Current focus:** Release `v0.4.6` complete — all backlog items (`#12`, `#13`, `#15`) shipped.
+**Current focus:** Phase 5 — Honest Baseline, Probe Gate & CI Ops (milestone v0.5.0; `v0.4.6` is the shipped baseline).
 
 ## Current Position
 
-Phase: Not started (defining requirements)
-Plan: —
-Status: Defining requirements
-Last activity: 2026-11-16 — Milestone v0.5.0 started
+Phase: 5 of 12 (Honest Baseline, Probe Gate & CI Ops) — first of 8 v0.5.0 phases (Phases 5–12)
+Plan: — (not yet planned)
+Status: Ready to plan
+Last activity: 2026-11-16 — Roadmap created for milestone v0.5.0 (33/33 requirements mapped)
+
+Progress: [░░░░░░░░░░] 0% (0 of 8 v0.5.0 phases complete)
+
+## Milestone v0.5.0 Phase Map
+
+| Phase | Name | Requirements | Notes |
+|-------|------|--------------|-------|
+| 5 | Honest Baseline, Probe Gate & CI Ops | BASE-01..04, FRONT-01, OPS-01 | First; unblocks everything |
+| 6 | Frontend Taint Fidelity | FRONT-02..06 | Parallel with Phase 7 |
+| 7 | Real-World CVE Ground Truth | TRUTH-01..05 | Parallel with Phase 6 |
+| 8 | Go/JS/TS Rule-Pack Parity | RULE-01..03 | After Phase 5 gate; sequenced after 6 and 7 |
+| 9 | Framework-Aware Source/Sink Model | MODEL-01..05 | After 6, 7, 8 |
+| 10 | Synth Corpus Expansion (Re-scoped) | SYNTH-01, SYNTH-02 | After 6, 7, 9 |
+| 11 | Opt-in LLM Substrate & Spec Mining | LLM-01, 02, 03, 06, MODEL-06 | After 9 (and 10) |
+| 12 | LLM Semantic Detectors & FP Triage | LLM-04, LLM-05 | Last; needs 7 and 11 |
+
+## Performance Metrics
+
+**Velocity:**
+- Total plans completed: 0 (v0.5.0)
+- Average duration: —
+- Total execution time: —
 
 ## Accumulated Context
 
 ### Decisions
 
+- **Owner decisions (2026-11-16)**: lower headline numbers after re-baselining are accepted; an opt-in LLM layer is accepted (flag-gated, cached verdicts, local Ollama option, no default telemetry). Java is the next language after this milestone (deferred, `LANG-01`).
+- **Roadmap v0.5.0 (2026-11-16)**:
+  - Phase numbering continues from v0.4.3 (Phases 1–4). v0.4.4–v0.4.6 shipped as point releases without numbered phases, so v0.5.0 starts at Phase 5.
+  - `FRONT-01` (probe CI gate) and `OPS-01` (`SYNTH_TOKEN`) are folded into Phase 5 so the gate exists before any frontend or rule work and CI is unblocked early.
+  - `MODEL-06` (LLM-assisted spec mining) is mapped to Phase 11 rather than Phase 9 because it depends on the opt-in LLM substrate (`LLM-01`, `LLM-03`).
+  - Synth expansion (Phase 10) follows the model rework (Phase 9) so new fixtures use real framework sources instead of bare-parameter sources.
+  - Probe baseline (25/60: Python 9/24, JS 7/20, Go 9/16) and synth rescoring figures are agent-reported; Phase 5 reproduces them and the reproduced numbers become the gate baseline.
 - **v0.4.3 Architecture Remediation (Phases 01–04)**:
   - Unified `ScanPipeline` in `src/engine/pipeline.rs` across CLI, Fix, Remediation, and LSP (`PIPE-01`).
   - Introduced `WorldIndex<'a>` (`AnalysisContext<'a>`) and decomposed `src/engine/propagate/` into 7 focused submodules, each `<= 750` LOC (`MOD-01`).
   - Added dynamic `RuleSet::active_cwes()` discovery (`MOD-02`) and bottom-up Tarjan SCC summary convergence with `u64` structural IR hashes (`PERF-01`).
   - Unified CST comment suppression extraction (`DRY-01`), canonicalized MITRE mappings in `src/report/mitre.rs` (`DRY-02`), and hardened verification sandboxes and `git` subprocess argument separators (`SNDX-01`).
   - Embedded all default YAML rule packs and `rules/mappings/mitre.json` into the binary (`EXT-01`) and extended class hierarchy, receiver method, and TypeScript DTO schema resolution across file boundaries (`EXT-02`).
-- **v0.4.4 Post-Release Code Review & Coverage Audit Remediation**:
-  - Resolved all 15 findings in `.planning/reviews/CLAUDE_CODE_REVIEW_v0.4.3.md` plus 4 unused `WorldIndex` fields (`6fcbc2c`, `520eed3`).
-  - Established `cargo-llvm-cov` coverage baseline (`88.74%` lines, `85.48%` functions) in `docs/TEST_COVERAGE.md` (`d6647e0`).
-  - Fixed multi-patch line-drift, stale-line guard, and CRLF preservation in `flowscope fix --apply` (`dc9cbc3`).
-  - Merged PR `#14` (Matthews Correlation Coefficient in `eval/`) and PR `#16` (self-contained tracked benchmark corpus fixtures under `tests/fixtures/corpus/`) into `v0.4.4` (`04da9cc`, `3df0d75`, `89b5753`).
-  - Installed `flowscope 0.4.4` release binary to `~/.cargo/bin/flowscope`, `~/.local/bin/flowscope`, and `/usr/local/bin/flowscope`.
+- **v0.4.4–v0.4.6 (shipped point releases, 2026-10-22 to 2026-11-02)**:
+  - v0.4.4: resolved all 15 findings in `.planning/reviews/CLAUDE_CODE_REVIEW_v0.4.3.md` plus 4 unused `WorldIndex` fields; `cargo-llvm-cov` baseline (`88.74%` lines, `85.48%` functions); fixed `flowscope fix --apply` line-drift, stale-line guard, and CRLF handling; merged PR `#14` (MCC) and PR `#16` (self-contained corpus fixtures).
+  - v0.4.5: cross-platform installers and multi-target binary distribution.
+  - v0.4.6: backlog `#12`, `#13`, `#15` shipped (held-out slices n >= 39, CI corpus syntax gate, `flowscope-eval power`), plus MCC reporting and synth Phase 1 power expansion.
 
-### Pending Todos (from `docs/BACKLOG.md`)
+### Pending Todos
 
-- [x] **Issue #15**: Power Analysis and Statistical Stability Subcommands (`flowscope-eval power`).
-- [x] **Issue #13**: CI Corpus Syntax Validation Gate across Polyglot Fixtures.
-- [x] **Issue #12**: Expand Held-Out Benchmark Slices for Low-Sample Strata ($n \ge 15$).
+- [ ] Phase 5 (`BASE-04`): reconcile uncommitted `.planning/CHECKPOINT.md` edits and refresh `docs/BACKLOG.md` against the v0.4.4–v0.4.6 history and v0.5.0 scope.
+- [ ] Phase 5 (`OPS-01`): configure `SYNTH_TOKEN` on both GitHub repos.
+- Deferred past v0.5.0: Java frontend (`LANG-01`), PHP/C# (`LANG-02`), path-sensitive predicate narrowing (`ADV-01`), incremental watcher daemon (`ADV-02`).
 
 ### Blockers/Concerns
 
-None.
+- Source-plan findings (probe counts, rescoring, code locations such as `src/ir/parser.rs:903-936`, `src/engine/propagate/expr.rs:344`, `stmt.rs:223`, `sinks.rs:479`) are agent-reported and unverified until `BASE-03` reproduces them.
+- Frontend fidelity work (Phase 6) risks false-positive and latency increases; the sub-25ms budget and probe gate are the guardrails.
+- Model rework (Phase 9) may lower synth recall where fixtures use bare-parameter sources; the real-CVE set (Phase 7) is the honest reference.
+- Real-CVE dataset licensing and repo-level availability (CVEfixes, OSSF CVE benchmark, PatchEval) must be confirmed in Phase 7.
 
 ## Session Continuity
 
-Last session: 2026-11-02
-Stopped at: Release `v0.4.6` prepared and tagged
-Resume file: `.planning/CHECKPOINT.md`
+Last session: 2026-11-16
+Stopped at: v0.5.0 roadmap created (Phases 5–12)
+Resume file: `.planning/ROADMAP.md` — next step `/gsd-discuss-phase 5` or `/gsd-plan-phase 5`

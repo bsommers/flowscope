@@ -89,13 +89,45 @@
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| (filled by roadmapper) | | Pending |
+| BASE-01 | Phase 5 | Pending |
+| BASE-02 | Phase 5 | Pending |
+| BASE-03 | Phase 5 | Pending |
+| BASE-04 | Phase 5 | Pending |
+| FRONT-01 | Phase 5 | Pending |
+| OPS-01 | Phase 5 | Pending |
+| FRONT-02 | Phase 6 | Pending |
+| FRONT-03 | Phase 6 | Pending |
+| FRONT-04 | Phase 6 | Pending |
+| FRONT-05 | Phase 6 | Pending |
+| FRONT-06 | Phase 6 | Pending |
+| TRUTH-01 | Phase 7 | Pending |
+| TRUTH-02 | Phase 7 | Pending |
+| TRUTH-03 | Phase 7 | Pending |
+| TRUTH-04 | Phase 7 | Pending |
+| TRUTH-05 | Phase 7 | Pending |
+| RULE-01 | Phase 8 | Pending |
+| RULE-02 | Phase 8 | Pending |
+| RULE-03 | Phase 8 | Pending |
+| MODEL-01 | Phase 9 | Pending |
+| MODEL-02 | Phase 9 | Pending |
+| MODEL-03 | Phase 9 | Pending |
+| MODEL-04 | Phase 9 | Pending |
+| MODEL-05 | Phase 9 | Pending |
+| SYNTH-01 | Phase 10 | Pending |
+| SYNTH-02 | Phase 10 | Pending |
+| LLM-01 | Phase 11 | Pending |
+| LLM-02 | Phase 11 | Pending |
+| LLM-03 | Phase 11 | Pending |
+| LLM-06 | Phase 11 | Pending |
+| MODEL-06 | Phase 11 | Pending |
+| LLM-04 | Phase 12 | Pending |
+| LLM-05 | Phase 12 | Pending |
 
 **Coverage:**
-- v1 requirements: 36 total
-- Mapped to phases: 0
-- Unmapped: 36 ⚠️
+- v1 requirements: 33 total (BASE 4, FRONT 6, TRUTH 5, RULE 3, MODEL 6, LLM 6, SYNTH 2, OPS 1)
+- Mapped to phases: 33
+- Unmapped: 0 ✓
 
 ---
 *Requirements defined: 2026-11-16*
-*Last updated: 2026-11-16 after initial definition*
+*Last updated: 2026-11-16 after roadmap creation (traceability filled; coverage count corrected from 36 to 33)*

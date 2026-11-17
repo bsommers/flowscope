@@ -1,8 +1,16 @@
 # Roadmap: Flowscope
 
+## Overview
+
+v0.5.0 raises real-world vulnerability recall and makes every published number honest. The work starts by correcting the stale benchmark claims and landing the 60-probe suite as a CI gate (Phase 5). Two independent tracks then run in parallel: the Python/JS/TS/Go frontends stop silently dropping taint (Phase 6), and a repo-level real-CVE benchmark with a single shared matching rule replaces synthetic-only evidence (Phase 7). With a trustworthy gate and scorer in place, Go/JS/TS rule-pack parity (Phase 8), the framework-aware source/sink model rework (Phase 9), and the re-scoped synth corpus expansion (Phase 10) follow. The opt-in, cached, local-capable LLM layer comes last, split into its substrate (Phase 11) and its semantic detectors plus false-positive triage (Phase 12). Lower headline numbers after re-baselining are an accepted outcome, not a failure.
+
+Phase numbering continues from v0.4.3 (Phases 1-4). v0.4.4-v0.4.6 shipped as point releases without numbered phases (`.planning/milestones/v0.4.6-phases/` is empty), so v0.5.0 starts at Phase 5.
+
 ## Milestones
 
 - ✅ **v0.4.3 Architecture Remediation & Hardening** — Phases 1–4 (shipped 2026-10-17)
+- ✅ **v0.4.4–v0.4.6 Post-Release Hardening, Distribution & Benchmark Power** — point releases, no numbered phases (shipped 2026-10-22 to 2026-11-02)
+- 🚧 **v0.5.0 Frontend Taint Fidelity, Real-World Ground Truth & Opt-in LLM Triage** — Phases 5–12 (in progress)
 
 ## Phases
 
@@ -16,7 +24,129 @@
 
 </details>
 
+<details>
+<summary>✅ v0.4.4–v0.4.6 Post-Release Hardening, Distribution & Benchmark Power — SHIPPED 2026-10-22 to 2026-11-02</summary>
+
+Point releases delivered outside the numbered-phase workflow (no phase directories; history lives in `CHANGELOG.md`, `docs/BACKLOG.md`, and git tags).
+
+- [x] **v0.4.4** (2026-10-22): resolved the 15 post-release code-review findings and 4 unused `WorldIndex` fields, established the `cargo-llvm-cov` coverage baseline (88.74% lines / 85.48% functions), fixed multi-patch line-drift, stale-line guard, and CRLF preservation in `flowscope fix --apply`, and merged PR #14 (MCC in `eval/`) and PR #16 (self-contained corpus fixtures).
+- [x] **v0.4.5** (2026-10-27): cross-platform installers and multi-target binary distribution.
+- [x] **v0.4.6** (2026-11-02): backlog #12 (held-out benchmark slices expanded to n >= 39), #13 (CI corpus syntax validation gate), #15 (`flowscope-eval power` / stability subcommands), end-to-end MCC reporting, synth corpus Phase 1 power expansion, official branding assets.
+
+</details>
+
+**Phase Numbering:**
+- Integer phases (5, 6, 7, ...): Planned v0.5.0 milestone work
+- Decimal phases (e.g. 6.1): Urgent insertions (marked INSERTED)
+
+**v0.5.0 phases (sequential IDs, continuing from Phase 4):**
+
+- [ ] **Phase 5: Honest Baseline, Probe Gate & CI Ops** - Re-derivable benchmark numbers, corrected claims, 60-probe CI gate, working `SYNTH_TOKEN`
+- [ ] **Phase 6: Frontend Taint Fidelity** - Python/JS/TS/Go frontends stop silently dropping taint (parallel with Phase 7)
+- [ ] **Phase 7: Real-World CVE Ground Truth** - Repo-level vuln/fixed-commit benchmark with one shared flow-aware matching rule (parallel with Phase 6)
+- [ ] **Phase 8: Go/JS/TS Rule-Pack Parity** - CWE-020/434/502/918 (and Go 094) rules plus a language x CWE coverage matrix
+- [ ] **Phase 9: Framework-Aware Source/Sink Model** - Real framework sources, receiver-typed sinks, explicit visibility rule, richer sanitizers
+- [ ] **Phase 10: Synth Corpus Expansion (Re-scoped)** - Framework mirrors and per-CWE strata that exercise the new constructs and sources
+- [ ] **Phase 11: Opt-in LLM Substrate & Spec Mining** - Flag-gated, cached, Ollama-capable LLM layer with documented privacy boundary and reviewable spec mining
+- [ ] **Phase 12: LLM Semantic Detectors & FP Triage** - Authorization-family detectors and annotate-only false-positive triage with measured precision/recall impact
+
+## Phase Details
+
+### Phase 5: Honest Baseline, Probe Gate & CI Ops
+**Goal**: Every published precision/recall number is re-derivable from committed scripts, the 60-probe suite protects frontend work as a CI gate, and planning/docs artifacts tell the truth about v0.4.4–v0.4.6 and v0.5.0.
+**Depends on**: Nothing (first phase of v0.5.0; v0.4.6 is shipped)
+**Requirements**: BASE-01, BASE-02, BASE-03, BASE-04, FRONT-01, OPS-01
+**Success Criteria** (what must be TRUE):
+  1. Running the badge script against current eval output (including negative controls) produces the README precision badge value, and every figure in `docs/BENCHMARK_REPORT.md` matches that same eval output with no hand-written numbers.
+  2. `eval/data/sample_primevul.jsonl` and `sample_diversevul.jsonl` are labelled synthetic smoke data (or replaced), and a search for "held-out" and "100% precision-recall" across `.planning/CHECKPOINT.md` and `docs/` finds no unqualified claim.
+  3. A fresh clone can run committed scripts to reproduce the per-language synth P/R rescoring and the 60 handler probe results; any divergence from the agent-reported baseline (25/60: Python 9/24, JS 7/20, Go 9/16) is recorded and the reproduced figures become the gate baseline.
+  4. A CI job runs the 60 probes and fails when the detected count for any language drops below baseline, and passes at baseline.
+  5. `bench.yml` on both GitHub repos clones synth using `SYNTH_TOKEN` and completes, and `ROADMAP.md`, `STATE.md`, `CHECKPOINT.md`, and `docs/BACKLOG.md` agree on v0.4.4–v0.4.6 shipped and v0.5.0 in progress.
+**Plans**: TBD
+
+### Phase 6: Frontend Taint Fidelity
+**Goal**: The Python, JS/TS, and Go frontends no longer silently drop taint through common language constructs, so handler-style vulnerabilities are detected end to end.
+**Depends on**: Phase 5 (FRONT-01 probe gate must exist). Can run in parallel with Phase 7.
+**Requirements**: FRONT-02, FRONT-03, FRONT-04, FRONT-05, FRONT-06
+**Success Criteria** (what must be TRUE):
+  1. A tainted value passing through an unrecognised expression, or sitting inside the nested block of an unrecognised statement, still reaches its sink and is reported, shown by a regression test in each language.
+  2. Python probes with taint flowing through `elif`, `while`, `+=`, `str.join`, `list.append`, lambdas/closures, and `match` each report the source-to-command-sink finding.
+  3. JS/TS probes using `try`/`catch`, `await`, `for…of`, ternary, closures/callbacks, and `switch` each report the finding.
+  4. Go probes using `switch`/`select`, `func` literals, `range`, and compound assignment each report the finding.
+  5. The probe suite detects at least 90% of probes per language (Python >= 22/24, JS >= 18/20, Go >= 15/16 on the current counts), the CI gate baseline is raised to match, and full-scan latency on the benchmark fixtures stays within the sub-25ms budget with precision/recall deltas versus the Phase 5 baseline reported.
+**Plans**: TBD
+
+### Phase 7: Real-World CVE Ground Truth
+**Goal**: Maintainers can score Flowscope against real vulnerable-vs-fixed repository commits using one shared, flow-aware matching rule, and publish honest per-language numbers.
+**Depends on**: Phase 5 (reproducible scoring scripts and regenerated baseline). Can run in parallel with Phase 6.
+**Requirements**: TRUTH-01, TRUTH-02, TRUTH-03, TRUTH-04, TRUTH-05
+**Success Criteria** (what must be TRUE):
+  1. A repo-level benchmark of vulnerable/fixed commit pairs for Python, JS/TS, and Go exists, assembled from CVEfixes, the OSSF CVE benchmark, and/or PatchEval, with source, licence, and pinned commit SHAs recorded for every entry.
+  2. A finding counts as a hit when any step in its `codeFlows` reaches the gold line, and a test shows the helper-construction-line vs caller-sink-line case is counted once, not twice.
+  3. CWE-434 findings at the gold line no longer carry a CWE-022 label, covered by a regression test.
+  4. `eval/` and `src/report/compare.rs` call the same matching function, and a test fails if they disagree on identical inputs.
+  5. Two eval runs on the pinned commits produce identical per-language precision, recall, and MCC, and those figures are published alongside the synth results.
+**Plans**: TBD
+
+### Phase 8: Go/JS/TS Rule-Pack Parity
+**Goal**: Go and JS/TS detect the same CWE families as Python, or explicitly declare a family unsupported.
+**Depends on**: Phase 5 (FRONT-01 gate must exist). Sequenced after Phases 6 and 7 per the source plan so recall and precision deltas are attributable to the rules.
+**Requirements**: RULE-01, RULE-02, RULE-03
+**Success Criteria** (what must be TRUE):
+  1. Scanning the vulnerable fixtures for CWE-020, CWE-434, CWE-502, and CWE-918 in Go and JS/TS, and CWE-094 in Go, reports a finding with the correct CWE, and the paired safe fixture reports none.
+  2. A language x CWE coverage matrix is generated, and a test fails when a CWE supported for Python has neither a rule nor an explicit "unsupported" marker for another language.
+  3. Go recall on the synth taint CWEs rises above the 14/34 baseline with precision at or above the re-baselined figure, and both numbers are recorded.
+**Plans**: TBD
+
+### Phase 9: Framework-Aware Source/Sink Model
+**Goal**: Findings come from modelled real framework sources and receiver-typed sinks rather than corpus-fitted rules, with honest before/after numbers.
+**Depends on**: Phases 6, 7, and 8 (fidelity fixes, real-CVE scorer, and the new Go/JS rule packs must exist before reworking the models they rely on)
+**Requirements**: MODEL-01, MODEL-02, MODEL-03, MODEL-04, MODEL-05
+**Success Criteria** (what must be TRUE):
+  1. Plain file `f.write(content)` and a bare function parameter are no longer flagged CWE-079, `rules/python/cwe-079.yaml` no longer treats any parameter as a source or any `.write()` as a sink, and real request data rendered unescaped is still flagged.
+  2. Taint originating from Flask/Django/FastAPI, Express/Koa, and net/http/gin request objects is reported, while an arbitrary bare parameter is not, with one fixture per framework.
+  3. A sink is matched by receiver type where the type is resolvable (a same-named method on a non-matching type is not flagged), and `self.<field>` is no longer reported as a source with no inflow, each covered by a regression test.
+  4. Private-function handling in `sinks.rs` follows an explicit, documented visibility rule instead of the underscore-prefix heuristic.
+  5. Each added Go and JS sanitizer has a fixture proving it clears taint, and synth and real-CVE numbers before and after the rework are recorded as the new baseline.
+**Plans**: TBD
+
+### Phase 10: Synth Corpus Expansion (Re-scoped)
+**Goal**: The synth corpus has the statistical power to detect regressions and exercises the language constructs and framework sources that Phases 6 and 9 now model.
+**Depends on**: Phases 6, 7, and 9 (corpus is re-scoped to the FRONT-03..05 constructs and built against the reworked source model)
+**Requirements**: SYNTH-01, SYNTH-02
+**Success Criteria** (what must be TRUE):
+  1. Each of the five framework mirrors has n_vuln >= 39 and n_safe >= 39, includes fixtures using the FRONT-03..05 constructs, and `flowscope-eval power` confirms the sample sizes.
+  2. Per-CWE strata for the 9 CWEs across python, javascript, typescript, and go exist with the paired vuln_01..08 / safe_01..08 matrix.
+  3. Every new fixture passes the compilation, AST-uniqueness, gold-SARIF, and power gates in CI.
+**Plans**: TBD
+
+### Phase 11: Opt-in LLM Substrate & Spec Mining
+**Goal**: An LLM layer exists that is off by default, deterministic on replay, runnable fully locally via Ollama, and clearly bounded in what leaves the machine; it can also mine library specs into reviewable YAML.
+**Depends on**: Phase 9 (mined specs target the reworked source/sink model format); sequenced after Phase 10 so LLM work starts from a stable re-baselined corpus
+**Requirements**: LLM-01, LLM-02, LLM-03, LLM-06, MODEL-06
+**Success Criteria** (what must be TRUE):
+  1. With the LLM flag/config off (the default), a scan makes no network calls and its output is bit-identical to the pre-LLM build.
+  2. With the layer on and a local Ollama backend, a verdict request completes; a repeat run is served from a cache keyed by (finding, code context, model, prompt version) with no network access and identical results, and changing the model or prompt version invalidates the entry.
+  3. Ollama is selectable alongside the OpenAI, Anthropic, and Gemini providers in `src/remediation/provider/*`.
+  4. Docs state that no code or findings leave the machine unless the user selected a hosted provider, and the air-gapped Principle IV default is unchanged.
+  5. Running spec mining on a library produces reviewable YAML that the rule loader does not read until a human-reviewed commit adds it to a rule pack.
+**Plans**: TBD
+
+### Phase 12: LLM Semantic Detectors & FP Triage
+**Goal**: Users who opt in get semantic detection for authorization-family CWEs and an annotate-only false-positive triage pass, with measured evidence of the precision gain and recall cost.
+**Depends on**: Phase 7 (real-CVE set for measurement) and Phase 11 (LLM substrate)
+**Requirements**: LLM-04, LLM-05
+**Success Criteria** (what must be TRUE):
+  1. With the layer enabled, semantic detectors for CWE-862, 863, 306, 287, 269, 352, and 276 produce findings from `context.rs` slices, and the detection rate on the 14 Python gold findings in these families is reported.
+  2. The triage pass annotates findings and never removes them, and each annotated SARIF result records the verdict, model, and cache key.
+  3. Precision gain and recall loss from triage on the real-CVE set are measured and published with numbers.
+  4. With the layer off, SARIF output for the same inputs is unchanged from Phase 11.
+**Plans**: TBD
+
 ## Progress
+
+**Execution Order:**
+Phases execute in numeric order: 5 → 6 / 7 (parallel) → 8 → 9 → 10 → 11 → 12
 
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
@@ -24,3 +154,11 @@
 | 2. High-Impact Engine Modular Refactoring (P1) | v0.4.3 | 2/2 | Complete | 2026-10-16 |
 | 3. Maintainability, DRY Consolidation & Sandbox Hardening (P2) | v0.4.3 | 2/2 | Complete | 2026-10-16 |
 | 4. Polyglot Extensibility & Standalone Packaging (P3) | v0.4.3 | 2/2 | Complete | 2026-10-17 |
+| 5. Honest Baseline, Probe Gate & CI Ops | v0.5.0 | 0/TBD | Not started | - |
+| 6. Frontend Taint Fidelity | v0.5.0 | 0/TBD | Not started | - |
+| 7. Real-World CVE Ground Truth | v0.5.0 | 0/TBD | Not started | - |
+| 8. Go/JS/TS Rule-Pack Parity | v0.5.0 | 0/TBD | Not started | - |
+| 9. Framework-Aware Source/Sink Model | v0.5.0 | 0/TBD | Not started | - |
+| 10. Synth Corpus Expansion (Re-scoped) | v0.5.0 | 0/TBD | Not started | - |
+| 11. Opt-in LLM Substrate & Spec Mining | v0.5.0 | 0/TBD | Not started | - |
+| 12. LLM Semantic Detectors & FP Triage | v0.5.0 | 0/TBD | Not started | - |
