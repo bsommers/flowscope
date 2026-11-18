@@ -201,13 +201,52 @@ pub(super) fn is_write_mode_open(args: &[Expr]) -> bool {
     }
 }
 
+/// True for the `open` call family: `open`, `builtins.open`, `io.open`, `os.open`,
+/// `aiofiles.open`.
+pub(super) fn is_open_family_call(name: &str) -> bool {
+    matches!(
+        name,
+        "open" | "builtins.open" | "io.open" | "os.open" | "aiofiles.open"
+    )
+}
+
+/// True when `expr` mentions an `os.open` write-intent flag (`O_WRONLY`, `O_RDWR`, `O_CREAT`,
+/// `O_APPEND`, `O_TRUNC`, `O_EXCL`), e.g. `os.O_WRONLY | os.O_CREAT`.
+fn expr_has_os_write_flag(expr: &Expr) -> bool {
+    const FLAGS: [&str; 6] = [
+        "O_WRONLY", "O_RDWR", "O_CREAT", "O_APPEND", "O_TRUNC", "O_EXCL",
+    ];
+    let is_flag = |n: &str| {
+        FLAGS
+            .iter()
+            .any(|f| n == *f || n.ends_with(&format!(".{f}")))
+    };
+    match expr {
+        Expr::Name { name, .. } => is_flag(name),
+        Expr::BinOp { left, right, .. } => {
+            expr_has_os_write_flag(left) || expr_has_os_write_flag(right)
+        }
+        _ => false,
+    }
+}
+
+/// Write-mode detection aware of `os.open` integer flags: for `os.open`, the second argument is
+/// write-mode only if it carries a write flag; other open-family calls use the text-mode check.
+pub(super) fn is_write_mode_open_call(name: &str, args: &[Expr]) -> bool {
+    if name == "os.open" {
+        return args.get(1).is_some_and(expr_has_os_write_flag);
+    }
+    is_write_mode_open(args)
+}
+
 pub(super) fn is_cwe_434_upload_open(
     args: &[Expr],
+    open_name: &str,
     func_name: &str,
     tainted: &Tainted,
     ctx: &mut Ctx,
 ) -> bool {
-    if !is_write_mode_open(args) {
+    if !is_write_mode_open_call(open_name, args) {
         return false;
     }
     let Some(arg0) = args.first() else {
@@ -267,8 +306,10 @@ pub(super) fn check_sinks_in_expr(expr: &Expr, tainted: &Tainted, ctx: &mut Ctx)
             keyword_args,
             line: call_line,
         } => {
-            if !sink_is_return_value(ctx.world.rules, ctx.cwe_id)
-                && let (Some(fi), Some(sums)) = (ctx.world.function_index, ctx.world.summaries)
+            // Callee sink-path composition runs for return-value CWEs too (interprocedural
+            // CWE-079); the duplicate that `return helper(x)` would otherwise produce is
+            // suppressed in `emit_finding`.
+            if let (Some(fi), Some(sums)) = (ctx.world.function_index, ctx.world.summaries)
                 && let Some((callee_file, name, callee, effective_args)) = resolve_call(
                     target,
                     args,
@@ -367,9 +408,11 @@ pub(super) fn check_sinks_in_expr(expr: &Expr, tainted: &Tainted, ctx: &mut Ctx)
                 if let Some(sink) = matched_sink
                     && let Some(tv) = tainted_arg
                     && (ctx.cwe_id != "CWE-434"
-                        || name != "open"
-                        || is_cwe_434_upload_open(args, ctx.func_name, tainted, ctx))
-                    && (ctx.cwe_id != "CWE-022" || name != "open" || !is_write_mode_open(args))
+                        || !is_open_family_call(name)
+                        || is_cwe_434_upload_open(args, name, ctx.func_name, tainted, ctx))
+                    && (ctx.cwe_id != "CWE-022"
+                        || !is_open_family_call(name)
+                        || !is_write_mode_open_call(name, args))
                     && (ctx.cwe_id != "CWE-022" || !has_safe_filter)
                 {
                     emit_finding(ctx, tv, *call_line, sink.description.clone());
@@ -456,6 +499,23 @@ pub(super) fn list_repetition_operand(
 }
 
 pub(super) fn emit_finding(ctx: &mut Ctx, pred: TaintValue, line: usize, sink_description: String) {
+    // `return helper(tainted)`: the call-sink composition in `check_sinks_in_expr` already
+    // recorded this flow with a "propagator: call to" step on this line, so the return-value
+    // sink must not count it a second time.
+    if sink_description == "function return value"
+        && ctx.findings.iter().any(|f| {
+            f.cwe_id == ctx.cwe_id
+                && f.function == ctx.func_name
+                && f.file == ctx.file
+                && f.code_flow.iter().any(|st| {
+                    st.line == line
+                        && st.function == ctx.func_name
+                        && st.message.starts_with("propagator: call to")
+                })
+        })
+    {
+        return;
+    }
     let sink_node = ctx.dfg.record(
         Some(pred.node),
         line,
