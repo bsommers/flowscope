@@ -62,7 +62,17 @@ Point releases delivered outside the numbered-phase workflow (no phase directori
   3. A fresh clone can run committed scripts to reproduce the per-language synth P/R rescoring and the 60 handler probe results; any divergence from the agent-reported baseline (25/60: Python 9/24, JS 7/20, Go 9/16) is recorded and the reproduced figures become the gate baseline.
   4. A CI job runs the 60 probes and fails when the detected count for any language drops below baseline, and passes at baseline.
   5. `bench.yml` on both GitHub repos clones synth using `SYNTH_TOKEN` and completes, and `ROADMAP.md`, `STATE.md`, `CHECKPOINT.md`, and `docs/BACKLOG.md` agree on v0.4.4–v0.4.6 shipped and v0.5.0 in progress.
-**Plans**: TBD
+**Plans:** 8 plans
+
+Plans:
+- [ ] 05-01-PLAN.md — Probe gate tracer: Rust gate test + ratchet baseline + `flowscope-eval probes` (python slice)
+- [ ] 05-02-PLAN.md — Author the full 60-probe suite (24/20/16) and freeze reproduced baseline counts
+- [ ] 05-03-PLAN.md — Re-derivable benchmark numbers: `bench-summary` rescoring + `bench-render` generated README/BENCHMARK_REPORT blocks with `--check`
+- [ ] 05-04-PLAN.md — Claims guard (`check-claims`) and synthetic-smoke labelling of the sample datasets
+- [ ] 05-05-PLAN.md — Docs truth pass: planning-state sync script, corrected/dated-corrected claims, CHANGELOG entries
+- [ ] 05-06-PLAN.md — `scripts/reproduce_baseline.sh` and the agent-reported vs reproduced divergence record
+- [ ] 05-07-PLAN.md — CI: fork-safe `probe-gate` + `docs-honesty` workflow jobs; bench.yml synth skip, dispatch, drift check
+- [ ] 05-08-PLAN.md — Human-action: set `SYNTH_TOKEN` on both repos and confirm bench.yml green
 
 ### Phase 6: Frontend Taint Fidelity
 **Goal**: The Python, JS/TS, and Go frontends no longer silently drop taint through common language constructs, so handler-style vulnerabilities are detected end to end.
