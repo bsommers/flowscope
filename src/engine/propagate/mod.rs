@@ -261,8 +261,7 @@ fn analyze_for_cwe(
         }
     }
 
-    let known_classes: Option<&BTreeSet<String>> =
-        world.class_index.and_then(|ci| ci.get(file));
+    let known_classes: Option<&BTreeSet<String>> = world.class_index.and_then(|ci| ci.get(file));
     let interface_impls: Option<&HashMap<String, BTreeSet<String>>> =
         world.class_hierarchy.and_then(|chi| chi.get(file));
 
@@ -329,6 +328,8 @@ fn analyze_for_cwe(
         return_hits: &mut return_hits,
         known_classes,
         receiver_state: HashMap::new(),
+        const_containers: Default::default(),
+        derived_from: HashMap::new(),
     };
 
     if let Some(chi) = world.class_hierarchy {
@@ -397,6 +398,9 @@ fn analyze_for_cwe(
 
     (findings, hits, return_hits, field_mutation_paths)
 }
+
+#[cfg(test)]
+mod guard_tests;
 
 #[cfg(test)]
 mod tests {
@@ -578,7 +582,7 @@ export class ExecController {
         roots: &[PathBuf],
         rules: &RuleSet,
     ) -> Vec<Finding> {
-        use crate::engine::summary::{compute_summaries_in_memory_with_indices, PrebuiltIndices};
+        use crate::engine::summary::{PrebuiltIndices, compute_summaries_in_memory_with_indices};
         let naming_env = naming::build(files, roots);
         let indices = PrebuiltIndices::build(files);
         let mut mem_cache = SummaryMap::new();
