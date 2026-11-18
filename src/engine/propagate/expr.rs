@@ -163,6 +163,13 @@ pub(super) fn eval_taint(expr: &Expr, tainted: &Tainted, ctx: &mut Ctx) -> Optio
             value, subscript, ..
         } => {
             if let Expr::Name { name: base_var, .. } = &**value
+                && ctx.const_containers.contains(base_var)
+                && !tainted.contains_key(base_var)
+            {
+                // `CONST_TABLE[key]` yields one of the table's own literal values, never `key`.
+                return None;
+            }
+            if let Expr::Name { name: base_var, .. } = &**value
                 && let Expr::Literal {
                     text: Some(key_str),
                     ..
@@ -188,6 +195,9 @@ pub(super) fn eval_taint(expr: &Expr, tainted: &Tainted, ctx: &mut Ctx) -> Optio
         Expr::Call {
             target, args, line, ..
         } => {
+            if is_const_container_get(target, args, tainted, ctx) {
+                return None;
+            }
             if let Some(name) = call_dotted_name(target) {
                 if is_scalar_neutralizing_call(name, ctx.cwe_id) {
                     return None;
@@ -343,6 +353,34 @@ pub(super) fn eval_taint(expr: &Expr, tainted: &Tainted, ctx: &mut Ctx) -> Optio
         }
         Expr::Literal { .. } | Expr::Other { .. } => None,
     }
+}
+
+/// `CONST.get(key, default)` where `CONST` is a constant literal container and every argument
+/// after `key` (the default) is untainted: the result is one of the table's literal values or
+/// the untainted default, regardless of `key`.
+fn is_const_container_get(
+    target: &CallTarget,
+    args: &[Expr],
+    tainted: &Tainted,
+    ctx: &mut Ctx,
+) -> bool {
+    let container = match target {
+        CallTarget::Dotted(d) => d.strip_suffix(".get"),
+        CallTarget::MethodOnExpr { object, attr } if attr == "get" => match &**object {
+            Expr::Name { name, .. } => Some(name.as_str()),
+            _ => None,
+        },
+        _ => None,
+    };
+    let Some(container) = container else {
+        return false;
+    };
+    if !ctx.const_containers.contains(container) || tainted.contains_key(container) {
+        return false;
+    }
+    args.iter()
+        .skip(1)
+        .all(|a| eval_taint(a, tainted, ctx).is_none())
 }
 
 /// Phase 1's original behavior for a call that isn't a recognized sanitizer and doesn't resolve
