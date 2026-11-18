@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `scripts/check_version_sync.sh`: fails when any hand-maintained version literal (README badge, VS Code extension, one-pager, BACKLOG, DISTRIBUTION download URLs, installer fallbacks, logo/banner artwork, `Cargo.lock`) or the release tag disagrees with `Cargo.toml`. Runs as the `version-sync` gate before `release.yml` builds.
 
 ### Fixed
+- CWE-079 (Python): the bare `call: write` sink fired on file and fd writes (`f.write`, `os.write`); it is now scoped to HTTP-response receivers (`response`/`resp`/`writer`/`wfile`/`self.wfile`/`StreamWriter`).
+- CWE-022/CWE-434: `os.open(...)` bypassed the write-mode and upload guards that `open(...)` had. The guards now cover the whole open family (`open`, `builtins.open`, `io.open`, `os.open`, `aiofiles.open`), and `os.open` write intent is detected from `O_WRONLY`/`O_RDWR`/`O_CREAT`/`O_APPEND`/`O_TRUNC`/`O_EXCL` flags.
+- Interprocedural call-sink composition is no longer skipped for return-value-sink CWEs (CWE-079); the duplicate finding for `return helper(x)` is suppressed.
 - `scripts/install.sh` and `scripts/install.ps1` fell back to `v0.4.5` when the GitHub API lookup failed; both now fall back to `v0.4.6` and print a warning instead of silently installing an older release.
 - `tests/fixtures/SYNTH_COMMIT` advanced from `bf0d954` to `9e90d89`, the synth commit that contains the Phase 1 negative-control expansion.
 - `bench.yml` corpus gate now clones the synth corpus at the pinned commit (requires the `SYNTH_TOKEN` secret). Previously the gitignored `tests/fixtures/synth` was absent in CI and only the tracked fixtures were checked.

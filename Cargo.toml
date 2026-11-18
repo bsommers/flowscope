@@ -58,6 +58,10 @@ name = "cwe_434"
 path = "tests/integration/cwe_434.rs"
 
 [[test]]
+name = "eval_p0_sinks"
+path = "tests/integration/eval_p0_sinks.rs"
+
+[[test]]
 name = "cwe_502"
 path = "tests/integration/cwe_502.rs"
 

@@ -62,12 +62,11 @@ fn every_in_scope_cwe_composes_a_real_cross_function_path() {
 }
 
 #[test]
-fn cwe_079_return_value_sink_does_not_compose_across_a_forwarding_caller() {
+fn cwe_079_return_value_sink_composes_across_a_forwarding_caller_once() {
     // render_greeting(username): return _build_greeting_html(username) -- forwards the tainted
-    // return value without itself building a string, so it correctly gets no CWE-079 finding of
-    // its own (its return isn't structurally a string-building shape) and, per the exemption
-    // documented above, `_build_greeting_html`'s own return-as-sink finding is not additionally
-    // "composed" into render_greeting either.
+    // value into a callee whose return is a sink (P1.1: call-sink composition now also runs for
+    // return-value-sink CWEs). The forwarding caller gets exactly one composed finding (the
+    // `Stmt::Return` handling must not add a second one) plus the callee's own standalone one.
     let file = synth_python_dir("cwe-079-cross-site-scripting").join("vuln_variant_2.py");
     let outcome = run_scan(&[&file]);
     let results = outcome.sarif["runs"][0]["results"].as_array().unwrap();
@@ -78,20 +77,22 @@ fn cwe_079_return_value_sink_does_not_compose_across_a_forwarding_caller() {
         .collect();
     assert_eq!(
         cwe_079.len(),
-        1,
-        "expected exactly one CWE-079 finding (the callee's own standalone one), got: {results:?}"
+        2,
+        "expected the callee's standalone finding plus one composed caller finding, got: {results:?}"
     );
-    let code_flow = cwe_079[0]["codeFlows"][0]["threadFlows"][0]["locations"]
-        .as_array()
-        .unwrap();
-    assert!(
-        code_flow.iter().any(|loc| {
-            loc["location"]["message"]["text"]
-                .as_str()
-                .is_some_and(|m| m.contains("in function '_build_greeting_html'"))
-        }),
-        "expected codeFlow trace to reach _build_greeting_html, got: {code_flow:?}"
-    );
+    for f in &cwe_079 {
+        let code_flow = f["codeFlows"][0]["threadFlows"][0]["locations"]
+            .as_array()
+            .unwrap();
+        assert!(
+            code_flow.iter().any(|loc| {
+                loc["location"]["message"]["text"]
+                    .as_str()
+                    .is_some_and(|m| m.contains("in function '_build_greeting_html'"))
+            }),
+            "expected codeFlow trace to reach _build_greeting_html, got: {code_flow:?}"
+        );
+    }
 }
 
 /// Extracts the function name from a `"... (in function 'name', file 'path')"` message, per
