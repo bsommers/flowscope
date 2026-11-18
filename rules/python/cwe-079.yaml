@@ -54,7 +54,35 @@
 - cwe_id: CWE-079
   kind: sink
   pattern:
-    call: write
+    call: resp.write
   description: >
-    Writing unsanitized content to a response output stream allows Cross-Site Scripting (CWE-079).
+    Writing unsanitized content to an HTTP response output stream allows Cross-Site Scripting (CWE-079).
+
+- cwe_id: CWE-079
+  kind: sink
+  pattern:
+    call: writer.write
+  description: >
+    Writing unsanitized content to an HTTP response output stream allows Cross-Site Scripting (CWE-079).
+
+- cwe_id: CWE-079
+  kind: sink
+  pattern:
+    call: wfile.write
+  description: >
+    Writing unsanitized content to an HTTP response output stream allows Cross-Site Scripting (CWE-079).
+
+- cwe_id: CWE-079
+  kind: sink
+  pattern:
+    call: self.wfile.write
+  description: >
+    Writing unsanitized content to an HTTP response output stream allows Cross-Site Scripting (CWE-079).
+
+- cwe_id: CWE-079
+  kind: sink
+  pattern:
+    call: StreamWriter.write
+  description: >
+    Writing unsanitized content to an HTTP response output stream allows Cross-Site Scripting (CWE-079).
 
