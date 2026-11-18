@@ -128,6 +128,8 @@ fn parse_file_with_mode(
         }
     }
 
+    inject_module_constant_containers(&mut functions, &top_level_stmts);
+
     Ok(SourceFile {
         path: PathBuf::from(path),
         functions,
@@ -339,6 +341,37 @@ fn parse_function(node: tree_sitter::Node, src: &[u8]) -> FunctionIr {
         // Python's fixed `self` receiver convention is already what `receiver_field_name`
         // hardcodes — only Go's per-method arbitrary receiver identifier needs this set.
         receiver_var: None,
+    }
+}
+
+/// Whether `expr` is a `list`/`tuple`/`set`/`dict` literal built only from plain literals (and
+/// nested such containers) -- a compile-time constant lookup table / allowlist.
+pub(crate) fn is_const_literal_container(expr: &Expr) -> bool {
+    fn leaf_ok(e: &Expr) -> bool {
+        matches!(e, Expr::Literal { .. }) || is_const_literal_container(e)
+    }
+    match expr {
+        Expr::Dict { entries, .. } => entries.iter().all(|(k, v)| leaf_ok(k) && leaf_ok(v)),
+        Expr::Collection { elements, .. } => elements.iter().all(leaf_ok),
+        _ => false,
+    }
+}
+
+/// Prepends each module-level constant-container assignment (`ALLOWED = {...}`) to every
+/// function body so the intraprocedural engine (and function summaries) can recognize
+/// `ALLOWED.get(k, d)` / `ALLOWED[k]` lookups and `x in ALLOWED` guards as constant-table uses.
+fn inject_module_constant_containers(functions: &mut [FunctionIr], top_level: &[Stmt]) {
+    let consts: Vec<&Stmt> = top_level
+        .iter()
+        .filter(|s| matches!(s, Stmt::Assign { value, .. } if is_const_literal_container(value)))
+        .collect();
+    if consts.is_empty() {
+        return;
+    }
+    for f in functions.iter_mut() {
+        let mut body: Vec<Stmt> = consts.iter().map(|s| (*s).clone()).collect();
+        body.append(&mut f.body);
+        f.body = body;
     }
 }
 
@@ -797,8 +830,10 @@ fn parse_block(block: tree_sitter::Node, src: &[u8]) -> Vec<Stmt> {
             }
             let mut tc = stmt_node.walk();
             for child in stmt_node.named_children(&mut tc) {
-                if matches!(child.kind(), "except_clause" | "finally_clause" | "else_clause")
-                    && let Some(clause_body) = child.child_by_field_name("body")
+                if matches!(
+                    child.kind(),
+                    "except_clause" | "finally_clause" | "else_clause"
+                ) && let Some(clause_body) = child.child_by_field_name("body")
                 {
                     out.extend(parse_block(clause_body, src));
                 }
@@ -813,7 +848,9 @@ fn parse_block(block: tree_sitter::Node, src: &[u8]) -> Vec<Stmt> {
             let iterable = stmt_node
                 .child_by_field_name("right")
                 .map(|r| parse_expr(r, src))
-                .unwrap_or(Expr::Other { line: line(stmt_node) });
+                .unwrap_or(Expr::Other {
+                    line: line(stmt_node),
+                });
             let body = stmt_node
                 .child_by_field_name("body")
                 .map(|b| parse_block(b, src))
@@ -848,7 +885,9 @@ fn parse_stmt(node: tree_sitter::Node, src: &[u8]) -> Stmt {
                 let target = inner.child_by_field_name("left");
                 let value = inner.child_by_field_name("right");
                 match (target, value) {
-                    (Some(t), Some(v)) if t.kind() == "identifier" && is_comprehension_kind(v.kind()) => {
+                    (Some(t), Some(v))
+                        if t.kind() == "identifier" && is_comprehension_kind(v.kind()) =>
+                    {
                         parse_comprehension_stmt(v, src, ln, Some(text(t, src).to_string()))
                     }
                     (Some(t), Some(v)) if t.kind() == "identifier" => Stmt::Assign {
@@ -862,14 +901,16 @@ fn parse_stmt(node: tree_sitter::Node, src: &[u8]) -> Stmt {
                     // reusing the existing member-access IR rather than inventing a new variant.
                     // Previously fell through to `Stmt::Other` (dropped entirely), which is
                     // exactly why an instance field mutation was invisible to the engine.
-                    (Some(t), Some(v)) if t.kind() == "attribute" => match flatten_attribute(t, src) {
-                        Some(dotted) => Stmt::Assign {
-                            target: dotted,
-                            value: parse_expr(v, src),
-                            line: ln,
-                        },
-                        None => Stmt::Other { line: ln },
-                    },
+                    (Some(t), Some(v)) if t.kind() == "attribute" => {
+                        match flatten_attribute(t, src) {
+                            Some(dotted) => Stmt::Assign {
+                                target: dotted,
+                                value: parse_expr(v, src),
+                                line: ln,
+                            },
+                            None => Stmt::Other { line: ln },
+                        }
+                    }
                     // Structured destructuring assignment (design spec 3.1): `a, b = tainted_tuple`.
                     (Some(t), Some(v)) if t.kind() == "pattern_list" => Stmt::Destructure {
                         binding: binding_from_pattern(t, src),
@@ -1162,6 +1203,27 @@ fn parse_expr(node: tree_sitter::Node, src: &[u8]) -> Expr {
             };
             match (left, right) {
                 (Some(l), Some(r)) => Expr::BinOp {
+                    left: Box::new(l),
+                    op,
+                    right: Box::new(r),
+                    line: ln,
+                },
+                _ => Expr::Other { line: ln },
+            }
+        }
+        "boolean_operator" => {
+            // `a and b` / `a or b`: kept as a `BinOp` so branch-guard analysis can see the
+            // short-circuit structure (taint evaluation treats it like any other binary op).
+            let left = node.child_by_field_name("left").map(|n| parse_expr(n, src));
+            let right = node
+                .child_by_field_name("right")
+                .map(|n| parse_expr(n, src));
+            let op = node
+                .child_by_field_name("operator")
+                .map(|n| text(n, src).to_string())
+                .unwrap_or_default();
+            match (left, right) {
+                (Some(l), Some(r)) if op == "and" || op == "or" => Expr::BinOp {
                     left: Box::new(l),
                     op,
                     right: Box::new(r),
