@@ -1,6 +1,6 @@
 //! Core context and index types for interprocedural taint propagation (`MOD-01`).
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use petgraph::graph::NodeIndex;
@@ -61,7 +61,10 @@ impl BareClassIndex {
         let mut class_files: HashMap<String, Vec<PathBuf>> = HashMap::new();
         for (file, classes) in class_index {
             for cls in classes {
-                class_files.entry(cls.clone()).or_default().push(file.clone());
+                class_files
+                    .entry(cls.clone())
+                    .or_default()
+                    .push(file.clone());
             }
         }
         for files in class_files.values_mut() {
@@ -226,4 +229,10 @@ pub(super) struct Ctx<'a> {
     pub(super) return_hits: &'a mut Vec<ReturnHit>,
     pub(super) known_classes: Option<&'a BTreeSet<String>>,
     pub(super) receiver_state: HashMap<String, ReceiverState>,
+    /// Local/module-level names currently bound to a constant literal container (dict/set/
+    /// tuple/list of plain literals) — lookups into these never yield tainted data.
+    pub(super) const_containers: HashSet<String>,
+    /// `derived -> root`: names derived from another by URL parsing (`parsed = urlparse(url)`,
+    /// `host = parsed.hostname`), so validating the derived field validates the root value.
+    pub(super) derived_from: HashMap<String, String>,
 }
