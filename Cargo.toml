@@ -114,6 +114,10 @@ name = "codeflows_shape"
 path = "tests/contract/codeflows_shape.rs"
 
 [[test]]
+name = "probe_gate"
+path = "tests/contract/probe_gate.rs"
+
+[[test]]
 name = "us1_cross_function_vuln_variant_2"
 path = "tests/integration/us1_cross_function_vuln_variant_2.rs"
 

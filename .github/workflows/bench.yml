@@ -7,6 +7,7 @@ on:
   pull_request:
     paths-ignore: ['**.md', 'docs/**']
     branches: [master]
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -46,15 +47,17 @@ jobs:
       # pinned commit; otherwise the gate below would only see the tracked fixtures.
       # bsommers/synth is private: SYNTH_TOKEN must be a read-only token for it.
       - name: Clone Synth Corpus at Pinned Commit
+        id: synth
         env:
           SYNTH_TOKEN: ${{ secrets.SYNTH_TOKEN }}
         run: |
           set -euo pipefail
-          PIN="$(tr -d '[:space:]' < tests/fixtures/SYNTH_COMMIT)"
-          if [ -z "${SYNTH_TOKEN}" ]; then
-            echo "::error::SYNTH_TOKEN secret is not set; cannot clone the private synth corpus for the compilation gate."
-            exit 1
+          if [ -z "${SYNTH_TOKEN:-}" ]; then
+            echo "::notice::SYNTH_TOKEN is not available (fork pull request or secret not configured); skipping the private synth corpus steps."
+            echo "have_synth=false" >> "${GITHUB_OUTPUT}"
+            exit 0
           fi
+          PIN="$(tr -d '[:space:]' < tests/fixtures/SYNTH_COMMIT)"
           rm -rf tests/fixtures/synth
           git init -q tests/fixtures/synth
           git -C tests/fixtures/synth remote add origin "https://x-access-token:${SYNTH_TOKEN}@github.com/bsommers/synth.git"
@@ -62,16 +65,29 @@ jobs:
           git -C tests/fixtures/synth checkout -q FETCH_HEAD
           test "$(git -C tests/fixtures/synth rev-parse HEAD)" = "${PIN}"
           git -C tests/fixtures/synth remote remove origin
+          echo "have_synth=true" >> "${GITHUB_OUTPUT}"
           echo "synth corpus checked out at ${PIN}"
 
       - name: Run Corpus Syntax & Compilation Validation
+        env:
+          HAVE_SYNTH: ${{ steps.synth.outputs.have_synth }}
         run: |
           set -euo pipefail
-          test -d tests/fixtures/synth/corpus || { echo "::error::synth corpus missing"; exit 1; }
+          if [ "${HAVE_SYNTH}" = "true" ]; then
+            test -d tests/fixtures/synth/corpus || { echo "::error::synth corpus missing"; exit 1; }
+          fi
           bash scripts/audit_compilation.sh
 
       - name: Build Flowscope Release Binary
         run: cargo build --release
+
+      - name: Bench Summary Drift Check (synth rescoring)
+        if: steps.synth.outputs.have_synth == 'true'
+        run: python3 eval/harness.py bench-summary --flowscope-bin ./target/release/flowscope --check
+
+      - name: Notice Skipped Bench Summary Drift Check
+        if: steps.synth.outputs.have_synth != 'true'
+        run: echo "::notice::Skipping bench-summary drift check because private synth corpus is unavailable (SYNTH_TOKEN not set)."
 
       - name: Run Benchmark Stability Gate (CV <= 0.05)
         run: |

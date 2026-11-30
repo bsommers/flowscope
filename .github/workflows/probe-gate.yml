@@ -1,0 +1,64 @@
+name: Probe Gate & Docs Honesty
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  probe-gate:
+    name: Handler Probe Gate (60 probes)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Rust Toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Run Rust Handler Probe Gate
+        run: cargo test --test probe_gate -- --nocapture
+
+      - name: Run Python Probe Gate Cross-Check
+        run: python3 eval/harness.py probes --flowscope-bin target/debug/flowscope --check
+
+  docs-honesty:
+    name: Docs Honesty (generated numbers, claims, planning sync)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Check Generated Benchmark Docs
+        run: python3 eval/harness.py bench-render --check
+
+      - name: Check Unqualified Benchmark Claims
+        run: python3 eval/harness.py check-claims
+
+      - name: Check Planning Document Sync
+        run: bash scripts/check_planning_sync.sh

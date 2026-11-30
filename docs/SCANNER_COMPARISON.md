@@ -180,7 +180,7 @@ Phase 23 ("Recall Expansion & Continuous Multi-Dimensional Benchmarking") Tasks 
 recall-improving engine capabilities: comprehension/collection SSA lowering, field-sensitive
 class-instance summaries, ecosystem sink rule packs (NoSQL/LDAP/XXE/template), Class Hierarchy
 Analysis (CHA) and interface dispatch, and DTO/CLI-parser entrypoint inference. Task 6 adds the
-gate that verifies whether those changes actually moved the needle on real, held-out ground truth:
+gate that verifies whether those changes actually moved the needle on the synthetic synth-corpus ground truth (real-CVE ground truth is planned in `v0.5.0` Phase 7):
 
 ```
 flowscope compare --verify-recall --threshold 0.85

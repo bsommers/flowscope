@@ -115,6 +115,8 @@ In Flowscope's `score_codeflows.py` evaluation, depth true positives required tr
 
 *\*With expanded rule coverage across all 17 CWEs and held-out validation suites.*
 
+> **Correction (2026-11-19):** The bundled PrimeVul/DiverseVul sample files are **synthetic smoke data**, not real held-out CVE data; real-CVE ground truth is planned in Phase 7 of milestone `v0.5.0` (see [`eval/data/README.md`](../eval/data/README.md)).
+
 ---
 
 ## 4. Test Verification Workflow

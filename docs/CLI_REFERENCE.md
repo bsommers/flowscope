@@ -439,7 +439,7 @@ flowscope pr https://github.com/org/payment-service --output-dir /tmp/pr-artifac
 
 ## 13. Evaluation Harness (`flowscope-eval`)
 
-The held-out evaluation harness is a separate, standard-library-only Python CLI in [`eval/`](../eval/README.md). Besides `run` (scores a `flowscope` binary against a dataset), it provides two analysis subcommands.
+The evaluation harness is a separate, standard-library-only Python CLI in [`eval/`](../eval/README.md). It supports external real-world CVE datasets supplied via `--dataset` (real-CVE ground truth arrives in `v0.5.0` Phase 7); the bundled `eval/data/sample_diversevul.jsonl` and `eval/data/sample_primevul.jsonl` files are **synthetic smoke data** for harness plumbing checks (see [`eval/data/README.md`](../eval/data/README.md)). Besides `run` (scores a `flowscope` binary against a dataset), it provides statistical analysis and Phase 5 CI gate subcommands.
 
 ### `power`
 
@@ -469,13 +469,76 @@ Computes mean, sample standard deviation, min/max, and coefficient of variation 
 python3 eval/harness.py stability --csv <measurements.csv> [--cv-threshold 5.0] [--format markdown|json] [--out <path>] [--fail-on-unstable]
 ```
 
+### `probes`
+
+Runs the 60-probe frontend taint-fidelity gate across Python, JavaScript, and Go (`tests/fixtures/probes/`).
+
+```text
+python3 eval/harness.py probes [--flowscope-bin <path>] [--probes-dir <dir>] [--baseline <path>] [--language <langs>] [--format markdown|json] [--out <path>] [--check | --update-baseline]
+```
+
+| Flag | Default | Description |
+| :--- | :--- | :--- |
+| `--flowscope-bin <path>` | `target/release/flowscope` | Path to compiled `flowscope` binary. |
+| `--probes-dir <dir>` | `tests/fixtures/probes` | Directory containing language probe fixtures. |
+| `--baseline <path>` | `tests/fixtures/probes/baseline.json` | Committed probe baseline JSON. |
+| `--language <langs>` | all | Comma-separated language filter (`python,javascript,go`). |
+| `--format <fmt>` | `markdown` | `markdown` or `json`. |
+| `--out <path>` | stdout | Write output to a file. |
+| `--check` | off | Exit `1` if any baseline-passing probe regresses. |
+| `--update-baseline` | off | Rewrite the committed baseline JSON from the current run. |
+
+### `bench-summary`
+
+Generates or verifies the deterministic synth-corpus summary (`eval/results/bench-summary.json`) against the pinned private `bsommers/synth` corpus.
+
+```text
+python3 eval/harness.py bench-summary [--flowscope-bin <path>] [--languages <csv>] [--corpus-dir <dir>] [--out <path>] [--check]
+```
+
+| Flag | Default | Description |
+| :--- | :--- | :--- |
+| `--flowscope-bin <path>` | `target/release/flowscope` | Path to compiled `flowscope` binary. |
+| `--languages <csv>` | `python,javascript,typescript,go` | Comma-separated languages to evaluate. |
+| `--corpus-dir <dir>` | `tests/fixtures/synth/corpus` | Path to the synth corpus directory. |
+| `--out <path>` | `eval/results/bench-summary.json` | Output path for summary JSON. |
+| `--check` | off | Exit `1` if freshly computed metrics drift from `--out`. |
+
+### `bench-render`
+
+Renders generated `bench:begin` / `bench:end` blocks in `README.md` and `docs/BENCHMARK_REPORT.md` from `eval/results/bench-summary.json`, or checks for drift.
+
+```text
+python3 eval/harness.py bench-render [--summary <path>] [--root <dir>] (--write | --check)
+```
+
+| Flag | Default | Description |
+| :--- | :--- | :--- |
+| `--summary <path>` | `eval/results/bench-summary.json` | Summary JSON input. |
+| `--root <dir>` | `.` | Repository root containing target Markdown files. |
+| `--write` | — | Rewrite generated marker blocks in place. |
+| `--check` | — | Exit `1` if any generated block differs from `--summary`. |
+
+### `check-claims`
+
+Scans `README.md`, `eval/README.md`, `.planning/CHECKPOINT.md`, and `docs/**/*.md` for unqualified benchmark claims (unlabelled synthetic-smoke datasets or unqualified 100% figures).
+
+```text
+python3 eval/harness.py check-claims [--root <dir>] [--format text|json]
+```
+
+| Flag | Default | Description |
+| :--- | :--- | :--- |
+| `--root <dir>` | `.` | Repository root to scan. |
+| `--format <fmt>` | `text` | `text` or `json`. |
+
 ### Exit Codes
 
 | Exit Code | Meaning |
 | :---: | :--- |
-| `0` | Analysis completed (and no gate tripped). |
-| `1` | Unreadable/malformed input, or `--fail-on-underpowered` / `--fail-on-unstable` tripped. |
-| `2` | Invalid CLI arguments (argparse). |
+| `0` | Analysis or gate completed cleanly with no regression, drift, or violation. |
+| `1` | Regression (`probes --check`), drift (`bench-summary --check` / `bench-render --check`), unqualified claim (`check-claims`), unreadable/malformed input, or `--fail-on-underpowered` / `--fail-on-unstable` tripped. |
+| `2` | Cannot run (missing binary/corpus/file) or invalid CLI arguments (`argparse`). |
 
 ### Examples
 
@@ -483,4 +546,8 @@ python3 eval/harness.py stability --csv <measurements.csv> [--cv-threshold 5.0] 
 python3 eval/harness.py power --report eval/results/diversevul-sample-v1__flowscope-0.2.0__2026-09-08T23-40-17.json
 python3 eval/harness.py power --report report.json --format json --out power.json --fail-on-underpowered
 python3 eval/harness.py stability --csv eval/benchmark_data.csv --cv-threshold 5.0
+python3 eval/harness.py probes --check
+python3 eval/harness.py bench-summary --check
+python3 eval/harness.py bench-render --check
+python3 eval/harness.py check-claims --root .
 ```

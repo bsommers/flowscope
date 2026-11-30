@@ -10,6 +10,8 @@
 
 Flowscope delivers sub-second execution speeds (~21 ms) and 100% recall across standard evaluation benchmarks (DiverseVul, PrimeVul). As domain coverage expands into complex production codebases, maintaining high precision (reducing false-positive noise) is essential for developer trust and frictionless CI/CD adoption.
 
+> **Correction (2026-11-19):** The bundled `eval/data/sample_diversevul.jsonl` and `eval/data/sample_primevul.jsonl` files are template-generated **synthetic smoke data**, not real held-out CVE data. The 100% recall observed on them has no real-world meaning; real-CVE ground truth is planned in Phase 7 of milestone `v0.5.0`. See [`eval/data/README.md`](../eval/data/README.md).
+
 This plan details the architectural enhancements required to systematically reduce false positives in Flowscope without degrading performance guarantees, compromising recall, or adding non-deterministic heuristic guesswork.
 
 ---

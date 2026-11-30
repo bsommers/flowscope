@@ -32,7 +32,7 @@ languages.
 
 | # | Work | Effort | Notes |
 |---|---|---|---|
-| 0 | Honest baseline: fix stale README/BENCHMARK numbers, relabel fake "held-out" data, refresh ROADMAP.md, resolve STATE/CHECKPOINT edits | 1-2 d | Prereq for everything |
+| 0 | Honest baseline: fix stale README/BENCHMARK numbers, relabel fake "held-out" data, refresh ROADMAP.md, resolve STATE/CHECKPOINT edits | 1-2 d | Prereq for everything | <!-- claims-guard: allow -->
 | 1 | Stop frontends silently dropping taint: unknown expr = union of child taint; unknown stmt recurses into nested blocks; lower `elif`, `while`, `+=`, join, closures/lambdas, match/switch, append; JS try/await/for-of/ternary. Keep 60 handler probes as CI gate (Python 9/24, JS 7/20, Go 9/16 detected today) | 2-3 w | Largest real-world recall gain. Risk: FP and latency rise |
 | 2 | Real-world ground truth: repo-level CVE vuln/fixed commit pairs (CVEfixes, OSSF CVE benchmark, PatchEval); file+CWE and flow-step matching (fixes gold-line vs sink-line double counting, CWE-434 mislabelled 022) | 1-2 w, parallel with 1 | Expect unflattering numbers |
 | 3 | Rule-pack parity for Go/JS/TS: add CWE-020/434/502/918 (and Go 094) YAML | days | Go recall ~26% -> ~50% est. |

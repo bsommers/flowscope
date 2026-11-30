@@ -1,8 +1,16 @@
 # Session Checkpoint & Handoff State
 
-**Date:** 2026-11-02  
+**Date:** 2026-11-02 (current state reconciled 2026-11-19)  
 **Branch:** `master`  
 **Status:** All local checks pass (100% tests, 0 warnings, 0 syntax errors, 0 underpowered strata)  
+
+---
+
+## Current state (2026-11-19)
+
+- **Shipped baseline:** `v0.4.4–v0.4.6` shipped as point releases (2026-10-22 to 2026-11-02).
+- **Active milestone:** `v0.5.0` (*Frontend Taint Fidelity, Real-World Ground Truth & Opt-in LLM Triage*) is in progress, currently **Phase 5** (Honest Baseline, Probe Gate & CI Ops).
+- **Canonical sources:** [`.planning/ROADMAP.md`](ROADMAP.md) and [`.planning/STATE.md`](STATE.md) are canonical.
 
 ---
 
@@ -17,8 +25,8 @@
 ## 2. Accomplishments This Session
 
 1. **Issue #12 Completed & Verified**:
-   - Expanded held-out vulnerability datasets `eval/data/sample_diversevul.jsonl` and `eval/data/sample_primevul.jsonl` from low-sample strata ($n \le 4$) to 720 samples each ($n=40$ vulnerable and $n=40$ safe samples per covered CWE across all 9 supported CWEs, satisfying $n \ge 39$).
-   - Executed `flowscope-eval power --report ... --margin 0.15 --fail-on-underpowered` on both DiverseVul and PrimeVul, confirming 0 underpowered strata, Wilson confidence interval margins $\le \pm 0.044 \le \pm 0.150$, and 100% precision and recall.
+   - Expanded the two bundled sample datasets (`eval/data/sample_diversevul.jsonl` and `eval/data/sample_primevul.jsonl`) from low-sample strata ($n \le 4$) to 720 samples each ($n=40$ vulnerable and $n=40$ safe samples per covered CWE across all 9 supported CWEs, satisfying $n \ge 39$) as **synthetic smoke data** (template-generated; see [`eval/data/README.md`](../eval/data/README.md)), not real-world CVE data.
+   - Executed `flowscope-eval power --report ... --margin 0.15 --fail-on-underpowered` on both sample datasets as a statistical-power plumbing check, confirming 0 underpowered strata and Wilson confidence interval margins $\le \pm 0.044 \le \pm 0.150$. The 100% precision and recall observed on these files is synthetic-smoke behaviour that carries no real-world evidential weight; real-world CVE data arrives in `v0.5.0` Phase 7.
    - Added automated test `test_held_out_dataset_slices_meet_sample_size_target` in `eval/tests/test_power.py`.
    - Closed `bsommers/flowscope#12`, `bsommers/flowscope#15`, and `nonontic/flowscope#8`.
 
@@ -50,10 +58,6 @@
 
 ## 3. Working-Tree State & Next Steps
 
-- **Branch:** `master` (release `v0.4.6` pushed to `upstream` and `origin` and published on GitHub 2026-11-03; release assets still need uploading).
+- **Branch:** `master` (release `v0.4.6` pushed to `upstream` and `origin` and published on GitHub 2026-11-03; assets uploaded 2026-11-08; `master` at `86dd9e1` on both remotes; 8 local v0.5.0 planning commits up to `dc47346` plus uncommitted Phase 5 plans `05-01`–`05-07`).
 - **Background Tasks:** None running.
-- **Next Command (Phase 2 of Synth Corpus Expansion):**
-  ```bash
-  # Inspect Phase 2 vulnerable-sample expansion targets in synth
-  cat docs/SYNTH_CORPUS_EXPANSION_PLAN.md
-  ```
+- **Next Step (Phase 5 of `v0.5.0`):** Execute `05-08` (commit/push Phase 5 with authorization, configure `SYNTH_TOKEN` on both repos, verify `bench.yml` & `probe-gate.yml` green). See `docs/CHECKPOINT.md`. Former Synth Corpus Expansion Phases 2–3 were re-scoped into `v0.5.0` Phase 10.

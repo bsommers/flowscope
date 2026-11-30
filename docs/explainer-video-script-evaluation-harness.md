@@ -1,6 +1,8 @@
 # Explainer Video Script Outline
 ## "Closing the Evidence Gap: A Held-Out Evaluation Harness for flowscope"
 
+> **Correction (2026-11-19):** The bundled sample PrimeVul/DiverseVul files (`eval/data/sample_primevul.jsonl`, `eval/data/sample_diversevul.jsonl`) are template-generated **synthetic smoke data**, not real held-out CVE data. Any 100% precision/recall observed on them has no real-world meaning; real-CVE ground truth is planned in Phase 7 of milestone `v0.5.0`. See [`eval/data/README.md`](../eval/data/README.md).
+
 **Target length**: ~10–12 minutes | **Tone**: technical but narrative — this is a detective story (build a measurement tool → it immediately finds a real bug) as much as an architecture walkthrough.
 
 ---
@@ -66,6 +68,7 @@ Narrate as a pipeline diagram animates stage by stage:
 - This is the thematic core of the whole video — worth lingering on.
 - Set up the temptation: *"The obvious move is to fix the rule right now. We know exactly what's wrong."*
 - Reveal the constraint: the project's constitution has a rule *specifically for this moment* — a held-out finding can motivate a fix only if it's justified independently, by cited real-world behavior, never just because "this one sample happened to expose it."
+  > **Correction (2026-11-19):** See top-of-file correction note regarding bundled synthetic smoke data vs. Phase 7 real-CVE ground truth.
 - The resolution: cite PEP 249 (Python's DB-API spec) — cursor objects are never required to be named `cursor` anywhere in the standard. *That's* the independent justification. The finding itself just prompted asking the question.
 - Land the principle in one sentence: *"A tool that measures itself has to resist the urge to grade its own homework."*
 - Show the `FINDINGS.md` file — the bug is written down, justified, and deliberately left unfixed, tracked for later.
@@ -74,6 +77,7 @@ Narrate as a pipeline diagram animates stage by stage:
 
 - Quick, confident summary, not a wall of text:
   - ✅ Real precision/recall/F1 against held-out data — the primary gap, closed.
+  > **Correction (2026-11-19):** See top-of-file correction note: bundled sample files are synthetic smoke data; real-CVE ground truth arrives in `v0.5.0` Phase 7.
   - ✅ Safe-code false-positive rate as its own number.
   - ✅ Automatic performance-regression detection against a committed baseline.
   - ✅ Verified to work unmodified across different builds — ready for Phase 4 and 5 before they even exist.

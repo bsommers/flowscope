@@ -1,0 +1,16 @@
+{
+  "composition": "template-generated synthetic Python functions: 360 vulnerable + 360 safe across 9 covered CWEs (40 vulnerable + 40 safe per CWE)",
+  "files": [
+    "sample_diversevul.jsonl",
+    "sample_primevul.jsonl"
+  ],
+  "not_for": [
+    "held-out validation",
+    "real-world recall/precision claims",
+    "published headline numbers"
+  ],
+  "purpose": "smoke test and statistical-power plumbing check of the evaluation harness",
+  "real_data": "replaced by real CVE-derived data in Phase 7 (TRUTH-01)",
+  "record_count": 720,
+  "synthetic": true
+}

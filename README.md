@@ -20,8 +20,8 @@
 [![Version](https://img.shields.io/badge/version-v0.4.6-blue.svg)](Cargo.toml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 [![Scan Latency](https://img.shields.io/badge/Scan%20Latency-~21ms-brightgreen.svg)](docs/BENCHMARK_REPORT.md)
-[![Precision](https://img.shields.io/badge/Precision-87.9%25-brightgreen.svg)](docs/BENCHMARK_REPORT.md)
-[![Flow Fidelity](https://img.shields.io/badge/SARIF%20Flow%20Fidelity-100%25-brightgreen.svg)](docs/BENCHMARK_REPORT.md)
+<!-- bench:begin badge-precision -->[![Synth Precision (Python, JavaScript, TypeScript, Go)](https://img.shields.io/badge/Synth%20Precision-60.9%25-orange.svg)](docs/BENCHMARK_REPORT.md)<!-- bench:end badge-precision -->
+[![Flow Fidelity](https://img.shields.io/badge/SARIF%20Flow%20Fidelity%20(synth)-100%25-brightgreen.svg)](docs/BENCHMARK_REPORT.md)
 [![Interactive HTML Dashboard](https://img.shields.io/badge/HTML%20Dashboard-Air--Gapped%20%26%20Interactive-blueviolet.svg)](specs/016-interactive-html-dashboard/spec.md)
 
 **Flowscope** is a next-generation, native Static Application Security Testing (SAST) engine written in Rust. It delivers **CodeQL-grade interprocedural taint tracking at sub-second linter speeds (~21 ms)** — with zero build steps, zero language runtime requirements, compile-time embedded polyglot rule packs and MITRE taxonomies for standalone zero-config execution, cross-file class/DTO taint propagation across Python, JavaScript/TypeScript, and Go, 100% deterministic SARIF v2.1.0 output, and interactive self-contained HTML dashboards.
@@ -50,20 +50,35 @@
 | :--- | :--- | :--- | :--- |
 | **Scan Speed** | 30–60+ seconds (slow) | 0.1–2.0 seconds | **~21 milliseconds (ultra-fast)** |
 | **Build Required?** | Yes (compiler/database extraction) | No | **No (Zero-build Tree-Sitter IR)** |
-| **Interprocedural Recall** | Drops without entrypoint models | Drops to 0% across file imports | **88.9% interproc / 75.0% cross-file** |
+| **Interprocedural Recall** | Drops without entrypoint models | Drops to 0% across file imports | **88.9% interproc / 75.0% cross-file (v0.3.1 measurement, not regenerated)** |
 | **Trace Provenance** | Complex / high overhead | None (point alerts only) | **100% SARIF `codeFlows` coverage** |
-| **Precision & Noise** | High setup / tuning | Low precision (20–40% on AST) | **87.9% precision (Wave 1–4 engine)** |
+| **Precision & Noise** | High setup / tuning | Low precision (20–40% on AST) | **<!-- bench:begin precision-inline -->60.9%<!-- bench:end precision-inline --> synth precision (pooled)** |
 | **HTML Dashboard** | Cloud-tethered or heavy reporting | Plain CLI text / JSON | **100% Air-gapped & self-contained** |
 
 ---
 
 ## 🏆 Benchmark Results at a Glance
 
-Evaluated against the ground-truth [`bsommers/synth`](https://github.com/bsommers/synth) security corpus and held-out real-world CVE datasets:
+Evaluated against the synthetic [`bsommers/synth`](https://github.com/bsommers/synth) security corpus:
+
+<!-- bench:begin synth-table -->
+| Language | TP | FP | FN | TN | Precision | Recall | F1 | MCC | 9-Taint-CWE Recall |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Python** | 30 | 13 | 20 | 26 | 0.6977 | 0.6000 | 0.6452 | +0.2648 | 29/34 |
+| **JavaScript** | 19 | 11 | 31 | 28 | 0.6333 | 0.3800 | 0.4750 | +0.1028 | 17/34 |
+| **TypeScript** | 18 | 12 | 32 | 27 | 0.6000 | 0.3600 | 0.4500 | +0.0549 | 18/34 |
+| **Go** | 14 | 16 | 43 | 23 | 0.4667 | 0.2456 | 0.3218 | -0.1745 | 13/34 |
+| **Pooled** | 81 | 52 | 126 | 104 | **0.6090** | **0.3913** | **0.4765** | **+0.0596** | 77/136 |
+<!-- bench:end synth-table -->
+
+<!-- bench:begin synth-provenance -->
+*Generated from `eval/results/bench-summary.json` — Flowscope `v0.4.6` on `bsommers/synth@9e90d89a` (negative controls included; matching rule: `ruleId` + `uri` with ±3 line tolerance; wall-clock latency is deliberately not regenerated).*
+<!-- bench:end synth-provenance -->
+
+### Third-Party Scanners (Carried Over from 2026-09 Comparative Pass, Not Re-Run)
 
 | Tool | Target Language | True Positives (TP) | False Positives (FP) | **Precision** | **Recall** | **F1 Score** | **MCC** | Scan Latency |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| 🏆 **Flowscope (v0.4.0)** | **Python** | **29** | **4** | **0.8788** | **0.5800** | **0.6988** | **+0.4079** | **21.2 ms** |
 | **Bearer CLI 2.1.1** | Python | 17 | 19 | 0.4722 | 0.3400 | 0.3953 | -0.3713 | 1,238.0 ms |
 | **Bandit 1.9.4** | Python | 10 | 23 | 0.3030 | 0.2000 | 0.2410 | -0.6553 | 125.8 ms |
 | **Semgrep 1.176.1** | Python | 4 | 1 | 0.8000 | 0.0800 | 0.1455 | +0.0795 | 1,921.9 ms |
@@ -203,7 +218,7 @@ cargo install --git https://github.com/bsommers/flowscope.git
 | 🗺️ **[`docs/BACKLOG.md`](docs/BACKLOG.md)** | **Project Roadmap & Pipeline** — Completed milestones and upcoming feature roadmap. |
 | 📋 **[`docs/CHANGELOG.md`](docs/CHANGELOG.md)** | **Release Changelog** — Comprehensive version history and shipped capabilities. |
 | 🏷️ **[`docs/GITHUB_ABOUT.md`](docs/GITHUB_ABOUT.md)** | **GitHub Settings & Branding** — About section description, topics, URLs, and vector asset guidelines. |
-| 📈 **[`eval/README.md`](eval/README.md)** | **Evaluation Harness** — Held-out CVE benchmarking (`run`), statistical power matrix (`power`), and measurement stability (`stability`). |
+| 📈 **[`eval/README.md`](eval/README.md)** | **Evaluation Harness** — External dataset benchmarking (`run`; bundled samples are synthetic smoke data), statistical power matrix (`power`), measurement stability (`stability`), and Phase 5 CI gates (`probes`, `bench-summary`, `bench-render`, `check-claims`). |
 | 🧬 **[`docs/SYNTH_CORPUS_EXPANSION_PLAN.md`](docs/SYNTH_CORPUS_EXPANSION_PLAN.md)** | **Synth Corpus Statistical Expansion Plan** — 5-dimensional structural diversity matrix and roadmap to bring all languages and CWE strata to $n \ge 39$. |
 | 🧪 **[`docs/TEST_COVERAGE.md`](docs/TEST_COVERAGE.md)** | **Test Coverage Report** — Measured line/function coverage and prioritized test gaps. |
 | 🛡️ **[`audit/`](audit/)** | **Audit & Peer-Review Reports** — OmniReview academic assessments, benchmark power audits, and telemetry. |

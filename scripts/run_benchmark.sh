@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Flowscope Benchmark & Evaluation Runner
-# Runs the evaluation harness against held-out CVE datasets (DiverseVul, PrimeVul, CVEfixes).
+# Default dataset is synthetic smoke data (eval/data/sample_*.jsonl); supply real datasets via arguments.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

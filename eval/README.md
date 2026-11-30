@@ -1,8 +1,12 @@
 # flowscope Evaluation Harness
 
-Scores a built `flowscope` binary against a held-out, real-world CVE-derived dataset — the primary
+Scores a built `flowscope` binary against a held-out, real-world CVE-derived dataset (claims-guard: allow) — the primary
 evaluation method constitution Principle IV and `BETTER_SCANNER.md` §6 require. See
 `specs/006-evaluation-harness/` for the full spec, plan, and design contracts.
+
+> **Note on bundled sample datasets:** The bundled `eval/data/sample_diversevul.jsonl` and
+> `eval/data/sample_primevul.jsonl` files are **synthetic smoke data** (not real-world CVE
+> datasets). See [`eval/data/README.md`](data/README.md) for provenance.
 
 This is a separate Python component from flowscope's own Rust scanner core (`src/`) — see
 `decisions/0004-evaluation-harness-language.md` for why. It never modifies, and has no code path
@@ -13,7 +17,7 @@ that writes to, flowscope's own detection rules (`rules/python/`) — see `resea
 
 - A Rust release build of flowscope: `cargo build --release` from the repository root.
 - Python 3, standard library only — no third-party dependencies to install.
-- A local, already-obtained copy of a held-out dataset. **This harness never downloads a dataset
+- A local, already-obtained copy of a real-world dataset (or the bundled synthetic smoke samples for plumbing checks). **This harness never downloads a dataset
   itself.** CVEfixes is the preferred primary source (see `specs/006-evaluation-harness/
   research.md` #2 for why); DiverseVul and PrimeVul are supported supplements. Obtain one, note
   which version/release you have — that label is required on every run (`--dataset-version`).
@@ -54,6 +58,26 @@ python3 eval/harness.py stability --csv eval/benchmark_data.csv [--cv-threshold 
 ```
 
 Implementation: `eval/power.py`. Flag reference: `docs/CLI_REFERENCE.md` §13.
+
+## Phase 5 Gate & Benchmark Subcommands
+
+CI runs the `--check` forms of these commands:
+
+```bash
+# Frontend taint-fidelity probe gate (FRONT-01)
+python3 eval/harness.py probes --check
+python3 eval/harness.py probes --update-baseline
+
+# Deterministic synth-corpus summary (requires pinned private bsommers/synth)
+python3 eval/harness.py bench-summary --check
+
+# Marker-block doc renderer & drift guard
+python3 eval/harness.py bench-render --write
+python3 eval/harness.py bench-render --check
+
+# Unqualified-claim guard across docs/ and CHECKPOINT.md
+python3 eval/harness.py check-claims
+```
 
 ## Running the harness's own tests
 

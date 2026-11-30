@@ -1,12 +1,15 @@
 # Flowscope Backlog & Strategic Pipeline
 
-**Last Updated**: 2026-11-02  
+**Last Updated**: 2026-11-19  
 **Current Release**: `v0.4.6`  
+**Current Milestone**: `v0.5.0` (in progress — see [`.planning/ROADMAP.md`](../.planning/ROADMAP.md))  
 **Status**: Active Backlog & Strategic Roadmap  
 
 ---
 
 ## 1. Completed Milestones (Shipped in v0.3.0 through v0.4.6)
+
+`v0.4.4–v0.4.6` shipped as point releases (2026-10-22 to 2026-11-02); see [`docs/CHANGELOG.md`](CHANGELOG.md) and [`.planning/ROADMAP.md`](../.planning/ROADMAP.md).
 
 ### Phase 9: Developer Tooling & Git / CI Integration (`v0.3.0`)
 *Spec: [`specs/015-developer-tooling-and-git-integration`](specs/015-developer-tooling-and-git-integration/spec.md)*
@@ -264,11 +267,14 @@
 
 ## 2. Active Feature Pipeline
 
+- [ ] **Milestone `v0.5.0` (in progress)**: Frontend Taint Fidelity, Real-World Ground Truth & Opt-in LLM Triage (Phases 5–12; see [`.planning/ROADMAP.md`](../.planning/ROADMAP.md)). Former Synth Corpus Expansion Phase 2–3 items are re-scoped into `v0.5.0` Phase 10.
+
 - [x] **Issue #14**: Matthews Correlation Coefficient (MCC) in Evaluation Metrics Schema.
 - [x] **Issue #16**: Self-Contained Tracked Benchmark Corpus Fixtures & Clean-Clone Contract Resolution.
 - [x] **Issue #15**: Power Analysis and Statistical Stability Subcommands (`flowscope-eval power`, `flowscope-eval stability`).
 - [x] **Issue #13**: CI Corpus Syntax Validation Gate across Polyglot Fixtures (`scripts/audit_compilation.sh` in `.github/workflows/bench.yml`).
 - [x] **Issue #12**: Expand Held-Out Benchmark Slices for Low-Sample Strata ($n \ge 39$): Expanded `eval/data/sample_diversevul.jsonl` and `eval/data/sample_primevul.jsonl` to 720 samples each (40 vuln, 40 safe per covered CWE across 9 CWEs), achieving Wilson half-width $\le \pm 0.044 \le \pm 0.15$ per CWE stratum (every stratum observed at 40/40, i.e. 100% recall and 0 false positives; the bound widens as recall drops, up to ±0.148 at 20/40) with 0 underpowered strata.
+  > **Correction (2026-11-19):** The sample PrimeVul/DiverseVul files (`eval/data/sample_primevul.jsonl`, `eval/data/sample_diversevul.jsonl`) are template-generated **synthetic smoke data**, not real held-out CVE data. The 100% precision/recall observed on them reflects synthetic-smoke plumbing and has no real-world evidential weight; real-CVE ground truth is planned in Phase 7 of milestone `v0.5.0`. See [`eval/data/README.md`](../eval/data/README.md).
 - [x] **Branding & Assets**: High-tech cybernetic vector logo, icons (multi-res 16px–512px, favicon.ico), OpenGraph hero banner, and GitHub "About" metadata synchronization (`docs/GITHUB_ABOUT.md`) across `bsommers/flowscope` and `nonontic/flowscope`.
 - [x] **End-to-End MCC Integration**: Added True Negatives (`TN`) and Matthews Correlation Coefficient (`MCC`) across `src/report/compare.rs`, `eval/power.py`, `scripts/run_benchmark.sh`, `docs/BENCHMARK_REPORT.md`, and `README.md`.
 - [x] **Synth Corpus Statistical Power Expansion Plan (`docs/SYNTH_CORPUS_EXPANSION_PLAN.md`)**: 5-dimensional structural diversity roadmap to raise all `synth` language negative controls, framework mirrors, and per-CWE strata to $n \ge 39$ without duplicating weakness patterns.
