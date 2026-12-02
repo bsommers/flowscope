@@ -2,8 +2,9 @@
 #
 # Sink shape: `open(<path>, "wb")` where the path is built from untrusted input
 # (corpus/python/cwe-434-unrestricted-file-upload/vuln_variant_1.py:3) — the same `open` sink
-# pattern as CWE-022, since both are "a tainted path reaches a file operation"; a fixture
-# matching both is expected to produce both findings, not a bug (see tests/integration/cwe_434.rs).
+# pattern as CWE-022, since both are "a tainted path reaches a file operation". Write-mode
+# `open` is not a CWE-022 sink, so a CWE-434 finding at the gold line does not also carry
+# CWE-022 (tests/integration/cwe_434_no_cwe022_overlap.rs).
 #
 # Final-component rule: the file's type is decided by the last path component. When it is
 # untainted (extension-validated or generated, e.g. `str(uuid.uuid4()) + ext`), a tainted

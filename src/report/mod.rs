@@ -11,11 +11,12 @@ pub mod pr;
 
 pub use crate::engine::model::{CodeFlowStep, CoverageGapFinding, Finding, ScanError, ScanRun};
 pub use compare::{
-    BenchmarkSuite, DepthResilienceEntry, GOLD_MATCH_LINE_TOLERANCE, GoldStandardMetrics,
-    LATENCY_CEILING_MS, RecallVerificationReport, ScannerBenchmarkEntry, VerifyRecallError,
-    compute_mcc, get_benchmark_suite, render_compare_html, render_compare_json,
-    render_compare_markdown, render_recall_verification_text, run_recall_verification,
-    score_against_gold, score_against_gold_with_negatives,
+    BenchmarkSuite, DepthResilienceEntry, GOLD_MATCH_LINE_TOLERANCE, GoldFinding,
+    GoldStandardMetrics, LATENCY_CEILING_MS, RecallVerificationReport, ScannerBenchmarkEntry,
+    VerifyRecallError, compute_mcc, get_benchmark_suite, render_compare_html,
+    render_compare_json, render_compare_markdown, render_recall_verification_text,
+    run_recall_verification, score_against_gold, score_against_gold_with_negatives,
+    score_flow_aware, score_flow_aware_with_negatives,
 };
 pub use coverage::{
     CoverageMatrix, CweCoverageEntry, LanguageCoverage, build_coverage_matrix,

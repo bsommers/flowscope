@@ -191,8 +191,14 @@ pub fn run_cli(cli: Cli) -> ExitCode {
             verify_recall,
             threshold,
             language,
+            score_flow_aware,
+            gold,
+            scan,
+            tolerance,
         } => {
-            if verify_recall {
+            if score_flow_aware {
+                run_score_flow_aware(gold, scan, tolerance, &format, output)
+            } else if verify_recall {
                 run_verify_recall(&language, threshold, &format, output)
             } else {
                 run_compare(&format, output)
@@ -745,6 +751,91 @@ fn run_verify_recall(
     } else {
         ExitCode::from(1)
     }
+}
+
+/// Implements `flowscope compare --score-flow-aware --gold <gold.json> --scan <scanner.sarif>`
+/// (TRUTH-02/04, Phase 7): the one shared entry point `eval/real_cve.py` and this CLI both use
+/// for the flow-aware real-world-CVE matching rule, so the two sides are calling
+/// `report::score_flow_aware` itself, not two independent reimplementations of it. Exit codes
+/// mirror `run_verify_recall`: 2 means the gate itself could not run (bad args, unreadable/
+/// unparsable input), never a silently-fabricated score.
+fn run_score_flow_aware(
+    gold: Option<PathBuf>,
+    scan: Option<PathBuf>,
+    tolerance: i64,
+    format: &str,
+    output: Option<PathBuf>,
+) -> ExitCode {
+    let (Some(gold_path), Some(scan_path)) = (gold, scan) else {
+        eprintln!("error: --score-flow-aware requires both --gold and --scan");
+        return ExitCode::from(2);
+    };
+
+    let gold_bytes = match fs::read(&gold_path) {
+        Ok(b) => b,
+        Err(e) => {
+            eprintln!("error: failed to read {}: {e}", gold_path.display());
+            return ExitCode::from(2);
+        }
+    };
+    let gold: Vec<report::GoldFinding> = match serde_json::from_slice(&gold_bytes) {
+        Ok(g) => g,
+        Err(e) => {
+            eprintln!("error: failed to parse {} as gold JSON: {e}", gold_path.display());
+            return ExitCode::from(2);
+        }
+    };
+
+    let scan_bytes = match fs::read(&scan_path) {
+        Ok(b) => b,
+        Err(e) => {
+            eprintln!("error: failed to read {}: {e}", scan_path.display());
+            return ExitCode::from(2);
+        }
+    };
+    let scanner_sarif: serde_json::Value = match serde_json::from_slice(&scan_bytes) {
+        Ok(v) => v,
+        Err(e) => {
+            eprintln!("error: failed to parse {} as SARIF JSON: {e}", scan_path.display());
+            return ExitCode::from(2);
+        }
+    };
+
+    let metrics = report::score_flow_aware(&gold, &scanner_sarif, tolerance);
+
+    let rendered = if format == "json" {
+        match serde_json::to_string_pretty(&metrics) {
+            Ok(j) => j,
+            Err(e) => {
+                eprintln!("error: failed to serialize --score-flow-aware report: {e}");
+                return ExitCode::from(2);
+            }
+        }
+    } else {
+        format!(
+            "TP={} FP={} FN={} TN={} precision={:.4} recall={:.4} f1={:.4} mcc={:+.4}\n",
+            metrics.true_positives,
+            metrics.false_positives,
+            metrics.false_negatives,
+            metrics.true_negatives,
+            metrics.precision,
+            metrics.recall,
+            metrics.f1_score,
+            metrics.mcc
+        )
+    };
+
+    match output {
+        Some(path) => {
+            if let Err(e) = fs::write(&path, &rendered) {
+                eprintln!("error: failed to write {}: {e}", path.display());
+                return ExitCode::from(2);
+            }
+        }
+        None => println!("{rendered}"),
+    }
+
+    ExitCode::SUCCESS
 }
 
 fn run_compare(format: &str, output: Option<PathBuf>) -> ExitCode {

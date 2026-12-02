@@ -43,7 +43,7 @@ Point releases delivered outside the numbered-phase workflow (no phase directori
 
 - [ ] **Phase 5: Honest Baseline, Probe Gate & CI Ops** - Re-derivable benchmark numbers, corrected claims, 60-probe CI gate, working `SYNTH_TOKEN`
 - [ ] **Phase 6: Frontend Taint Fidelity** - Python/JS/TS/Go frontends stop silently dropping taint (parallel with Phase 7)
-- [ ] **Phase 7: Real-World CVE Ground Truth** - Repo-level vuln/fixed-commit benchmark with one shared flow-aware matching rule (parallel with Phase 6)
+- [ ] **Phase 7: Real-World CVE Ground Truth** - Six pinned files scored on `phase7-cve-ground-truth` (pooled precision 0.2857, recall 0.3333, MCC −0.1627). Sample is too small for a headline number.
 - [ ] **Phase 8: Go/JS/TS Rule-Pack Parity** - CWE-020/434/502/918 (and Go 094) rules plus a language x CWE coverage matrix
 - [ ] **Phase 9: Framework-Aware Source/Sink Model** - Real framework sources, receiver-typed sinks, explicit visibility rule, richer sanitizers
 - [ ] **Phase 10: Synth Corpus Expansion (Re-scoped)** - Framework mirrors and per-CWE strata that exercise the new constructs and sources
@@ -96,7 +96,7 @@ Plans:
   3. CWE-434 findings at the gold line no longer carry a CWE-022 label, covered by a regression test.
   4. `eval/` and `src/report/compare.rs` call the same matching function, and a test fails if they disagree on identical inputs.
   5. Two eval runs on the pinned commits produce identical per-language precision, recall, and MCC, and those figures are published alongside the synth results.
-**Plans**: TBD
+**Plans**: implemented on `phase7-cve-ground-truth` (6 pinned files; shared `--score-flow-aware` matcher). Headline statistics still need a larger set.
 
 ### Phase 8: Go/JS/TS Rule-Pack Parity
 **Goal**: Go and JS/TS detect the same CWE families as Python, or explicitly declare a family unsupported.

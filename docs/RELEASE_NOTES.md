@@ -1,5 +1,9 @@
 # Flowscope Release Notes
 
+## Unreleased
+
+- **Real-CVE sample:** six pinned vulnerable/fixed files. Pooled precision 0.2857, recall 0.3333, MCC −0.1627. Too small for a headline number. Scored by `flowscope compare --score-flow-aware`.
+
 ## Flowscope v0.4.6 Release Notes
 
 **Release Version:** `v0.4.6`  

@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Real-CVE ground truth (`TRUTH-01`..`TRUTH-05`)**: `eval/data/real_cve/` records six pinned vulnerable/fixed files (one Python, two JavaScript, two TypeScript, one Go) with licence and commit SHA. `eval/real_cve.py` scores them. `flowscope compare --score-flow-aware` is the single matcher used by both `eval/` and `src/report/compare.rs`. Two scoring runs are byte-identical. On this feasibility sample the pooled result is precision 0.2857, recall 0.3333, MCC −0.1627. The sample is too small for a headline number.
 - `scripts/check_version_sync.sh`: fails when any hand-maintained version literal (README badge, VS Code extension, one-pager, BACKLOG, DISTRIBUTION download URLs, installer fallbacks, logo/banner artwork, `Cargo.lock`) or the release tag disagrees with `Cargo.toml`. Runs as the `version-sync` gate before `release.yml` builds.
 - **60-probe frontend taint-fidelity gate (`FRONT-01`)**: Added `tests/contract/probe_gate.rs`, `tests/fixtures/probes/` (Python, JavaScript, Go), `tests/fixtures/probes/baseline.json`, and `eval/probes.py` (`python3 eval/harness.py probes --check`).
 - **Deterministic synth-corpus benchmark pipeline (`BASE-01`, `BASE-03`)**: Added `eval/bench_summary.py` (`flowscope-eval bench-summary`), `eval/bench_render.py` (`flowscope-eval bench-render`), and `eval/results/bench-summary.json` to compute and render `README.md` and `docs/BENCHMARK_REPORT.md` marker blocks deterministically.

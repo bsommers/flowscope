@@ -10,7 +10,9 @@
 # clause's generic taint-clearing (`engine::propagate`'s module doc) does the rest.
 #
 # Shares its `open` sink pattern with CWE-434 (both are "a tainted path reaches a file
-# operation"); a fixture matching one commonly matches both — verified, expected, not a bug.
+# operation"). Write-mode `open` is excluded from CWE-022 (`is_write_mode_open` in
+# src/engine/propagate/sinks.rs), so a CWE-434 finding at the gold line does not also
+# carry CWE-022. See tests/integration/cwe_434_no_cwe022_overlap.rs.
 
 - cwe_id: CWE-022
   kind: source

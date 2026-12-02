@@ -34,6 +34,16 @@ To run a reproducible benchmark evaluation on demand:
 ./scripts/run_benchmark.sh eval/data/sample_primevul.jsonl primevul primevul-sample-v1
 ```
 
+## Real-CVE sample (`TRUTH-01`..`TRUTH-05`)
+
+`eval/data/real_cve/` holds six pinned vulnerable/fixed files with licence and commit SHA. Score them with the shared matcher:
+
+```bash
+python3 eval/real_cve.py --flowscope-bin target/release/flowscope --repo-root . --out /tmp/real-cve.json
+```
+
+The checked-in result on this feasibility sample is pooled precision 0.2857, recall 0.3333, MCC −0.1627. That sample is too small for a headline number. `eval/data/real_cve/fetch.py` is the only network step; scoring itself stays offline.
+
 ## Direct CLI Usage
 
 ```bash
