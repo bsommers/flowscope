@@ -37,6 +37,27 @@ def _sample_summary(precision: float = 0.875) -> dict:
     }
 
 
+def test_reading_names_the_language_where_f1_and_mcc_disagree():
+    summary = _sample_summary()
+    summary["languages"]["go"] = {
+        "tp": 28,
+        "fp": 21,
+        "fn": 29,
+        "tn": 18,
+        "precision": 0.5714,
+        "recall": 0.4912,
+        "f1": 0.5283,
+        "mcc": -0.0464,
+        "taint_cwe_recall": {"tp": 27, "total": 34},
+    }
+    summary["pooled"]["mcc"] = 0.1392
+    text = bench_render.render_reading(summary)
+    assert "weak agreement" in text
+    assert "Go" in text
+    assert "no better than chance" in text
+    assert "safe-file count minus unmatched alerts" in text
+
+
 def test_badge_color_thresholds():
     assert bench_render.badge_color(0.85) == "brightgreen"
     assert bench_render.badge_color(0.70) == "yellow"

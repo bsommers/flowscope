@@ -9,8 +9,19 @@ from typing import Any
 ALLOWLIST: tuple[str, ...] = ("README.md", "docs/BENCHMARK_REPORT.md")
 
 REQUIRED_BLOCKS: dict[str, set[str]] = {
-    "README.md": {"badge-precision", "precision-inline", "synth-table", "synth-provenance"},
-    "docs/BENCHMARK_REPORT.md": {"precision-inline", "synth-table", "synth-provenance"},
+    "README.md": {
+        "badge-precision",
+        "precision-inline",
+        "synth-table",
+        "synth-provenance",
+        "synth-reading",
+    },
+    "docs/BENCHMARK_REPORT.md": {
+        "precision-inline",
+        "synth-table",
+        "synth-provenance",
+        "synth-reading",
+    },
 }
 
 LANGUAGE_ORDER: tuple[str, ...] = ("python", "javascript", "typescript", "go")
@@ -26,6 +37,56 @@ _END_RE = re.compile(r"<!--\s*bench:end\s+([A-Za-z0-9_-]+)\s*-->")
 _HIST_BEGIN_RE = re.compile(r"<!--\s*bench:historical:begin\s*-->")
 _HIST_END_RE = re.compile(r"<!--\s*bench:historical:end\s*-->")
 _HIST_DATE_RE = re.compile(r"as of 20\d{2}-\d{2}-\d{2}", re.IGNORECASE)
+
+
+def agreement_phrase(mcc: float) -> str:
+    """Plain-language band for an MCC in [-1, 1]."""
+    if mcc >= 0.5:
+        return "strong agreement"
+    if mcc >= 0.2:
+        return "modest agreement"
+    if mcc > 0.05:
+        return "weak agreement"
+    if mcc >= -0.05:
+        return "no better than chance"
+    return "disagreement with the labels"
+
+
+def render_reading(summary: dict[str, Any]) -> str:
+    """How to use precision, recall, F1, and MCC on this summary."""
+    pooled = summary["pooled"]
+    langs = summary["languages"]
+    alerts = int(pooled["tp"]) + int(pooled["fp"])
+    gold = int(pooled["tp"]) + int(pooled["fn"])
+    pooled_phrase = agreement_phrase(float(pooled["mcc"]))
+    parts = [
+        (
+            f"Precision is the share of alerts that match a gold bug "
+            f"({int(pooled['tp'])} of {alerts}, {float(pooled['precision']) * 100:.1f}%). "
+            f"Recall is the share of gold bugs found "
+            f"({int(pooled['tp'])} of {gold}, {float(pooled['recall']) * 100:.1f}%). "
+            f"F1 ({float(pooled['f1']):.2f}) blends those two and stays positive whenever both are positive. "
+            f"MCC is the correlation of alerts with labels once safe cases count: "
+            f"+1 is perfect agreement, 0 is chance, and a negative value means the alerts and the labels disagree. "
+            f"Pooled MCC is {float(pooled['mcc']):+.2f} ({pooled_phrase})."
+        )
+    ]
+    if langs:
+        worst_name, worst = min(langs.items(), key=lambda kv: float(kv[1]["mcc"]))
+        worst_phrase = agreement_phrase(float(worst["mcc"]))
+        if worst_phrase != pooled_phrase:
+            label = LANGUAGE_LABELS.get(worst_name, worst_name.title())
+            parts.append(
+                f"{label} is the row where F1 and MCC part company: F1 is {float(worst['f1']):.2f}, "
+                f"while MCC is {float(worst['mcc']):+.2f} ({worst_phrase}). "
+                f"Use recall for missed bugs, precision for review noise, and MCC when you need to know "
+                f"whether alerts track the labels."
+            )
+    parts.append(
+        "True negatives are the safe-file count minus unmatched alerts, so an extra alert on a "
+        "vulnerable file also lowers MCC."
+    )
+    return "\n\n".join(parts)
 
 
 def badge_color(precision: float) -> str:
@@ -98,6 +159,7 @@ def render_blocks(summary: dict[str, Any]) -> dict[str, str]:
         "precision-inline": precision_inline,
         "synth-table": synth_table,
         "synth-provenance": synth_provenance,
+        "synth-reading": render_reading(summary),
     }
 
 

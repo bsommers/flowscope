@@ -75,6 +75,14 @@ Evaluated against the synthetic [`bsommers/synth`](https://github.com/bsommers/s
 *Generated from `eval/results/bench-summary.json` — Flowscope `v0.4.6` on `bsommers/synth@9e90d89a` (negative controls included; matching rule: `ruleId` + `uri` with ±3 line tolerance; wall-clock latency is deliberately not regenerated).*
 <!-- bench:end synth-provenance -->
 
+<!-- bench:begin synth-reading -->
+Precision is the share of alerts that match a gold bug (110 of 171, 64.3%). Recall is the share of gold bugs found (110 of 207, 53.1%). F1 (0.58) blends those two and stays positive whenever both are positive. MCC is the correlation of alerts with labels once safe cases count: +1 is perfect agreement, 0 is chance, and a negative value means the alerts and the labels disagree. Pooled MCC is +0.14 (weak agreement).
+
+Go is the row where F1 and MCC part company: F1 is 0.53, while MCC is -0.05 (no better than chance). Use recall for missed bugs, precision for review noise, and MCC when you need to know whether alerts track the labels.
+
+True negatives are the safe-file count minus unmatched alerts, so an extra alert on a vulnerable file also lowers MCC.
+<!-- bench:end synth-reading -->
+
 ### Third-Party Scanners (Carried Over from 2026-09 Comparative Pass, Not Re-Run)
 
 | Tool | Target Language | True Positives (TP) | False Positives (FP) | **Precision** | **Recall** | **F1 Score** | **MCC** | Scan Latency |

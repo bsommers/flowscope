@@ -139,6 +139,21 @@ pub struct GoldStandardMetrics {
     pub scanner_alerts_total: usize,
 }
 
+/// Plain-language band for an MCC, matching `eval/bench_render.py`.
+pub fn mcc_agreement(mcc: f64) -> &'static str {
+    if mcc >= 0.5 {
+        "strong agreement"
+    } else if mcc >= 0.2 {
+        "modest agreement"
+    } else if mcc > 0.05 {
+        "weak agreement"
+    } else if mcc >= -0.05 {
+        "no better than chance"
+    } else {
+        "disagreement with the labels"
+    }
+}
+
 /// Computes the Matthews Correlation Coefficient (MCC) in `[-1.0, 1.0]` from `(TP, TN, FP, FN)`.
 pub fn compute_mcc(tp: usize, tn: usize, fp: usize, fn_count: usize) -> f64 {
     let tp_f = tp as f64;
@@ -658,9 +673,13 @@ pub fn render_recall_verification_text(report: &RecallVerificationReport) -> Str
         report.metrics.f1_score
     ));
     out.push_str(&format!(
-        "  MCC:                    {:+.4}\n",
-        report.metrics.mcc
+        "  MCC:                    {:+.4} ({})\n",
+        report.metrics.mcc,
+        mcc_agreement(report.metrics.mcc)
     ));
+    out.push_str(
+        "  Reading:                Precision is review noise. Recall is missed bugs. F1 blends those two. MCC is whether alerts track the labels once safe cases count.\n",
+    );
     out.push_str(&format!(
         "  Scan latency:           {:.2} ms [{}] (ceiling {:.1} ms)\n",
         report.latency_ms,
