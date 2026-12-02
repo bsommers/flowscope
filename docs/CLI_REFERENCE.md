@@ -302,6 +302,10 @@ flowscope compare [OPTIONS]
 | :--- | :--- | :--- | :--- |
 | `--format <FORMAT>` | String | `html` | Output format: `html`, `markdown`, or `json`. |
 | `-o, --output <FILE>` | Path | `None` | Write rendered report to a file instead of stdout. |
+| `--score-flow-aware` | Flag | `false` | Score `--scan` SARIF against `--gold` with the shared flow-aware matcher instead of rendering the multi-scanner report. A hit is any `codeFlows` step on the gold file, CWE, and line. |
+| `--gold <FILE>` | Path | `None` | Gold findings JSON: an array of `uri`, `start_line`, and `cwe_id` objects. Required with `--score-flow-aware`. |
+| `--scan <FILE>` | Path | `None` | Scanner SARIF JSON. Required with `--score-flow-aware`. |
+| `--tolerance <N>` | Integer | `3` | Line tolerance for `--score-flow-aware`. |
 
 ### Examples
 
@@ -311,6 +315,9 @@ flowscope compare --format html --output compare.html
 
 # Emit comparative markdown table
 flowscope compare --format markdown
+
+# Score one SARIF file against gold findings
+flowscope compare --score-flow-aware --gold gold.json --scan scan.sarif --tolerance 3
 ```
 
 ---

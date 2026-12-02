@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **Probe gate:** Python 23/24, JavaScript 20/20, Go 16/16 after the frontend taint-fidelity fixes. One Python miss remains (`p18_append_list_sink.py`, a `check_output` rule gap). Synth precision/recall was not re-scored on this branch.
+- **Real-CVE sample:** six pinned vulnerable/fixed files. Pooled precision 0.2857, recall 0.3333, MCC −0.1627. Too small for a headline number. Scored by `flowscope compare --score-flow-aware`.
 
 ## Flowscope v0.4.6 Release Notes
 

@@ -269,6 +269,225 @@ pub fn score_against_gold_with_negatives(
 /// `evaluate_scanner.py`'s `--tolerance` default so Rust- and Python-side scoring agree.
 pub const GOLD_MATCH_LINE_TOLERANCE: i64 = 3;
 
+// ------------------------------------------------------------------------------------------
+// Phase 7 (TRUTH-02/04): flow-aware real-world CVE matching rule.
+//
+// `score_against_gold` above matches a scanner finding's *primary* SARIF location only. That
+// under-counts real-CVE recall whenever the gold line is a helper's construction site but
+// Flowscope's finding reports the caller's sink line as its primary location (both are steps of
+// the *same* dataflow trace, just not the head of it) — see TRUTH-02. `score_flow_aware` fixes
+// this by treating a scanner finding as reaching a line if *any* step of its SARIF `codeFlows`
+// (not just the primary location) lands there, while keeping the same greedy one-finding-to-
+// one-gold-entry matching as `score_against_gold` so a finding whose flow happens to touch two
+// different candidate gold lines for the *same* vulnerability is still counted once, not twice.
+//
+// This is the *one* shared matching rule TRUTH-04 requires `eval/` and this module to both use:
+// `eval/real_cve.py` does not reimplement it in Python — it shells out to
+// `flowscope compare --score-flow-aware` (see `src/cli/args.rs`), which calls this exact
+// function, so the two sides cannot disagree on identical inputs by construction.
+// ------------------------------------------------------------------------------------------
+
+/// One ground-truth vulnerability location for the real-world CVE benchmark (TRUTH-01/02): the
+/// file, 1-indexed line, and CWE a fix commit addressed in the vulnerable commit.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct GoldFinding {
+    pub uri: String,
+    pub start_line: i64,
+    pub cwe_id: String,
+}
+
+/// One scanner SARIF `result` reduced to its rule id plus every `(uri, startLine)` location that
+/// appears anywhere in it: the primary `locations[*]` entries plus every
+/// `codeFlows[*].threadFlows[*].locations[*]` dataflow step.
+#[derive(Debug, Clone, PartialEq)]
+struct FlowAwareResult {
+    rule_id: String,
+    steps: Vec<(String, i64)>,
+}
+
+/// Normalizes a SARIF artifact URI for comparison: strips a leading `"./"` so `./foo/bar.py`
+/// and `foo/bar.py` are treated as the same file. Local (non-git) scans report paths literally
+/// relative to the scanned root (see `src/sarif/serialize.rs`'s `is_git_scan`-gated stripping),
+/// so a scan invoked as `flowscope scan .` emits `./foo/bar.py` while hand-built or git-rooted
+/// gold data naturally omits the `./` — without this normalization those never match (TRUTH-02).
+fn normalize_uri(uri: &str) -> &str {
+    uri.strip_prefix("./").unwrap_or(uri)
+}
+
+/// Extracts `(uri, startLine)` from one SARIF `location` object (shared by a result's primary
+/// `locations[*]` and a threadFlow's `locations[*].location`).
+fn physical_loc(loc: &serde_json::Value) -> Option<(String, i64)> {
+    let uri = loc
+        .pointer("/physicalLocation/artifactLocation/uri")
+        .and_then(|v| v.as_str())?;
+    if uri.is_empty() {
+        return None;
+    }
+    let line = loc
+        .pointer("/physicalLocation/region/startLine")
+        .and_then(|v| v.as_i64())
+        .unwrap_or(0);
+    Some((uri.to_string(), line))
+}
+
+/// Extracts every SARIF result's rule id and full set of flow-aware step locations (TRUTH-02).
+fn extract_flow_aware_results(sarif: &serde_json::Value) -> Vec<FlowAwareResult> {
+    let mut out = Vec::new();
+    let Some(runs) = sarif.get("runs").and_then(|r| r.as_array()) else {
+        return out;
+    };
+    for run in runs {
+        let Some(results) = run.get("results").and_then(|r| r.as_array()) else {
+            continue;
+        };
+        for result in results {
+            let rule_id = result
+                .get("ruleId")
+                .and_then(|v| v.as_str())
+                .unwrap_or("UNKNOWN")
+                .to_string();
+            let mut steps = Vec::new();
+            if let Some(locations) = result.get("locations").and_then(|l| l.as_array()) {
+                for loc in locations {
+                    if let Some(step) = physical_loc(loc) {
+                        steps.push(step);
+                    }
+                }
+            }
+            if let Some(code_flows) = result.get("codeFlows").and_then(|c| c.as_array()) {
+                for cf in code_flows {
+                    let Some(thread_flows) = cf.get("threadFlows").and_then(|t| t.as_array())
+                    else {
+                        continue;
+                    };
+                    for tf in thread_flows {
+                        let Some(locs) = tf.get("locations").and_then(|l| l.as_array()) else {
+                            continue;
+                        };
+                        for tfl in locs {
+                            if let Some(loc) = tfl.get("location")
+                                && let Some(step) = physical_loc(loc)
+                            {
+                                steps.push(step);
+                            }
+                        }
+                    }
+                }
+            }
+            out.push(FlowAwareResult { rule_id, steps });
+        }
+    }
+    out
+}
+
+/// Builds a `GoldStandardMetrics` from raw counts plus the gold/scanner totals needed for its
+/// `ground_truth_total`/`scanner_alerts_total` fields — shared by `score_against_gold*` (which
+/// inlines the same arithmetic) and `score_flow_aware*` below.
+fn metrics_from_counts(
+    true_positives: usize,
+    false_positives: usize,
+    false_negatives: usize,
+    negative_controls: usize,
+    gold_total: usize,
+    scanner_total: usize,
+) -> GoldStandardMetrics {
+    let true_negatives = negative_controls.saturating_sub(false_positives);
+    let precision = if true_positives + false_positives > 0 {
+        true_positives as f64 / (true_positives + false_positives) as f64
+    } else {
+        0.0
+    };
+    let recall = if true_positives + false_negatives > 0 {
+        true_positives as f64 / (true_positives + false_negatives) as f64
+    } else {
+        0.0
+    };
+    let f1_score = if precision + recall > 0.0 {
+        2.0 * precision * recall / (precision + recall)
+    } else {
+        0.0
+    };
+    let mcc = compute_mcc(true_positives, true_negatives, false_positives, false_negatives);
+
+    GoldStandardMetrics {
+        true_positives,
+        false_positives,
+        false_negatives,
+        true_negatives,
+        precision,
+        recall,
+        f1_score,
+        mcc,
+        ground_truth_total: gold_total,
+        scanner_alerts_total: scanner_total,
+    }
+}
+
+/// Flow-aware gold-vs-scanner match (TRUTH-02): a scanner finding is a true positive iff some
+/// not-yet-matched gold entry shares its `ruleId`/`cwe_id` and *any* of the finding's step
+/// locations (primary location or a `codeFlows` step) has the gold entry's `uri` within
+/// `tolerance` lines of its `start_line`. Each gold entry can satisfy at most one scanner
+/// finding, and each scanner finding claims at most one gold entry (the same greedy discipline
+/// as `score_against_gold`), so a finding whose flow touches both a helper's construction line
+/// and the caller's sink line for one vulnerability is counted once, not twice.
+pub fn score_flow_aware(
+    gold: &[GoldFinding],
+    scanner_sarif: &serde_json::Value,
+    tolerance: i64,
+) -> GoldStandardMetrics {
+    score_flow_aware_with_negatives(gold, scanner_sarif, tolerance, gold.len())
+}
+
+/// `score_flow_aware` with an explicit negative-control baseline count used to derive
+/// `true_negatives`/`mcc`, mirroring `score_against_gold_with_negatives`.
+pub fn score_flow_aware_with_negatives(
+    gold: &[GoldFinding],
+    scanner_sarif: &serde_json::Value,
+    tolerance: i64,
+    negative_controls: usize,
+) -> GoldStandardMetrics {
+    let results = extract_flow_aware_results(scanner_sarif);
+    let mut matched = vec![false; gold.len()];
+
+    let mut true_positives = 0usize;
+    let mut false_positives = 0usize;
+    for r in &results {
+        let mut found = false;
+        for (i, g) in gold.iter().enumerate() {
+            if matched[i] {
+                continue;
+            }
+            if r.rule_id != g.cwe_id {
+                continue;
+            }
+            let hit = r.steps.iter().any(|(uri, line)| {
+                normalize_uri(uri) == normalize_uri(&g.uri)
+                    && (line - g.start_line).abs() <= tolerance
+            });
+            if hit {
+                matched[i] = true;
+                found = true;
+                break;
+            }
+        }
+        if found {
+            true_positives += 1;
+        } else {
+            false_positives += 1;
+        }
+    }
+    let false_negatives = matched.iter().filter(|m| !**m).count();
+
+    metrics_from_counts(
+        true_positives,
+        false_positives,
+        false_negatives,
+        negative_controls,
+        gold.len(),
+        results.len(),
+    )
+}
+
 /// Global scan-latency ceiling (design spec §3.6 / §4, "Full project scans: < 25ms").
 pub const LATENCY_CEILING_MS: f64 = 25.0;
 
@@ -1725,5 +1944,172 @@ mod tests {
         assert!((compute_mcc(0, 0, 40, 40) + 1.0).abs() < 1e-9);
         assert_eq!(compute_mcc(10, 10, 10, 10), 0.0);
         assert_eq!(compute_mcc(0, 0, 0, 0), 0.0);
+    }
+
+    // --------------------------------------------------------------------------------------
+    // Phase 7, TRUTH-02/04: score_flow_aware.
+    // --------------------------------------------------------------------------------------
+
+    /// Builds a minimal one-result SARIF document whose primary location is `(uri,
+    /// primary_line)` and whose single `codeFlows[0].threadFlows[0].locations` are
+    /// `(uri, line)` for each entry in `flow_lines`.
+    fn sarif_with_flow(rule_id: &str, uri: &str, primary_line: i64, flow_lines: &[i64]) -> serde_json::Value {
+        let loc = |line: i64| {
+            serde_json::json!({
+                "physicalLocation": {
+                    "artifactLocation": {"uri": uri},
+                    "region": {"startLine": line}
+                }
+            })
+        };
+        let thread_flow_locations: Vec<serde_json::Value> = flow_lines
+            .iter()
+            .map(|l| serde_json::json!({"location": loc(*l)}))
+            .collect();
+        serde_json::json!({
+            "runs": [{
+                "results": [{
+                    "ruleId": rule_id,
+                    "locations": [loc(primary_line)],
+                    "codeFlows": [{"threadFlows": [{"locations": thread_flow_locations}]}]
+                }]
+            }]
+        })
+    }
+
+    #[test]
+    fn test_score_flow_aware_matches_on_primary_location() {
+        let gold = vec![GoldFinding {
+            uri: "app.py".to_string(),
+            start_line: 10,
+            cwe_id: "CWE-078".to_string(),
+        }];
+        let sarif = sarif_with_flow("CWE-078", "app.py", 10, &[10]);
+        let m = score_flow_aware(&gold, &sarif, GOLD_MATCH_LINE_TOLERANCE);
+        assert_eq!(m.true_positives, 1);
+        assert_eq!(m.false_negatives, 0);
+        assert_eq!(m.false_positives, 0);
+    }
+
+    /// TRUTH-02's defining regression: gold marks a *helper's construction line* (5), but
+    /// Flowscope's finding reports the *caller's sink line* (40) as its primary SARIF location
+    /// — the construction line only appears as an earlier `codeFlows` step. A primary-location-
+    /// only matcher (`score_against_gold`) would miss this as a false negative;
+    /// `score_flow_aware` must count it as exactly one true positive, not zero and not two.
+    #[test]
+    fn test_score_flow_aware_counts_helper_vs_caller_sink_once_not_twice() {
+        let gold = vec![GoldFinding {
+            uri: "lib.py".to_string(),
+            start_line: 5, // the helper's construction line
+            cwe_id: "CWE-078".to_string(),
+        }];
+        // Primary location is the caller's sink line (40); the construction line (5) is a
+        // flow step, not the primary location.
+        let sarif = sarif_with_flow("CWE-078", "lib.py", 40, &[5, 20, 40]);
+
+        // A primary-location-only match would report this as a miss.
+        let naive = score_against_gold(
+            &serde_json::json!({"runs": [{"results": []}]}),
+            &sarif,
+            GOLD_MATCH_LINE_TOLERANCE,
+        );
+        assert_eq!(naive.true_positives, 0);
+
+        let m = score_flow_aware(&gold, &sarif, GOLD_MATCH_LINE_TOLERANCE);
+        assert_eq!(m.true_positives, 1, "counted once, not zero");
+        assert_eq!(m.false_positives, 0, "counted once, not twice");
+        assert_eq!(m.false_negatives, 0);
+        assert!((m.recall - 1.0).abs() < 1e-9);
+    }
+
+    /// One scanner finding whose flow touches *two* distinct gold-eligible lines for what is
+    /// really one vulnerability must still resolve to a single match: the finding is consumed
+    /// once (greedy, like `score_against_gold`), so it can claim at most one gold entry even
+    /// though both of its candidate lines are present among its flow steps.
+    #[test]
+    fn test_score_flow_aware_one_finding_claims_at_most_one_gold_entry() {
+        let gold = vec![
+            GoldFinding {
+                uri: "lib.py".to_string(),
+                start_line: 5,
+                cwe_id: "CWE-078".to_string(),
+            },
+            GoldFinding {
+                uri: "lib.py".to_string(),
+                start_line: 40,
+                cwe_id: "CWE-078".to_string(),
+            },
+        ];
+        let sarif = sarif_with_flow("CWE-078", "lib.py", 40, &[5, 40]);
+        let m = score_flow_aware(&gold, &sarif, GOLD_MATCH_LINE_TOLERANCE);
+        assert_eq!(m.true_positives, 1);
+        assert_eq!(m.false_positives, 0);
+        assert_eq!(m.false_negatives, 1, "the second gold entry is correctly unmatched");
+    }
+
+    #[test]
+    fn test_score_flow_aware_wrong_cwe_does_not_match() {
+        let gold = vec![GoldFinding {
+            uri: "app.py".to_string(),
+            start_line: 10,
+            cwe_id: "CWE-078".to_string(),
+        }];
+        let sarif = sarif_with_flow("CWE-022", "app.py", 10, &[10]);
+        let m = score_flow_aware(&gold, &sarif, GOLD_MATCH_LINE_TOLERANCE);
+        assert_eq!(m.true_positives, 0);
+        assert_eq!(m.false_positives, 1);
+        assert_eq!(m.false_negatives, 1);
+    }
+
+    #[test]
+    fn test_score_flow_aware_wrong_file_does_not_match() {
+        let gold = vec![GoldFinding {
+            uri: "app.py".to_string(),
+            start_line: 10,
+            cwe_id: "CWE-078".to_string(),
+        }];
+        let sarif = sarif_with_flow("CWE-078", "other.py", 10, &[10]);
+        let m = score_flow_aware(&gold, &sarif, GOLD_MATCH_LINE_TOLERANCE);
+        assert_eq!(m.true_positives, 0);
+        assert_eq!(m.false_negatives, 1);
+    }
+
+    #[test]
+    fn test_score_flow_aware_normalizes_leading_dot_slash_in_uris() {
+        // A local `flowscope scan .` reports `./app.py`; gold data built independently (e.g.
+        // from `eval/real_cve.py`'s manifest) uses `app.py`. These must still match (regression
+        // for the real-CVE benchmark's TRUTH-02 URI mismatch).
+        let gold = vec![GoldFinding {
+            uri: "app.py".to_string(),
+            start_line: 10,
+            cwe_id: "CWE-078".to_string(),
+        }];
+        let sarif = sarif_with_flow("CWE-078", "./app.py", 10, &[10]);
+        let m = score_flow_aware(&gold, &sarif, GOLD_MATCH_LINE_TOLERANCE);
+        assert_eq!(m.true_positives, 1);
+        assert_eq!(m.false_negatives, 0);
+    }
+
+    #[test]
+    fn test_score_flow_aware_empty_gold_and_empty_scanner() {
+        let m = score_flow_aware(&[], &serde_json::json!({"runs": []}), GOLD_MATCH_LINE_TOLERANCE);
+        assert_eq!(m.true_positives, 0);
+        assert_eq!(m.false_positives, 0);
+        assert_eq!(m.false_negatives, 0);
+        assert_eq!(m.precision, 0.0);
+        assert_eq!(m.recall, 0.0);
+    }
+
+    #[test]
+    fn test_score_flow_aware_with_negatives_true_negatives() {
+        let gold = vec![GoldFinding {
+            uri: "app.py".to_string(),
+            start_line: 10,
+            cwe_id: "CWE-078".to_string(),
+        }];
+        let sarif = sarif_with_flow("CWE-078", "app.py", 10, &[10]);
+        let m = score_flow_aware_with_negatives(&gold, &sarif, GOLD_MATCH_LINE_TOLERANCE, 5);
+        assert_eq!(m.true_positives, 1);
+        assert_eq!(m.true_negatives, 5);
     }
 }

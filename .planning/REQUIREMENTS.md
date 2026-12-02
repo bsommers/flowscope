@@ -26,11 +26,11 @@
 
 ### Real-World Ground Truth (`TRUTH`)
 
-- [ ] **TRUTH-01**: A repo-level CVE benchmark (vulnerable commit vs fixed commit) for Python, JS/TS, and Go is assembled from CVEfixes, the OSSF CVE benchmark, and/or PatchEval, with licences and provenance recorded.
-- [ ] **TRUTH-02**: The scorer matches on file + CWE with flow-step awareness (a finding counts when any step in its `codeFlows` hits the gold line), removing the double-counting where gold marks a helper's construction line but Flowscope reports the caller's sink line.
-- [ ] **TRUTH-03**: CWE-434 findings that carry a CWE-022 label at the gold line are resolved (rule label or gold mapping corrected) and covered by a regression test.
-- [ ] **TRUTH-04**: The matching rule is defined once and shared by `eval/` and `src/report/compare.rs`; a test asserts they agree on the same inputs.
-- [ ] **TRUTH-05**: Per-language precision, recall, and MCC on the real-CVE set are published alongside the synth results, with fixed vulnerable/fixed commits so runs are deterministic.
+- [x] **TRUTH-01**: A repo-level CVE benchmark (vulnerable commit vs fixed commit) for Python, JS/TS, and Go is assembled from CVEfixes, the OSSF CVE benchmark, and/or PatchEval, with licences and provenance recorded.
+- [x] **TRUTH-02**: The scorer matches on file + CWE with flow-step awareness (a finding counts when any step in its `codeFlows` hits the gold line), removing the double-counting where gold marks a helper's construction line but Flowscope reports the caller's sink line.
+- [x] **TRUTH-03**: CWE-434 findings that carry a CWE-022 label at the gold line are resolved (rule label or gold mapping corrected) and covered by a regression test.
+- [x] **TRUTH-04**: The matching rule is defined once and shared by `eval/` and `src/report/compare.rs`; a test asserts they agree on the same inputs.
+- [x] **TRUTH-05**: Per-language precision, recall, and MCC on the real-CVE set are published alongside the synth results, with fixed vulnerable/fixed commits so runs are deterministic.
 
 ### Rule-Pack Parity (`RULE`)
 
@@ -100,11 +100,11 @@
 | FRONT-04 | Phase 6 | Done |
 | FRONT-05 | Phase 6 | Done |
 | FRONT-06 | Phase 6 | Recall met; latency budget not re-proven |
-| TRUTH-01 | Phase 7 | Pending |
-| TRUTH-02 | Phase 7 | Pending |
-| TRUTH-03 | Phase 7 | Pending |
-| TRUTH-04 | Phase 7 | Pending |
-| TRUTH-05 | Phase 7 | Pending |
+| TRUTH-01 | Phase 7 | Done (6-file feasibility sample) |
+| TRUTH-02 | Phase 7 | Done |
+| TRUTH-03 | Phase 7 | Done |
+| TRUTH-04 | Phase 7 | Done |
+| TRUTH-05 | Phase 7 | Done (not a headline sample) |
 | RULE-01 | Phase 8 | Pending |
 | RULE-02 | Phase 8 | Pending |
 | RULE-03 | Phase 8 | Pending |

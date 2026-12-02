@@ -58,6 +58,14 @@ name = "cwe_434"
 path = "tests/integration/cwe_434.rs"
 
 [[test]]
+name = "cwe_434_no_cwe022_overlap"
+path = "tests/integration/cwe_434_no_cwe022_overlap.rs"
+
+[[test]]
+name = "flow_aware_matcher_agreement"
+path = "tests/integration/flow_aware_matcher_agreement.rs"
+
+[[test]]
 name = "cwe_502"
 path = "tests/integration/cwe_502.rs"
 

@@ -180,6 +180,23 @@ pub enum Command {
         /// Ground-truth corpus language to verify against --verify-recall (default "python").
         #[arg(long, default_value = "python")]
         language: String,
+        /// Score a scanner SARIF file against a gold-findings JSON file using the shared
+        /// flow-aware matching rule (TRUTH-02/04, Phase 7) instead of rendering the benchmark
+        /// suite. Requires --gold and --scan. `eval/real_cve.py` calls this exact mode so
+        /// `eval/` and `src/report/compare.rs` never diverge on a matching decision.
+        #[arg(long = "score-flow-aware", default_value_t = false)]
+        score_flow_aware: bool,
+        /// Gold-findings JSON for --score-flow-aware: an array of
+        /// `{"uri": ..., "start_line": ..., "cwe_id": ...}` objects.
+        #[arg(long)]
+        gold: Option<PathBuf>,
+        /// Scanner SARIF JSON file for --score-flow-aware.
+        #[arg(long)]
+        scan: Option<PathBuf>,
+        /// Line-number tolerance for --score-flow-aware (default 3, matching
+        /// GOLD_MATCH_LINE_TOLERANCE).
+        #[arg(long, default_value_t = 3)]
+        tolerance: i64,
     },
     /// Run the Language Server Protocol (LSP) daemon for IDE live linting (Phase 22).
     Lsp {

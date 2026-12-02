@@ -1,0 +1,132 @@
+{
+  "schema_version": 1,
+  "description": "Repo-level vulnerable-commit/fixed-commit CVE ground truth for Python, JS/TS, and Go (TRUTH-01, Phase 7). Each entry pins a real CVE's exact vulnerable and fixed commit SHAs in its upstream repository and records the minimum gold metadata (file, line, CWE) needed to score Flowscope's SARIF output against it. No whole upstream repository is vendored: `fixtures/<language>/{vuln,fix}/<id>/<file>` holds only the single file each entry's weakness location names, fetched at the exact pinned commit by `fetch.py`. See THIRD_PARTY_NOTICES.md for each entry's licence.",
+  "entries": [
+    {
+      "id": "python-cpython-mailcap-cve-2015-20107",
+      "cve": "CVE-2015-20107",
+      "language": "python",
+      "repository": "https://github.com/python/cpython.git",
+      "vuln_commit": "5a80e8580e2eb9eac4035d81439ed51523fcc4d2",
+      "fix_commit": "b9509ba7a9c668b984dab876c7926fe1dc5aa0ba",
+      "file": "Lib/mailcap.py",
+      "fixture_path": "python/vuln/mailcap/mailcap.py",
+      "fixture_fix_path": "python/fix/mailcap/mailcap.py",
+      "start_line": 213,
+      "end_line": 213,
+      "cwe_id": "CWE-078",
+      "source": "manual curation from NVD (CVE-2015-20107) + the GitHub fix commit's own parent; same vuln/fix-commit-pair schema CVEfixes uses",
+      "license": {
+        "spdx_id": "PSF-2.0",
+        "name": "Python Software Foundation License",
+        "url": "https://github.com/python/cpython/blob/main/LICENSE"
+      },
+      "notes": "Gold line is subst()'s unescaped `res = res + filename` substitution (bpo-24778 / gh-68966) - the construct the fix guards earlier in findmatch() via _find_unsafe(). No CWE-078 sink (os.system/subprocess.*) is called anywhere in mailcap.py itself: the library returns an unescaped command line, and the actual os.system() call is in application code outside cpython. MEASURED: false negative (0 findings in either commit), as expected, since the file never calls a sink - not a benchmark defect, documented in 07-SUMMARY.md."
+    },
+    {
+      "id": "go-gogs-repo-cve-2017-14621",
+      "cve": "CVE-2017-14621",
+      "language": "go",
+      "repository": "https://github.com/gogs/gogs.git",
+      "vuln_commit": "2fabcd0455c4e91d5cbd2ad70b751d78034f625a",
+      "fix_commit": "eccc8109c170315ec6bfe362fcabc87e1348b65f",
+      "file": "models/repo.go",
+      "fixture_path": "go/vuln/gogs-repo/repo.go",
+      "fixture_fix_path": "go/fix/gogs-repo/repo.go",
+      "start_line": 862,
+      "end_line": 862,
+      "cwe_id": "CWE-022",
+      "source": "manual curation from the GitHub security advisory for CVE-2017-14621 (gogs/gogs#5207) and its fix commit's own parent",
+      "license": {
+        "spdx_id": "MIT",
+        "name": "MIT License",
+        "url": "https://github.com/gogs/gogs/blob/main/LICENSE"
+      },
+      "notes": "getRepoInitFile(tp, name) builds relPath/customPath via path.Join(..., strings.TrimLeft(name, \"./\")) from its own `name` parameter, then ioutil.ReadFile(customPath) at line 862 - an intraprocedural param-to-sink flow matching rules/go/cwe-022.yaml's sinks exactly. MEASURED (corrects an earlier, pre-run assumption that this would be a false negative because no CWE-022 rule looked like a generic 'any parameter' source): Flowscope DOES flag this exact line as CWE-022 - a true positive. The same whole-file scan also flags 2 unrelated bare-parameter sinks elsewhere in this 2381-line file (SavePatch's `patch`, createDelegateHooks's `repoPath`), present identically in both the vuln and fix commits - 5 extra false-positive alerts total, a real precision cost of scanning a whole real-world file rather than an isolated snippet (see 07-SUMMARY.md). Separately, the fix commit's path.Clean() sanitizer is nested inside strings.TrimLeft(...)'s argument rather than wrapping the tainted value directly, so Flowscope's sanitizer match doesn't clear taint there either - a genuine frontend precision gap for Phase 6/8/9, not a benchmark defect."
+    },
+    {
+      "id": "js-node-tar-cve-2018-20834",
+      "cve": "CVE-2018-20834",
+      "language": "javascript",
+      "repository": "https://github.com/npm/node-tar.git",
+      "vuln_commit": "58a8d437abccd6dc884541b8bf6554901ec592cc",
+      "fix_commit": "b0c58433c22f5e7fe8b1c76373f27e3f81dcd4c8",
+      "file": "lib/unpack.js",
+      "fixture_path": "javascript/vuln/node-tar/unpack.js",
+      "fixture_fix_path": "javascript/fix/node-tar/unpack.js",
+      "start_line": 403,
+      "end_line": 403,
+      "cwe_id": "CWE-022",
+      "source": "OSSF CVE Benchmark (github.com/ossf-cve-benchmark/ossf-cve-benchmark, MIT) CVEs/CVE-2018-20834.json prePatch/postPatch commit + weakness location",
+      "license": {
+        "spdx_id": "BlueOak-1.0.0",
+        "name": "Blue Oak Model License 1.0.0",
+        "url": "https://github.com/npm/node-tar/blob/main/LICENSE"
+      },
+      "notes": "Zip Slip: entry.absolute (from the tar archive's own entry metadata, not an HTTP parameter) reaches a file-system write unguarded. Flowscope's JS CWE-022 source model is framework-request-parameter-based (req.query/req.body/req.params); an archive entry's own property is not a modelled source. MEASURED: false negative, as expected - exposes a real ecosystem-sink-breadth gap (see AGENTS.md's Recall Dimension 1), not a benchmark defect."
+    },
+    {
+      "id": "js-node-growl-cve-2017-16042",
+      "cve": "CVE-2017-16042",
+      "language": "javascript",
+      "repository": "https://github.com/tj/node-growl.git",
+      "vuln_commit": "dc8aae046df328edd32dd69f3cd2d6b114d7018e",
+      "fix_commit": "d71177d5331c9de4658aca62e0ac921f178b0669",
+      "file": "lib/growl.js",
+      "fixture_path": "javascript/vuln/node-growl/growl.js",
+      "fixture_fix_path": "javascript/fix/node-growl/growl.js",
+      "start_line": 289,
+      "end_line": 289,
+      "cwe_id": "CWE-078",
+      "source": "OSSF CVE Benchmark (github.com/ossf-cve-benchmark/ossf-cve-benchmark, MIT) CVEs/CVE-2017-16042.json prePatch/postPatch commit + weakness location",
+      "license": {
+        "spdx_id": "MIT",
+        "name": "MIT License",
+        "url": "https://github.com/tj/node-growl/blob/master/package.json"
+      },
+      "notes": "growl(msg, options, fn)'s `msg` parameter (a generic 'parameter: any' CWE-078 source in rules/javascript/cwe-078.yaml) flows through a ternary, a ' .replace' call, an IIFE closure, and an array push/join before reaching exec(args.join(' '), fn) at line 289. Exercises several of the FRONT-04 JS construct gaps (ternary, closures) this worktree's Phase 6 counterpart (not included here) addresses. MEASURED: true positive at line 289 (CWE-078), and the fixed commit scans clean (true negative) - propagation through this construct chain works today; not a cherry-picked easy case, it was unknown before this run whether it would."
+    },
+    {
+      "id": "ts-logkitty-cve-2020-8149",
+      "cve": "CVE-2020-8149",
+      "language": "typescript",
+      "repository": "https://github.com/zamotany/logkitty.git",
+      "vuln_commit": "e1e229687472d8c9266d17f2969ff7431a78db86",
+      "fix_commit": "ef2f673e25c629544dd3de6429999318447dd6bf",
+      "file": "src/android/adb.ts",
+      "fixture_path": "typescript/vuln/logkitty/adb.ts",
+      "fixture_fix_path": "typescript/fix/logkitty/adb.ts",
+      "start_line": 55,
+      "end_line": 55,
+      "cwe_id": "CWE-078",
+      "source": "OSSF CVE Benchmark (github.com/ossf-cve-benchmark/ossf-cve-benchmark, MIT) CVEs/CVE-2020-8149.json prePatch/postPatch commit + weakness location",
+      "license": {
+        "spdx_id": "MIT",
+        "name": "MIT License",
+        "url": "https://github.com/zamotany/logkitty/blob/master/LICENSE"
+      },
+      "notes": "getApplicationPid's `applicationId` parameter is interpolated into an execSync template-literal shell command. rules/javascript/cwe-078.yaml's 'parameter: any' source applies per-language to .ts files loaded as JS/TS; template-literal interpolation into execSync is a realistic ecosystem-sink case. MEASURED: false negative (0 findings) - the .ts frontend does not propagate taint through this specific template-literal construct today; a real, now-documented gap for Phase 6/9, not a benchmark defect."
+    },
+    {
+      "id": "ts-fs-git-cve-2017-16087",
+      "cve": "CVE-2017-16087",
+      "language": "typescript",
+      "repository": "https://github.com/vvakame/fs-git.git",
+      "vuln_commit": "50b33e3faec0b08183a699efb9b154c0d1495bee",
+      "fix_commit": "eb5f70efa5cfbff1ab299fa7daaa5de549243998",
+      "file": "lib/index.ts",
+      "fixture_path": "typescript/vuln/fs-git/index.ts",
+      "fixture_fix_path": "typescript/fix/fs-git/index.ts",
+      "start_line": 38,
+      "end_line": 38,
+      "cwe_id": "CWE-078",
+      "source": "OSSF CVE Benchmark (github.com/ossf-cve-benchmark/ossf-cve-benchmark, MIT) CVEs/CVE-2017-16087.json prePatch/postPatch commit + weakness location",
+      "license": {
+        "spdx_id": "MIT",
+        "name": "MIT License",
+        "url": "https://github.com/vvakame/fs-git/blob/master/package.json"
+      },
+      "notes": "showRef() passes this._buildCommand(\"show-ref\") (built from this.ref / repository state, not a function parameter) into child_process.exec. Not seeded by any modelled source in this single-file extraction (no generic 'any' source reaches a `this.*` field read). MEASURED: false negative (0 findings), as expected - illustrates MODEL-03's 'self.<field> source with no inflow' gap called out for Phase 9, not a benchmark defect."
+    }
+  ]
+}

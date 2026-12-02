@@ -1,0 +1,72 @@
+{
+  "description": "TRUTH-04 shared fixture: both a Rust test (tests/integration/flow_aware_matcher_agreement.rs) and a Python test (eval/tests/test_real_cve.py) load this exact gold+scanner-SARIF input and assert the same expected TP/FP/FN/TN. The Python side never recomputes these numbers itself — it calls `flowscope compare --score-flow-aware`, i.e. the same `report::score_flow_aware` the Rust test calls directly — so a future change to the matching rule that updates one side without the other fails both tests against this one fixture.",
+  "gold": [
+    { "uri": "helper.py", "start_line": 5, "cwe_id": "CWE-078" },
+    { "uri": "helper.py", "start_line": 40, "cwe_id": "CWE-089" }
+  ],
+  "scanner_sarif": {
+    "runs": [
+      {
+        "results": [
+          {
+            "ruleId": "CWE-078",
+            "locations": [
+              {
+                "physicalLocation": {
+                  "artifactLocation": { "uri": "helper.py" },
+                  "region": { "startLine": 40 }
+                }
+              }
+            ],
+            "codeFlows": [
+              {
+                "threadFlows": [
+                  {
+                    "locations": [
+                      {
+                        "location": {
+                          "physicalLocation": {
+                            "artifactLocation": { "uri": "helper.py" },
+                            "region": { "startLine": 5 }
+                          }
+                        }
+                      },
+                      {
+                        "location": {
+                          "physicalLocation": {
+                            "artifactLocation": { "uri": "helper.py" },
+                            "region": { "startLine": 40 }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "ruleId": "CWE-999",
+            "locations": [
+              {
+                "physicalLocation": {
+                  "artifactLocation": { "uri": "other.py" },
+                  "region": { "startLine": 1 }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "tolerance": 3,
+  "expected": {
+    "true_positives": 1,
+    "false_positives": 1,
+    "false_negatives": 1,
+    "true_negatives": 1,
+    "ground_truth_total": 2,
+    "scanner_alerts_total": 2
+  }
+}
