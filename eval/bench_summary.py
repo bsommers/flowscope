@@ -73,10 +73,25 @@ def require_synth(repo_root: str, corpus_dir: str | None = None) -> str:
     return corpus_root
 
 
+def _flowscope_subprocess_env(extra: dict[str, str] | None = None) -> dict[str, str]:
+    """Environment for a flowscope child.
+
+    setup-python exports `LD_LIBRARY_PATH` at its own lib directory. Python needs
+    that to start. The flowscope binary does not: inheriting it makes the dynamic
+    loader miss the system interpreter. Strip it only for the child.
+    """
+    env = os.environ.copy()
+    if extra:
+        env.update(extra)
+    env.pop("LD_LIBRARY_PATH", None)
+    return env
+
+
 def _flowscope_version(flowscope_bin: str, repo_root: str) -> str:
     proc = subprocess.run(
         [flowscope_bin, "--version"],
         cwd=repo_root,
+        env=_flowscope_subprocess_env(),
         capture_output=True,
         text=True,
         check=False,
@@ -95,9 +110,10 @@ def run_compare(
     corpus_dir: str | None = None,
 ) -> dict[str, Any]:
     """Run `flowscope compare --verify-recall --language <lang> --format json --output <tmp>`."""
-    env = os.environ.copy()
+    extra: dict[str, str] = {}
     if corpus_dir:
-        env["FLOWSCOPE_BENCHMARK_CORPUS_DIR"] = corpus_dir
+        extra["FLOWSCOPE_BENCHMARK_CORPUS_DIR"] = corpus_dir
+    env = _flowscope_subprocess_env(extra)
 
     with tempfile.NamedTemporaryFile(suffix=".json", delete=False) as tf:
         out_path = tf.name
@@ -226,8 +242,9 @@ def run_scan_sarif(
     language: str,
 ) -> dict[str, Any]:
     """Run `flowscope scan corpus/<language>` with `cwd=synth_root` and `FLOWSCOPE_RULES_DIR`."""
-    env = os.environ.copy()
-    env["FLOWSCOPE_RULES_DIR"] = _rules_dir_for_language(repo_root, language)
+    env = _flowscope_subprocess_env(
+        {"FLOWSCOPE_RULES_DIR": _rules_dir_for_language(repo_root, language)}
+    )
     proc = subprocess.run(
         [flowscope_bin, "scan", f"corpus/{language}"],
         cwd=synth_root,

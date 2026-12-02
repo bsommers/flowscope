@@ -104,7 +104,6 @@ jobs:
         if: steps.synth.outputs.have_synth == 'true'
         run: |
           set -euo pipefail
-          unset LD_LIBRARY_PATH
           python3 eval/harness.py bench-summary --flowscope-bin "${GITHUB_WORKSPACE}/target/release/flowscope" --check
 
       - name: Notice Skipped Bench Summary Drift Check
