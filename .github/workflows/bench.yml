@@ -118,10 +118,10 @@ jobs:
           import time
           import statistics
 
-          os.environ.pop("LD_LIBRARY_PATH", None)
+          os.environ.pop('LD_LIBRARY_PATH', None)
           trials = 15
           latencies = []
-          cmd = [os.environ["GITHUB_WORKSPACE"] + "/target/release/flowscope", "scan", "tests/fixtures/interprocedural", "--format", "sarif"]
+          cmd = [os.environ['GITHUB_WORKSPACE'] + '/target/release/flowscope', 'scan', 'tests/fixtures/interprocedural', '--format', 'sarif']
 
           # Warmup
           subprocess.run(cmd, capture_output=True, check=True)
