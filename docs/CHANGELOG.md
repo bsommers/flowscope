@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Baseline reproduction entrypoint (`BASE-03`)**: Added `scripts/reproduce_baseline.sh` to re-run the 60-probe gate, pinned `bsommers/synth` rescoring (`bench-summary --check`), and generated doc verification (`bench-render --check`), with `--skip-synth` and `--regenerate` modes.
 
 ### Changed
+- **Frontend taint fidelity (`FRONT-02`..`FRONT-05`)**: Python, JavaScript/TypeScript, and Go now carry taint through the handler constructs in the 60-probe suite (`elif`, `while`, `+=`, `str.join`, `list.append`, lambdas, `match`; `try`/`catch`, `await`, `for…of`, ternary, closures, `switch`; Go `switch`/`select`, func literals, `range`, compound assignment). Unknown expressions and statements propagate child taint instead of dropping it. Recursive closure invocation stops at depth 16.
+- The probe-gate baseline is now Python 23/24, JavaScript 20/20, Go 16/16 (59/60). The remaining miss is `tests/fixtures/probes/python/p18_append_list_sink.py`: `subprocess.check_output(args)` has no `shell=True`, and the CWE-078 rule only matches `check_output` when that keyword is present. Synth precision/recall was not re-scored, and the sub-25ms full-scan budget was not re-proven.
 - Re-baselined published synth-corpus figures in `README.md` and `docs/BENCHMARK_REPORT.md` from `eval/results/bench-summary.json` (accepting lower published pooled precision/recall as the honest baseline).
 - **`.github/workflows/bench.yml` (`OPS-01`)**: Added `workflow_dispatch`, fork-safe `SYNTH_TOKEN` skip (`id: synth`, emits `::notice::` and `have_synth=false` before any `rm -rf`/clone while still checking tracked fixtures), and `bench-summary --check` drift verification gated on `have_synth == 'true'`.
 

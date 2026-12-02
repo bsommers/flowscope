@@ -128,6 +128,9 @@ pub fn resolve_task_dispatch_custom(
                 return resolve_async_task(args, file, function_index, env);
             }
         }
+        // A direct call to a func-literal/IIFE is never one of these named dispatch/queue/async
+        // task conventions.
+        CallTarget::Lambda(..) => {}
     }
     None
 }

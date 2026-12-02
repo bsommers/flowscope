@@ -253,9 +253,16 @@ pub enum Stmt {
         line: usize,
     },
     /// Any statement kind Phase 1 doesn't need to model precisely (e.g. a bare `import`).
-    /// Never taint-relevant, but must not abort parsing of the rest of the function.
+    /// Never taint-relevant on its own, but must not abort parsing of the rest of the function.
+    /// `nested` (FRONT-02, Phase 6): any statement block(s) a frontend's catch-all fallback
+    /// could still structurally recover from the unrecognized Tree-sitter node (e.g. an
+    /// unmodeled compound statement's body) — `engine::propagate` recurses into these so a
+    /// tainted value flowing through an unrecognized construct's nested block still reaches its
+    /// sink, instead of the taint silently vanishing the moment parsing hits a construct this
+    /// frontend doesn't model precisely. Empty for a fallback with no recoverable nested block.
     Other {
         line: usize,
+        nested: Vec<Stmt>,
     },
     /// A synthetic single-iteration element-binding loop (Phase 23, design spec 3.1
     /// "Language-Agnostic Collection Lowering", Principle I): lowered once, at parse time,
@@ -372,10 +379,30 @@ pub enum Expr {
         subscript: Box<Expr>,
         line: usize,
     },
-    /// Anything else (set literals, comprehensions, lambdas, ...). Never tainted; kept
-    /// as its own variant (not folded into `Literal`) so future phases can extend it without
-    /// re-reading "Literal" to mean "definitely no sub-expressions."
+    /// Anything else (set literals, ...). Never tainted on its own, but `children` (FRONT-02,
+    /// Phase 6) carries whatever sub-expressions a frontend's catch-all fallback could still
+    /// structurally recover from the unrecognized Tree-sitter node — `engine::propagate`
+    /// unions their taint, so a tainted value passed through an unrecognized expression shape
+    /// still reaches its sink instead of silently vanishing. Kept as its own variant (not
+    /// folded into `Literal`) so a definitely-untainted literal stays distinguishable from an
+    /// unmodeled shape that might still carry taint via its children.
     Other {
+        line: usize,
+        children: Vec<Expr>,
+    },
+    /// A lambda/arrow-function/closure/func-literal value (Phase 6, FRONT-03..05): `params` are
+    /// its formal parameter names and `body` is its statement body (a single-expression body —
+    /// Python's `lambda h: ...`, a JS concise arrow `h => ...`, nothing for a Go func literal —
+    /// is lowered to a single `Stmt::Return`, unifying all three frontends' closure shapes into
+    /// one IR representation `engine::propagate` walks with one shared mechanism). Never tainted
+    /// merely by reference (a function value itself carries no data); `engine::propagate`
+    /// recognizes a *call* to a name bound to this shape (or `CallTarget::Lambda` for an
+    /// immediately-invoked literal) and walks `body` with the call's arguments bound to
+    /// `params`, so a closure capturing a free variable from its defining scope, or receiving
+    /// a tainted argument, still propagates taint through to its own sink calls or return value.
+    Lambda {
+        params: Vec<String>,
+        body: Vec<Stmt>,
         line: usize,
     },
 }
@@ -401,6 +428,12 @@ pub enum CallTarget {
     /// engine still needs `object` (boxed here) to recurse into so a sink nested inside it
     /// (`urlopen(url)`) isn't silently skipped.
     MethodOnExpr { object: Box<Expr>, attr: String },
+    /// A direct call to a closure/lambda/func-literal value, not a named reference to one —
+    /// Go's immediately-invoked func literal (`func(h string) string { ... }(host)`) is the
+    /// only frontend shape that currently produces this (Phase 6, FRONT-05); a named closure
+    /// bound via `Stmt::Assign` instead stays `CallTarget::Name` and is resolved through
+    /// `engine::propagate`'s `local_closures` table at call time.
+    Lambda(Vec<String>, Vec<Stmt>),
 }
 
 /// Rule target for an inline suppression directive (`DRY-01`).

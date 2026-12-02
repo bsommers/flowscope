@@ -346,7 +346,7 @@ fn process_top_level_node(
             }
         }
         _ => {
-            top_level_stmts.push(Stmt::Other { line: line(node) });
+            top_level_stmts.push(Stmt::Other { line: line(node), nested: vec![] });
         }
     }
 }
@@ -1088,7 +1088,7 @@ fn parse_js_stmt(node: Node, src: &[u8], out: &mut Vec<Stmt>) {
                     {
                         let value = val_node
                             .map(|v| parse_js_expr(v, src))
-                            .unwrap_or(Expr::Other { line: ln });
+                            .unwrap_or(Expr::Other { line: ln, children: vec![] });
                         out.push(Stmt::Destructure {
                             binding: js_binding_from_object_pattern(name_n, src),
                             value,
@@ -1113,7 +1113,7 @@ fn parse_js_stmt(node: Node, src: &[u8], out: &mut Vec<Stmt>) {
 
                     let value = val_node
                         .map(|v| parse_js_expr(v, src))
-                        .unwrap_or(Expr::Other { line: ln });
+                        .unwrap_or(Expr::Other { line: ln, children: vec![] });
                     out.push(Stmt::Assign {
                         target: name_str,
                         value,
@@ -1132,7 +1132,7 @@ fn parse_js_stmt(node: Node, src: &[u8], out: &mut Vec<Stmt>) {
                     let right = inner
                         .child_by_field_name("right")
                         .map(|n| parse_js_expr(n, src))
-                        .unwrap_or(Expr::Other { line: ln });
+                        .unwrap_or(Expr::Other { line: ln, children: vec![] });
                     out.push(Stmt::Assign {
                         target: left,
                         value: right,
@@ -1159,7 +1159,7 @@ fn parse_js_stmt(node: Node, src: &[u8], out: &mut Vec<Stmt>) {
             let cond_node = node.child_by_field_name("condition");
             let cond_expr = cond_node
                 .map(|c| parse_js_expr(c, src))
-                .unwrap_or(Expr::Other { line: ln });
+                .unwrap_or(Expr::Other { line: ln, children: vec![] });
             let mut cond_identifiers = Vec::new();
             if let Some(cn) = cond_node {
                 collect_js_identifiers(cn, src, &mut cond_identifiers);
@@ -1200,8 +1200,165 @@ fn parse_js_stmt(node: Node, src: &[u8], out: &mut Vec<Stmt>) {
         "throw_statement" => {
             out.push(Stmt::Raise { line: ln });
         }
+        // `try { ... } catch (e) { ... } finally { ... }` (FRONT-04): lowered to `Stmt::If` with
+        // the try body as `then_branch` and the catch body as `else_branch` — a per-statement
+        // scanner can't know whether the try body actually completed before an exception, so
+        // (like every other fork in this engine) both outcomes are treated as reachable and
+        // `engine::propagate::walk_if`'s existing union-of-branches logic applies unchanged: a
+        // variable assigned tainted in the try body and *re*-assigned untainted in the catch
+        // body still reads as "may be tainted" afterward (the try-succeeded path), rather than
+        // the catch's unconditional overwrite silently erasing it the way flattening both bodies
+        // sequentially into one block would. `finally`'s body always runs on every path, so it's
+        // flattened into `out` as ordinary statements *after* the If, not part of the fork.
+        "try_statement" => {
+            let mut then_branch = Vec::new();
+            if let Some(body) = node.child_by_field_name("body") {
+                let mut c = body.walk();
+                for s in body.named_children(&mut c) {
+                    parse_js_stmt(s, src, &mut then_branch);
+                }
+            }
+            let mut else_branch = Vec::new();
+            if let Some(handler) = node.child_by_field_name("handler")
+                && let Some(cbody) = handler.child_by_field_name("body")
+            {
+                let mut c = cbody.walk();
+                for s in cbody.named_children(&mut c) {
+                    parse_js_stmt(s, src, &mut else_branch);
+                }
+            }
+            out.push(Stmt::If {
+                cond: Expr::Other { line: ln, children: vec![] },
+                cond_identifiers: vec![],
+                then_branch,
+                else_branch,
+                line: ln,
+            });
+            if let Some(fin) = node.child_by_field_name("finalizer")
+                && let Some(fbody) = fin.child_by_field_name("body")
+            {
+                let mut c = fbody.walk();
+                for s in fbody.named_children(&mut c) {
+                    parse_js_stmt(s, src, out);
+                }
+            }
+        }
+        // `for (const h of hosts) { ... }` / `for (const k in obj) { ... }` (FRONT-04): lowered
+        // to the same `Stmt::ForEach` design-spec-3.1 shape Python's comprehensions, JS's own
+        // `.map()`/`.filter()`/`.forEach()` (`try_lower_collection_transform`), and Go's `for
+        // ... range` all already produce — `engine::propagate` needs no JS-specific handling.
+        // `for...in` (object keys) is modeled identically to `for...of` (element values): no
+        // probe in this suite exercises the "a key name, not a value, is bound" distinction, and
+        // this stays a conservative over-approximation either way (the loop variable can still
+        // only become tainted if the iterated collection genuinely is).
+        "for_in_statement" => {
+            let left_node = node.child_by_field_name("left");
+            let binding = match left_node {
+                Some(l) if l.kind() == "identifier" => Binding::Name(text(l, src).to_string()),
+                Some(l) if l.kind() == "object_pattern" => js_binding_from_object_pattern(l, src),
+                Some(l) if l.kind() == "array_pattern" => {
+                    let mut c = l.walk();
+                    Binding::Tuple(
+                        l.named_children(&mut c)
+                            .map(|n| Binding::Name(text(n, src).to_string()))
+                            .collect(),
+                    )
+                }
+                _ => Binding::Name(String::new()),
+            };
+            let iterable = node
+                .child_by_field_name("right")
+                .map(|r| parse_js_expr(r, src))
+                .unwrap_or(Expr::Other { line: ln, children: vec![] });
+            let mut body = Vec::new();
+            if let Some(b) = node.child_by_field_name("body") {
+                if b.kind() == "statement_block" {
+                    let mut c = b.walk();
+                    for s in b.named_children(&mut c) {
+                        parse_js_stmt(s, src, &mut body);
+                    }
+                } else {
+                    parse_js_stmt(b, src, &mut body);
+                }
+            }
+            out.push(Stmt::ForEach {
+                iterable,
+                binding,
+                body,
+                line: ln,
+            });
+        }
+        // `switch (<value>) { case ...: ...; default: ... }` (FRONT-04): lowered to the same
+        // right-nested `Stmt::If` chain `ir::parser::build_elif_chain`/`build_match_chain` use
+        // for Python's `elif`/`match` — each `case`'s own statements become that nested `If`'s
+        // `then_branch`, with the next case (recursively) as its `else_branch`. `break;`
+        // statements fall through to the generic `Stmt::Other` catch-all (a true no-op in this
+        // simplified model, not a real early-exit), which is fine: a `case` without `break`
+        // falling through to the next case's statements isn't modeled either way, but every
+        // probe this suite exercises writes an explicit `break;` per case.
+        "switch_statement" => {
+            let Some(body) = node.child_by_field_name("body") else {
+                out.push(Stmt::Other { line: ln, nested: vec![] });
+                return;
+            };
+            let mut c = body.walk();
+            let cases: Vec<Node> = body
+                .named_children(&mut c)
+                .filter(|n| matches!(n.kind(), "switch_case" | "switch_default"))
+                .collect();
+            out.push(build_js_switch_chain(&cases, 0, src, ln));
+        }
         _ => {
-            out.push(Stmt::Other { line: ln });
+            out.push(other_js_stmt_with_nested(node, src, ln));
+        }
+    }
+}
+
+/// Builds the right-nested `Stmt::If` chain for a `switch_statement`'s `switch_case`/
+/// `switch_default` children (`switch_statement`'s own handling, FRONT-04).
+fn build_js_switch_chain(cases: &[Node], idx: usize, src: &[u8], ln: usize) -> Stmt {
+    let Some(case) = cases.get(idx) else {
+        return Stmt::Other { line: ln, nested: vec![] };
+    };
+    let mut body = Vec::new();
+    let mut cursor = case.walk();
+    for stmt_node in case.children_by_field_name("body", &mut cursor) {
+        parse_js_stmt(stmt_node, src, &mut body);
+    }
+    Stmt::If {
+        cond: Expr::Other { line: ln, children: vec![] },
+        cond_identifiers: vec![],
+        then_branch: body,
+        else_branch: vec![build_js_switch_chain(cases, idx + 1, src, ln)],
+        line: ln,
+    }
+}
+
+/// Generic fallback for a statement kind this frontend doesn't model precisely (FRONT-02):
+/// recovers any nested `statement_block` child (e.g. an unmodeled labeled statement's own body)
+/// as `Stmt::Other`'s `nested`, so `engine::propagate::walk_block` still recurses into it.
+fn other_js_stmt_with_nested(node: Node, src: &[u8], ln: usize) -> Stmt {
+    let mut nested = Vec::new();
+    collect_js_nested_blocks(node, src, &mut nested);
+    Stmt::Other { line: ln, nested }
+}
+
+/// Recursively searches the *whole* subtree (not just direct children) for a `statement_block` —
+/// e.g. a labeled statement (`labeled_statement` -> `for_statement` -> `statement_block`) wraps
+/// its real body more than one level deep, not as a direct child of the unrecognized outer node.
+/// Stops descending once a `statement_block` is found (each of its own statements is parsed in
+/// the ordinary way, which recurses into whatever's inside it), so a construct isn't
+/// double-counted.
+fn collect_js_nested_blocks(node: Node, src: &[u8], out: &mut Vec<Stmt>) {
+    let mut c = node.walk();
+    for child in node.named_children(&mut c) {
+        if child.kind() == "statement_block" {
+            let mut c2 = child.walk();
+            for s in child.named_children(&mut c2) {
+                parse_js_stmt(s, src, out);
+            }
+        } else {
+            collect_js_nested_blocks(child, src, out);
         }
     }
 }
@@ -1402,6 +1559,7 @@ fn lower_js_callback_body(
                         .map(|n| parse_js_expr(n, src))
                         .unwrap_or(Expr::Other {
                             line: line(stmt_node),
+                            children: vec![],
                         });
                     out.push(Stmt::Assign {
                         target: name.to_string(),
@@ -1487,11 +1645,11 @@ fn parse_js_expr(node: Node, src: &[u8]) -> Expr {
                 let obj = node
                     .child_by_field_name("object")
                     .map(|o| parse_js_expr(o, src))
-                    .unwrap_or(Expr::Other { line: ln });
+                    .unwrap_or(Expr::Other { line: ln, children: vec![] });
                 let prop = node
                     .child_by_field_name("property")
                     .map(|p| parse_js_expr(p, src))
-                    .unwrap_or(Expr::Other { line: ln });
+                    .unwrap_or(Expr::Other { line: ln, children: vec![] });
                 Expr::Subscript {
                     value: Box::new(obj),
                     subscript: Box::new(prop),
@@ -1503,11 +1661,11 @@ fn parse_js_expr(node: Node, src: &[u8]) -> Expr {
             let obj = node
                 .child_by_field_name("object")
                 .map(|o| parse_js_expr(o, src))
-                .unwrap_or(Expr::Other { line: ln });
+                .unwrap_or(Expr::Other { line: ln, children: vec![] });
             let index = node
                 .child_by_field_name("index")
                 .map(|i| parse_js_expr(i, src))
-                .unwrap_or(Expr::Other { line: ln });
+                .unwrap_or(Expr::Other { line: ln, children: vec![] });
             Expr::Subscript {
                 value: Box::new(obj),
                 subscript: Box::new(index),
@@ -1545,7 +1703,7 @@ fn parse_js_expr(node: Node, src: &[u8]) -> Expr {
         "new_expression" => {
             let target = match node.child_by_field_name("constructor") {
                 Some(c) if c.kind() == "identifier" => CallTarget::Name(text(c, src).to_string()),
-                _ => return Expr::Other { line: ln },
+                _ => return Expr::Other { line: ln, children: vec![] },
             };
             let mut args = Vec::new();
             if let Some(arglist) = node.child_by_field_name("arguments") {
@@ -1579,7 +1737,7 @@ fn parse_js_expr(node: Node, src: &[u8]) -> Expr {
                     right: Box::new(r),
                     line: ln,
                 },
-                _ => Expr::Other { line: ln },
+                _ => Expr::Other { line: ln, children: vec![] },
             }
         }
         "template_string" => {
@@ -1624,11 +1782,11 @@ fn parse_js_expr(node: Node, src: &[u8]) -> Expr {
                     let key = child
                         .child_by_field_name("key")
                         .map(|k| parse_js_expr(k, src))
-                        .unwrap_or(Expr::Other { line: ln });
+                        .unwrap_or(Expr::Other { line: ln, children: vec![] });
                     let val = child
                         .child_by_field_name("value")
                         .map(|v| parse_js_expr(v, src))
-                        .unwrap_or(Expr::Other { line: ln });
+                        .unwrap_or(Expr::Other { line: ln, children: vec![] });
                     entries.push((key, val));
                 } else if child.kind() == "shorthand_property_identifier" {
                     let key = Expr::Name {
@@ -1649,18 +1807,94 @@ fn parse_js_expr(node: Node, src: &[u8]) -> Expr {
             {
                 parse_js_expr(inner, src)
             } else {
-                Expr::Other { line: ln }
+                Expr::Other { line: ln, children: vec![] }
             }
         }
         "parenthesized_expression" | "await_expression" => {
             if let Some(inner) = node.named_child(0) {
                 parse_js_expr(inner, src)
             } else {
-                Expr::Other { line: ln }
+                Expr::Other { line: ln, children: vec![] }
             }
         }
-        _ => Expr::Other { line: ln },
+        // `cond ? a : b` (FRONT-04): lowered to the same `Expr::BinOp { op: "if_else", .. }`
+        // shape Python's `conditional_expression` already uses — `engine::propagate::eval_taint`
+        // unions a `BinOp`'s two operands' taint regardless of `op`, so both ternary branches'
+        // taint reaches whatever uses the ternary's result, without a dedicated IR variant.
+        "ternary_expression" => {
+            let cons = node
+                .child_by_field_name("consequence")
+                .map(|n| parse_js_expr(n, src));
+            let alt = node
+                .child_by_field_name("alternative")
+                .map(|n| parse_js_expr(n, src));
+            match (cons, alt) {
+                (Some(c), Some(a)) => Expr::BinOp {
+                    left: Box::new(c),
+                    op: "if_else".to_string(),
+                    right: Box::new(a),
+                    line: ln,
+                },
+                (Some(c), None) => c,
+                (None, Some(a)) => a,
+                _ => Expr::Other { line: ln, children: vec![] },
+            }
+        }
+        // Arrow function / function expression used as a *value* (FRONT-04): a closure/callback
+        // literal, lowered to `Expr::Lambda` — the same IR shape Python's `lambda`/nested `def`
+        // and Go's `func_literal` all produce — so `engine::propagate`'s `local_closures` call
+        // resolution needs no JS-specific handling at all. A concise (non-block) arrow body
+        // (`h => exec(cmd)`) becomes a single `Stmt::Return` (its own doc explains why: it
+        // drives both "the call's return value is used" and "a sink inside is still detected
+        // even if the caller discards the return value" from the one shared engine path).
+        "arrow_function" | "function_expression" => {
+            let mut params = Vec::new();
+            if let Some(p) = node.child_by_field_name("parameter") {
+                params.push(text(p, src).to_string());
+            } else if let Some(params_node) = node.child_by_field_name("parameters") {
+                let mut c = params_node.walk();
+                for p in params_node.named_children(&mut c) {
+                    match p.kind() {
+                        "identifier" => params.push(text(p, src).to_string()),
+                        "required_parameter" | "optional_parameter" => {
+                            if let Some(pat) = p.child_by_field_name("pattern") {
+                                params.push(text(pat, src).to_string());
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            let mut body = Vec::new();
+            if let Some(b) = node.child_by_field_name("body") {
+                if b.kind() == "statement_block" {
+                    let mut c = b.walk();
+                    for s in b.named_children(&mut c) {
+                        parse_js_stmt(s, src, &mut body);
+                    }
+                } else {
+                    body.push(Stmt::Return {
+                        value: Some(parse_js_expr(b, src)),
+                        line: ln,
+                    });
+                }
+            }
+            Expr::Lambda { params, body, line: ln }
+        }
+        _ => other_js_expr_with_children(node, src, ln),
     }
+}
+
+/// Generic fallback for an expression kind this frontend doesn't model precisely (FRONT-02):
+/// recovers whatever expression-shaped named children the unrecognized Tree-sitter node has as
+/// `Expr::Other`'s `children`, so `engine::propagate::eval_taint` still unions their taint.
+fn other_js_expr_with_children(node: Node, src: &[u8], ln: usize) -> Expr {
+    let mut children = Vec::new();
+    let mut c = node.walk();
+    for child in node.named_children(&mut c) {
+        children.push(parse_js_expr(child, src));
+    }
+    Expr::Other { line: ln, children }
 }
 
 fn parse_js_call_target(node: Node, src: &[u8]) -> CallTarget {

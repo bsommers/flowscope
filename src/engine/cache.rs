@@ -312,7 +312,7 @@ mod tests {
             name: name.to_string(),
             parameters: vec!["x".to_string()],
             param_types: vec![None],
-            body: vec![Stmt::Other { line: 1 }],
+            body: vec![Stmt::Other { line: 1, nested: vec![] }],
             start_line: 1,
             decorators: Vec::new(),
             is_servicer_method: false,

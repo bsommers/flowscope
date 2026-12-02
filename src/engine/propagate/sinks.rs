@@ -18,7 +18,7 @@ use super::expr::eval_taint;
 pub(super) fn call_dotted_name(target: &CallTarget) -> Option<&str> {
     match target {
         CallTarget::Name(n) | CallTarget::Dotted(n) => Some(n.as_str()),
-        CallTarget::MethodOnExpr { .. } => None,
+        CallTarget::MethodOnExpr { .. } | CallTarget::Lambda(..) => None,
     }
 }
 
@@ -330,6 +330,8 @@ pub(super) fn check_sinks_in_expr(expr: &Expr, tainted: &Tainted, ctx: &mut Ctx)
             let call_name = match target {
                 CallTarget::Name(name) | CallTarget::Dotted(name) => Some(name.as_str()),
                 CallTarget::MethodOnExpr { attr, .. } => Some(attr.as_str()),
+                // A direct call to a func-literal/IIFE has no name a sink rule could match.
+                CallTarget::Lambda(..) => None,
             };
             if let Some(name) = call_name {
                 let matched_sink = ctx
@@ -436,7 +438,10 @@ pub(super) fn check_sinks_in_expr(expr: &Expr, tainted: &Tainted, ctx: &mut Ctx)
             check_sinks_in_expr(value, tainted, ctx);
             check_sinks_in_expr(subscript, tainted, ctx);
         }
-        Expr::Name { .. } | Expr::Literal { .. } | Expr::Other { .. } => {}
+        // A closure's own body isn't executed just because the closure expression is reached —
+        // `local_closures`-resolved *calls* (handled in `eval_taint`) are what actually walk a
+        // closure's body and run its own `check_sinks_in_expr` on its statements.
+        Expr::Name { .. } | Expr::Literal { .. } | Expr::Other { .. } | Expr::Lambda { .. } => {}
     }
 }
 

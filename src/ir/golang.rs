@@ -437,7 +437,7 @@ fn parse_go_var_spec(spec: Node, src: &[u8], out: &mut Vec<Stmt>) {
     }
 
     for (i, name) in names.into_iter().enumerate() {
-        let val = values.get(i).cloned().unwrap_or(Expr::Other { line: ln });
+        let val = values.get(i).cloned().unwrap_or(Expr::Other { line: ln, children: vec![] });
         out.push(Stmt::Assign {
             target: name,
             value: val,
@@ -489,7 +489,7 @@ fn parse_go_stmt(node: Node, src: &[u8], out: &mut Vec<Stmt>) {
                     let val = right_exprs
                         .get(i)
                         .cloned()
-                        .unwrap_or(Expr::Other { line: ln });
+                        .unwrap_or(Expr::Other { line: ln, children: vec![] });
                     out.push(Stmt::Assign {
                         target: name,
                         value: val,
@@ -517,6 +517,33 @@ fn parse_go_stmt(node: Node, src: &[u8], out: &mut Vec<Stmt>) {
                 }
             }
 
+            // `cmd += host` (FRONT-05): the `operator` field holds the literal token (e.g.
+            // `"+="`), an anonymous node `to_sexp()` never prints but `child_by_field_name`
+            // still finds. Lowered to `cmd = cmd + host` (wrapping a `Expr::BinOp`) rather than a
+            // dedicated IR variant, matching Python's `augmented_assignment` lowering — see that
+            // one's own doc comment for why a plain overwrite would be wrong here (it would
+            // destroy `cmd`'s own prior taint, e.g. `p16_compound_tainted_lhs.go`'s `arg := host;
+            // arg += " -W 1"`).
+            if let Some(op_node) = node.child_by_field_name("operator")
+                && let Some(op_text) = text(op_node, src).strip_suffix('=')
+                && !op_text.is_empty()
+                && left_names.len() == 1
+                && right_exprs.len() == 1
+            {
+                let target = left_names.into_iter().next().unwrap();
+                out.push(Stmt::Assign {
+                    target: target.clone(),
+                    value: Expr::BinOp {
+                        left: Box::new(Expr::Name { name: target, line: ln }),
+                        op: op_text.to_string(),
+                        right: Box::new(right_exprs.into_iter().next().unwrap()),
+                        line: ln,
+                    },
+                    line: ln,
+                });
+                return;
+            }
+
             if right_exprs.len() == 1 && left_names.len() > 1 {
                 for name in left_names {
                     out.push(Stmt::Assign {
@@ -530,7 +557,7 @@ fn parse_go_stmt(node: Node, src: &[u8], out: &mut Vec<Stmt>) {
                     let val = right_exprs
                         .get(i)
                         .cloned()
-                        .unwrap_or(Expr::Other { line: ln });
+                        .unwrap_or(Expr::Other { line: ln, children: vec![] });
                     out.push(Stmt::Assign {
                         target: name,
                         value: val,
@@ -605,7 +632,7 @@ fn parse_go_stmt(node: Node, src: &[u8], out: &mut Vec<Stmt>) {
             let cond_node = node.child_by_field_name("condition");
             let cond_expr = cond_node
                 .map(|c| parse_go_expr(c, src))
-                .unwrap_or(Expr::Other { line: ln });
+                .unwrap_or(Expr::Other { line: ln, children: vec![] });
             let mut cond_identifiers = Vec::new();
             if let Some(cn) = cond_node {
                 collect_go_identifiers(cn, src, &mut cond_identifiers);
@@ -645,7 +672,7 @@ fn parse_go_stmt(node: Node, src: &[u8], out: &mut Vec<Stmt>) {
                 let iterable = rc
                     .child_by_field_name("right")
                     .map(|r| parse_go_expr(r, src))
-                    .unwrap_or(Expr::Other { line: ln });
+                    .unwrap_or(Expr::Other { line: ln, children: vec![] });
                 let names: Vec<String> = rc
                     .child_by_field_name("left")
                     .map(|l| {
@@ -706,8 +733,139 @@ fn parse_go_stmt(node: Node, src: &[u8], out: &mut Vec<Stmt>) {
                 });
             }
         }
+        // `switch <value> { case ...: ...; default: ... }` (FRONT-05): lowered to the same
+        // right-nested `Stmt::If` chain the Python/JS frontends build for `elif`/`match`/
+        // `switch` — see `build_js_switch_chain`'s own doc for the shared "no `break`-aware
+        // fallthrough, every probe writes an explicit terminator" caveat (Go's `case` has
+        // implicit break semantics, so there isn't even a `break;` to look for; this is strictly
+        // "each case's own statements", which is exactly right for Go).
+        "expression_switch_statement" | "type_switch_statement" => {
+            if let Some(init) = node.child_by_field_name("initializer") {
+                parse_go_stmt(init, src, out);
+            }
+            let mut c = node.walk();
+            let cases: Vec<Node> = node
+                .named_children(&mut c)
+                .filter(|n| matches!(n.kind(), "expression_case" | "type_case" | "default_case"))
+                .collect();
+            out.push(build_go_switch_chain(&cases, 0, src, ln));
+        }
+        // `select { case v := <-ch: ...; default: ... }` (FRONT-05): same right-nested
+        // `Stmt::If`-chain shape as the `switch` above. A `communication_case`'s own
+        // `receive_statement` binding (`v := <-ch`) is synthesized as a `Stmt::Assign` prepended
+        // to that case's body — `engine::propagate`'s existing `unary_expression` pass-through
+        // (see `parse_go_expr`) already treats `<-ch` as just reading `ch`'s own taint, so
+        // nothing select-specific is needed in the engine at all.
+        "select_statement" => {
+            let mut c = node.walk();
+            let cases: Vec<Node> = node
+                .named_children(&mut c)
+                .filter(|n| matches!(n.kind(), "communication_case" | "default_case"))
+                .collect();
+            out.push(build_go_select_chain(&cases, 0, src, ln));
+        }
         _ => {
-            out.push(Stmt::Other { line: ln });
+            out.push(other_go_stmt_with_nested(node, src, ln));
+        }
+    }
+}
+
+/// Builds the right-nested `Stmt::If` chain for an `expression_switch_statement`/
+/// `type_switch_statement`'s `expression_case`/`type_case`/`default_case` children.
+fn build_go_switch_chain(cases: &[Node], idx: usize, src: &[u8], ln: usize) -> Stmt {
+    let Some(case) = cases.get(idx) else {
+        return Stmt::Other { line: ln, nested: vec![] };
+    };
+    let mut body = Vec::new();
+    let mut c = case.walk();
+    for stmt_list in case.named_children(&mut c).filter(|n| n.kind() == "statement_list") {
+        let mut c2 = stmt_list.walk();
+        for s in stmt_list.named_children(&mut c2) {
+            parse_go_stmt(s, src, &mut body);
+        }
+    }
+    Stmt::If {
+        cond: Expr::Other { line: ln, children: vec![] },
+        cond_identifiers: vec![],
+        then_branch: body,
+        else_branch: vec![build_go_switch_chain(cases, idx + 1, src, ln)],
+        line: ln,
+    }
+}
+
+/// Builds the right-nested `Stmt::If` chain for a `select_statement`'s `communication_case`/
+/// `default_case` children, synthesizing a `Stmt::Assign` for a `receive_statement`'s own
+/// `v := <-ch` binding (not otherwise visible as a plain statement inside the case).
+fn build_go_select_chain(cases: &[Node], idx: usize, src: &[u8], ln: usize) -> Stmt {
+    let Some(case) = cases.get(idx) else {
+        return Stmt::Other { line: ln, nested: vec![] };
+    };
+    let mut body = Vec::new();
+    if let Some(comm) = case.child_by_field_name("communication") {
+        match comm.kind() {
+            "receive_statement" => {
+                // `receive_statement`'s `left` field is an `expression_list` wrapper (unlike
+                // `send_statement`'s plain-identifier `channel`/`value` fields above), so the
+                // bound name is its first named child, not the field value itself.
+                let left_name = comm
+                    .child_by_field_name("left")
+                    .and_then(|l| l.named_child(0))
+                    .filter(|n| n.kind() == "identifier");
+                if let (Some(left), Some(right)) =
+                    (left_name, comm.child_by_field_name("right"))
+                {
+                    body.push(Stmt::Assign {
+                        target: text(left, src).to_string(),
+                        value: parse_go_expr(right, src),
+                        line: ln,
+                    });
+                }
+            }
+            "send_statement" => parse_go_stmt(comm, src, &mut body),
+            _ => {}
+        }
+    }
+    let mut c = case.walk();
+    for stmt_list in case.named_children(&mut c).filter(|n| n.kind() == "statement_list") {
+        let mut c2 = stmt_list.walk();
+        for s in stmt_list.named_children(&mut c2) {
+            parse_go_stmt(s, src, &mut body);
+        }
+    }
+    Stmt::If {
+        cond: Expr::Other { line: ln, children: vec![] },
+        cond_identifiers: vec![],
+        then_branch: body,
+        else_branch: vec![build_go_select_chain(cases, idx + 1, src, ln)],
+        line: ln,
+    }
+}
+
+/// Generic fallback for a statement kind this frontend doesn't model precisely (FRONT-02):
+/// recovers any nested `block`/`statement_list` child as `Stmt::Other`'s `nested`, so
+/// `engine::propagate::walk_block` still recurses into it.
+fn other_go_stmt_with_nested(node: Node, src: &[u8], ln: usize) -> Stmt {
+    let mut nested = Vec::new();
+    collect_go_nested_blocks(node, src, &mut nested);
+    Stmt::Other { line: ln, nested }
+}
+
+/// Recursively searches the *whole* subtree (not just direct children) for a `block`/
+/// `statement_list` — e.g. a labeled statement (`labeled_statement` -> `for_statement` ->
+/// `block`) wraps its real body more than one level deep, not as a direct child of the
+/// unrecognized outer node. Stops descending once one is found (each of its own statements is
+/// parsed in the ordinary way, which recurses into whatever's inside it), so a construct isn't
+/// double-counted.
+fn collect_go_nested_blocks(node: Node, src: &[u8], out: &mut Vec<Stmt>) {
+    let mut c = node.walk();
+    for child in node.named_children(&mut c) {
+        if matches!(child.kind(), "block" | "statement_list") {
+            let mut c2 = child.walk();
+            for s in child.named_children(&mut c2) {
+                parse_go_stmt(s, src, out);
+            }
+        } else {
+            collect_go_nested_blocks(child, src, out);
         }
     }
 }
@@ -741,11 +899,11 @@ pub fn parse_go_expr(node: Node, src: &[u8]) -> Expr {
                 let op = node
                     .child_by_field_name("operand")
                     .map(|o| parse_go_expr(o, src))
-                    .unwrap_or(Expr::Other { line: ln });
+                    .unwrap_or(Expr::Other { line: ln, children: vec![] });
                 let field = node
                     .child_by_field_name("field")
                     .map(|f| parse_go_expr(f, src))
-                    .unwrap_or(Expr::Other { line: ln });
+                    .unwrap_or(Expr::Other { line: ln, children: vec![] });
                 Expr::Subscript {
                     value: Box::new(op),
                     subscript: Box::new(field),
@@ -757,11 +915,11 @@ pub fn parse_go_expr(node: Node, src: &[u8]) -> Expr {
             let op = node
                 .child_by_field_name("operand")
                 .map(|o| parse_go_expr(o, src))
-                .unwrap_or(Expr::Other { line: ln });
+                .unwrap_or(Expr::Other { line: ln, children: vec![] });
             let index = node
                 .child_by_field_name("index")
                 .map(|i| parse_go_expr(i, src))
-                .unwrap_or(Expr::Other { line: ln });
+                .unwrap_or(Expr::Other { line: ln, children: vec![] });
             Expr::Subscript {
                 value: Box::new(op),
                 subscript: Box::new(index),
@@ -772,11 +930,11 @@ pub fn parse_go_expr(node: Node, src: &[u8]) -> Expr {
             let op = node
                 .child_by_field_name("operand")
                 .map(|o| parse_go_expr(o, src))
-                .unwrap_or(Expr::Other { line: ln });
+                .unwrap_or(Expr::Other { line: ln, children: vec![] });
             let start = node
                 .child_by_field_name("start")
                 .map(|s| parse_go_expr(s, src))
-                .unwrap_or(Expr::Other { line: ln });
+                .unwrap_or(Expr::Other { line: ln, children: vec![] });
             Expr::Subscript {
                 value: Box::new(op),
                 subscript: Box::new(start),
@@ -850,21 +1008,41 @@ pub fn parse_go_expr(node: Node, src: &[u8]) -> Expr {
                     right: Box::new(r),
                     line: ln,
                 },
-                _ => Expr::Other { line: ln },
+                _ => Expr::Other { line: ln, children: vec![] },
             }
+        }
+        // A literal composite's element (e.g. `[]string{host}`'s `host`) is wrapped one level
+        // deeper than the sibling frontends' collection literals — `literal_value`'s direct
+        // children are `literal_element`, not the element expression itself — so it must be
+        // unwrapped here or every slice/array/map literal's elements would fall to the generic
+        // `Expr::Other` catchall below instead of into `Expr::Collection`'s `elements` (FRONT-02/
+        // FRONT-05: this is what `p11_range_literal_slice.go`'s `for _, h := range
+        // []string{host}` needs to see `host`'s taint at all).
+        "literal_element" => node
+            .named_child(0)
+            .map(|n| parse_go_expr(n, src))
+            .unwrap_or(Expr::Other { line: ln, children: vec![] }),
+        // `func(h string) string { ... }` used as a value (FRONT-05): a closure literal, lowered
+        // to `Expr::Lambda` — the same IR shape Python's `lambda`/nested `def` and JS's arrow
+        // functions produce — so `engine::propagate`'s `local_closures` call resolution needs no
+        // Go-specific handling. An *immediately-invoked* func literal (`func(h string) string {
+        // ... }(host)`) is handled separately in `parse_go_call_target`, below.
+        "func_literal" => {
+            let (params, body) = parse_go_func_literal(node, src);
+            Expr::Lambda { params, body, line: ln }
         }
         "unary_expression" => {
             if let Some(operand) = node.child_by_field_name("operand") {
                 parse_go_expr(operand, src)
             } else {
-                Expr::Other { line: ln }
+                Expr::Other { line: ln, children: vec![] }
             }
         }
         "type_conversion_expression" => {
             if let Some(operand) = node.child_by_field_name("operand") {
                 parse_go_expr(operand, src)
             } else {
-                Expr::Other { line: ln }
+                Expr::Other { line: ln, children: vec![] }
             }
         }
         "interpreted_string_literal" | "raw_string_literal" => {
@@ -891,8 +1069,46 @@ pub fn parse_go_expr(node: Node, src: &[u8]) -> Expr {
             }
             Expr::Collection { elements, line: ln }
         }
-        _ => Expr::Other { line: ln },
+        _ => other_go_expr_with_children(node, src, ln),
     }
+}
+
+/// Generic fallback for an expression kind this frontend doesn't model precisely (FRONT-02):
+/// recovers whatever expression-shaped named children the unrecognized Tree-sitter node has as
+/// `Expr::Other`'s `children`, so `engine::propagate::eval_taint` still unions their taint
+/// instead of silently dropping it.
+fn other_go_expr_with_children(node: Node, src: &[u8], ln: usize) -> Expr {
+    let mut children = Vec::new();
+    let mut c = node.walk();
+    for child in node.named_children(&mut c) {
+        children.push(parse_go_expr(child, src));
+    }
+    Expr::Other { line: ln, children }
+}
+
+/// Shared `func_literal` -> `(params, body)` extraction used both for a closure used as a plain
+/// value (`parse_go_expr`'s own `"func_literal"` arm) and for an immediately-invoked one
+/// (`parse_go_call_target`'s `"func_literal"` arm, below) — same IR shape either way.
+fn parse_go_func_literal(node: Node, src: &[u8]) -> (Vec<String>, Vec<Stmt>) {
+    let mut params = Vec::new();
+    if let Some(params_node) = node.child_by_field_name("parameters") {
+        let mut c = params_node.walk();
+        for p in params_node.named_children(&mut c) {
+            if p.kind() == "parameter_declaration"
+                && let Some(name) = p.child_by_field_name("name")
+            {
+                params.push(text(name, src).to_string());
+            }
+        }
+    }
+    let mut body = Vec::new();
+    if let Some(b) = node.child_by_field_name("body") {
+        let mut c = b.walk();
+        for s in b.named_children(&mut c) {
+            parse_go_stmt(s, src, &mut body);
+        }
+    }
+    (params, body)
 }
 
 fn flatten_go_selector_expression(node: Node, src: &[u8]) -> Option<String> {
@@ -920,6 +1136,13 @@ fn flatten_go_selector_expression(node: Node, src: &[u8]) -> Option<String> {
 fn parse_go_call_target(node: Node, src: &[u8]) -> CallTarget {
     if node.kind() == "identifier" {
         CallTarget::Name(text(node, src).to_string())
+    } else if node.kind() == "func_literal" {
+        // `func(h string) string { ... }(host)` (FRONT-05 IIFE): the callee itself is a closure
+        // literal, not a name — `engine::propagate::eval_taint`'s dedicated
+        // `CallTarget::Lambda` arm invokes it directly against this call's arguments without
+        // needing a `local_closures` lookup first.
+        let (params, body) = parse_go_func_literal(node, src);
+        CallTarget::Lambda(params, body)
     } else if node.kind() == "selector_expression" {
         if let Some(dotted) = flatten_go_selector_expression(node, src) {
             CallTarget::Dotted(dotted)
@@ -927,7 +1150,7 @@ fn parse_go_call_target(node: Node, src: &[u8]) -> CallTarget {
             let op = node
                 .child_by_field_name("operand")
                 .map(|o| parse_go_expr(o, src))
-                .unwrap_or(Expr::Other { line: line(node) });
+                .unwrap_or(Expr::Other { line: line(node), children: vec![] });
             let field = node
                 .child_by_field_name("field")
                 .map(|f| text(f, src).to_string())

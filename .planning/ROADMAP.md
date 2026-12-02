@@ -42,7 +42,7 @@ Point releases delivered outside the numbered-phase workflow (no phase directori
 **v0.5.0 phases (sequential IDs, continuing from Phase 4):**
 
 - [ ] **Phase 5: Honest Baseline, Probe Gate & CI Ops** - Re-derivable benchmark numbers, corrected claims, 60-probe CI gate, working `SYNTH_TOKEN`
-- [ ] **Phase 6: Frontend Taint Fidelity** - Python/JS/TS/Go frontends stop silently dropping taint (parallel with Phase 7)
+- [ ] **Phase 6: Frontend Taint Fidelity** - Probe gate raised to Python 23/24, JavaScript 20/20, Go 16/16 on `phase6-frontend-taint`. `p18_append_list_sink.py` remains a rules miss. Sub-25ms full-scan budget not re-proven.
 - [ ] **Phase 7: Real-World CVE Ground Truth** - Repo-level vuln/fixed-commit benchmark with one shared flow-aware matching rule (parallel with Phase 6)
 - [ ] **Phase 8: Go/JS/TS Rule-Pack Parity** - CWE-020/434/502/918 (and Go 094) rules plus a language x CWE coverage matrix
 - [ ] **Phase 9: Framework-Aware Source/Sink Model** - Real framework sources, receiver-typed sinks, explicit visibility rule, richer sanitizers
@@ -84,7 +84,7 @@ Plans:
   3. JS/TS probes using `try`/`catch`, `await`, `for…of`, ternary, closures/callbacks, and `switch` each report the finding.
   4. Go probes using `switch`/`select`, `func` literals, `range`, and compound assignment each report the finding.
   5. The probe suite detects at least 90% of probes per language (Python >= 22/24, JS >= 18/20, Go >= 15/16 on the current counts), the CI gate baseline is raised to match, and full-scan latency on the benchmark fixtures stays within the sub-25ms budget with precision/recall deltas versus the Phase 5 baseline reported.
-**Plans**: TBD
+**Plans**: implemented on `phase6-frontend-taint` (probe baseline 59/60). Latency budget and synth precision/recall deltas are still open.
 
 ### Phase 7: Real-World CVE Ground Truth
 **Goal**: Maintainers can score Flowscope against real vulnerable-vs-fixed repository commits using one shared, flow-aware matching rule, and publish honest per-language numbers.

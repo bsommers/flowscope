@@ -88,6 +88,8 @@ fn resolve_grpc_call(
         CallTarget::Dotted(name) => name.split('.').next_back()?,
         CallTarget::Name(name) => name.as_str(),
         CallTarget::MethodOnExpr { attr, .. } => attr.as_str(),
+        // A direct call to a func-literal/IIFE is never a gRPC servicer dispatch.
+        CallTarget::Lambda(..) => return None,
     };
 
     let matching_methods: Vec<&str> = contracts
@@ -126,7 +128,7 @@ mod tests {
             name: "handler".to_string(),
             parameters: vec!["request".to_string()],
             param_types: vec![None],
-            body: vec![Stmt::Other { line: 1 }],
+            body: vec![Stmt::Other { line: 1, nested: vec![] }],
             start_line: 1,
             decorators,
             is_servicer_method: false,
@@ -146,7 +148,7 @@ mod tests {
                 "context".to_string(),
             ],
             param_types: vec![None, None, None],
-            body: vec![Stmt::Other { line: 1 }],
+            body: vec![Stmt::Other { line: 1, nested: vec![] }],
             start_line: 1,
             decorators: Vec::new(),
             is_servicer_method: true,

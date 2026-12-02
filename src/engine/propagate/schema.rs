@@ -390,6 +390,6 @@ pub(super) fn collect_receiver_field_names_expr(
             collect_receiver_field_names_expr(value, receiver_var, out);
             collect_receiver_field_names_expr(subscript, receiver_var, out);
         }
-        Expr::Literal { .. } | Expr::Other { .. } => {}
+        Expr::Literal { .. } | Expr::Other { .. } | Expr::Lambda { .. } => {}
     }
 }

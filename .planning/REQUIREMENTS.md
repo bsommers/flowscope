@@ -18,11 +18,11 @@
 ### Frontend Taint Fidelity (`FRONT`)
 
 - [ ] **FRONT-01**: The 60 handler probes (Flask/Express/net-http source → command sink, one language construct each) run as a CI gate; baseline 25/60 detected (Python 9/24, JS 7/20, Go 9/16) and the gate fails on regression.
-- [ ] **FRONT-02**: Unknown expressions (`Expr::Other`) propagate the union of their children's taint, and unknown statements (`Stmt::Other`) recurse into nested blocks, instead of being treated as untainted.
-- [ ] **FRONT-03**: Python frontend lowers `elif` branches (currently dropped), `while`, augmented assignment (`+=`), `str.join`, `list.append`, lambdas/closures, and `match`.
-- [ ] **FRONT-04**: JS/TS frontend lowers `try`/`catch`, `await`, `for…of`, ternary, closures/callbacks, and `switch`.
-- [ ] **FRONT-05**: Go frontend lowers `switch`/`select`, closures (`func` literals), `range`, and compound assignment.
-- [ ] **FRONT-06**: After FRONT-02..05 the probe suite detects at least 90% of probes per language, and full-scan latency stays within the existing sub-25ms budget on the benchmark fixtures.
+- [x] **FRONT-02**: Unknown expressions (`Expr::Other`) propagate the union of their children's taint, and unknown statements (`Stmt::Other`) recurse into nested blocks, instead of being treated as untainted.
+- [x] **FRONT-03**: Python frontend lowers `elif` branches (currently dropped), `while`, augmented assignment (`+=`), `str.join`, `list.append`, lambdas/closures, and `match`.
+- [x] **FRONT-04**: JS/TS frontend lowers `try`/`catch`, `await`, `for…of`, ternary, closures/callbacks, and `switch`.
+- [x] **FRONT-05**: Go frontend lowers `switch`/`select`, closures (`func` literals), `range`, and compound assignment.
+- [ ] **FRONT-06**: After FRONT-02..05 the probe suite detects at least 90% of probes per language, and full-scan latency stays within the existing sub-25ms budget on the benchmark fixtures. Recall is met (Python 23/24, JavaScript 20/20, Go 16/16). The sub-25ms full-scan budget was not re-proven.
 
 ### Real-World Ground Truth (`TRUTH`)
 
@@ -95,11 +95,11 @@
 | BASE-04 | Phase 5 | Pending |
 | FRONT-01 | Phase 5 | Pending |
 | OPS-01 | Phase 5 | Pending |
-| FRONT-02 | Phase 6 | Pending |
-| FRONT-03 | Phase 6 | Pending |
-| FRONT-04 | Phase 6 | Pending |
-| FRONT-05 | Phase 6 | Pending |
-| FRONT-06 | Phase 6 | Pending |
+| FRONT-02 | Phase 6 | Done |
+| FRONT-03 | Phase 6 | Done |
+| FRONT-04 | Phase 6 | Done |
+| FRONT-05 | Phase 6 | Done |
+| FRONT-06 | Phase 6 | Recall met; latency budget not re-proven |
 | TRUTH-01 | Phase 7 | Pending |
 | TRUTH-02 | Phase 7 | Pending |
 | TRUTH-03 | Phase 7 | Pending |

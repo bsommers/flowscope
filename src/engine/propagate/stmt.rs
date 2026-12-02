@@ -6,7 +6,7 @@ use std::collections::{BTreeSet, HashMap};
 use crate::ir::{Binding, CallTarget, Expr, Stmt};
 
 use super::context::{Ctx, ReturnHit, TaintValue, Tainted};
-use super::expr::{eval_taint, maybe_bind_cli_flag_var};
+use super::expr::{eval_iterable_taint, eval_taint, maybe_bind_cli_flag_var, maybe_bind_list_append};
 use super::receiver::{bind_constructor_call, is_known_class, maybe_chain_receiver_call};
 use super::sinks::{
     check_sinks_in_expr, emit_finding, is_string_building_shape, resolve_call, sink_is_return_value,
@@ -103,11 +103,36 @@ pub(super) fn walk_block(stmts: &[Stmt], tainted: &mut Tainted, ctx: &mut Ctx) -
                     }
                 }
                 maybe_chain_receiver_call(value, *line, tainted, ctx);
+                // Phase 6, FRONT-03..05: a lambda/arrow-function/closure/func-literal bound to a
+                // plain name is remembered so a later call through that name can walk its body
+                // (`eval_taint`'s `Expr::Call` handling) instead of silently losing any taint
+                // the closure's own free-variable capture or sink call would otherwise carry.
+                if let Expr::Lambda { params, body, .. } = value {
+                    ctx.local_closures
+                        .insert(target.clone(), (params.clone(), body.clone()));
+                }
+                // Phase 6, FRONT-03: remembers a list/array literal's own element expressions so
+                // a later `.join(...)` on this name can still recover per-element taint (see
+                // `eval_joinable_taint`) without making the bare collection itself tainted —
+                // that would violate the "list sink argument stays untainted as a whole" rule.
+                if let Expr::Collection { elements, .. } = value {
+                    ctx.known_collections
+                        .insert(target.clone(), elements.clone());
+                } else {
+                    ctx.known_collections.remove(target);
+                }
             }
             Stmt::ExprStmt { expr, line } => {
                 check_sinks_in_expr(expr, tainted, ctx);
                 maybe_chain_receiver_call(expr, *line, tainted, ctx);
                 maybe_bind_cli_flag_var(expr, *line, tainted, ctx);
+                maybe_bind_list_append(expr, *line, tainted, ctx);
+                // Phase 6, FRONT-03..05: a bare `closure();` statement discards its return value,
+                // but may still call a sink inside the closure's own body — `eval_taint`'s
+                // `Expr::Call` handling for a `local_closures` name is what actually walks that
+                // body (via `invoke_closure`), so it must still run even though the result here
+                // is unused.
+                let _ = eval_taint(expr, tainted, ctx);
             }
             Stmt::Return {
                 value: Some(expr),
@@ -220,7 +245,16 @@ pub(super) fn walk_block(stmts: &[Stmt], tainted: &mut Tainted, ctx: &mut Ctx) -
                     return true;
                 }
             }
-            Stmt::Other { .. } => {}
+            // FRONT-02: an unrecognized statement still recurses into whatever nested block(s)
+            // the frontend's catch-all fallback could structurally recover (e.g. an unmodeled
+            // compound statement's body), so a tainted value flowing through it still reaches
+            // its sink instead of silently vanishing. Empty `nested` (the common case, no
+            // recoverable block) is a true no-op, same as before this field existed.
+            Stmt::Other { nested, .. } => {
+                if walk_block(nested, tainted, ctx) {
+                    return true;
+                }
+            }
             Stmt::ForEach {
                 iterable,
                 binding,
@@ -228,7 +262,11 @@ pub(super) fn walk_block(stmts: &[Stmt], tainted: &mut Tainted, ctx: &mut Ctx) -
                 line,
             } => {
                 check_sinks_in_expr(iterable, tainted, ctx);
-                let source_taint = eval_taint(iterable, tainted, ctx);
+                // `eval_iterable_taint` (not the blanket `eval_taint`): an element-binding loop
+                // genuinely distributes each element to `binding` one at a time, so an inline
+                // collection literal's elements should still union into the loop variable's
+                // taint here, unlike at a direct sink argument.
+                let source_taint = eval_iterable_taint(iterable, tainted, ctx);
                 bind_pattern(binding, source_taint.as_ref(), *line, tainted, ctx);
                 if walk_block(body, tainted, ctx) {
                     return true;
@@ -340,6 +378,8 @@ pub(super) fn extract_sanitized_var_from_cond(cond: &Expr, tainted: &Tainted) ->
                         || n == "is_match"
                         || n == "match"
                 }
+                // A direct call to a func-literal/IIFE is never one of these containment checks.
+                CallTarget::Lambda(..) => false,
             };
             if is_containment {
                 for a in args {

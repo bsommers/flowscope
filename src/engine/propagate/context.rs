@@ -7,7 +7,7 @@ use petgraph::graph::NodeIndex;
 
 use crate::contracts::ApiContract;
 use crate::ir::dfg::Dfg;
-use crate::ir::{FunctionIr, SourceFile};
+use crate::ir::{Expr, FunctionIr, SourceFile, Stmt};
 use crate::rules::RuleSet;
 
 use super::super::model::{CodeFlowStep, Finding, FunctionSummary};
@@ -18,6 +18,9 @@ pub type FileIr = SourceFile;
 
 /// Every scanned function's `FunctionSummary`, keyed by `(defining file, function name, CWE id)`.
 pub type SummaryTable = HashMap<(PathBuf, String, String), FunctionSummary>;
+
+/// A closure's parameters and body, as captured in `Ctx::local_closures` (Phase 6, FRONT-03..05).
+pub(super) type ClosureDef = (Vec<String>, Vec<Stmt>);
 
 /// `(Defining file, function name) -> parsed FunctionIr`, used to resolve a call target and
 /// read the callee's parameter names for interprocedural summary composition.
@@ -226,4 +229,31 @@ pub(super) struct Ctx<'a> {
     pub(super) return_hits: &'a mut Vec<ReturnHit>,
     pub(super) known_classes: Option<&'a BTreeSet<String>>,
     pub(super) receiver_state: HashMap<String, ReceiverState>,
+    /// Every lambda/arrow-function/closure/func-literal (`Expr::Lambda`) bound to a plain name
+    /// within the function currently being walked (Phase 6, FRONT-03..05) — name -> (its
+    /// params, its body). Populated when `Stmt::Assign`'s value is `Expr::Lambda`; consulted by
+    /// `eval_taint`'s `Expr::Call` handling so a later call to that name walks the closure's own
+    /// body (with the call's arguments bound to its params) instead of falling through to the
+    /// generic conservative call default. Temporarily overridden (save/restore) when a call
+    /// passes another closure as an argument, so a higher-order function's own body can resolve
+    /// a call through its own callback parameter.
+    pub(super) local_closures: HashMap<String, ClosureDef>,
+    /// Current nesting depth of `invoke_closure` calls (Phase 6, FRONT-03..05) — a (possibly
+    /// mutually, through several named closures) *recursive* closure, e.g. `const fact = n =>
+    /// n <= 1 ? 1 : n * fact(n - 1);`, would otherwise invoke itself without bound every time
+    /// `eval_taint` resolves the self-call through `local_closures` (which is never cleared
+    /// mid-invocation, unlike a real call stack), overflowing the native stack. Checked against
+    /// `MAX_CLOSURE_INVOKE_DEPTH` at the top of `invoke_closure`, the same depth-cap-plus-bail
+    /// idiom `engine::propagate::schema`'s DTO-unpacking recursion already uses.
+    pub(super) closure_invoke_depth: usize,
+    /// Every list/array variable's element expressions as of its last plain-literal assignment
+    /// (Phase 6, FRONT-03) — e.g. `parts = ["ping", "-c", "1", host]` records `parts ->
+    /// [Literal("ping"), ..., Name("host")]`. Deliberately *not* the same as marking `parts`
+    /// itself tainted in `Tainted` (`engine::propagate`'s module doc: a list/tuple literal used
+    /// directly as a sink argument must stay untainted as a whole, e.g.
+    /// `subprocess.run([...], shell=False)`) — this side table exists only so `str.join(parts)`
+    /// (which genuinely flattens every element into one string) can still recover per-element
+    /// taint for a *named* list, the same way it already can for an inline literal passed
+    /// directly to `.join(...)`.
+    pub(super) known_collections: HashMap<String, Vec<Expr>>,
 }

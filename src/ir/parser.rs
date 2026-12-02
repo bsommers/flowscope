@@ -813,7 +813,7 @@ fn parse_block(block: tree_sitter::Node, src: &[u8]) -> Vec<Stmt> {
             let iterable = stmt_node
                 .child_by_field_name("right")
                 .map(|r| parse_expr(r, src))
-                .unwrap_or(Expr::Other { line: line(stmt_node) });
+                .unwrap_or(Expr::Other { line: line(stmt_node), children: vec![] });
             let body = stmt_node
                 .child_by_field_name("body")
                 .map(|b| parse_block(b, src))
@@ -836,13 +836,41 @@ fn parse_stmt(node: tree_sitter::Node, src: &[u8]) -> Stmt {
     match node.kind() {
         "expression_statement" => {
             let Some(inner) = node.named_child(0) else {
-                return Stmt::Other { line: ln };
+                return Stmt::Other { line: ln, nested: vec![] };
             };
             // Phase 23 (design spec 3.1): a comprehension used purely for its side effect
             // (`[os.system(x) for x in payload]`) — lower directly, bypassing the opaque
             // `Expr::Other` fallback `parse_expr` would otherwise produce for it.
             if is_comprehension_kind(inner.kind()) {
                 return parse_comprehension_stmt(inner, src, ln, None);
+            }
+            // `cmd += host` (FRONT-03): lowered to `cmd = cmd + host` (`Stmt::Assign` wrapping a
+            // `Expr::BinOp`) rather than a dedicated IR variant — `engine::propagate::eval_taint`
+            // already unions a `BinOp`'s two operands' taint regardless of `op`, so reusing that
+            // shape means the previous value's own taint (e.g. `arg += " -W 1"` where `arg` was
+            // already tainted) survives the compound assignment, unlike a plain overwrite would.
+            if inner.kind() == "augmented_assignment"
+                && let Some(t) = inner.child_by_field_name("left")
+                && t.kind() == "identifier"
+                && let Some(op_node) = inner.child_by_field_name("operator")
+                && let Some(v) = inner.child_by_field_name("right")
+            {
+                let target_name = text(t, src).to_string();
+                let op_text = text(op_node, src);
+                let bin_op = op_text.strip_suffix('=').unwrap_or(op_text).to_string();
+                return Stmt::Assign {
+                    target: target_name.clone(),
+                    value: Expr::BinOp {
+                        left: Box::new(Expr::Name {
+                            name: target_name,
+                            line: ln,
+                        }),
+                        op: bin_op,
+                        right: Box::new(parse_expr(v, src)),
+                        line: ln,
+                    },
+                    line: ln,
+                };
             }
             if inner.kind() == "assignment" {
                 let target = inner.child_by_field_name("left");
@@ -868,7 +896,7 @@ fn parse_stmt(node: tree_sitter::Node, src: &[u8]) -> Stmt {
                             value: parse_expr(v, src),
                             line: ln,
                         },
-                        None => Stmt::Other { line: ln },
+                        None => Stmt::Other { line: ln, nested: vec![] },
                     },
                     // Structured destructuring assignment (design spec 3.1): `a, b = tainted_tuple`.
                     (Some(t), Some(v)) if t.kind() == "pattern_list" => Stmt::Destructure {
@@ -876,7 +904,7 @@ fn parse_stmt(node: tree_sitter::Node, src: &[u8]) -> Stmt {
                         value: parse_expr(v, src),
                         line: ln,
                     },
-                    _ => Stmt::Other { line: ln },
+                    _ => Stmt::Other { line: ln, nested: vec![] },
                 }
             } else {
                 Stmt::ExprStmt {
@@ -900,16 +928,23 @@ fn parse_stmt(node: tree_sitter::Node, src: &[u8]) -> Stmt {
                 .child_by_field_name("consequence")
                 .map(|b| parse_block(b, src))
                 .unwrap_or_default();
-            let else_branch = node
-                .child_by_field_name("alternative")
-                .filter(|a| a.kind() == "else_clause")
-                .and_then(|a| a.child_by_field_name("body"))
-                .map(|b| parse_block(b, src))
-                .unwrap_or_default();
+            // `alternative` is a `multiple: true` field (tree-sitter-python's node-types.json):
+            // an `if`/`elif`/`elif`/.../`else` chain produces one `elif_clause` child per
+            // `elif`, plus an optional trailing `else_clause` — `child_by_field_name` only ever
+            // returns the *first* of them, which is exactly why every `elif` branch past the
+            // first was previously dropped entirely (FRONT-03). `children_by_field_name` walks
+            // all of them, lowered into a right-nested `Stmt::If` chain (each `elif`'s own
+            // condition/consequence becoming the next nested `If`'s `cond`/`then_branch`, with
+            // the chain's final `else_clause`, if any, as the innermost `else_branch`).
+            let mut alt_cursor = node.walk();
+            let alternatives: Vec<tree_sitter::Node> = node
+                .children_by_field_name("alternative", &mut alt_cursor)
+                .collect();
+            let else_branch = build_elif_chain(&alternatives, src);
             Stmt::If {
                 cond: cond_node
                     .map(|c| parse_expr(c, src))
-                    .unwrap_or(Expr::Other { line: ln }),
+                    .unwrap_or(Expr::Other { line: ln, children: vec![] }),
                 cond_identifiers,
                 then_branch,
                 else_branch,
@@ -917,6 +952,61 @@ fn parse_stmt(node: tree_sitter::Node, src: &[u8]) -> Stmt {
             }
         }
         "with_statement" => parse_with(node, src, ln),
+        // `while <cond>: <body>` (FRONT-03): lowered to the same `Stmt::If` shape a no-`else`
+        // `if` already uses, approximating "the body runs zero or more times" as "the body runs
+        // zero or one times" — `engine::propagate::walk_if`'s existing guard-clause handling
+        // (clearing `cond_identifiers` when there's no `else_branch`, then unioning that against
+        // the then-branch's own exit state) already gives exactly the right conservative taint
+        // result for both "loop body never ran" and "loop body ran at least once" without any
+        // new engine code: a value only assigned inside the loop body is still seen as possibly
+        // tainted after the loop, and the loop condition's own identifiers aren't wrongly
+        // treated as cleared by a body that never executes.
+        "while_statement" => {
+            let cond_node = node.child_by_field_name("condition");
+            let mut cond_identifiers = Vec::new();
+            if let Some(c) = cond_node {
+                collect_identifiers(c, src, &mut cond_identifiers);
+            }
+            let then_branch = node
+                .child_by_field_name("body")
+                .map(|b| parse_block(b, src))
+                .unwrap_or_default();
+            Stmt::If {
+                cond: cond_node
+                    .map(|c| parse_expr(c, src))
+                    .unwrap_or(Expr::Other { line: ln, children: vec![] }),
+                cond_identifiers,
+                then_branch,
+                else_branch: vec![],
+                line: ln,
+            }
+        }
+        // `match <subject>: case <pat1>: <body1> case <pat2>: <body2> ...` (FRONT-03): lowered
+        // to the same right-nested `Stmt::If` chain `build_elif_chain` already produces for
+        // `elif` — each `case`'s own body becomes a nested `If`'s `then_branch`, with the next
+        // `case` (recursively) as its `else_branch`, so `engine::propagate` needs no
+        // match-specific handling at all. `cond` is a structurally-opaque placeholder (never a
+        // `BinOp`/`Call` shape `extract_sanitized_var_from_cond` recognizes, so it never
+        // mistakenly clears taint) since match patterns aren't boolean conditions to begin with.
+        // A bare single-identifier `case` pattern (not `_`, which binds nothing) is Python's
+        // "capture pattern" (PEP 634): it always matches and binds the *whole* subject value to
+        // that name, modeled as a `Stmt::Destructure` prepended to that case's own body.
+        "match_statement" => {
+            let subject = node
+                .child_by_field_name("subject")
+                .map(|s| parse_expr(s, src))
+                .unwrap_or(Expr::Other { line: ln, children: vec![] });
+            let mut cases: Vec<tree_sitter::Node> = Vec::new();
+            if let Some(body) = node.child_by_field_name("body") {
+                let mut c = body.walk();
+                for child in body.named_children(&mut c) {
+                    if child.kind() == "case_clause" {
+                        cases.push(child);
+                    }
+                }
+            }
+            build_match_chain(&cases, 0, &subject, src, ln)
+        }
         "assert_statement" => {
             let mut cond_identifiers = Vec::new();
             if let Some(c) = node.named_child(0) {
@@ -926,15 +1016,174 @@ fn parse_stmt(node: tree_sitter::Node, src: &[u8]) -> Stmt {
                 cond: node
                     .named_child(0)
                     .map(|c| parse_expr(c, src))
-                    .unwrap_or(Expr::Other { line: ln }),
+                    .unwrap_or(Expr::Other { line: ln, children: vec![] }),
                 cond_identifiers,
                 then_branch: vec![Stmt::Raise { line: ln }],
                 else_branch: vec![],
                 line: ln,
             }
         }
-        _ => Stmt::Other { line: ln },
+        // Nested `def build(): ...` (FRONT-03): lowered to the same `Stmt::Assign { value:
+        // Expr::Lambda, .. }` shape a `lambda` expression produces, so `engine::propagate`'s
+        // `local_closures` call-resolution (shared with lambdas and JS/Go closures) needs no
+        // Python-specific handling — a later call to this name walks `body` with the call's
+        // arguments bound to `params`, and still sees whatever the enclosing function's own
+        // scope had tainted at definition time (real Python closure-capture semantics).
+        "function_definition" => {
+            let name = node
+                .child_by_field_name("name")
+                .map(|n| text(n, src).to_string())
+                .unwrap_or_default();
+            if name.is_empty() {
+                return Stmt::Other { line: ln, nested: vec![] };
+            }
+            let mut params = Vec::new();
+            if let Some(params_node) = node.child_by_field_name("parameters") {
+                let mut c = params_node.walk();
+                for p in params_node.named_children(&mut c) {
+                    if p.kind() == "identifier" {
+                        params.push(text(p, src).to_string());
+                    }
+                }
+            }
+            let body = node
+                .child_by_field_name("body")
+                .map(|b| parse_block(b, src))
+                .unwrap_or_default();
+            Stmt::Assign {
+                target: name,
+                value: Expr::Lambda { params, body, line: ln },
+                line: ln,
+            }
+        }
+        _ => other_stmt_with_nested(node, src, ln),
     }
+}
+
+/// Generic fallback for a statement kind this frontend doesn't model precisely (FRONT-02):
+/// recovers any nested `block` child the unrecognized Tree-sitter node structurally has (e.g. an
+/// unmodeled compound statement's own body) as `Stmt::Other`'s `nested`, so
+/// `engine::propagate::walk_block` still recurses into it instead of a tainted value inside
+/// silently vanishing. A construct with no nested block (a bare unrecognized simple statement)
+/// still gets an empty `nested`, identical to this fallback's pre-Phase-6 behavior.
+fn other_stmt_with_nested(node: tree_sitter::Node, src: &[u8], ln: usize) -> Stmt {
+    let mut nested = Vec::new();
+    collect_nested_blocks(node, src, &mut nested);
+    Stmt::Other { line: ln, nested }
+}
+
+/// Recursively searches the *whole* subtree (not just direct children) for a `block` node —
+/// e.g. a decorated nested `def` (`decorated_definition` -> `function_definition` -> `block`) or
+/// a labeled compound statement wraps its real body two or more levels deep, not as a direct
+/// child of the unrecognized outer node. Stops descending once a `block` is found (`parse_block`
+/// already recurses into whatever's inside it), so a construct isn't double-counted.
+fn collect_nested_blocks(node: tree_sitter::Node, src: &[u8], out: &mut Vec<Stmt>) {
+    let mut c = node.walk();
+    for child in node.named_children(&mut c) {
+        if child.kind() == "block" {
+            out.extend(parse_block(child, src));
+        } else {
+            collect_nested_blocks(child, src, out);
+        }
+    }
+}
+
+/// Builds the right-nested `Stmt::If` chain for an `if_statement`'s `elif`/`else` tail
+/// (`if_statement`'s own handling, FRONT-03) — see that call site's comment for why
+/// `child_by_field_name("alternative")` alone isn't enough.
+fn build_elif_chain(alternatives: &[tree_sitter::Node], src: &[u8]) -> Vec<Stmt> {
+    let Some((head, rest)) = alternatives.split_first() else {
+        return Vec::new();
+    };
+    match head.kind() {
+        "else_clause" => head
+            .child_by_field_name("body")
+            .map(|b| parse_block(b, src))
+            .unwrap_or_default(),
+        "elif_clause" => {
+            let ln = line(*head);
+            let cond_node = head.child_by_field_name("condition");
+            let mut cond_identifiers = Vec::new();
+            if let Some(c) = cond_node {
+                collect_identifiers(c, src, &mut cond_identifiers);
+            }
+            let then_branch = head
+                .child_by_field_name("consequence")
+                .map(|b| parse_block(b, src))
+                .unwrap_or_default();
+            vec![Stmt::If {
+                cond: cond_node
+                    .map(|c| parse_expr(c, src))
+                    .unwrap_or(Expr::Other { line: ln, children: vec![] }),
+                cond_identifiers,
+                then_branch,
+                else_branch: build_elif_chain(rest, src),
+                line: ln,
+            }]
+        }
+        _ => Vec::new(),
+    }
+}
+
+/// Builds the right-nested `Stmt::If` chain for a `match_statement`'s `case_clause`s
+/// (`match_statement`'s own handling, FRONT-03): `cases[idx]`'s own body (plus an optional
+/// capture-pattern binding) becomes that nested `If`'s `then_branch`, with the next case
+/// (recursively) as its `else_branch`; no case left to try lowers to a true no-op.
+fn build_match_chain(
+    cases: &[tree_sitter::Node],
+    idx: usize,
+    subject: &Expr,
+    src: &[u8],
+    ln: usize,
+) -> Stmt {
+    let Some(case) = cases.get(idx) else {
+        return Stmt::Other { line: ln, nested: vec![] };
+    };
+    let mut body = case
+        .child_by_field_name("consequence")
+        .map(|b| parse_block(b, src))
+        .unwrap_or_default();
+    if let Some(binding_name) = capture_binding_name(*case, src) {
+        body.insert(
+            0,
+            Stmt::Destructure {
+                binding: Binding::Name(binding_name),
+                value: subject.clone(),
+                line: ln,
+            },
+        );
+    }
+    Stmt::If {
+        cond: Expr::Other { line: ln, children: vec![] },
+        cond_identifiers: vec![],
+        then_branch: body,
+        else_branch: vec![build_match_chain(cases, idx + 1, subject, src, ln)],
+        line: ln,
+    }
+}
+
+/// A `case_clause`'s own capture-pattern binding name, if its (sole, per `case_pattern`'s
+/// `node-types.json` schema) pattern is a single-segment `dotted_name` — Python's PEP 634
+/// capture pattern, which always matches and binds the whole subject value. `"_"` is the
+/// wildcard capture (binds nothing, discarded); a multi-segment dotted name (`Color.RED`) or any
+/// other pattern kind (literal, class, sequence, ...) is a value/structural pattern with no
+/// binding to recover here.
+fn capture_binding_name(case: tree_sitter::Node, src: &[u8]) -> Option<String> {
+    let mut c = case.walk();
+    for child in case.named_children(&mut c) {
+        if child.kind() != "case_pattern" {
+            continue;
+        }
+        let inner = child.named_child(0)?;
+        if inner.kind() == "dotted_name" {
+            let txt = text(inner, src);
+            if !txt.contains('.') && txt != "_" {
+                return Some(txt.to_string());
+            }
+        }
+        return None;
+    }
+    None
 }
 
 fn parse_with(node: tree_sitter::Node, src: &[u8], ln: usize) -> Stmt {
@@ -957,10 +1206,10 @@ fn parse_with(node: tree_sitter::Node, src: &[u8], ln: usize) -> Stmt {
             let alias = inner
                 .child_by_field_name("alias")
                 .map(|a| text(a, src).to_string());
-            (value.unwrap_or(Expr::Other { line: ln }), alias)
+            (value.unwrap_or(Expr::Other { line: ln, children: vec![] }), alias)
         }
         Some(inner) => (parse_expr(inner, src), None),
-        None => (Expr::Other { line: ln }, None),
+        None => (Expr::Other { line: ln, children: vec![] }, None),
     };
 
     let body = node
@@ -1017,10 +1266,10 @@ fn parse_comprehension_stmt(
             let iterable = fc
                 .child_by_field_name("right")
                 .map(|r| parse_expr(r, src))
-                .unwrap_or(Expr::Other { line: ln });
+                .unwrap_or(Expr::Other { line: ln, children: vec![] });
             (binding, iterable)
         }
-        None => (Binding::Name(String::new()), Expr::Other { line: ln }),
+        None => (Binding::Name(String::new()), Expr::Other { line: ln, children: vec![] }),
     };
 
     let element_expr = comp_node
@@ -1030,11 +1279,11 @@ fn parse_comprehension_stmt(
                 let key = b
                     .child_by_field_name("key")
                     .map(|k| parse_expr(k, src))
-                    .unwrap_or(Expr::Other { line: ln });
+                    .unwrap_or(Expr::Other { line: ln, children: vec![] });
                 let value = b
                     .child_by_field_name("value")
                     .map(|v| parse_expr(v, src))
-                    .unwrap_or(Expr::Other { line: ln });
+                    .unwrap_or(Expr::Other { line: ln, children: vec![] });
                 Expr::Dict {
                     entries: vec![(key, value)],
                     line: ln,
@@ -1043,7 +1292,7 @@ fn parse_comprehension_stmt(
                 parse_expr(b, src)
             }
         })
-        .unwrap_or(Expr::Other { line: ln });
+        .unwrap_or(Expr::Other { line: ln, children: vec![] });
 
     let body = match assign_target {
         Some(target) => vec![Stmt::Assign {
@@ -1114,7 +1363,7 @@ fn parse_expr(node: tree_sitter::Node, src: &[u8]) -> Expr {
                         if let Some(val) = a.child_by_field_name("value") {
                             args.push(parse_expr(val, src));
                         } else {
-                            args.push(Expr::Other { line: line(a) });
+                            args.push(Expr::Other { line: line(a), children: vec![] });
                         }
                     } else {
                         args.push(parse_expr(a, src));
@@ -1144,7 +1393,7 @@ fn parse_expr(node: tree_sitter::Node, src: &[u8]) -> Expr {
                     right: Box::new(r),
                     line: ln,
                 },
-                _ => Expr::Other { line: ln },
+                _ => Expr::Other { line: ln, children: vec![] },
             }
         }
         "comparison_operator" => {
@@ -1167,7 +1416,7 @@ fn parse_expr(node: tree_sitter::Node, src: &[u8]) -> Expr {
                     right: Box::new(r),
                     line: ln,
                 },
-                _ => Expr::Other { line: ln },
+                _ => Expr::Other { line: ln, children: vec![] },
             }
         }
         "string" => parse_string(node, src, ln),
@@ -1213,7 +1462,7 @@ fn parse_expr(node: tree_sitter::Node, src: &[u8]) -> Expr {
                     line: ln,
                 }
             } else {
-                Expr::Other { line: ln }
+                Expr::Other { line: ln, children: vec![] }
             }
         }
         "subscript" => {
@@ -1226,7 +1475,7 @@ fn parse_expr(node: tree_sitter::Node, src: &[u8]) -> Expr {
                     line: ln,
                 },
                 (Some(v), None) => parse_expr(v, src),
-                _ => Expr::Other { line: ln },
+                _ => Expr::Other { line: ln, children: vec![] },
             }
         }
         "true" => Expr::Literal {
@@ -1249,7 +1498,7 @@ fn parse_expr(node: tree_sitter::Node, src: &[u8]) -> Expr {
             if let Some(inner) = node.named_child(0) {
                 parse_expr(inner, src)
             } else {
-                Expr::Other { line: ln }
+                Expr::Other { line: ln, children: vec![] }
             }
         }
         "conditional_expression" => {
@@ -1264,11 +1513,46 @@ fn parse_expr(node: tree_sitter::Node, src: &[u8]) -> Expr {
                 },
                 (Some(b), None) => b,
                 (None, Some(a)) => a,
-                _ => Expr::Other { line: ln },
+                _ => Expr::Other { line: ln, children: vec![] },
             }
         }
-        _ => Expr::Other { line: ln },
+        // `lambda <params>: <body>` (FRONT-03): a single-expression implicit return is lowered
+        // to one `Stmt::Return` so it shares `Expr::Lambda`'s one IR shape with every other
+        // frontend's closure syntax — see that variant's own doc for why.
+        "lambda" => {
+            let mut params = Vec::new();
+            if let Some(params_node) = node.child_by_field_name("parameters") {
+                let mut c = params_node.walk();
+                for p in params_node.named_children(&mut c) {
+                    if p.kind() == "identifier" {
+                        params.push(text(p, src).to_string());
+                    }
+                }
+            }
+            let body = node
+                .child_by_field_name("body")
+                .map(|b| vec![Stmt::Return { value: Some(parse_expr(b, src)), line: ln }])
+                .unwrap_or_default();
+            Expr::Lambda { params, body, line: ln }
+        }
+        _ => other_expr_with_children(node, src, ln),
     }
+}
+
+/// Generic fallback for an expression kind this frontend doesn't model precisely (FRONT-02):
+/// recovers whatever *expression-shaped* named children the unrecognized Tree-sitter node has
+/// (e.g. a set literal's elements, a comprehension's element expression) as `Expr::Other`'s
+/// `children`, so `engine::propagate::eval_taint` still unions their taint instead of a tainted
+/// value passed through an unmodeled expression silently vanishing. A node with no named
+/// children (or none that parse as anything taint-relevant) still gets an empty `children`,
+/// identical to this fallback's pre-Phase-6 behavior.
+fn other_expr_with_children(node: tree_sitter::Node, src: &[u8], ln: usize) -> Expr {
+    let mut children = Vec::new();
+    let mut c = node.walk();
+    for child in node.named_children(&mut c) {
+        children.push(parse_expr(child, src));
+    }
+    Expr::Other { line: ln, children }
 }
 
 fn parse_call_target(node: tree_sitter::Node, src: &[u8]) -> CallTarget {
@@ -1322,7 +1606,7 @@ fn parse_string(node: tree_sitter::Node, src: &[u8], ln: usize) -> Expr {
                 let inner = child
                     .child_by_field_name("expression")
                     .map(|e| parse_expr(e, src))
-                    .unwrap_or(Expr::Other { line: ln });
+                    .unwrap_or(Expr::Other { line: ln, children: vec![] });
                 parts.push(FStringPart::Interpolation(inner));
             }
             _ => {}

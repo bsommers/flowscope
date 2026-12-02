@@ -360,6 +360,8 @@ fn matches_call_pattern(target: &CallTarget, pattern_call: &str) -> Option<Strin
                 None
             }
         }
+        // A direct call to a func-literal/IIFE has no named callee to pattern-match.
+        CallTarget::Lambda(..) => None,
     }
 }
 

@@ -899,6 +899,9 @@ fn collect_calls_in_expr(
                         out,
                     );
                 }
+                // A direct call to a func-literal/IIFE has no named callee to add a call-graph
+                // edge for.
+                CallTarget::Lambda(..) => {}
             }
             for a in args {
                 collect_calls_in_expr(
@@ -1031,7 +1034,11 @@ fn collect_calls_in_expr(
                 out,
             );
         }
-        Expr::Name { .. } | Expr::Literal { .. } | Expr::Other { .. } => {}
+        // A closure's own body isn't executed just because the closure expression is reached
+        // (`Expr::Lambda`), so no calls to collect from it here — a *call* to a closure is
+        // handled by taint propagation's own `local_closures` resolution, not the call-graph
+        // builder this function feeds.
+        Expr::Name { .. } | Expr::Literal { .. } | Expr::Other { .. } | Expr::Lambda { .. } => {}
     }
 }
 

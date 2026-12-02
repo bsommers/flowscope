@@ -670,6 +670,10 @@ name = "test_comprehensions_and_transformers"
 path = "tests/integration/test_comprehensions_and_transformers.rs"
 
 [[test]]
+name = "test_front02_unknown_construct_propagation"
+path = "tests/integration/test_front02_unknown_construct_propagation.rs"
+
+[[test]]
 name = "test_real_world_repositories"
 path = "tests/integration/test_real_world_repositories.rs"
 

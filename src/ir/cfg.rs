@@ -131,7 +131,7 @@ mod tests {
     use crate::ir::Expr;
 
     fn other(line: usize) -> Stmt {
-        Stmt::Other { line }
+        Stmt::Other { line, nested: vec![] }
     }
 
     fn lit(line: usize) -> Expr {
@@ -171,7 +171,7 @@ mod tests {
         let other_2_idx = cfg
             .statements
             .iter()
-            .position(|s| matches!(s, Stmt::Other { line: 2 }))
+            .position(|s| matches!(s, Stmt::Other { line: 2, .. }))
             .expect("other(2) should be in the statement list");
         let other_2_node = cfg
             .graph
@@ -207,7 +207,7 @@ mod tests {
         let other_4_idx = cfg
             .statements
             .iter()
-            .position(|s| matches!(s, Stmt::Other { line: 4 }))
+            .position(|s| matches!(s, Stmt::Other { line: 4, .. }))
             .unwrap();
         let other_4_node = cfg
             .graph

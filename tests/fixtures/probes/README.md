@@ -45,16 +45,24 @@ produces a SARIF result where:
 python3 eval/harness.py probes --update-baseline
 ```
 
-## Snapshot Counts (2026-11-19)
+## Snapshot Counts (2026-12-01, Phase 6 — Frontend Taint Fidelity)
 
 > Dated snapshot of the frozen baseline in `baseline.json` (which remains authoritative).
 
 | Language | Detected | Total |
 | --- | ---: | ---: |
-| Python | 5 | 24 |
-| JavaScript | 5 | 20 |
-| Go | 6 | 16 |
-| **Total** | **16** | **60** |
+| Python | 23 | 24 |
+| JavaScript | 20 | 20 |
+| Go | 16 | 16 |
+| **Total** | **59** | **60** |
+
+Python's one remaining miss, `p18_append_list_sink.py`, is a rules-pack gap, not a
+propagation gap: `rules/python/cwe-078.yaml`'s `subprocess.check_output` sink pattern
+requires `shell: "True"` as a keyword argument, and this probe calls
+`check_output(args)` with no `shell=True` at all, so it can never match regardless of
+how precisely `args`'s taint is tracked. Left as a documented miss rather than
+loosening that sink pattern (out of this phase's scope — see
+`.planning/phases/06-frontend-taint-fidelity/06-SUMMARY.md`).
 
 ## Construct Table
 

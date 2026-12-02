@@ -329,6 +329,9 @@ fn analyze_for_cwe(
         return_hits: &mut return_hits,
         known_classes,
         receiver_state: HashMap::new(),
+        local_closures: HashMap::new(),
+        closure_invoke_depth: 0,
+        known_collections: HashMap::new(),
     };
 
     if let Some(chi) = world.class_hierarchy {

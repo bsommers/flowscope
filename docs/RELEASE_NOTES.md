@@ -1,5 +1,9 @@
 # Flowscope Release Notes
 
+## Unreleased
+
+- **Probe gate:** Python 23/24, JavaScript 20/20, Go 16/16 after the frontend taint-fidelity fixes. One Python miss remains (`p18_append_list_sink.py`, a `check_output` rule gap). Synth precision/recall was not re-scored on this branch.
+
 ## Flowscope v0.4.6 Release Notes
 
 **Release Version:** `v0.4.6`  

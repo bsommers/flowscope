@@ -476,6 +476,8 @@ pub fn resolve_call_target(
             None
         }
         CallTarget::MethodOnExpr { .. } => None,
+        // A direct call to a func-literal/IIFE has no named callee to resolve.
+        CallTarget::Lambda(..) => None,
     }
 }
 
