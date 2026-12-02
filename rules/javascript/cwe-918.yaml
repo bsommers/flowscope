@@ -1,0 +1,43 @@
+# CWE-918: Server-Side Request Forgery (JavaScript / TypeScript).
+
+- cwe_id: CWE-918
+  kind: source
+  pattern:
+    parameter: any
+  description: Any function parameter is untrusted for intraprocedural analysis.
+
+- cwe_id: CWE-918
+  kind: source
+  pattern:
+    parameter: req.query
+  description: Express req.query
+
+- cwe_id: CWE-918
+  kind: sink
+  pattern:
+    call: http.get
+  description: http.get fetches a URL. An untrusted URL is SSRF (CWE-918).
+
+- cwe_id: CWE-918
+  kind: sink
+  pattern:
+    call: https.get
+  description: https.get fetches an untrusted URL (CWE-918).
+
+- cwe_id: CWE-918
+  kind: sink
+  pattern:
+    call: http.request
+  description: http.request fetches an untrusted URL (CWE-918).
+
+- cwe_id: CWE-918
+  kind: sink
+  pattern:
+    call: axios.get
+  description: axios.get fetches an untrusted URL (CWE-918).
+
+- cwe_id: CWE-918
+  kind: sink
+  pattern:
+    call: fetch
+  description: fetch of an untrusted URL is SSRF (CWE-918).

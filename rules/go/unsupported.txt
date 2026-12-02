@@ -1,0 +1,6 @@
+# CWEs with a Python rule and no Go rule (RULE-02).
+# One id per line. A coverage test fails if a Python CWE is absent from both
+# the Go rules and this file.
+CWE-090
+CWE-611
+CWE-943

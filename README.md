@@ -20,7 +20,7 @@
 [![Version](https://img.shields.io/badge/version-v0.4.6-blue.svg)](Cargo.toml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 [![Scan Latency](https://img.shields.io/badge/Scan%20Latency-~21ms-brightgreen.svg)](docs/BENCHMARK_REPORT.md)
-<!-- bench:begin badge-precision -->[![Synth Precision (Python, JavaScript, TypeScript, Go)](https://img.shields.io/badge/Synth%20Precision-60.9%25-orange.svg)](docs/BENCHMARK_REPORT.md)<!-- bench:end badge-precision -->
+<!-- bench:begin badge-precision -->[![Synth Precision (Python, JavaScript, TypeScript, Go)](https://img.shields.io/badge/Synth%20Precision-64.3%25-orange.svg)](docs/BENCHMARK_REPORT.md)<!-- bench:end badge-precision -->
 [![Flow Fidelity](https://img.shields.io/badge/SARIF%20Flow%20Fidelity%20(synth)-100%25-brightgreen.svg)](docs/BENCHMARK_REPORT.md)
 [![Interactive HTML Dashboard](https://img.shields.io/badge/HTML%20Dashboard-Air--Gapped%20%26%20Interactive-blueviolet.svg)](specs/016-interactive-html-dashboard/spec.md)
 
@@ -52,7 +52,7 @@
 | **Build Required?** | Yes (compiler/database extraction) | No | **No (Zero-build Tree-Sitter IR)** |
 | **Interprocedural Recall** | Drops without entrypoint models | Drops to 0% across file imports | **88.9% interproc / 75.0% cross-file (v0.3.1 measurement, not regenerated)** |
 | **Trace Provenance** | Complex / high overhead | None (point alerts only) | **100% SARIF `codeFlows` coverage** |
-| **Precision & Noise** | High setup / tuning | Low precision (20–40% on AST) | **<!-- bench:begin precision-inline -->60.9%<!-- bench:end precision-inline --> synth precision (pooled)** |
+| **Precision & Noise** | High setup / tuning | Low precision (20–40% on AST) | **<!-- bench:begin precision-inline -->64.3%<!-- bench:end precision-inline --> synth precision (pooled)** |
 | **HTML Dashboard** | Cloud-tethered or heavy reporting | Plain CLI text / JSON | **100% Air-gapped & self-contained** |
 
 ---
@@ -65,10 +65,10 @@ Evaluated against the synthetic [`bsommers/synth`](https://github.com/bsommers/s
 | Language | TP | FP | FN | TN | Precision | Recall | F1 | MCC | 9-Taint-CWE Recall |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **Python** | 30 | 13 | 20 | 26 | 0.6977 | 0.6000 | 0.6452 | +0.2648 | 29/34 |
-| **JavaScript** | 19 | 11 | 31 | 28 | 0.6333 | 0.3800 | 0.4750 | +0.1028 | 17/34 |
-| **TypeScript** | 18 | 12 | 32 | 27 | 0.6000 | 0.3600 | 0.4500 | +0.0549 | 18/34 |
-| **Go** | 14 | 16 | 43 | 23 | 0.4667 | 0.2456 | 0.3218 | -0.1745 | 13/34 |
-| **Pooled** | 81 | 52 | 126 | 104 | **0.6090** | **0.3913** | **0.4765** | **+0.0596** | 77/136 |
+| **JavaScript** | 26 | 14 | 24 | 25 | 0.6500 | 0.5200 | 0.5778 | +0.1606 | 24/34 |
+| **TypeScript** | 26 | 13 | 24 | 26 | 0.6667 | 0.5200 | 0.5843 | +0.1867 | 26/34 |
+| **Go** | 28 | 21 | 29 | 18 | 0.5714 | 0.4912 | 0.5283 | -0.0464 | 27/34 |
+| **Pooled** | 110 | 61 | 97 | 95 | **0.6433** | **0.5314** | **0.5820** | **+0.1392** | 106/136 |
 <!-- bench:end synth-table -->
 
 <!-- bench:begin synth-provenance -->

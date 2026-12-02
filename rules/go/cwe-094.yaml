@@ -1,0 +1,34 @@
+# CWE-094: Code Injection (Go).
+# Go has no eval. The modeled sinks are interpreters that execute a string.
+
+- cwe_id: CWE-094
+  kind: source
+  pattern:
+    parameter: any
+  description: Any function parameter is untrusted for intraprocedural analysis.
+
+- cwe_id: CWE-094
+  kind: source
+  pattern:
+    call: r.FormValue
+  description: net/http form value
+
+- cwe_id: CWE-094
+  kind: sink
+  pattern:
+    call: vm.RunString
+  description: A JS VM RunString executes untrusted source as code (CWE-094).
+
+- cwe_id: CWE-094
+  kind: sink
+  pattern:
+    call: expr.Eval
+  description: expr.Eval evaluates an untrusted expression (CWE-094).
+
+- cwe_id: CWE-094
+  kind: sink
+  pattern:
+    call: Parse
+  description: >
+    text/template Parse of an untrusted template source is code injection (CWE-094).
+    The engine only keeps this match for template.New(...).Parse, not url.Parse.

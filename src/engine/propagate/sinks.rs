@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use crate::contracts::ApiContract;
-use crate::ir::{CallTarget, Expr, FStringPart, FunctionIr};
+use crate::ir::{CallTarget, Expr, FStringPart, FunctionIr, Stmt};
 use crate::rules::{Pattern, RuleSet};
 
 use super::super::model::{CallSite, CodeFlowStep, Finding};
@@ -201,6 +201,111 @@ pub(super) fn is_write_mode_open(args: &[Expr]) -> bool {
     }
 }
 
+fn cwe_434_sink_ok(name: &str, args: &[Expr], tainted: &Tainted, ctx: &mut Ctx) -> bool {
+    if ctx.cwe_id != "CWE-434" {
+        return true;
+    }
+    if name == "open" {
+        return is_cwe_434_upload_open(args, ctx.func_name, tainted, ctx);
+    }
+    if !is_upload_write(name) {
+        return true;
+    }
+    let Some(path) = args.first() else {
+        return false;
+    };
+    let resolved = resolve_assigned_expr(path, ctx);
+    let Some(last) = upload_final_component(&resolved) else {
+        return false;
+    };
+    eval_taint(last, tainted, ctx).is_some()
+}
+
+fn is_upload_write(name: &str) -> bool {
+    matches!(
+        name,
+        "os.WriteFile"
+            | "os.Create"
+            | "ioutil.WriteFile"
+            | "fs.writeFile"
+            | "fs.writeFileSync"
+            | "fs.promises.writeFile"
+    ) || name.ends_with(".writeFile")
+        || name.ends_with(".writeFileSync")
+        || name.ends_with(".WriteFile")
+}
+
+fn upload_final_component(expr: &Expr) -> Option<&Expr> {
+    match expr {
+        Expr::BinOp { right, op, .. } if op == "+" => Some(right),
+        Expr::Call { target, args, .. } if is_path_join(target) => args.last(),
+        _ => None,
+    }
+}
+
+fn is_path_join(target: &CallTarget) -> bool {
+    matches!(
+        call_dotted_name(target),
+        Some("path.join" | "os.path.join" | "filepath.Join" | "path.Join")
+    )
+}
+
+fn resolve_assigned_expr(expr: &Expr, ctx: &Ctx) -> Expr {
+    let Expr::Name { name, .. } = expr else {
+        return expr.clone();
+    };
+    let Some(index) = ctx.world.function_index else {
+        return expr.clone();
+    };
+    let key = (ctx.file.to_path_buf(), ctx.func_name.to_string());
+    let Some(func) = index.get(&key) else {
+        return expr.clone();
+    };
+    func.body
+        .iter()
+        .rev()
+        .find_map(|stmt| match stmt {
+            Stmt::Assign { target, value, .. } if target == name => Some(value.clone()),
+            _ => None,
+        })
+        .unwrap_or_else(|| expr.clone())
+}
+
+/// `make` is a CWE-020 sink only when the length is a function parameter.
+/// A length computed in the function (for example `itemCount * itemSize`) is a
+/// different bug and must not be reported as CWE-020.
+fn cwe_020_make_ok(name: &str, args: &[Expr], ctx: &Ctx) -> bool {
+    if ctx.cwe_id != "CWE-020" || name != "make" {
+        return true;
+    }
+    let Some(index) = ctx.world.function_index else {
+        return false;
+    };
+    let key = (ctx.file.to_path_buf(), ctx.func_name.to_string());
+    let Some(func) = index.get(&key) else {
+        return false;
+    };
+    args.iter().any(|arg| match arg {
+        Expr::Name { name, .. } => func.parameters.iter().any(|p| p == name),
+        _ => false,
+    })
+}
+
+/// `Parse` matches both `text/template` and `url.Parse`. Only
+/// `template.New(...).Parse(tainted)` is CWE-094.
+fn cwe_094_template_parse_ok(cwe_id: &str, target: &CallTarget, name: &str) -> bool {
+    if cwe_id != "CWE-094" || (name != "Parse" && !name.ends_with(".Parse")) {
+        return true;
+    }
+    match target {
+        CallTarget::MethodOnExpr { object, attr } if attr == "Parse" => match object.as_ref() {
+            Expr::Call { target: inner, .. } => call_dotted_name(inner) == Some("template.New"),
+            _ => false,
+        },
+        _ => false,
+    }
+}
+
 pub(super) fn is_cwe_434_upload_open(
     args: &[Expr],
     func_name: &str,
@@ -368,9 +473,9 @@ pub(super) fn check_sinks_in_expr(expr: &Expr, tainted: &Tainted, ctx: &mut Ctx)
                         .any(|(k, v)| k == "filter" && (v.contains("data") || v.contains("tar")));
                 if let Some(sink) = matched_sink
                     && let Some(tv) = tainted_arg
-                    && (ctx.cwe_id != "CWE-434"
-                        || name != "open"
-                        || is_cwe_434_upload_open(args, ctx.func_name, tainted, ctx))
+                    && cwe_434_sink_ok(name, args, tainted, ctx)
+                    && cwe_020_make_ok(name, args, ctx)
+                    && cwe_094_template_parse_ok(ctx.cwe_id, target, name)
                     && (ctx.cwe_id != "CWE-022" || name != "open" || !is_write_mode_open(args))
                     && (ctx.cwe_id != "CWE-022" || !has_safe_filter)
                 {

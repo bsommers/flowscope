@@ -81,9 +81,31 @@ jobs:
       - name: Build Flowscope Release Binary
         run: cargo build --release
 
+      - name: Make the release binary executable
+        run: |
+          set -euo pipefail
+          bin="${GITHUB_WORKSPACE}/target/release/flowscope"
+          test -f "$bin"
+          unset LD_LIBRARY_PATH
+          if ! "$bin" --version >/tmp/flowscope-version.txt 2>/tmp/flowscope-version.err; then
+            echo "exec failed:"
+            cat /tmp/flowscope-version.err || true
+            ls -l /lib64/ld-linux-x86-64.so.2 /usr/lib64/ld-linux-x86-64.so.2 /lib/x86_64-linux-gnu/ld-linux-x86-64.so.2 || true
+            if [[ ! -e /lib64/ld-linux-x86-64.so.2 && -e /lib/x86_64-linux-gnu/ld-linux-x86-64.so.2 ]]; then
+              sudo mkdir -p /lib64
+              sudo ln -sfn /lib/x86_64-linux-gnu/ld-linux-x86-64.so.2 /lib64/ld-linux-x86-64.so.2
+            fi
+            "$bin" --version
+          else
+            cat /tmp/flowscope-version.txt
+          fi
+
       - name: Bench Summary Drift Check (synth rescoring)
         if: steps.synth.outputs.have_synth == 'true'
-        run: python3 eval/harness.py bench-summary --flowscope-bin ./target/release/flowscope --check
+        run: |
+          set -euo pipefail
+          unset LD_LIBRARY_PATH
+          python3 eval/harness.py bench-summary --flowscope-bin "${GITHUB_WORKSPACE}/target/release/flowscope" --check
 
       - name: Notice Skipped Bench Summary Drift Check
         if: steps.synth.outputs.have_synth != 'true'
@@ -92,13 +114,15 @@ jobs:
       - name: Run Benchmark Stability Gate (CV <= 0.05)
         run: |
           python3 -c "
+          import os
           import subprocess
           import time
           import statistics
 
+          os.environ.pop("LD_LIBRARY_PATH", None)
           trials = 15
           latencies = []
-          cmd = ['./target/release/flowscope', 'scan', 'tests/fixtures/interprocedural', '--format', 'sarif']
+          cmd = [os.environ["GITHUB_WORKSPACE"] + "/target/release/flowscope", "scan", "tests/fixtures/interprocedural", "--format", "sarif"]
 
           # Warmup
           subprocess.run(cmd, capture_output=True, check=True)

@@ -1,0 +1,31 @@
+# CWE-918: Server-Side Request Forgery (Go).
+
+- cwe_id: CWE-918
+  kind: source
+  pattern:
+    parameter: any
+  description: Any function parameter is untrusted for intraprocedural analysis.
+
+- cwe_id: CWE-918
+  kind: source
+  pattern:
+    call: r.URL.Query.Get
+  description: net/http query parameter
+
+- cwe_id: CWE-918
+  kind: sink
+  pattern:
+    call: http.Get
+  description: http.Get fetches an untrusted URL (CWE-918).
+
+- cwe_id: CWE-918
+  kind: sink
+  pattern:
+    call: http.Post
+  description: http.Post sends a request to an untrusted URL (CWE-918).
+
+- cwe_id: CWE-918
+  kind: sink
+  pattern:
+    call: http.NewRequest
+  description: http.NewRequest builds a request to an untrusted URL (CWE-918).

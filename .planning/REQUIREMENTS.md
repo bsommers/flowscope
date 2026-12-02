@@ -22,7 +22,7 @@
 - [x] **FRONT-03**: Python frontend lowers `elif` branches (currently dropped), `while`, augmented assignment (`+=`), `str.join`, `list.append`, lambdas/closures, and `match`.
 - [x] **FRONT-04**: JS/TS frontend lowers `try`/`catch`, `await`, `for…of`, ternary, closures/callbacks, and `switch`.
 - [x] **FRONT-05**: Go frontend lowers `switch`/`select`, closures (`func` literals), `range`, and compound assignment.
-- [ ] **FRONT-06**: After FRONT-02..05 the probe suite detects at least 90% of probes per language, and full-scan latency stays within the existing sub-25ms budget on the benchmark fixtures. Recall is met (Python 23/24, JavaScript 20/20, Go 16/16). The sub-25ms full-scan budget was not re-proven.
+- [ ] **FRONT-06**: After FRONT-02..05 the probe suite detects at least 90% of probes per language, and full-scan latency stays within the existing sub-25ms budget on the benchmark fixtures. Recall is met (Python 24/24, JavaScript 20/20, Go 16/16). The sub-25ms full-scan budget was not re-proven.
 
 ### Real-World Ground Truth (`TRUTH`)
 
@@ -34,9 +34,9 @@
 
 ### Rule-Pack Parity (`RULE`)
 
-- [ ] **RULE-01**: `rules/go` and `rules/javascript` gain CWE-020, CWE-434, CWE-502, and CWE-918 rules; Go gains CWE-094; each rule has vuln and safe fixtures.
-- [ ] **RULE-02**: Per-CWE rule coverage is reported as a language × CWE matrix, and a test fails if a CWE supported for Python lacks an explicit "unsupported" marker for another language.
-- [ ] **RULE-03**: Go recall on the synth taint CWEs improves from the 14/34 baseline without precision falling below the re-baselined figure.
+- [x] **RULE-01**: `rules/go` and `rules/javascript` gain CWE-020, CWE-434, CWE-502, and CWE-918 rules; Go gains CWE-094; each rule has vuln and safe fixtures.
+- [x] **RULE-02**: Per-CWE rule coverage is reported as a language × CWE matrix, and a test fails if a CWE supported for Python lacks an explicit "unsupported" marker for another language.
+- [x] **RULE-03**: Go recall on the synth taint CWEs improves from the 14/34 baseline without precision falling below the re-baselined figure. Rescored on `bsommers/synth@9e90d89a`: Go taint-CWE recall 13/34 → 27/34, Go precision 0.4667 → 0.5714.
 
 ### Source/Sink Model Rework (`MODEL`)
 
@@ -105,9 +105,9 @@
 | TRUTH-03 | Phase 7 | Done |
 | TRUTH-04 | Phase 7 | Done |
 | TRUTH-05 | Phase 7 | Done (not a headline sample) |
-| RULE-01 | Phase 8 | Pending |
-| RULE-02 | Phase 8 | Pending |
-| RULE-03 | Phase 8 | Pending |
+| RULE-01 | Phase 8 | Done |
+| RULE-02 | Phase 8 | Done |
+| RULE-03 | Phase 8 | Done (Go taint-CWE 27/34, precision 0.5714) |
 | MODEL-01 | Phase 9 | Pending |
 | MODEL-02 | Phase 9 | Pending |
 | MODEL-03 | Phase 9 | Pending |

@@ -1,0 +1,5 @@
+# CWEs with a Python rule and no JavaScript/TypeScript rule (RULE-02).
+# One id per line. A coverage test fails if a Python CWE is absent from both
+# the JavaScript rules and this file.
+CWE-090
+CWE-611

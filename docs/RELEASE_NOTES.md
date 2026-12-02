@@ -2,7 +2,8 @@
 
 ## Unreleased
 
-- **Probe gate:** Python 23/24, JavaScript 20/20, Go 16/16 after the frontend taint-fidelity fixes. One Python miss remains (`p18_append_list_sink.py`, a `check_output` rule gap). Synth precision/recall was not re-scored on this branch.
+- **Probe gate:** Python 24/24, JavaScript 20/20, Go 16/16. `subprocess.check_output` matches a tainted argument list without `shell=True`.
+- **Rule packs:** Go and JavaScript/TypeScript now have CWE-020, CWE-434, CWE-502, and CWE-918 rules. Go also has CWE-094. Python CWEs with no rule in a language are listed in that language's `unsupported.txt`. On `bsommers/synth@9e90d89a`, Go taint-CWE recall is 27/34 (was 13/34) and Go precision is 0.5714 (was 0.4667). JavaScript precision is 0.65 (was 0.6333). TypeScript precision is 0.6667 (was 0.6). Python is unchanged.
 - **Real-CVE sample:** six pinned vulnerable/fixed files. Pooled precision 0.2857, recall 0.3333, MCC −0.1627. Too small for a headline number. Scored by `flowscope compare --score-flow-aware`.
 
 ## Flowscope v0.4.6 Release Notes

@@ -1,0 +1,39 @@
+# CWE-434: Unrestricted Upload of File with Dangerous Type (JavaScript / TypeScript).
+
+- cwe_id: CWE-434
+  kind: source
+  pattern:
+    parameter: any
+  description: Any function parameter is untrusted for intraprocedural analysis.
+
+- cwe_id: CWE-434
+  kind: source
+  pattern:
+    parameter: req.body
+  description: Express req.body
+
+- cwe_id: CWE-434
+  kind: sink
+  pattern:
+    call: fs.writeFile
+  description: >
+    fs.writeFile writes bytes to a path. A path taken from untrusted input
+    with no type check is unrestricted upload (CWE-434).
+
+- cwe_id: CWE-434
+  kind: sink
+  pattern:
+    call: fs.writeFileSync
+  description: fs.writeFileSync writes a file at an untrusted path (CWE-434).
+
+- cwe_id: CWE-434
+  kind: sanitizer
+  pattern:
+    call: path.extname
+  description: path.extname keeps only the extension.
+
+- cwe_id: CWE-434
+  kind: sanitizer
+  pattern:
+    call: path.basename
+  description: path.basename keeps only the final path component.

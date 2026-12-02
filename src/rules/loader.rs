@@ -39,11 +39,15 @@ const EMBEDDED_PYTHON_RULES: &[(&str, &str)] = &[
 ];
 
 const EMBEDDED_JAVASCRIPT_RULES: &[(&str, &str)] = &[
+    ("cwe-020.yaml", include_str!("../../rules/javascript/cwe-020.yaml")),
     ("cwe-022.yaml", include_str!("../../rules/javascript/cwe-022.yaml")),
     ("cwe-078.yaml", include_str!("../../rules/javascript/cwe-078.yaml")),
     ("cwe-079.yaml", include_str!("../../rules/javascript/cwe-079.yaml")),
     ("cwe-089.yaml", include_str!("../../rules/javascript/cwe-089.yaml")),
     ("cwe-094.yaml", include_str!("../../rules/javascript/cwe-094.yaml")),
+    ("cwe-434.yaml", include_str!("../../rules/javascript/cwe-434.yaml")),
+    ("cwe-502.yaml", include_str!("../../rules/javascript/cwe-502.yaml")),
+    ("cwe-918.yaml", include_str!("../../rules/javascript/cwe-918.yaml")),
     ("express.yaml", include_str!("../../rules/javascript/express.yaml")),
     ("fastify_koa.yaml", include_str!("../../rules/javascript/fastify_koa.yaml")),
     ("nextjs.yaml", include_str!("../../rules/javascript/nextjs.yaml")),
@@ -52,10 +56,15 @@ const EMBEDDED_JAVASCRIPT_RULES: &[(&str, &str)] = &[
 ];
 
 const EMBEDDED_GO_RULES: &[(&str, &str)] = &[
+    ("cwe-020.yaml", include_str!("../../rules/go/cwe-020.yaml")),
     ("cwe-022.yaml", include_str!("../../rules/go/cwe-022.yaml")),
     ("cwe-078.yaml", include_str!("../../rules/go/cwe-078.yaml")),
     ("cwe-079.yaml", include_str!("../../rules/go/cwe-079.yaml")),
     ("cwe-089.yaml", include_str!("../../rules/go/cwe-089.yaml")),
+    ("cwe-094.yaml", include_str!("../../rules/go/cwe-094.yaml")),
+    ("cwe-434.yaml", include_str!("../../rules/go/cwe-434.yaml")),
+    ("cwe-502.yaml", include_str!("../../rules/go/cwe-502.yaml")),
+    ("cwe-918.yaml", include_str!("../../rules/go/cwe-918.yaml")),
     ("cwe-601.yaml", include_str!("../../rules/go/cwe-601.yaml")),
     ("fiber_echo.yaml", include_str!("../../rules/go/fiber_echo.yaml")),
     ("frameworks.yaml", include_str!("../../rules/go/frameworks.yaml")),

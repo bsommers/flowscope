@@ -42,9 +42,9 @@ Point releases delivered outside the numbered-phase workflow (no phase directori
 **v0.5.0 phases (sequential IDs, continuing from Phase 4):**
 
 - [ ] **Phase 5: Honest Baseline, Probe Gate & CI Ops** - Re-derivable benchmark numbers, corrected claims, 60-probe CI gate, working `SYNTH_TOKEN`
-- [ ] **Phase 6: Frontend Taint Fidelity** - Probe gate raised to Python 23/24, JavaScript 20/20, Go 16/16. `p18_append_list_sink.py` remains a rules miss. Sub-25ms full-scan budget not re-proven.
+- [ ] **Phase 6: Frontend Taint Fidelity** - Probe gate is Python 24/24, JavaScript 20/20, Go 16/16 after the `check_output` rule change in Phase 8. Sub-25ms full-scan budget not re-proven.
 - [ ] **Phase 7: Real-World CVE Ground Truth** - Six pinned files scored (pooled precision 0.2857, recall 0.3333, MCC −0.1627). Sample is too small for a headline number.
-- [ ] **Phase 8: Go/JS/TS Rule-Pack Parity** - CWE-020/434/502/918 (and Go 094) rules plus a language x CWE coverage matrix
+- [x] **Phase 8: Go/JS/TS Rule-Pack Parity** - Go and JavaScript/TypeScript rules for CWE-020/434/502/918 (Go also CWE-094), a language × CWE matrix test, and Go taint-CWE recall 27/34 at precision 0.5714
 - [ ] **Phase 9: Framework-Aware Source/Sink Model** - Real framework sources, receiver-typed sinks, explicit visibility rule, richer sanitizers
 - [ ] **Phase 10: Synth Corpus Expansion (Re-scoped)** - Framework mirrors and per-CWE strata that exercise the new constructs and sources
 - [ ] **Phase 11: Opt-in LLM Substrate & Spec Mining** - Flag-gated, cached, Ollama-capable LLM layer with documented privacy boundary and reviewable spec mining
@@ -84,7 +84,7 @@ Plans:
   3. JS/TS probes using `try`/`catch`, `await`, `for…of`, ternary, closures/callbacks, and `switch` each report the finding.
   4. Go probes using `switch`/`select`, `func` literals, `range`, and compound assignment each report the finding.
   5. The probe suite detects at least 90% of probes per language (Python >= 22/24, JS >= 18/20, Go >= 15/16 on the current counts), the CI gate baseline is raised to match, and full-scan latency on the benchmark fixtures stays within the sub-25ms budget with precision/recall deltas versus the Phase 5 baseline reported.
-**Plans**: implemented on `phase6-frontend-taint` (probe baseline 59/60). Latency budget and synth precision/recall deltas are still open.
+**Plans**: implemented on `phase6-frontend-taint`. Phase 8 later ratcheted the probe baseline to 60/60. The sub-25ms full-scan budget is still not re-proven.
 
 ### Phase 7: Real-World CVE Ground Truth
 **Goal**: Maintainers can score Flowscope against real vulnerable-vs-fixed repository commits using one shared, flow-aware matching rule, and publish honest per-language numbers.
@@ -106,7 +106,7 @@ Plans:
   1. Scanning the vulnerable fixtures for CWE-020, CWE-434, CWE-502, and CWE-918 in Go and JS/TS, and CWE-094 in Go, reports a finding with the correct CWE, and the paired safe fixture reports none.
   2. A language x CWE coverage matrix is generated, and a test fails when a CWE supported for Python has neither a rule nor an explicit "unsupported" marker for another language.
   3. Go recall on the synth taint CWEs rises above the 14/34 baseline with precision at or above the re-baselined figure, and both numbers are recorded.
-**Plans**: TBD
+**Plans**: implemented on master. Go taint-CWE recall 13/34 → 27/34. Go precision 0.4667 → 0.5714. JavaScript 0.6333 → 0.65. TypeScript 0.6 → 0.6667. Python unchanged. `make` is reported only when the length is a parameter. Upload writes are reported only when the final path component is tainted. `Parse` is CWE-094 only for `template.New(...).Parse`.
 
 ### Phase 9: Framework-Aware Source/Sink Model
 **Goal**: Findings come from modelled real framework sources and receiver-typed sinks rather than corpus-fitted rules, with honest before/after numbers.

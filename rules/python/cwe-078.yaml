@@ -79,6 +79,15 @@
     subprocess.check_output with shell=True allows OS Command Injection (CWE-078).
 
 - cwe_id: CWE-078
+  kind: sink
+  pattern:
+    call: subprocess.check_output
+  description: >
+    subprocess.check_output of a tainted argument list is OS Command Injection (CWE-078),
+    including when shell is omitted. A list literal that never carries taint is not a match.
+    This covers tests/fixtures/probes/python/p18_append_list_sink.py.
+
+- cwe_id: CWE-078
   kind: sanitizer
   pattern:
     call: shlex.quote

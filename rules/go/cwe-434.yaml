@@ -1,0 +1,45 @@
+# CWE-434: Unrestricted Upload of File with Dangerous Type (Go).
+# os.WriteFile is also a CWE-022 sink. A tainted path reports both. A constant
+# path reports neither.
+
+- cwe_id: CWE-434
+  kind: source
+  pattern:
+    parameter: any
+  description: Any function parameter is untrusted for intraprocedural analysis.
+
+- cwe_id: CWE-434
+  kind: source
+  pattern:
+    call: r.FormValue
+  description: net/http form value
+
+- cwe_id: CWE-434
+  kind: sink
+  pattern:
+    call: os.WriteFile
+  description: os.WriteFile writes an untrusted path with no type check (CWE-434).
+
+- cwe_id: CWE-434
+  kind: sink
+  pattern:
+    call: os.Create
+  description: os.Create creates a file at an untrusted path (CWE-434).
+
+- cwe_id: CWE-434
+  kind: sanitizer
+  pattern:
+    call: filepath.Base
+  description: filepath.Base keeps only the final path component.
+
+- cwe_id: CWE-434
+  kind: sanitizer
+  pattern:
+    call: filepath.Ext
+  description: filepath.Ext keeps only the extension.
+
+- cwe_id: CWE-434
+  kind: sanitizer
+  pattern:
+    call: path.Base
+  description: path.Base keeps only the final path component.

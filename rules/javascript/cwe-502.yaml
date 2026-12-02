@@ -1,0 +1,33 @@
+# CWE-502: Deserialization of Untrusted Data (JavaScript / TypeScript).
+# JSON.parse is not a sink. node-serialize's unserialize and js-yaml's
+# yaml.load (unsafe schema) are.
+
+- cwe_id: CWE-502
+  kind: source
+  pattern:
+    parameter: any
+  description: Any function parameter is untrusted for intraprocedural analysis.
+
+- cwe_id: CWE-502
+  kind: source
+  pattern:
+    parameter: req.body
+  description: Express req.body
+
+- cwe_id: CWE-502
+  kind: sink
+  pattern:
+    call: unserialize
+  description: node-serialize unserialize can revive functions from untrusted input (CWE-502).
+
+- cwe_id: CWE-502
+  kind: sink
+  pattern:
+    call: serialize.unserialize
+  description: serialize.unserialize deserializes untrusted data (CWE-502).
+
+- cwe_id: CWE-502
+  kind: sink
+  pattern:
+    call: yaml.load
+  description: js-yaml yaml.load without a safe schema can instantiate arbitrary objects (CWE-502).

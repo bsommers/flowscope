@@ -74,6 +74,10 @@ name = "cwe_918"
 path = "tests/integration/cwe_918.rs"
 
 [[test]]
+name = "rule_pack_parity"
+path = "tests/integration/rule_pack_parity.rs"
+
+[[test]]
 name = "us1_edge_cases"
 path = "tests/integration/us1_edge_cases.rs"
 

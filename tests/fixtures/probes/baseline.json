@@ -50,7 +50,7 @@
       "total": 20
     },
     "python": {
-      "detected": 23,
+      "detected": 24,
       "probes": {
         "p01_control_concat.py": true,
         "p02_control_fstring.py": true,
@@ -69,7 +69,7 @@
         "p15_join_single_element.py": true,
         "p16_append_then_join.py": true,
         "p17_append_twice.py": true,
-        "p18_append_list_sink.py": false,
+        "p18_append_list_sink.py": true,
         "p19_lambda_param.py": true,
         "p20_lambda_capture.py": true,
         "p21_nested_def_closure.py": true,

@@ -1,0 +1,27 @@
+# CWE-502: Deserialization of Untrusted Data (Go).
+# encoding/json.Unmarshal is not a sink. gopkg.in/yaml.v2 Unmarshal and
+# encoding/gob are.
+
+- cwe_id: CWE-502
+  kind: source
+  pattern:
+    parameter: any
+  description: Any function parameter is untrusted for intraprocedural analysis.
+
+- cwe_id: CWE-502
+  kind: source
+  pattern:
+    call: r.FormValue
+  description: net/http form value
+
+- cwe_id: CWE-502
+  kind: sink
+  pattern:
+    call: yaml.Unmarshal
+  description: yaml.Unmarshal can instantiate unexpected types from untrusted input (CWE-502).
+
+- cwe_id: CWE-502
+  kind: sink
+  pattern:
+    call: gob.NewDecoder
+  description: gob.NewDecoder starts decoding of an untrusted stream (CWE-502).

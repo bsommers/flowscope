@@ -9,7 +9,7 @@
       "by_cwe": {
         "CWE-020": {
           "gold": 3,
-          "tp": 0
+          "tp": 3
         },
         "CWE-022": {
           "gold": 4,
@@ -29,7 +29,7 @@
         },
         "CWE-094": {
           "gold": 3,
-          "tp": 0
+          "tp": 3
         },
         "CWE-190": {
           "gold": 3,
@@ -61,7 +61,7 @@
         },
         "CWE-434": {
           "gold": 3,
-          "tp": 0
+          "tp": 2
         },
         "CWE-476": {
           "gold": 2,
@@ -69,7 +69,7 @@
         },
         "CWE-502": {
           "gold": 3,
-          "tp": 0
+          "tp": 3
         },
         "CWE-798": {
           "gold": 2,
@@ -85,23 +85,23 @@
         },
         "CWE-918": {
           "gold": 3,
-          "tp": 0
+          "tp": 3
         }
       },
-      "f1": 0.3218,
-      "fn": 43,
-      "fp": 16,
+      "f1": 0.5283,
+      "fn": 29,
+      "fp": 21,
       "ground_truth_total": 57,
-      "mcc": -0.1745,
-      "precision": 0.4667,
-      "recall": 0.2456,
-      "scanner_alerts_total": 30,
+      "mcc": -0.0464,
+      "precision": 0.5714,
+      "recall": 0.4912,
+      "scanner_alerts_total": 49,
       "taint_cwe_recall": {
         "total": 34,
-        "tp": 13
+        "tp": 27
       },
-      "tn": 23,
-      "tp": 14
+      "tn": 18,
+      "tp": 28
     },
     "javascript": {
       "by_cwe": {
@@ -151,11 +151,11 @@
         },
         "CWE-434": {
           "gold": 3,
-          "tp": 0
+          "tp": 2
         },
         "CWE-502": {
           "gold": 3,
-          "tp": 0
+          "tp": 2
         },
         "CWE-798": {
           "gold": 2,
@@ -171,23 +171,23 @@
         },
         "CWE-918": {
           "gold": 3,
-          "tp": 0
+          "tp": 3
         }
       },
-      "f1": 0.475,
-      "fn": 31,
-      "fp": 11,
+      "f1": 0.5778,
+      "fn": 24,
+      "fp": 14,
       "ground_truth_total": 50,
-      "mcc": 0.1028,
-      "precision": 0.6333,
-      "recall": 0.38,
-      "scanner_alerts_total": 30,
+      "mcc": 0.1606,
+      "precision": 0.65,
+      "recall": 0.52,
+      "scanner_alerts_total": 40,
       "taint_cwe_recall": {
         "total": 34,
-        "tp": 17
+        "tp": 24
       },
-      "tn": 28,
-      "tp": 19
+      "tn": 25,
+      "tp": 26
     },
     "python": {
       "by_cwe": {
@@ -323,11 +323,11 @@
         },
         "CWE-434": {
           "gold": 3,
-          "tp": 0
+          "tp": 2
         },
         "CWE-502": {
           "gold": 3,
-          "tp": 0
+          "tp": 3
         },
         "CWE-798": {
           "gold": 2,
@@ -343,34 +343,34 @@
         },
         "CWE-918": {
           "gold": 3,
-          "tp": 0
+          "tp": 3
         }
       },
-      "f1": 0.45,
-      "fn": 32,
-      "fp": 12,
+      "f1": 0.5843,
+      "fn": 24,
+      "fp": 13,
       "ground_truth_total": 50,
-      "mcc": 0.0549,
-      "precision": 0.6,
-      "recall": 0.36,
-      "scanner_alerts_total": 30,
+      "mcc": 0.1867,
+      "precision": 0.6667,
+      "recall": 0.52,
+      "scanner_alerts_total": 39,
       "taint_cwe_recall": {
         "total": 34,
-        "tp": 18
+        "tp": 26
       },
-      "tn": 27,
-      "tp": 18
+      "tn": 26,
+      "tp": 26
     }
   },
   "pooled": {
-    "f1": 0.4765,
-    "fn": 126,
-    "fp": 52,
-    "mcc": 0.0596,
-    "precision": 0.609,
-    "recall": 0.3913,
-    "tn": 104,
-    "tp": 81
+    "f1": 0.582,
+    "fn": 97,
+    "fp": 61,
+    "mcc": 0.1392,
+    "precision": 0.6433,
+    "recall": 0.5314,
+    "tn": 95,
+    "tp": 110
   },
   "schema_version": 1
 }

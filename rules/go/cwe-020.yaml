@@ -1,0 +1,27 @@
+# CWE-020: Improper Input Validation (Go).
+
+- cwe_id: CWE-020
+  kind: source
+  pattern:
+    parameter: any
+  description: Any function parameter is untrusted for intraprocedural analysis.
+
+- cwe_id: CWE-020
+  kind: source
+  pattern:
+    call: r.URL.Query.Get
+  description: net/http query parameter
+
+- cwe_id: CWE-020
+  kind: source
+  pattern:
+    call: r.FormValue
+  description: net/http form value
+
+- cwe_id: CWE-020
+  kind: sink
+  pattern:
+    call: make
+  description: >
+    make with an unvalidated length from untrusted input can allocate an
+    excessive slice or map (CWE-020).

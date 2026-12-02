@@ -3,7 +3,7 @@
 **Target Benchmark**: [`bsommers/synth`](https://github.com/bsommers/synth) Security Corpus & Multi-Scanner Gold Standard  
 **Evaluator Tooling**: `eval/bench_summary.py`, `eval/bench_render.py`, and `flowscope compare --verify-recall`
 
-> **Generated Metrics**: Flowscope's per-language synth corpus precision, recall, F1, MCC, and 9-taint-CWE recall below are generated directly from `eval/results/bench-summary.json` (pooled precision: <!-- bench:begin precision-inline -->60.9%<!-- bench:end precision-inline -->). Third-party scanner rows and v0.3.1 depth/latency sections are carried over in dated historical blocks and were not re-run.
+> **Generated Metrics**: Flowscope's per-language synth corpus precision, recall, F1, MCC, and 9-taint-CWE recall below are generated directly from `eval/results/bench-summary.json` (pooled precision: <!-- bench:begin precision-inline -->64.3%<!-- bench:end precision-inline -->). Third-party scanner rows and v0.3.1 depth/latency sections are carried over in dated historical blocks and were not re-run.
 
 ---
 
@@ -13,10 +13,10 @@
 | Language | TP | FP | FN | TN | Precision | Recall | F1 | MCC | 9-Taint-CWE Recall |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **Python** | 30 | 13 | 20 | 26 | 0.6977 | 0.6000 | 0.6452 | +0.2648 | 29/34 |
-| **JavaScript** | 19 | 11 | 31 | 28 | 0.6333 | 0.3800 | 0.4750 | +0.1028 | 17/34 |
-| **TypeScript** | 18 | 12 | 32 | 27 | 0.6000 | 0.3600 | 0.4500 | +0.0549 | 18/34 |
-| **Go** | 14 | 16 | 43 | 23 | 0.4667 | 0.2456 | 0.3218 | -0.1745 | 13/34 |
-| **Pooled** | 81 | 52 | 126 | 104 | **0.6090** | **0.3913** | **0.4765** | **+0.0596** | 77/136 |
+| **JavaScript** | 26 | 14 | 24 | 25 | 0.6500 | 0.5200 | 0.5778 | +0.1606 | 24/34 |
+| **TypeScript** | 26 | 13 | 24 | 26 | 0.6667 | 0.5200 | 0.5843 | +0.1867 | 26/34 |
+| **Go** | 28 | 21 | 29 | 18 | 0.5714 | 0.4912 | 0.5283 | -0.0464 | 27/34 |
+| **Pooled** | 110 | 61 | 97 | 95 | **0.6433** | **0.5314** | **0.5820** | **+0.1392** | 106/136 |
 <!-- bench:end synth-table -->
 
 <!-- bench:begin synth-provenance -->
