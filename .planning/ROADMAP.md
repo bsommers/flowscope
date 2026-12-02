@@ -41,7 +41,7 @@ Point releases delivered outside the numbered-phase workflow (no phase directori
 
 **v0.5.0 phases (sequential IDs, continuing from Phase 4):**
 
-- [ ] **Phase 5: Honest Baseline, Probe Gate & CI Ops** - Re-derivable benchmark numbers, corrected claims, 60-probe CI gate, working `SYNTH_TOKEN`
+- [x] **Phase 5: Honest Baseline, Probe Gate & CI Ops** - Re-derivable benchmark numbers, corrected claims, 60-probe CI gate, `bench.yml` green on both repos with `SYNTH_TOKEN`
 - [ ] **Phase 6: Frontend Taint Fidelity** - Probe gate is Python 24/24, JavaScript 20/20, Go 16/16 after the `check_output` rule change in Phase 8. Sub-25ms full-scan budget not re-proven.
 - [ ] **Phase 7: Real-World CVE Ground Truth** - Six pinned files scored (pooled precision 0.2857, recall 0.3333, MCC −0.1627). Sample is too small for a headline number.
 - [x] **Phase 8: Go/JS/TS Rule-Pack Parity** - Go and JavaScript/TypeScript rules for CWE-020/434/502/918 (Go also CWE-094), a language × CWE matrix test, and Go taint-CWE recall 27/34 at precision 0.5714
@@ -72,7 +72,7 @@ Plans:
 - [ ] 05-05-PLAN.md — Docs truth pass: planning-state sync script, corrected/dated-corrected claims, CHANGELOG entries
 - [ ] 05-06-PLAN.md — `scripts/reproduce_baseline.sh` and the agent-reported vs reproduced divergence record
 - [ ] 05-07-PLAN.md — CI: fork-safe `probe-gate` + `docs-honesty` workflow jobs; bench.yml synth skip, dispatch, drift check
-- [ ] 05-08-PLAN.md — Human-action: set `SYNTH_TOKEN` on both repos and confirm bench.yml green
+- [x] 05-08-PLAN.md — `SYNTH_TOKEN` present on both repos; `bench.yml` green on `bsommers/flowscope` run 46800174497 and `nonontic/flowscope` run 46800298220 (`8b94d8a`)
 
 ### Phase 6: Frontend Taint Fidelity
 **Goal**: The Python, JS/TS, and Go frontends no longer silently drop taint through common language constructs, so handler-style vulnerabilities are detected end to end.

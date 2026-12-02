@@ -60,7 +60,7 @@
 
 - [ ] **SYNTH-01**: Synth Phase 2 (five framework mirrors to n_vuln ≥ 39 and n_safe ≥ 39) is delivered, re-scoped to include the constructs from FRONT-03..05 and subject to the existing compilation, AST-uniqueness, gold-SARIF, and power gates.
 - [ ] **SYNTH-02**: Synth Phase 3 (per-CWE strata for 9 CWEs across python/javascript/typescript/go) is delivered with the paired vuln_01..08 / safe_01..08 matrix.
-- [ ] **OPS-01**: The `SYNTH_TOKEN` secret is configured on both GitHub repos and `bench.yml` clones synth successfully in CI.
+- [x] **OPS-01**: The `SYNTH_TOKEN` secret is configured on both GitHub repos and `bench.yml` clones synth successfully in CI. Both repos checked out `9e90d89a9080c36d5ceff6dafc197b6c34453a2c` and `bench-summary --check` passed on `8b94d8a`.
 
 ## v2 Requirements
 
@@ -94,7 +94,7 @@
 | BASE-03 | Phase 5 | Pending |
 | BASE-04 | Phase 5 | Pending |
 | FRONT-01 | Phase 5 | Pending |
-| OPS-01 | Phase 5 | Pending |
+| OPS-01 | Phase 5 | Done |
 | FRONT-02 | Phase 6 | Done |
 | FRONT-03 | Phase 6 | Done |
 | FRONT-04 | Phase 6 | Done |

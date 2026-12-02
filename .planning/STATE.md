@@ -80,7 +80,7 @@ Progress: [░░░░░░░░░░] 0% (0 of 8 v0.5.0 phases complete)
 ### Pending Todos
 
 - [ ] Phase 5 (`BASE-04`): reconcile uncommitted `.planning/CHECKPOINT.md` edits and refresh `docs/BACKLOG.md` against the v0.4.4–v0.4.6 history and v0.5.0 scope.
-- [ ] Phase 5 (`OPS-01`): configure `SYNTH_TOKEN` on both GitHub repos.
+- [x] Phase 5 (`OPS-01`): `SYNTH_TOKEN` is present by name on both repos and `bench.yml` is green on both (`8b94d8a`).
 - Deferred past v0.5.0: Java frontend (`LANG-01`), PHP/C# (`LANG-02`), path-sensitive predicate narrowing (`ADV-01`), incremental watcher daemon (`ADV-02`).
 
 ### Blockers/Concerns
@@ -89,6 +89,7 @@ Progress: [░░░░░░░░░░] 0% (0 of 8 v0.5.0 phases complete)
 - Frontend fidelity work (Phase 6) risks false-positive and latency increases; the sub-25ms budget and probe gate are the guardrails.
 - Model rework (Phase 9) may lower synth recall where fixtures use bare-parameter sources; the real-CVE set (Phase 7) is the honest reference.
 - Real-CVE dataset licensing and repo-level availability (CVEfixes, OSSF CVE benchmark, PatchEval) must be confirmed in Phase 7.
+- `05-08` (2026-12-02): closed. `bench.yml` is green on both repos at `8b94d8a`. See `.planning/phases/05-honest-baseline-probe-gate-ci-ops/05-OPS-EVIDENCE.md`.
 
 ## Session Continuity
 

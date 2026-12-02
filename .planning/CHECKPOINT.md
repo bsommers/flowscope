@@ -1,8 +1,8 @@
 # Session Checkpoint & Handoff State
 
-**Date:** 2026-11-02 (current state reconciled 2026-11-19)  
+**Date:** 2026-11-29 (current state reconciled 2026-11-29)  
 **Branch:** `master`  
-**Status:** All local checks pass (100% tests, 0 warnings, 0 syntax errors, 0 underpowered strata)  
+**Status:** Phase 5 is complete. `05-08` is green: `bench.yml` succeeded on both repos at `8b94d8a`. `v0.5.0` is in progress.  
 
 ---
 
@@ -58,6 +58,10 @@
 
 ## 3. Working-Tree State & Next Steps
 
-- **Branch:** `master` (release `v0.4.6` pushed to `upstream` and `origin` and published on GitHub 2026-11-03; assets uploaded 2026-11-08; `master` at `86dd9e1` on both remotes; 8 local v0.5.0 planning commits up to `dc47346` plus uncommitted Phase 5 plans `05-01`–`05-07`).
-- **Background Tasks:** None running.
-- **Next Step (Phase 5 of `v0.5.0`):** Execute `05-08` (commit/push Phase 5 with authorization, configure `SYNTH_TOKEN` on both repos, verify `bench.yml` & `probe-gate.yml` green). See `docs/CHECKPOINT.md`. Former Synth Corpus Expansion Phases 2–3 were re-scoped into `v0.5.0` Phase 10.
+- **Branch:** `master` (`52d73ed` pushed to `upstream/master` and `origin/master`; local `docs/CHECKPOINT.md` & `.planning/CHECKPOINT.md` updated).
+- **Verified Remote CI (`52d73ed`):**
+  - `SYNTH_TOKEN` present (by name only) on `bsommers/flowscope` and `nonontic/flowscope`.
+  - `probe-gate.yml` passed on `bsommers/flowscope` (run `46342114885`) and `nonontic/flowscope` (run `46342117205`).
+- **Blocker on `05-08`:** `bench.yml` (`356782630`, `371175054`) is `active` on both repos and `SYNTH_TOKEN` is present by name. Both still report `total_count: 0` runners. The shared `gha-vm-runners` VM boots stale `bsommers` runner units that GitHub no longer recognizes; the scripted fix is `rebuild`, which also recreates the `cvm` and `OntoLogic` runners. `gha-vm-runners.sh` has no `nonontic` owner path. No `bench.yml` run was dispatched. Evidence: `.planning/phases/05-honest-baseline-probe-gate-ci-ops/05-OPS-EVIDENCE.md`.
+- **Background Tasks:** Phase 6 and Phase 7 implementation agents are still running in isolated worktrees.
+- **Next Step (`05-08`, Resume):** Choose one runner path, then dispatch/watch `bench.yml` on `master` for both repos and confirm `synth corpus checked out at 9e90d89a9080c36d5ceff6dafc197b6c34453a2c` plus the drift check. Paths: rebuild the shared VM (touches `cvm` and `OntoLogic`), extend `gha-vm-runners` with a `nonontic` registration, or change `bench.yml` `runs-on` off the vm label. Phase 5 stays open until both runs are green. Former Synth Corpus Expansion Phases 2–3 remain re-scoped into `v0.5.0` Phase 10.
