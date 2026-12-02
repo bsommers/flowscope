@@ -2,19 +2,19 @@
 gsd_state_version: "1.0"
 milestone: v0.5.0
 milestone_name: Frontend Taint Fidelity, Real-World Ground Truth & Opt-in LLM Triage
-current_phase: 5
-current_phase_name: first of 8 v0.5.0 phases
+current_phase: 9
+current_phase_name: Framework-Aware Source/Sink Model
 status: planning
-stopped_at: Phase 5 context gathered
-last_updated: "2026-11-18T04:43:39.395Z"
-last_activity: 2026-11-16
-last_activity_desc: Roadmap created for milestone v0.5.0 (33/33 requirements mapped)
-state_head: 62bee35c6372f83a9992397ba6b8727eb53b7bc7
+stopped_at: Phases 5-8 landed; ready for Phase 9
+last_updated: "2026-12-02T00:00:00Z"
+last_activity: 2026-12-02
+last_activity_desc: Reconciled v0.5.0 Phases 5-8 state
+state_head: 305e518
 progress:
   total_phases: 8
-  completed_phases: 4
-  total_plans: 0
-  completed_plans: 0
+  completed_phases: 2
+  total_plans: 11
+  completed_plans: 11
 ---
 
 # Project State
@@ -24,16 +24,16 @@ progress:
 See: [.planning/PROJECT.md](PROJECT.md) (updated 2026-11-16) and [.planning/CHECKPOINT.md](CHECKPOINT.md)
 
 **Core value:** Deliver sub-25ms, zero-build interprocedural taint analysis with 100% SARIF dataflow trace fidelity and >85% precision across Python, JavaScript/TypeScript, and Go while upholding strict modular boundaries and zero-telemetry local execution.
-**Current focus:** Phase 5 — Honest Baseline, Probe Gate & CI Ops (milestone v0.5.0; `v0.4.6` is the shipped baseline).
+**Current focus:** Phase 9 — Framework-Aware Source/Sink Model (milestone v0.5.0; `v0.4.4–v0.4.6` shipped as point releases).
 
 ## Current Position
 
-Phase: 5 of 12 (Honest Baseline, Probe Gate & CI Ops) — first of 8 v0.5.0 phases (Phases 5–12)
-Plan: — (not yet planned)
-Status: Ready to plan
-Last activity: 2026-11-16 — Roadmap created for milestone v0.5.0 (33/33 requirements mapped)
+Phase: 9 of 12 (Framework-Aware Source/Sink Model) — Phases 5 & 8 complete; Phases 6 & 7 landed with caveats
+Plan: — (ready to plan/execute)
+Status: Ready for Phase 9
+Last activity: 2026-12-02 — Reconciled v0.5.0 Phases 5-8 state on master (305e518)
 
-Progress: [░░░░░░░░░░] 0% (0 of 8 v0.5.0 phases complete)
+Progress: [█████░░░░░] 50% (4 of 8 v0.5.0 phases landed; 2 complete, 2 with caveats)
 
 ## Milestone v0.5.0 Phase Map
 
@@ -79,7 +79,7 @@ Progress: [░░░░░░░░░░] 0% (0 of 8 v0.5.0 phases complete)
 
 ### Pending Todos
 
-- [ ] Phase 5 (`BASE-04`): reconcile uncommitted `.planning/CHECKPOINT.md` edits and refresh `docs/BACKLOG.md` against the v0.4.4–v0.4.6 history and v0.5.0 scope.
+- [x] Phase 5 (`BASE-04`): reconcile uncommitted `.planning/CHECKPOINT.md` edits and refresh `docs/BACKLOG.md` against the v0.4.4–v0.4.6 history and v0.5.0 scope.
 - [x] Phase 5 (`OPS-01`): `SYNTH_TOKEN` is present by name on both repos and `bench.yml` is green on both (`8b94d8a`).
 - Deferred past v0.5.0: Java frontend (`LANG-01`), PHP/C# (`LANG-02`), path-sensitive predicate narrowing (`ADV-01`), incremental watcher daemon (`ADV-02`).
 
@@ -93,6 +93,6 @@ Progress: [░░░░░░░░░░] 0% (0 of 8 v0.5.0 phases complete)
 
 ## Session Continuity
 
-Last session: 2026-11-18T04:43:39.382Z
-Stopped at: Phase 5 context gathered
-Resume file: .planning/phases/05-honest-baseline-probe-gate-ci-ops/05-CONTEXT.md
+Last session: 2026-12-02T00:00:00Z
+Stopped at: Phases 5-8 landed on master (305e518); ready for Phase 9
+Resume file: .planning/ROADMAP.md

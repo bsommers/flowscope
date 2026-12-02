@@ -65,13 +65,13 @@ Point releases delivered outside the numbered-phase workflow (no phase directori
 **Plans:** 8 plans
 
 Plans:
-- [ ] 05-01-PLAN.md — Probe gate tracer: Rust gate test + ratchet baseline + `flowscope-eval probes` (python slice)
-- [ ] 05-02-PLAN.md — Author the full 60-probe suite (24/20/16) and freeze reproduced baseline counts
-- [ ] 05-03-PLAN.md — Re-derivable benchmark numbers: `bench-summary` rescoring + `bench-render` generated README/BENCHMARK_REPORT blocks with `--check`
-- [ ] 05-04-PLAN.md — Claims guard (`check-claims`) and synthetic-smoke labelling of the sample datasets
-- [ ] 05-05-PLAN.md — Docs truth pass: planning-state sync script, corrected/dated-corrected claims, CHANGELOG entries
-- [ ] 05-06-PLAN.md — `scripts/reproduce_baseline.sh` and the agent-reported vs reproduced divergence record
-- [ ] 05-07-PLAN.md — CI: fork-safe `probe-gate` + `docs-honesty` workflow jobs; bench.yml synth skip, dispatch, drift check
+- [x] 05-01-PLAN.md — Probe gate tracer: Rust gate test + ratchet baseline + `flowscope-eval probes` (python slice)
+- [x] 05-02-PLAN.md — Author the full 60-probe suite (24/20/16) and freeze reproduced baseline counts
+- [x] 05-03-PLAN.md — Re-derivable benchmark numbers: `bench-summary` rescoring + `bench-render` generated README/BENCHMARK_REPORT blocks with `--check`
+- [x] 05-04-PLAN.md — Claims guard (`check-claims`) and synthetic-smoke labelling of the sample datasets
+- [x] 05-05-PLAN.md — Docs truth pass: planning-state sync script, corrected/dated-corrected claims, CHANGELOG entries
+- [x] 05-06-PLAN.md — `scripts/reproduce_baseline.sh` and the agent-reported vs reproduced divergence record
+- [x] 05-07-PLAN.md — CI: fork-safe `probe-gate` + `docs-honesty` workflow jobs; bench.yml synth skip, dispatch, drift check
 - [x] 05-08-PLAN.md — `SYNTH_TOKEN` present on both repos; `bench.yml` green on `bsommers/flowscope` run 46800174497 and `nonontic/flowscope` run 46800298220 (`8b94d8a`)
 
 ### Phase 6: Frontend Taint Fidelity
@@ -164,10 +164,10 @@ Phases execute in numeric order: 5 → 6 / 7 (parallel) → 8 → 9 → 10 → 1
 | 2. High-Impact Engine Modular Refactoring (P1) | v0.4.3 | 2/2 | Complete | 2026-10-16 |
 | 3. Maintainability, DRY Consolidation & Sandbox Hardening (P2) | v0.4.3 | 2/2 | Complete | 2026-10-16 |
 | 4. Polyglot Extensibility & Standalone Packaging (P3) | v0.4.3 | 2/2 | Complete | 2026-10-17 |
-| 5. Honest Baseline, Probe Gate & CI Ops | v0.5.0 | 0/TBD | Not started | - |
-| 6. Frontend Taint Fidelity | v0.5.0 | 0/TBD | Not started | - |
-| 7. Real-World CVE Ground Truth | v0.5.0 | 0/TBD | Not started | - |
-| 8. Go/JS/TS Rule-Pack Parity | v0.5.0 | 0/TBD | Not started | - |
+| 5. Honest Baseline, Probe Gate & CI Ops | v0.5.0 | 8/8 | Complete | 2026-12-01 |
+| 6. Frontend Taint Fidelity | v0.5.0 | 1/1 | Landed (latency caveat) | - |
+| 7. Real-World CVE Ground Truth | v0.5.0 | 1/1 | Landed (n=6 caveat) | - |
+| 8. Go/JS/TS Rule-Pack Parity | v0.5.0 | 1/1 | Complete | 2026-12-01 |
 | 9. Framework-Aware Source/Sink Model | v0.5.0 | 0/TBD | Not started | - |
 | 10. Synth Corpus Expansion (Re-scoped) | v0.5.0 | 0/TBD | Not started | - |
 | 11. Opt-in LLM Substrate & Spec Mining | v0.5.0 | 0/TBD | Not started | - |

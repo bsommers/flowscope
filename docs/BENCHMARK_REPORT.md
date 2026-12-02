@@ -140,3 +140,19 @@ Evaluated via `tools/score_codeflows.py` against depth true positives:
 | **Semgrep** | OCaml engine scanning rules (`p/security-audit`) | 1,921.9 ms | 1,944.3 ms | Baseline (1×) | ~1.5× slower |
 | **CodeQL** | Heavyweight database builder + QL query engine | >30,000 ms | >60,000 ms | ~1500× slower | ~1000× slower |
 <!-- bench:historical:end -->
+
+---
+
+## 6. Real-World CVE Feasibility Baseline (Phase 7)
+
+Deterministic repo-level vulnerable/fixed file evaluation via `eval/real_cve.py` and `flowscope compare --score-flow-aware` across 6 pinned CVEs (`sample_size_too_small_for_headline: true`, `n=6`; see [`eval/data/real_cve/THIRD_PARTY_NOTICES.md`](../eval/data/real_cve/THIRD_PARTY_NOTICES.md)):
+
+| Language | TP | FP | FN | TN | Precision | Recall | MCC |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Python** | 0 | 0 | 1 | 1 | 0.0000 | 0.0000 | 0.0000 |
+| **Go** | 1 | 5 | 0 | 0 | 0.1667 | 1.0000 | 0.0000 |
+| **JavaScript** | 1 | 0 | 1 | 2 | 1.0000 | 0.5000 | +0.5774 |
+| **TypeScript** | 0 | 0 | 2 | 2 | 0.0000 | 0.0000 | 0.0000 |
+| **Pooled** | **2** | **5** | **4** | **5** | **0.2857** | **0.3333** | **-0.1627** |
+
+*Note: Two-run determinism verified (`diff` empty across separate runs). Sample size (`n=6`) is feasibility-scale only and not representative as a headline benchmark.*

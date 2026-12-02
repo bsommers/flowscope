@@ -10,14 +10,14 @@
 
 ### Honest Baseline (`BASE`)
 
-- [ ] **BASE-01**: README badge and `docs/BENCHMARK_REPORT.md` report precision/recall regenerated from current eval output (including negative controls) instead of hand-written figures; the badge value is produced by a script.
-- [ ] **BASE-02**: `eval/data/sample_primevul.jsonl` and `sample_diversevul.jsonl` are relabelled as synthetic smoke data (or replaced), and every "held-out" / "100% precision-recall" claim in `.planning/CHECKPOINT.md` and docs is corrected.
-- [ ] **BASE-03**: The Fable-reported rescoring (per-language P/R on the synth corpus) and the 60 handler probes are reproduced and committed as scripts, so baseline numbers are re-derivable by anyone.
-- [ ] **BASE-04**: `.planning/ROADMAP.md`, `STATE.md`, `CHECKPOINT.md` and `docs/BACKLOG.md` are consistent with the shipped v0.4.4–v0.4.6 history and this milestone.
+- [x] **BASE-01**: README badge and `docs/BENCHMARK_REPORT.md` report precision/recall regenerated from current eval output (including negative controls) instead of hand-written figures; the badge value is produced by a script.
+- [x] **BASE-02**: `eval/data/sample_primevul.jsonl` and `sample_diversevul.jsonl` are relabelled as synthetic smoke data (or replaced), and every "held-out" / "100% precision-recall" claim in `.planning/CHECKPOINT.md` and docs is corrected.
+- [x] **BASE-03**: The Fable-reported rescoring (per-language P/R on the synth corpus) and the 60 handler probes are reproduced and committed as scripts, so baseline numbers are re-derivable by anyone.
+- [x] **BASE-04**: `.planning/ROADMAP.md`, `STATE.md`, `CHECKPOINT.md` and `docs/BACKLOG.md` are consistent with the shipped v0.4.4–v0.4.6 history and this milestone.
 
 ### Frontend Taint Fidelity (`FRONT`)
 
-- [ ] **FRONT-01**: The 60 handler probes (Flask/Express/net-http source → command sink, one language construct each) run as a CI gate; baseline 25/60 detected (Python 9/24, JS 7/20, Go 9/16) and the gate fails on regression.
+- [x] **FRONT-01**: The 60 handler probes (Flask/Express/net-http source → command sink, one language construct each) run as a CI gate; baseline 25/60 detected (Python 9/24, JS 7/20, Go 9/16) and the gate fails on regression.
 - [x] **FRONT-02**: Unknown expressions (`Expr::Other`) propagate the union of their children's taint, and unknown statements (`Stmt::Other`) recurse into nested blocks, instead of being treated as untainted.
 - [x] **FRONT-03**: Python frontend lowers `elif` branches (currently dropped), `while`, augmented assignment (`+=`), `str.join`, `list.append`, lambdas/closures, and `match`.
 - [x] **FRONT-04**: JS/TS frontend lowers `try`/`catch`, `await`, `for…of`, ternary, closures/callbacks, and `switch`.
@@ -89,11 +89,11 @@
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| BASE-01 | Phase 5 | Pending |
-| BASE-02 | Phase 5 | Pending |
-| BASE-03 | Phase 5 | Pending |
-| BASE-04 | Phase 5 | Pending |
-| FRONT-01 | Phase 5 | Pending |
+| BASE-01 | Phase 5 | Done |
+| BASE-02 | Phase 5 | Done |
+| BASE-03 | Phase 5 | Done |
+| BASE-04 | Phase 5 | Done |
+| FRONT-01 | Phase 5 | Done |
 | OPS-01 | Phase 5 | Done |
 | FRONT-02 | Phase 6 | Done |
 | FRONT-03 | Phase 6 | Done |

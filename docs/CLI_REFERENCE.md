@@ -446,7 +446,7 @@ flowscope pr https://github.com/org/payment-service --output-dir /tmp/pr-artifac
 
 ## 13. Evaluation Harness (`flowscope-eval`)
 
-The evaluation harness is a separate, standard-library-only Python CLI in [`eval/`](../eval/README.md). It supports external real-world CVE datasets supplied via `--dataset` (real-CVE ground truth arrives in `v0.5.0` Phase 7); the bundled `eval/data/sample_diversevul.jsonl` and `eval/data/sample_primevul.jsonl` files are **synthetic smoke data** for harness plumbing checks (see [`eval/data/README.md`](../eval/data/README.md)). Besides `run` (scores a `flowscope` binary against a dataset), it provides statistical analysis and Phase 5 CI gate subcommands.
+The evaluation harness is a separate, standard-library-only Python CLI in [`eval/`](../eval/README.md). It supports external real-world CVE datasets supplied via `--dataset` as well as the deterministic Phase 7 repo-level CVE feasibility benchmark in `eval/real_cve.py` and [`eval/data/real_cve/`](../eval/data/real_cve/THIRD_PARTY_NOTICES.md) (scored via `flowscope compare --score-flow-aware`); the bundled `eval/data/sample_diversevul.jsonl` and `eval/data/sample_primevul.jsonl` files are **synthetic smoke data** for harness plumbing checks (see [`eval/data/README.md`](../eval/data/README.md)). Besides `run` (scores a `flowscope` binary against a dataset), it provides statistical analysis and Phase 5 CI gate subcommands.
 
 ### `power`
 

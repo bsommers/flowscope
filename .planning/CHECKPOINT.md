@@ -1,15 +1,15 @@
 # Session Checkpoint & Handoff State
 
-**Date:** 2026-11-29 (current state reconciled 2026-11-29)  
-**Branch:** `master`  
-**Status:** Phase 5 is complete. `05-08` is green: `bench.yml` succeeded on both repos at `8b94d8a`. `v0.5.0` is in progress.  
+**Date:** 2026-12-02  
+**Branch:** `master` (`305e518`)  
+**Status:** Phases 5 and 8 complete (`bench.yml` green on both repos at `8b94d8a`; probe gate `60/60`); Phases 6 and 7 landed with documented caveats. `v0.5.0` is in progress — ready for Phase 9.
 
 ---
 
-## Current state (2026-11-19)
+## Current state (2026-12-02)
 
 - **Shipped baseline:** `v0.4.4–v0.4.6` shipped as point releases (2026-10-22 to 2026-11-02).
-- **Active milestone:** `v0.5.0` (*Frontend Taint Fidelity, Real-World Ground Truth & Opt-in LLM Triage*) is in progress, currently **Phase 5** (Honest Baseline, Probe Gate & CI Ops).
+- **Active milestone:** `v0.5.0` (*Frontend Taint Fidelity, Real-World Ground Truth & Opt-in LLM Triage*) is in progress — Phases 5 & 8 complete, Phases 6 & 7 landed with caveats, next **Phase 9** (Framework-Aware Source/Sink Model, `MODEL-01..05`).
 - **Canonical sources:** [`.planning/ROADMAP.md`](ROADMAP.md) and [`.planning/STATE.md`](STATE.md) are canonical.
 
 ---
@@ -58,10 +58,10 @@
 
 ## 3. Working-Tree State & Next Steps
 
-- **Branch:** `master` (`52d73ed` pushed to `upstream/master` and `origin/master`; local `docs/CHECKPOINT.md` & `.planning/CHECKPOINT.md` updated).
-- **Verified Remote CI (`52d73ed`):**
-  - `SYNTH_TOKEN` present (by name only) on `bsommers/flowscope` and `nonontic/flowscope`.
-  - `probe-gate.yml` passed on `bsommers/flowscope` (run `46342114885`) and `nonontic/flowscope` (run `46342117205`).
-- **Blocker on `05-08`:** `bench.yml` (`356782630`, `371175054`) is `active` on both repos and `SYNTH_TOKEN` is present by name. Both still report `total_count: 0` runners. The shared `gha-vm-runners` VM boots stale `bsommers` runner units that GitHub no longer recognizes; the scripted fix is `rebuild`, which also recreates the `cvm` and `OntoLogic` runners. `gha-vm-runners.sh` has no `nonontic` owner path. No `bench.yml` run was dispatched. Evidence: `.planning/phases/05-honest-baseline-probe-gate-ci-ops/05-OPS-EVIDENCE.md`.
-- **Background Tasks:** Phase 6 and Phase 7 implementation agents are still running in isolated worktrees.
-- **Next Step (`05-08`, Resume):** Choose one runner path, then dispatch/watch `bench.yml` on `master` for both repos and confirm `synth corpus checked out at 9e90d89a9080c36d5ceff6dafc197b6c34453a2c` plus the drift check. Paths: rebuild the shared VM (touches `cvm` and `OntoLogic`), extend `gha-vm-runners` with a `nonontic` registration, or change `bench.yml` `runs-on` off the vm label. Phase 5 stays open until both runs are green. Former Synth Corpus Expansion Phases 2–3 remain re-scoped into `v0.5.0` Phase 10.
+- **Branch:** `master` (`305e518`, synced on `upstream/master` and `origin/master`).
+- **Phases 5–8 Landed:**
+  - **Phase 5 (`BASE-01..04`, `FRONT-01`, `OPS-01`)**: Complete. `SYNTH_TOKEN` active and `bench.yml` green on `bsommers/flowscope` (run `46800174497`, stability mean `13.28 ms`) and `nonontic/flowscope` (run `46800298220`, stability mean `11.90 ms`) at `8b94d8a`.
+  - **Phase 6 (`FRONT-02..06`)**: Landed (`b5269a3`); probe gate `60/60` (Python `24/24`, JS `20/20`, Go `16/16` after Phase 8 `check_output` fix). Caveat: sub-25ms full-corpus latency budget on benchmark fixtures was not re-proven.
+  - **Phase 7 (`TRUTH-01..05`)**: Landed (`a9d5437`); shared `--score-flow-aware` matcher and deterministic scoring across 6 pinned real-CVE entries (pooled P=`0.2857`, R=`0.3333`, MCC=`-0.1627`; `sample_size_too_small_for_headline: true`).
+  - **Phase 8 (`RULE-01..03`)**: Complete (`fc57d2b`); Go/JS/TS rule packs for CWE-020/434/502/918 (+ Go CWE-094), language × CWE parity test, Go taint-CWE recall `13/34 -> 27/34` (`0.4667 -> 0.5714` precision).
+- **Next Step:** Phase 9 — Framework-Aware Source/Sink Model (`MODEL-01..05`). Former Synth Corpus Expansion Phases 2–3 remain re-scoped into `v0.5.0` Phase 10.
