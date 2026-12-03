@@ -85,7 +85,7 @@
 **Single-Threaded File Parsing and Fixed-Point Summary Iteration:**
 - Problem: All source file reading, Tree-sitter AST parsing (`src/cli/mod.rs:418-442`), fixed-point summary computation (`src/engine/summary.rs:128-289`), and composed function analysis (`src/cli/mod.rs:486-509`) execute sequentially on a single thread.
 - Files: `src/cli/mod.rs`, `src/engine/summary.rs`, `src/engine/propagate.rs`
-- Cause: No data-parallelism (`rayon` or worker thread pool) is used across files or across independent CWEs (`IN_SCOPE_CWES`). On the 254-file (34,665 LOC) a private Python service benchmark (`docs/comparative_audit_2026-09-28.md`), single-threaded IR analysis took ~18s compared to ~2s–6s for parallelized tools.
+- Cause: No data-parallelism (`rayon` or worker thread pool) is used across files or across independent CWEs (`IN_SCOPE_CWES`). On the 254-file (34,665 LOC) private Python benchmark (`docs/comparative_audit_2026-09-28.md`), single-threaded IR analysis took ~18s compared to ~2s–6s for parallelized tools.
 - Improvement path: Parallelize Phase 1 file parsing across files and parallelize the outer `for cwe_id in IN_SCOPE_CWES` loop in `src/engine/summary.rs:128` and `src/engine/propagate.rs:240` (since each CWE's summary lattice is independent).
 
 **Repeated `format!("{func:?}")` Debug Formatting for Cache Keys Inside Fixed-Point Loop:**

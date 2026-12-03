@@ -38,9 +38,14 @@ tests/fixtures/synth
 # not committed.
 .flowscope/
 
-# Evaluation ad-hoc run results
+# Evaluation ad-hoc run results.
+# External scans (Bandit/Semgrep/SARIF dumps of other trees) can contain
+# private source and file layouts. Only the small dataset summaries named in
+# eval/results/README.md belong in git.
 eval/results/benchmark-*.json
+eval/results/*-scan-*/
 eval/results/**/*.sarif
+eval/results/**/*.sarif.gz
 
 # CodeGraph index and planning scratch
 .codegraph/

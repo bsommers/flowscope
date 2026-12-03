@@ -22,14 +22,19 @@ concurrency:
 jobs:
   flowscope-scan:
     name: Security Scan & SARIF Upload
+    # Fork pull requests check out untrusted code. cargo build would execute
+    # that code on the self-hosted runner, so only same-repo branches run here.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [self-hosted, linux, vm]  # self-hosted runner in a KVM guest
     timeout-minutes: 20
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Setup Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
 
       - name: Build Flowscope
         run: cargo build --release
@@ -38,7 +43,7 @@ jobs:
         run: ./target/release/flowscope scan . --output flowscope-results.sarif --format sarif
 
       - name: Upload SARIF report to GitHub Code Scanning
-        uses: github/codeql-action/upload-sarif@v3
+        uses: github/codeql-action/upload-sarif@74c1aea9df7c0f02e9b7bfe4a8935abf2e5e3aa6 # v3
         if: always()
         with:
           sarif_file: flowscope-results.sarif

@@ -2,21 +2,21 @@
 
 **Date**: 2026-09-28  
 **Status**: Ready for Implementation  
-**Trigger**: Empirical Comparative SAST Audit on a private Python service (`a private repository`, 34,665 LOC) vs. Bandit v1.9.4 and Semgrep v1.178.0 ([Report](comparative_audit_2026-09-28.md))  
+**Trigger**: Empirical comparative SAST audit of a private 34,665 LOC Python service vs. Bandit v1.9.4 and Semgrep v1.178.0 ([Report](comparative_audit_2026-09-28.md))  
 **Target Milestone**: Real-World Ecosystem Parity, Structural Sinks & Engine Scalability  
 
 ---
 
 ## 1. Executive Summary & Forensic Gaps
 
-A comprehensive multi-engine security audit on the a private Python service codebase revealed four critical architectural gaps in Flowscope:
+A comprehensive multi-engine security audit on that private codebase revealed four critical architectural gaps in Flowscope:
 
 1. **Missing Archive Extraction Sinks (Zip Slip / CWE-22)**:
-   - Bandit detected high-severity `tar.extractall()` without safe path filtering in `archiver.py`.
+   - Bandit detected high-severity `tar.extractall()` without safe path filtering.
    - Flowscope missed this completely because `rules/python/cwe-022.yaml` only matches bare `call: open`.
 
 2. **Subprocess `shell=True` Keyword Audit Gap (CWE-78)**:
-   - Semgrep detected `subprocess.Popen(command, shell=True)` in `executor.py`.
+   - Semgrep detected `subprocess.Popen(command, shell=True)`.
    - Flowscope's `cwe-078.yaml` failed to alert because the rule only checks for positional parameter taint flow rather than auditing dangerous keyword flags (`shell=True`).
 
 3. **Interprocedural Work Budget Exhaustion (47,510 Coverage Gaps)**:
@@ -25,7 +25,7 @@ A comprehensive multi-engine security audit on the a private Python service code
 
 4. **Dynamic Transport & Scheme Audit Blindspot (CWE-918 / CWE-22)**:
    - Semgrep and Bandit flagged 18 dynamic `urllib.request.urlopen` invocation sites that accept unconstrained URL schemes (`file://`, `gopher://`).
-   - Flowscope only flagged 1 of these sites (`registry_client.py`) where the argument was directly bound to an entrypoint parameter.
+   - Flowscope only flagged 1 of these sites, where the argument was directly bound to an entrypoint parameter.
 
 ---
 
@@ -108,9 +108,8 @@ A comprehensive multi-engine security audit on the a private Python service code
 ## 3. Verification & Acceptance Criteria
 
 1. **Benchmark Recall**:
-   - `flowscope scan` on `a private archive helper` must detect the `tar.extractall(dest)` vulnerability (`CWE-022`).
-   - `flowscope scan` on `a private process helper` must detect the `Popen(..., shell=True)` vulnerability (`CWE-078`).
+   - Integration coverage must detect `tarfile.extractall(dest)` (`CWE-022`) and `subprocess.Popen(..., shell=True)` (`CWE-078`) on fixtures in this repository.
 2. **Coverage Gap Reduction**:
-   - Total `toolExecutionNotifications` on `a private repository` must drop by $> 80\%$ (from 47,510 down to $< 5,000$).
+   - Total `toolExecutionNotifications` on the 34,665 LOC private tree must drop by $> 80\%$ (from 47,510 down to $< 5,000$). The private tree stays off this public repository; re-run that check locally.
 3. **Execution Latency**:
    - Full scan on 35k LOC must complete in $< 10$ seconds.

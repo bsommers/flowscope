@@ -25,3 +25,7 @@ the prior phase's held-out metrics are outstanding").
 
 Two reports are only ever comparable when their `dataset.version` fields match — never compare
 reports across different dataset versions without accounting for that difference.
+
+Do not commit raw scanner output from any tree outside this repository. Bandit, Semgrep, and
+SARIF dumps include file layouts and source snippets. Those paths are gitignored
+(`eval/results/*-scan-*/`).

@@ -23,12 +23,28 @@ runs:
   steps:
     - name: Run Flowscope
       shell: bash
+      env:
+        FAIL_ON_FINDINGS: ${{ inputs.fail_on_findings }}
+        MODELS_DIR: ${{ inputs.models_dir }}
+        SCAN_PATHS: ${{ inputs.paths }}
+        SARIF_OUTPUT: ${{ inputs.output }}
       run: |
-        EXTRA_ARGS=""
-        if [ "${{ inputs.fail_on_findings }}" = "true" ]; then
-          EXTRA_ARGS="${EXTRA_ARGS} --fail-on-findings"
+        case "$SARIF_OUTPUT" in
+          *['`$(){};|&<>']*|'') echo "refusing output path" >&2; exit 1 ;;
+        esac
+        case "$SCAN_PATHS" in
+          *['`$(){};|&<>']*|'') echo "refusing scan paths" >&2; exit 1 ;;
+        esac
+        EXTRA_ARGS=()
+        if [ "$FAIL_ON_FINDINGS" = "true" ]; then
+          EXTRA_ARGS+=(--fail-on-findings)
         fi
-        if [ -n "${{ inputs.models_dir }}" ]; then
-          EXTRA_ARGS="${EXTRA_ARGS} --models-dir ${{ inputs.models_dir }}"
+        if [ -n "$MODELS_DIR" ]; then
+          case "$MODELS_DIR" in
+            *['`$(){};|&<>']*) echo "refusing models dir" >&2; exit 1 ;;
+          esac
+          EXTRA_ARGS+=(--models-dir "$MODELS_DIR")
         fi
-        flowscope scan ${{ inputs.paths }} --output ${{ inputs.output }} --format sarif ${EXTRA_ARGS}
+        # SCAN_PATHS is whitespace-separated. Metacharacters are rejected above.
+        # shellcheck disable=SC2086
+        flowscope scan $SCAN_PATHS --output "$SARIF_OUTPUT" --format sarif "${EXTRA_ARGS[@]}"

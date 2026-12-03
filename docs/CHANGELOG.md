@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- Removed third-party scanner dumps from `eval/results/` and redacted the 2026-09-28 comparative audit so a private codebase's name, layout, and source snippets are not in the tree. Ad-hoc scans of external trees are gitignored.
+- Hardened GitHub Actions for a public repository: fork pull requests no longer build on the self-hosted runner, workflow tokens are read-only except the release publish job, third-party actions are pinned to commits, release packaging no longer interpolates the tag into a shell script, and the composite action passes inputs through the environment instead of the script body.
+
 ### Added
 - **Synth corpus expansion (`SYNTH-01`, `SYNTH-02`)**: The gitignored `tests/fixtures/synth` checkout now has 39 vulnerable and 39 safe samples in each of `python-flask`, `go-gin`, `java-spring`, `javascript-express`, and `csharp-aspnet`, and the `vuln_01`..`vuln_08` / `safe_01`..`safe_08` matrix for the nine taint CWEs in Python, JavaScript, TypeScript, and Go. Gold SARIF is regenerated from markers. `tests/fixtures/SYNTH_COMMIT` is `3e4e66fc4b6898b34e187572b50f68cb12a81814`. Published bench numbers stay the Phase 9 baseline until the next rescore.
 - **Framework-aware source mode (`MODEL-01`..`MODEL-05`)**: `flowscope scan --source-mode` and `flowscope fix --source-mode` default to `framework`. Flask, Django, FastAPI, Express, Koa, `net/http`, and gin request objects seed taint. A bare function parameter does not. `--source-mode all-params` is the opt-in for a library audit and for the bare-parameter synth corpus. `flowscope compare --verify-recall` defaults to `all-params` so that corpus stays comparable. Visibility is documented in `docs/VISIBILITY_MODEL.md`.

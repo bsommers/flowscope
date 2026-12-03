@@ -126,7 +126,7 @@
 
 ## 🌟 Executive Summary
 
-**Flowscope v0.4.2** brings **Empirical SAST Parity & Enterprise Scalability** — closing the detection gaps discovered during extensive comparative audits against Bandit and Semgrep on enterprise-scale production codebases (a private Python service / 35k LOC). This release delivers full Zip Slip archive traversal detection, structural keyword argument matching for subprocess command injection, robust AST traversal through `try` blocks and ternary expressions, dynamic interprocedural work budget scaling, and 100% reduction in false coverage gap notifications.
+**Flowscope v0.4.2** brings **Empirical SAST Parity & Enterprise Scalability** — closing the detection gaps discovered during extensive comparative audits against Bandit and Semgrep on a private 35k-LOC Python service. This release delivers full Zip Slip archive traversal detection, structural keyword argument matching for subprocess command injection, robust AST traversal through `try` blocks and ternary expressions, dynamic interprocedural work budget scaling, and 100% reduction in false coverage gap notifications.
 
 ---
 

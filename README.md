@@ -233,6 +233,7 @@ cargo install --git https://github.com/bsommers/flowscope.git
 | 🧬 **[`docs/SYNTH_CORPUS_EXPANSION_PLAN.md`](docs/SYNTH_CORPUS_EXPANSION_PLAN.md)** | **Synth Corpus Statistical Expansion Plan** — 5-dimensional structural diversity matrix and roadmap to bring all languages and CWE strata to $n \ge 39$. |
 | 🧪 **[`docs/TEST_COVERAGE.md`](docs/TEST_COVERAGE.md)** | **Test Coverage Report** — Measured line/function coverage and prioritized test gaps. |
 | 🛡️ **[`audit/`](audit/)** | **Audit & Peer-Review Reports** — OmniReview academic assessments, benchmark power audits, and telemetry. |
+| 🔒 **[`SECURITY.md`](SECURITY.md)** | **Security policy** — How to report a vulnerability, and what must stay out of the public tree. |
 | 📐 **[`specs/`](specs)** | **Engineering Specifications** — Formal specifications for all architecture phases. |
 
 ---
