@@ -58,8 +58,8 @@
 
 ### Synth Corpus & CI (`SYNTH`, `OPS`)
 
-- [ ] **SYNTH-01**: Synth Phase 2 (five framework mirrors to n_vuln ≥ 39 and n_safe ≥ 39) is delivered, re-scoped to include the constructs from FRONT-03..05 and subject to the existing compilation, AST-uniqueness, gold-SARIF, and power gates.
-- [ ] **SYNTH-02**: Synth Phase 3 (per-CWE strata for 9 CWEs across python/javascript/typescript/go) is delivered with the paired vuln_01..08 / safe_01..08 matrix.
+- [x] **SYNTH-01**: Synth Phase 2 (five framework mirrors to n_vuln ≥ 39 and n_safe ≥ 39) is delivered, re-scoped to include the constructs from FRONT-03..05 and subject to the existing compilation, AST-uniqueness, gold-SARIF, and power gates. Pinned at `bsommers/synth@3e4e66fc4b6898b34e187572b50f68cb12a81814`.
+- [x] **SYNTH-02**: Synth Phase 3 (per-CWE strata for 9 CWEs across python/javascript/typescript/go) is delivered with the paired vuln_01..08 / safe_01..08 matrix. Pinned at `bsommers/synth@3e4e66fc4b6898b34e187572b50f68cb12a81814`.
 - [x] **OPS-01**: The `SYNTH_TOKEN` secret is configured on both GitHub repos and `bench.yml` clones synth successfully in CI. Both repos checked out `9e90d89a9080c36d5ceff6dafc197b6c34453a2c` and `bench-summary --check` passed on `8b94d8a`.
 
 ## v2 Requirements
@@ -113,8 +113,8 @@
 | MODEL-03 | Phase 9 | Done |
 | MODEL-04 | Phase 9 | Done |
 | MODEL-05 | Phase 9 | Done |
-| SYNTH-01 | Phase 10 | Pending |
-| SYNTH-02 | Phase 10 | Pending |
+| SYNTH-01 | Phase 10 | Done (`bsommers/synth@3e4e66f`) |
+| SYNTH-02 | Phase 10 | Done (`bsommers/synth@3e4e66f`) |
 | LLM-01 | Phase 11 | Pending |
 | LLM-02 | Phase 11 | Pending |
 | LLM-03 | Phase 11 | Pending |

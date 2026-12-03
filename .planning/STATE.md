@@ -2,17 +2,17 @@
 gsd_state_version: "1.0"
 milestone: v0.5.0
 milestone_name: Frontend Taint Fidelity, Real-World Ground Truth & Opt-in LLM Triage
-current_phase: 10
-current_phase_name: Synth Corpus Expansion (Re-scoped)
+current_phase: 11
+current_phase_name: Opt-in LLM Substrate & Spec Mining
 status: ready
-stopped_at: Phase 9 landed; ready for Phase 10
-last_updated: "2026-12-02T23:45:00Z"
-last_activity: 2026-12-02
-last_activity_desc: Landed Phase 9 framework-aware source/sink model
+stopped_at: Phase 10 pinned at bsommers/synth@3e4e66f; ready for Phase 11
+last_updated: "2026-12-03T01:40:00Z"
+last_activity: 2026-12-03
+last_activity_desc: Wrote the Phase 10 synth corpus in the gitignored checkout
 state_head: 305e518
 progress:
   total_phases: 8
-  completed_phases: 3
+  completed_phases: 4
   total_plans: 11
   completed_plans: 11
 ---
@@ -24,16 +24,16 @@ progress:
 See: [.planning/PROJECT.md](PROJECT.md) (updated 2026-11-16) and [.planning/CHECKPOINT.md](CHECKPOINT.md)
 
 **Core value:** Deliver sub-25ms, zero-build interprocedural taint analysis with 100% SARIF dataflow trace fidelity and >85% precision across Python, JavaScript/TypeScript, and Go while upholding strict modular boundaries and zero-telemetry local execution.
-**Current focus:** Phase 10 — Synth Corpus Expansion (milestone v0.5.0; `v0.4.4–v0.4.6` shipped as point releases). Phase 9 (framework-aware source/sink model) has landed.
+**Current focus:** Phase 11 — Opt-in LLM Substrate & Spec Mining (milestone v0.5.0; `v0.4.4–v0.4.6` shipped as point releases). Phase 10 is pinned at `bsommers/synth@3e4e66f`.
 
 ## Current Position
 
-Phase: 10 of 12 (Synth Corpus Expansion) — Phases 5, 8, and 9 complete; Phases 6 & 7 landed with caveats
+Phase: 11 of 12 (Opt-in LLM Substrate & Spec Mining) — Phases 5, 8, 9, and 10 complete; Phases 6 & 7 landed with caveats
 Plan: — (ready to plan/execute)
-Status: Ready for Phase 10
-Last activity: 2026-12-02 — Phase 9 framework-aware source/sink model landed (uncommitted on master)
+Status: Ready for Phase 11
+Last activity: 2026-12-03 — Phase 10 synth corpus pinned at `3e4e66f`
 
-Progress: [██████░░░░] 62% (5 of 8 v0.5.0 phases landed; 3 complete, 2 with caveats)
+Progress: [██████░░] 75% (6 of 8 v0.5.0 phases landed; 4 complete, 2 with caveats)
 
 ## Milestone v0.5.0 Phase Map
 

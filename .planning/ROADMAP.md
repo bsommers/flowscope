@@ -46,7 +46,7 @@ Point releases delivered outside the numbered-phase workflow (no phase directori
 - [ ] **Phase 7: Real-World CVE Ground Truth** - Six pinned files scored (pooled precision 0.2857, recall 0.3333, MCC −0.1627). Sample is too small for a headline number.
 - [x] **Phase 8: Go/JS/TS Rule-Pack Parity** - Go and JavaScript/TypeScript rules for CWE-020/434/502/918 (Go also CWE-094), a language × CWE matrix test, and Go taint-CWE recall 27/34 at precision 0.5714
 - [x] **Phase 9: Framework-Aware Source/Sink Model** - Framework request sources, receiver-typed sinks, documented visibility, sanitizer fixtures. Synth pooled precision 0.6433 → 0.6923, recall 0.5314 → 0.5217, MCC +0.1392 → +0.2140 (`--source-mode all-params`)
-- [ ] **Phase 10: Synth Corpus Expansion (Re-scoped)** - Framework mirrors and per-CWE strata that exercise the new constructs and sources
+- [x] **Phase 10: Synth Corpus Expansion (Re-scoped)** - Five framework mirrors at 39/39 and the vuln_01..08 / safe_01..08 matrix on python, javascript, typescript, and go. Pinned at `bsommers/synth@3e4e66f`
 - [ ] **Phase 11: Opt-in LLM Substrate & Spec Mining** - Flag-gated, cached, Ollama-capable LLM layer with documented privacy boundary and reviewable spec mining
 - [ ] **Phase 12: LLM Semantic Detectors & FP Triage** - Authorization-family detectors and annotate-only false-positive triage with measured precision/recall impact
 
@@ -128,7 +128,7 @@ Plans:
   1. Each of the five framework mirrors has n_vuln >= 39 and n_safe >= 39, includes fixtures using the FRONT-03..05 constructs, and `flowscope-eval power` confirms the sample sizes.
   2. Per-CWE strata for the 9 CWEs across python, javascript, typescript, and go exist with the paired vuln_01..08 / safe_01..08 matrix.
   3. Every new fixture passes the compilation, AST-uniqueness, gold-SARIF, and power gates in CI.
-**Plans**: TBD
+**Plans**: implemented in the gitignored synth checkout. Each of `python-flask`, `go-gin`, `java-spring`, `javascript-express`, and `csharp-aspnet` is 39 vulnerable and 39 safe. Python, JavaScript, TypeScript, and Go each have the eight-pair matrix on the nine taint CWEs (72 vulnerable and 72 safe added; taint pool 102 vulnerable / 99 safe). New interproc sinks receive an already-built value. Local gates passed: `py_compile`, `node --check`, `esbuild`, `gofmt`, AST uniqueness for the new files, synth gold contract tests, and `flowscope-eval power --margin 0.15 --fail-on-underpowered` (required n = 39, 0 underpowered strata on a sample-size report). `tests/fixtures/SYNTH_COMMIT` is `3e4e66fc4b6898b34e187572b50f68cb12a81814`. Published bench numbers stay the Phase 9 all-params baseline until the next rescore.
 
 ### Phase 11: Opt-in LLM Substrate & Spec Mining
 **Goal**: An LLM layer exists that is off by default, deterministic on replay, runnable fully locally via Ollama, and clearly bounded in what leaves the machine; it can also mine library specs into reviewable YAML.

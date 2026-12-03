@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Synth corpus:** The local synth checkout expands the five framework mirrors to 39 vulnerable and 39 safe samples each, and adds the eight-pair taint matrix for Python, JavaScript, TypeScript, and Go. Pinned at `bsommers/synth@3e4e66f`. Bench numbers in the README stay on the previous rescore until the next run.
 - **Framework sources:** `flowscope scan` and `flowscope fix` default to `--source-mode framework`. Request objects from Flask, Django, FastAPI, Express, Koa, `net/http`, and gin seed taint. A bare parameter does not, unless you pass `--source-mode all-params`. CWE-079 no longer flags a plain file `write` or a bare helper. Private helpers stay quiet; a public caller still reports the flow when tainted data reaches the call. See `docs/VISIBILITY_MODEL.md`. On `bsommers/synth@9e90d89a` with `--source-mode all-params`, pooled precision is 0.6923 (was 0.6433), recall is 0.5217 (was 0.5314), and MCC is +0.2140 (was +0.1392).
 - **Probe gate:** Python 24/24, JavaScript 20/20, Go 16/16. `subprocess.check_output` matches a tainted argument list without `shell=True`.
 - **Rule packs:** Go and JavaScript/TypeScript now have CWE-020, CWE-434, CWE-502, and CWE-918 rules. Go also has CWE-094. Python CWEs with no rule in a language are listed in that language's `unsupported.txt`. On `bsommers/synth@9e90d89a`, Go taint-CWE recall is 27/34 (was 13/34) and Go precision is 0.5714 (was 0.4667). JavaScript precision is 0.65 (was 0.6333). TypeScript precision is 0.6667 (was 0.6). Python is unchanged.
