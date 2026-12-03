@@ -4,12 +4,6 @@
 - cwe_id: CWE-020
   kind: source
   pattern:
-    parameter: any
-  description: Any function parameter is untrusted for intraprocedural analysis.
-
-- cwe_id: CWE-020
-  kind: source
-  pattern:
     parameter: req.query
   description: Express req.query
 
@@ -18,6 +12,24 @@
   pattern:
     parameter: req.body
   description: Express req.body
+
+- cwe_id: CWE-020
+  kind: source
+  pattern:
+    parameter: req.params
+  description: Express req.params
+
+- cwe_id: CWE-020
+  kind: source
+  pattern:
+    parameter: ctx.query
+  description: Koa ctx.query
+
+- cwe_id: CWE-020
+  kind: source
+  pattern:
+    parameter: ctx.request.body
+  description: Koa ctx.request.body
 
 - cwe_id: CWE-020
   kind: sink

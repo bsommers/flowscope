@@ -12,6 +12,6 @@ pub use model::{Finding, ScanError, ScanRun};
 pub use pipeline::ScanPipeline;
 #[allow(unused_imports)]
 pub use propagate::{
-    AnalysisContext, FileIr, WorldIndex, propagate_taint, propagate_taint_with_index,
+    AnalysisContext, FileIr, SourceMode, WorldIndex, propagate_taint, propagate_taint_with_index,
     propagate_taint_with_world,
 };

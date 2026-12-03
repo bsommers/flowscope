@@ -69,7 +69,7 @@ def scan_probe(flowscope_bin: str, probe_path: str, repo_root: str | None = None
     Raises ValueError with the stderr tail if stdout cannot be parsed as JSON.
     """
     proc = subprocess.run(
-        [flowscope_bin, "scan", probe_path],
+        [flowscope_bin, "scan", "--source-mode", "all-params", probe_path],
         cwd=repo_root,
         capture_output=True,
         text=True,

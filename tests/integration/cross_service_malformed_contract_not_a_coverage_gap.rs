@@ -16,6 +16,8 @@ fn swagger_2_0_contract_is_unavailable_not_a_crash_or_coverage_gap() {
     let output = std::process::Command::new(exe)
         .current_dir(repo_root())
         .arg("scan")
+        .arg("--source-mode")
+        .arg("all-params")
         .arg(&order_root)
         .arg("--contract")
         .arg(&contract)

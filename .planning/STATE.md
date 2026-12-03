@@ -2,17 +2,17 @@
 gsd_state_version: "1.0"
 milestone: v0.5.0
 milestone_name: Frontend Taint Fidelity, Real-World Ground Truth & Opt-in LLM Triage
-current_phase: 9
-current_phase_name: Framework-Aware Source/Sink Model
-status: planning
-stopped_at: Phases 5-8 landed; ready for Phase 9
-last_updated: "2026-12-02T00:00:00Z"
+current_phase: 10
+current_phase_name: Synth Corpus Expansion (Re-scoped)
+status: ready
+stopped_at: Phase 9 landed; ready for Phase 10
+last_updated: "2026-12-02T23:45:00Z"
 last_activity: 2026-12-02
-last_activity_desc: Reconciled v0.5.0 Phases 5-8 state
+last_activity_desc: Landed Phase 9 framework-aware source/sink model
 state_head: 305e518
 progress:
   total_phases: 8
-  completed_phases: 2
+  completed_phases: 3
   total_plans: 11
   completed_plans: 11
 ---
@@ -24,16 +24,16 @@ progress:
 See: [.planning/PROJECT.md](PROJECT.md) (updated 2026-11-16) and [.planning/CHECKPOINT.md](CHECKPOINT.md)
 
 **Core value:** Deliver sub-25ms, zero-build interprocedural taint analysis with 100% SARIF dataflow trace fidelity and >85% precision across Python, JavaScript/TypeScript, and Go while upholding strict modular boundaries and zero-telemetry local execution.
-**Current focus:** Phase 9 — Framework-Aware Source/Sink Model (milestone v0.5.0; `v0.4.4–v0.4.6` shipped as point releases).
+**Current focus:** Phase 10 — Synth Corpus Expansion (milestone v0.5.0; `v0.4.4–v0.4.6` shipped as point releases). Phase 9 (framework-aware source/sink model) has landed.
 
 ## Current Position
 
-Phase: 9 of 12 (Framework-Aware Source/Sink Model) — Phases 5 & 8 complete; Phases 6 & 7 landed with caveats
+Phase: 10 of 12 (Synth Corpus Expansion) — Phases 5, 8, and 9 complete; Phases 6 & 7 landed with caveats
 Plan: — (ready to plan/execute)
-Status: Ready for Phase 9
-Last activity: 2026-12-02 — Reconciled v0.5.0 Phases 5-8 state on master (305e518)
+Status: Ready for Phase 10
+Last activity: 2026-12-02 — Phase 9 framework-aware source/sink model landed (uncommitted on master)
 
-Progress: [█████░░░░░] 50% (4 of 8 v0.5.0 phases landed; 2 complete, 2 with caveats)
+Progress: [██████░░░░] 62% (5 of 8 v0.5.0 phases landed; 3 complete, 2 with caveats)
 
 ## Milestone v0.5.0 Phase Map
 
@@ -87,12 +87,12 @@ Progress: [█████░░░░░] 50% (4 of 8 v0.5.0 phases landed; 2 c
 
 - Source-plan findings (probe counts, rescoring, code locations such as `src/ir/parser.rs:903-936`, `src/engine/propagate/expr.rs:344`, `stmt.rs:223`, `sinks.rs:479`) are agent-reported and unverified until `BASE-03` reproduces them.
 - Frontend fidelity work (Phase 6) risks false-positive and latency increases; the sub-25ms budget and probe gate are the guardrails.
-- Model rework (Phase 9) may lower synth recall where fixtures use bare-parameter sources; the real-CVE set (Phase 7) is the honest reference.
+- Model rework (Phase 9) landed. Synth recall dipped where a private helper's own parameter had been the only source and the caller expression (`int(request["query"]["size"])`, `base64.StdEncoding.DecodeString`) does not propagate. The real-CVE set (Phase 7) stays a 6-file feasibility sample, not a headline.
 - Real-CVE dataset licensing and repo-level availability (CVEfixes, OSSF CVE benchmark, PatchEval) must be confirmed in Phase 7.
 - `05-08` (2026-12-02): closed. `bench.yml` is green on both repos at `8b94d8a`. See `.planning/phases/05-honest-baseline-probe-gate-ci-ops/05-OPS-EVIDENCE.md`.
 
 ## Session Continuity
 
-Last session: 2026-12-02T00:00:00Z
-Stopped at: Phases 5-8 landed on master (305e518); ready for Phase 9
+Last session: 2026-12-02T23:45:00Z
+Stopped at: Phase 9 landed (uncommitted); ready for Phase 10
 Resume file: .planning/ROADMAP.md

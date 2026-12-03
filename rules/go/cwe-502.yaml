@@ -5,14 +5,26 @@
 - cwe_id: CWE-502
   kind: source
   pattern:
-    parameter: any
-  description: Any function parameter is untrusted for intraprocedural analysis.
+    call: r.URL.Query.Get
+  description: net/http query parameter
 
 - cwe_id: CWE-502
   kind: source
   pattern:
     call: r.FormValue
   description: net/http form value
+
+- cwe_id: CWE-502
+  kind: source
+  pattern:
+    call: c.PostForm
+  description: Gin Context POST form value
+
+- cwe_id: CWE-502
+  kind: source
+  pattern:
+    call: c.GetRawData
+  description: Gin Context raw request body
 
 - cwe_id: CWE-502
   kind: sink

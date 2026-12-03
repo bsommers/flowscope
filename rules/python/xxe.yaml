@@ -24,11 +24,32 @@
 - cwe_id: CWE-611
   kind: source
   pattern:
-    parameter: any
-  description: >
-    Any function parameter is treated as untrusted input for intraprocedural analysis
-    (BETTER_SCANNER.md #5.3): a per-function scanner without caller context cannot verify a
-    parameter's provenance, so it must conservatively assume it may be attacker-controlled.
+    parameter: request.data
+  description: Flask request.data raw payload
+
+- cwe_id: CWE-611
+  kind: source
+  pattern:
+    parameter: request.args
+  description: Flask request.args query parameters
+
+- cwe_id: CWE-611
+  kind: source
+  pattern:
+    parameter: request.body
+  description: Django request.body raw payload
+
+- cwe_id: CWE-611
+  kind: source
+  pattern:
+    parameter: request.POST
+  description: Django request.POST body parameters
+
+- cwe_id: CWE-611
+  kind: source
+  pattern:
+    call: fastapi.Body
+  description: FastAPI Body parameter value
 
 - cwe_id: CWE-611
   kind: sink

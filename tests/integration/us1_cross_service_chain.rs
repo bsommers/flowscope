@@ -15,7 +15,7 @@ use common::repo_root;
 fn run_scan_with_contracts(paths: &[&Path], contracts: &[&Path]) -> Value {
     let exe = env!("CARGO_BIN_EXE_flowscope");
     let mut cmd = Command::new(exe);
-    cmd.current_dir(repo_root()).arg("scan").args(paths);
+    cmd.current_dir(repo_root()).arg("scan").arg("--source-mode").arg("all-params").args(paths);
     for c in contracts {
         cmd.arg("--contract").arg(c);
     }

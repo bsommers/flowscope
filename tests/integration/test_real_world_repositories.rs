@@ -72,6 +72,8 @@ fn test_real_world_remote_git_repo_scan_gods_eye_view() {
 
     let raw_html_outcome = run_raw(&[
         "scan",
+        "--source-mode",
+        "all-params",
         repo_url,
         "--format",
         "html",
@@ -287,6 +289,8 @@ def run_command():
     // 1. SARIF generation
     let sarif_run = run_raw(&[
         "scan",
+        "--source-mode",
+        "all-params",
         temp_dir.to_str().unwrap(),
         "--format",
         "sarif",
@@ -299,6 +303,8 @@ def run_command():
     // 2. HTML generation
     let html_run = run_raw(&[
         "scan",
+        "--source-mode",
+        "all-params",
         temp_dir.to_str().unwrap(),
         "--format",
         "html",
@@ -311,6 +317,8 @@ def run_command():
     // 3. Markdown generation
     let md_run = run_raw(&[
         "scan",
+        "--source-mode",
+        "all-params",
         temp_dir.to_str().unwrap(),
         "--format",
         "markdown",
@@ -325,6 +333,8 @@ def run_command():
     // 4. PDF generation
     let pdf_run = run_raw(&[
         "scan",
+        "--source-mode",
+        "all-params",
         temp_dir.to_str().unwrap(),
         "--format",
         "pdf",
@@ -358,6 +368,8 @@ def process_file(user_path):
     // 1. Without suppression: --fail-on-findings returns exit code 1
     let fail_outcome = run_raw(&[
         "scan",
+        "--source-mode",
+        "all-params",
         src_dir.to_str().unwrap(),
         "--fail-on-findings",
     ]);
@@ -375,6 +387,8 @@ def process_file(user_path):
 
     let pass_outcome = run_raw(&[
         "scan",
+        "--source-mode",
+        "all-params",
         src_dir.to_str().unwrap(),
         "--fail-on-findings",
     ]);

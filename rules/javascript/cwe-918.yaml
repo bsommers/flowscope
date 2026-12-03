@@ -3,14 +3,32 @@
 - cwe_id: CWE-918
   kind: source
   pattern:
-    parameter: any
-  description: Any function parameter is untrusted for intraprocedural analysis.
+    parameter: req.query
+  description: Express req.query
 
 - cwe_id: CWE-918
   kind: source
   pattern:
-    parameter: req.query
-  description: Express req.query
+    parameter: req.body
+  description: Express req.body
+
+- cwe_id: CWE-918
+  kind: source
+  pattern:
+    parameter: req.params
+  description: Express req.params
+
+- cwe_id: CWE-918
+  kind: source
+  pattern:
+    parameter: ctx.query
+  description: Koa ctx.query
+
+- cwe_id: CWE-918
+  kind: source
+  pattern:
+    parameter: ctx.request.body
+  description: Koa ctx.request.body
 
 - cwe_id: CWE-918
   kind: sink
@@ -41,3 +59,9 @@
   pattern:
     call: fetch
   description: fetch of an untrusted URL is SSRF (CWE-918).
+
+- cwe_id: CWE-918
+  kind: sanitizer
+  pattern:
+    call: encodeURIComponent
+  description: encodeURIComponent prevents host/scheme injection in constructed URL parameters

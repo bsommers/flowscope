@@ -17,11 +17,44 @@
 - cwe_id: CWE-022
   kind: source
   pattern:
-    parameter: any
-  description: >
-    Any function parameter is treated as untrusted input for intraprocedural analysis
-    (BETTER_SCANNER.md #5.3): a per-function scanner without caller context cannot verify a
-    parameter's provenance, so it must conservatively assume it may be attacker-controlled.
+    parameter: request.args
+  description: Flask request.args query parameters
+
+- cwe_id: CWE-022
+  kind: source
+  pattern:
+    parameter: request.form
+  description: Flask request.form POST body parameters
+
+- cwe_id: CWE-022
+  kind: source
+  pattern:
+    parameter: request.GET
+  description: Django request.GET query parameters
+
+- cwe_id: CWE-022
+  kind: source
+  pattern:
+    parameter: request.POST
+  description: Django request.POST body parameters
+
+- cwe_id: CWE-022
+  kind: source
+  pattern:
+    call: request.get_json
+  description: Flask request.get_json() payload
+
+- cwe_id: CWE-022
+  kind: source
+  pattern:
+    call: fastapi.Query
+  description: FastAPI Query parameter value
+
+- cwe_id: CWE-022
+  kind: source
+  pattern:
+    call: fastapi.Body
+  description: FastAPI Body parameter value
 
 - cwe_id: CWE-022
   kind: sink
@@ -36,6 +69,7 @@
   kind: sink
   pattern:
     call: tarfile.TarFile.extractall
+    receiver_type: "TarFile"
   description: >
     Extracting archive members without path validation allows arbitrary file overwrite
     via directory traversal (Zip Slip / CWE-22).
@@ -44,6 +78,7 @@
   kind: sink
   pattern:
     call: extractall
+    receiver_type: "TarFile|ZipFile"
   description: >
     Extracting archive members without path validation allows arbitrary file overwrite
     via directory traversal (Zip Slip / CWE-22).
@@ -52,6 +87,7 @@
   kind: sink
   pattern:
     call: tarfile.TarFile.extract
+    receiver_type: "TarFile"
   description: >
     Extracting archive members without path validation allows arbitrary file overwrite
     via directory traversal (Zip Slip / CWE-22).
@@ -60,6 +96,7 @@
   kind: sink
   pattern:
     call: extract
+    receiver_type: "TarFile|ZipFile"
   description: >
     Extracting archive members without path validation allows arbitrary file overwrite
     via directory traversal (Zip Slip / CWE-22).
@@ -68,6 +105,7 @@
   kind: sink
   pattern:
     call: zipfile.ZipFile.extractall
+    receiver_type: "ZipFile"
   description: >
     Extracting archive members without path validation allows arbitrary file overwrite
     via directory traversal (Zip Slip / CWE-22).
@@ -76,6 +114,7 @@
   kind: sink
   pattern:
     call: zipfile.ZipFile.extract
+    receiver_type: "ZipFile"
   description: >
     Extracting archive members without path validation allows arbitrary file overwrite
     via directory traversal (Zip Slip / CWE-22).

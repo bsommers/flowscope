@@ -20,8 +20,8 @@ use super::cache;
 use super::model::{CodeFlowStep, CoverageGapFinding, FunctionSummary};
 use super::naming::{self, ClassHierarchyIndex, NamingEnvironment};
 use super::propagate::{
-    BareClassIndex, ClassIndex, ClassSchemaIndex, FunctionIndex, SummaryTable, WorldIndex,
-    collect_summary_facts,
+    BareClassIndex, ClassIndex, ClassSchemaIndex, FunctionIndex, SourceMode, SummaryTable,
+    WorldIndex, collect_summary_facts,
 };
 use super::services;
 use super::tasks;
@@ -120,9 +120,11 @@ fn compute_context_hash(
     cwe_id: &str,
     class_schemas: &ClassSchemaIndex,
     class_hierarchy: &ClassHierarchyIndex,
+    source_mode: SourceMode,
 ) -> u64 {
     let mut hasher = XxHash64::with_seed(0);
     cwe_id.hash(&mut hasher);
+    source_mode.hash(&mut hasher);
     for r in &rules.rules {
         if r.cwe_id == cwe_id {
             r.hash(&mut hasher);
@@ -228,8 +230,33 @@ pub fn compute_summaries_with_indices(
     contracts: Option<&[ApiContract]>,
     indices: &PrebuiltIndices<'_>,
 ) -> SummaryComputation {
+    compute_summaries_with_mode(
+        files,
+        naming_env,
+        rules,
+        cache_dir,
+        work_budget,
+        contracts,
+        indices,
+        SourceMode::Framework,
+    )
+}
+
+/// Same as `compute_summaries_with_indices`, parameterized by [`SourceMode`] so summary cache
+/// keys remain isolated between `Framework` and `AllParams` modes.
+#[allow(clippy::too_many_arguments)]
+pub fn compute_summaries_with_mode(
+    files: &[SourceFile],
+    naming_env: &NamingEnvironment,
+    rules: &RuleSet,
+    cache_dir: &Path,
+    work_budget: usize,
+    contracts: Option<&[ApiContract]>,
+    indices: &PrebuiltIndices<'_>,
+    source_mode: SourceMode,
+) -> SummaryComputation {
     let mut persisted = cache::load(cache_dir);
-    let computation = compute_summaries_in_memory_with_indices(
+    let computation = compute_summaries_in_memory_with_mode(
         files,
         naming_env,
         rules,
@@ -237,6 +264,7 @@ pub fn compute_summaries_with_indices(
         work_budget,
         contracts,
         indices,
+        source_mode,
     );
     cache::save(cache_dir, &computation.summaries);
     computation
@@ -276,6 +304,30 @@ pub fn compute_summaries_in_memory_with_indices(
     work_budget: usize,
     contracts: Option<&[ApiContract]>,
     indices: &PrebuiltIndices<'_>,
+) -> SummaryComputation {
+    compute_summaries_in_memory_with_mode(
+        files,
+        naming_env,
+        rules,
+        cache_map,
+        work_budget,
+        contracts,
+        indices,
+        SourceMode::Framework,
+    )
+}
+
+/// Computes `FunctionSummary` entries to a fixed point with explicit [`SourceMode`].
+#[allow(clippy::too_many_arguments)]
+pub fn compute_summaries_in_memory_with_mode(
+    files: &[SourceFile],
+    naming_env: &NamingEnvironment,
+    rules: &RuleSet,
+    cache_map: &mut SummaryMap,
+    work_budget: usize,
+    contracts: Option<&[ApiContract]>,
+    indices: &PrebuiltIndices<'_>,
+    source_mode: SourceMode,
 ) -> SummaryComputation {
     let function_index = &indices.function_index;
     let class_index = &indices.class_index;
@@ -352,8 +404,13 @@ pub fn compute_summaries_in_memory_with_indices(
     };
 
     for cwe_id in active_cwes {
-        let context_hash =
-            compute_context_hash(rules, cwe_id, class_schema_index, class_hierarchy_index);
+        let context_hash = compute_context_hash(
+            rules,
+            cwe_id,
+            class_schema_index,
+            class_hierarchy_index,
+            source_mode,
+        );
         let mut work_used = 0usize;
         for (file, name) in &all_functions {
             summaries
@@ -455,7 +512,8 @@ pub fn compute_summaries_in_memory_with_indices(
                             .with_class_index(class_index)
                             .with_class_hierarchy(class_hierarchy_index)
                             .with_class_schemas(class_schema_index)
-                            .with_bare_index(bare_index);
+                            .with_bare_index(bare_index)
+                            .with_source_mode(source_mode);
                         let (hits, return_hits, field_mutation_paths) =
                             collect_summary_facts(file, func, cwe_id, &world);
                         let mut s = FunctionSummary {
@@ -1201,6 +1259,7 @@ mod tests {
                 pattern: Pattern::Call {
                     call: "redirect_to".to_string(),
                     keyword_args: None,
+                    receiver_type: None,
                 },
                 description: format!("{cwe_id} open redirect sink at redirect_to"),
             });

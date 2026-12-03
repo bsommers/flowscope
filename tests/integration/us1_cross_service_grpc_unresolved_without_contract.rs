@@ -15,6 +15,8 @@ fn run_scan(paths: &[&Path]) -> Value {
     let output = Command::new(exe)
         .current_dir(repo_root())
         .arg("scan")
+        .arg("--source-mode")
+        .arg("all-params")
         .args(paths)
         .output()
         .expect("failed to execute flowscope binary");

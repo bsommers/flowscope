@@ -40,11 +40,11 @@
 
 ### Source/Sink Model Rework (`MODEL`)
 
-- [ ] **MODEL-01**: Corpus-fitted rules are replaced: `rules/python/cwe-079.yaml` no longer treats "any parameter" as a source or any `.write()` as an XSS sink, and plain file `f.write(content)` is not flagged CWE-079.
-- [ ] **MODEL-02**: Real framework sources (Flask/Django/FastAPI, Express/Koa, net/http/gin) are modelled instead of bare-parameter sources.
-- [ ] **MODEL-03**: Sinks are receiver-typed where the type is resolvable, and the `self.<field>` "source with no inflow" behaviour is fixed.
-- [ ] **MODEL-04**: The `sinks.rs` "private by underscore prefix" heuristic is replaced by an explicit, documented visibility rule.
-- [ ] **MODEL-05**: Sanitizer packs are expanded (Go 3 → broader, JS 6 → broader) with a fixture per sanitizer.
+- [x] **MODEL-01**: Corpus-fitted rules are replaced: `rules/python/cwe-079.yaml` no longer treats "any parameter" as a source or any `.write()` as an XSS sink, and plain file `f.write(content)` is not flagged CWE-079.
+- [x] **MODEL-02**: Real framework sources (Flask/Django/FastAPI, Express/Koa, net/http/gin) are modelled instead of bare-parameter sources.
+- [x] **MODEL-03**: Sinks are receiver-typed where the type is resolvable, and the `self.<field>` "source with no inflow" behaviour is fixed.
+- [x] **MODEL-04**: The `sinks.rs` "private by underscore prefix" heuristic is replaced by an explicit, documented visibility rule.
+- [x] **MODEL-05**: Sanitizer packs are expanded (Go 3 → broader, JS 6 → broader) with a fixture per sanitizer.
 - [ ] **MODEL-06**: Library specs can be added by optional LLM-assisted mining (IRIS-style) producing reviewable YAML; mined specs are never applied without a human-reviewed commit.
 
 ### Opt-in LLM Layer (`LLM`)
@@ -108,11 +108,11 @@
 | RULE-01 | Phase 8 | Done |
 | RULE-02 | Phase 8 | Done |
 | RULE-03 | Phase 8 | Done (Go taint-CWE 27/34, precision 0.5714) |
-| MODEL-01 | Phase 9 | Pending |
-| MODEL-02 | Phase 9 | Pending |
-| MODEL-03 | Phase 9 | Pending |
-| MODEL-04 | Phase 9 | Pending |
-| MODEL-05 | Phase 9 | Pending |
+| MODEL-01 | Phase 9 | Done |
+| MODEL-02 | Phase 9 | Done |
+| MODEL-03 | Phase 9 | Done |
+| MODEL-04 | Phase 9 | Done |
+| MODEL-05 | Phase 9 | Done |
 | SYNTH-01 | Phase 10 | Pending |
 | SYNTH-02 | Phase 10 | Pending |
 | LLM-01 | Phase 11 | Pending |

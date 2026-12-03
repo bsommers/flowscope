@@ -67,7 +67,7 @@ fn cwe_089_finding_annotated_with_capec_and_attack_in_sarif() {
 #[test]
 fn cwe_078_finding_annotated_in_markdown_report() {
     let file = synth_python_dir("cwe-078-os-command-injection").join("vuln_variant_1.py");
-    let outcome = run_raw(&["scan", file.to_str().unwrap(), "--format", "markdown"]);
+    let outcome = run_raw(&["scan", "--source-mode", "all-params", file.to_str().unwrap(), "--format", "markdown"]);
 
     assert_eq!(outcome.exit_code, 0);
     assert!(

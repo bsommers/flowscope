@@ -2,14 +2,14 @@
 
 **Date:** 2026-12-02  
 **Branch:** `master` (`305e518`)  
-**Status:** Phases 5 and 8 complete (`bench.yml` green on both repos at `8b94d8a`; probe gate `60/60`); Phases 6 and 7 landed with documented caveats. `v0.5.0` is in progress — ready for Phase 9.
+**Status:** Phases 5, 8, and 9 complete (`bench.yml` green on both repos at `8b94d8a`; probe gate `60/60`); Phases 6 and 7 landed with documented caveats. `v0.5.0` is in progress — next is Phase 10.
 
 ---
 
 ## Current state (2026-12-02)
 
 - **Shipped baseline:** `v0.4.4–v0.4.6` shipped as point releases (2026-10-22 to 2026-11-02).
-- **Active milestone:** `v0.5.0` (*Frontend Taint Fidelity, Real-World Ground Truth & Opt-in LLM Triage*) is in progress — Phases 5 & 8 complete, Phases 6 & 7 landed with caveats, next **Phase 9** (Framework-Aware Source/Sink Model, `MODEL-01..05`).
+- **Active milestone:** `v0.5.0` (*Frontend Taint Fidelity, Real-World Ground Truth & Opt-in LLM Triage*) is in progress — Phases 5, 8, and 9 complete, Phases 6 & 7 landed with caveats, next **Phase 10** (Synth Corpus Expansion, `SYNTH-01..02`).
 - **Canonical sources:** [`.planning/ROADMAP.md`](ROADMAP.md) and [`.planning/STATE.md`](STATE.md) are canonical.
 
 ---
@@ -64,4 +64,5 @@
   - **Phase 6 (`FRONT-02..06`)**: Landed (`b5269a3`); probe gate `60/60` (Python `24/24`, JS `20/20`, Go `16/16` after Phase 8 `check_output` fix). Caveat: sub-25ms full-corpus latency budget on benchmark fixtures was not re-proven.
   - **Phase 7 (`TRUTH-01..05`)**: Landed (`a9d5437`); shared `--score-flow-aware` matcher and deterministic scoring across 6 pinned real-CVE entries (pooled P=`0.2857`, R=`0.3333`, MCC=`-0.1627`; `sample_size_too_small_for_headline: true`).
   - **Phase 8 (`RULE-01..03`)**: Complete (`fc57d2b`); Go/JS/TS rule packs for CWE-020/434/502/918 (+ Go CWE-094), language × CWE parity test, Go taint-CWE recall `13/34 -> 27/34` (`0.4667 -> 0.5714` precision).
-- **Next Step:** Phase 9 — Framework-Aware Source/Sink Model (`MODEL-01..05`). Former Synth Corpus Expansion Phases 2–3 remain re-scoped into `v0.5.0` Phase 10.
+- **Phase 9 (`MODEL-01..05`)**: Landed. Scan and fix default to `--source-mode framework`. Synth rescore (`all-params`, `bsommers/synth@9e90d89a`): pooled precision 0.6433 → 0.6923, recall 0.5314 → 0.5217, MCC +0.1392 → +0.2140. Real-CVE n=6: precision 0.2857 → 0.1667, recall 0.3333 unchanged, MCC −0.1627 → −0.5000.
+- **Next Step:** Phase 10 — Synth Corpus Expansion (`SYNTH-01..02`). Former Synth Corpus Expansion Phases 2–3 remain re-scoped into `v0.5.0` Phase 10.

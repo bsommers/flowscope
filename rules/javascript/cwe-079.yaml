@@ -35,3 +35,33 @@
   pattern:
     call: escapeHtml
   description: HTML escaping utility function
+
+- cwe_id: CWE-079
+  kind: sanitizer
+  pattern:
+    call: xss
+  description: js-xss strips or escapes unsafe HTML markup
+
+- cwe_id: CWE-079
+  kind: sanitizer
+  pattern:
+    call: sanitizeHtml
+  description: sanitize-html strips unsafe tags and attributes
+
+- cwe_id: CWE-079
+  kind: sanitizer
+  pattern:
+    call: he.encode
+  description: he HTML entity encoder
+
+- cwe_id: CWE-079
+  kind: sanitizer
+  pattern:
+    call: encodeURIComponent
+  description: URL component percent-encoding
+
+- cwe_id: CWE-079
+  kind: sanitizer
+  pattern:
+    call: lodash.escape
+  description: Lodash HTML entity escaping

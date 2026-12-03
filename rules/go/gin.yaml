@@ -27,6 +27,12 @@
 - cwe_id: CWE-078
   kind: source
   pattern:
+    call: c.DefaultQuery
+  description: Gin Context URL query parameter with default
+
+- cwe_id: CWE-078
+  kind: source
+  pattern:
     call: c.Param
   description: Gin Context URL route parameter
 
@@ -35,6 +41,24 @@
   pattern:
     call: c.PostForm
   description: Gin Context POST form value
+
+- cwe_id: CWE-078
+  kind: source
+  pattern:
+    call: c.DefaultPostForm
+  description: Gin Context POST form value with default
+
+- cwe_id: CWE-078
+  kind: source
+  pattern:
+    call: c.GetHeader
+  description: Gin Context HTTP header value
+
+- cwe_id: CWE-078
+  kind: source
+  pattern:
+    call: c.GetRawData
+  description: Gin Context raw request body
 
 - cwe_id: CWE-022
   kind: source

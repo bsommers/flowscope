@@ -9,6 +9,8 @@ use common::run_raw;
 fn markdown_report_with_findings_contains_cwe_and_location() {
     let outcome = run_raw(&[
         "scan",
+        "--source-mode",
+        "all-params",
         "tests/fixtures/crossfile/from_import/",
         "--format",
         "markdown",

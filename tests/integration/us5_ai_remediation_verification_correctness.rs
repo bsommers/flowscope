@@ -330,6 +330,8 @@ fn cli_ai_fix_without_apply_leaves_the_file_byte_identical() {
 
     let outcome = run_raw(&[
         "fix",
+        "--source-mode",
+        "all-params",
         "--ai",
         "--non-interactive",
         vuln_file.to_str().unwrap(),

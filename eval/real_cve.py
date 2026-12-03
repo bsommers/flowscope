@@ -84,7 +84,7 @@ def run_scan_sarif(flowscope_bin: str, repo_root: str, language: str) -> dict[st
     env["FLOWSCOPE_CACHE_DIR"] = tempfile.mkdtemp(prefix="flowscope-real-cve-")
     lang_dir = os.path.join(_FIXTURES_DIR, language)
     proc = subprocess.run(
-        [flowscope_bin, "scan", ".", "--no-banner"],
+        [flowscope_bin, "scan", "--source-mode", "all-params", ".", "--no-banner"],
         cwd=lang_dir,
         env=env,
         capture_output=True,

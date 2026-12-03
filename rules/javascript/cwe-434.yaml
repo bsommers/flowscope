@@ -3,14 +3,32 @@
 - cwe_id: CWE-434
   kind: source
   pattern:
-    parameter: any
-  description: Any function parameter is untrusted for intraprocedural analysis.
+    parameter: req.query
+  description: Express req.query
 
 - cwe_id: CWE-434
   kind: source
   pattern:
     parameter: req.body
   description: Express req.body
+
+- cwe_id: CWE-434
+  kind: source
+  pattern:
+    parameter: req.files
+  description: Express/Multer req.files uploaded file metadata
+
+- cwe_id: CWE-434
+  kind: source
+  pattern:
+    parameter: req.file
+  description: Express/Multer req.file uploaded file metadata
+
+- cwe_id: CWE-434
+  kind: source
+  pattern:
+    parameter: ctx.request.body
+  description: Koa ctx.request.body
 
 - cwe_id: CWE-434
   kind: sink

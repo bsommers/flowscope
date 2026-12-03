@@ -73,6 +73,11 @@ pub enum Command {
         /// Work budget for interprocedural summary computation fixpoint loop (Phase 25).
         #[arg(long = "work-budget")]
         work_budget: Option<usize>,
+        /// Parameter source seeding mode: "framework" (default, only modeled framework request
+        /// sources and entrypoints) or "all-params" (opt-in, treats all function parameters as
+        /// taint sources for library/legacy audits) (Phase 9, MODEL-01..02).
+        #[arg(long = "source-mode", default_value = "framework")]
+        source_mode: String,
     },
     /// Initialize Flowscope configuration and sample model templates in a repository (Phase 9).
     Init {
@@ -112,6 +117,9 @@ pub enum Command {
         /// Skip the interactive wizard; only apply (with --apply) or export (with --export-patches-dir).
         #[arg(long, default_value_t = false)]
         non_interactive: bool,
+        /// Same as `scan --source-mode`. Default `framework`.
+        #[arg(long = "source-mode", default_value = "framework")]
+        source_mode: String,
     },
     /// Inspect or validate declarative framework model packs (Phase 8).
     Model {
@@ -197,6 +205,11 @@ pub enum Command {
         /// GOLD_MATCH_LINE_TOLERANCE).
         #[arg(long, default_value_t = 3)]
         tolerance: i64,
+        /// Parameter source seeding mode for --verify-recall. The synth gold corpus is
+        /// bare-parameter, so the default is "all-params". Pass "framework" to score only
+        /// modeled request sources (Phase 9).
+        #[arg(long = "source-mode", default_value = "all-params")]
+        source_mode: String,
     },
     /// Run the Language Server Protocol (LSP) daemon for IDE live linting (Phase 22).
     Lsp {

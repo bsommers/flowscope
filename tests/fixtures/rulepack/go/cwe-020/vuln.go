@@ -1,5 +1,5 @@
 package rulepack
 
-func alloc(n int) []byte {
+func Alloc(n int) []byte {
 	return make([]byte, n)
 }

@@ -3,8 +3,32 @@
 - cwe_id: CWE-078
   kind: source
   pattern:
-    parameter: any
-  description: Go function parameter
+    call: r.URL.Query
+  description: net/http Request URL query map
+
+- cwe_id: CWE-078
+  kind: source
+  pattern:
+    call: r.URL.Query.Get
+  description: net/http Request URL query parameter
+
+- cwe_id: CWE-078
+  kind: source
+  pattern:
+    call: r.FormValue
+  description: net/http Request FormValue parameter
+
+- cwe_id: CWE-078
+  kind: source
+  pattern:
+    call: c.Query
+  description: Gin Context URL query parameter
+
+- cwe_id: CWE-078
+  kind: source
+  pattern:
+    call: c.PostForm
+  description: Gin Context POST form value
 
 - cwe_id: CWE-078
   kind: sink
@@ -29,3 +53,33 @@
   pattern:
     call: syscall.Exec
   description: syscall Exec executing binary in process image
+
+- cwe_id: CWE-078
+  kind: sanitizer
+  pattern:
+    call: strconv.Atoi
+  description: strconv.Atoi coerces string input to integer
+
+- cwe_id: CWE-078
+  kind: sanitizer
+  pattern:
+    call: strconv.ParseInt
+  description: strconv.ParseInt coerces string input to integer
+
+- cwe_id: CWE-078
+  kind: sanitizer
+  pattern:
+    call: strconv.ParseUint
+  description: strconv.ParseUint coerces string input to unsigned integer
+
+- cwe_id: CWE-078
+  kind: sanitizer
+  pattern:
+    call: strconv.ParseFloat
+  description: strconv.ParseFloat coerces string input to float
+
+- cwe_id: CWE-078
+  kind: sanitizer
+  pattern:
+    call: strconv.ParseBool
+  description: strconv.ParseBool coerces string input to boolean

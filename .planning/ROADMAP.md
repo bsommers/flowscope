@@ -45,7 +45,7 @@ Point releases delivered outside the numbered-phase workflow (no phase directori
 - [ ] **Phase 6: Frontend Taint Fidelity** - Probe gate is Python 24/24, JavaScript 20/20, Go 16/16 after the `check_output` rule change in Phase 8. Sub-25ms full-scan budget not re-proven.
 - [ ] **Phase 7: Real-World CVE Ground Truth** - Six pinned files scored (pooled precision 0.2857, recall 0.3333, MCC −0.1627). Sample is too small for a headline number.
 - [x] **Phase 8: Go/JS/TS Rule-Pack Parity** - Go and JavaScript/TypeScript rules for CWE-020/434/502/918 (Go also CWE-094), a language × CWE matrix test, and Go taint-CWE recall 27/34 at precision 0.5714
-- [ ] **Phase 9: Framework-Aware Source/Sink Model** - Real framework sources, receiver-typed sinks, explicit visibility rule, richer sanitizers
+- [x] **Phase 9: Framework-Aware Source/Sink Model** - Framework request sources, receiver-typed sinks, documented visibility, sanitizer fixtures. Synth pooled precision 0.6433 → 0.6923, recall 0.5314 → 0.5217, MCC +0.1392 → +0.2140 (`--source-mode all-params`)
 - [ ] **Phase 10: Synth Corpus Expansion (Re-scoped)** - Framework mirrors and per-CWE strata that exercise the new constructs and sources
 - [ ] **Phase 11: Opt-in LLM Substrate & Spec Mining** - Flag-gated, cached, Ollama-capable LLM layer with documented privacy boundary and reviewable spec mining
 - [ ] **Phase 12: LLM Semantic Detectors & FP Triage** - Authorization-family detectors and annotate-only false-positive triage with measured precision/recall impact
@@ -118,7 +118,7 @@ Plans:
   3. A sink is matched by receiver type where the type is resolvable (a same-named method on a non-matching type is not flagged), and `self.<field>` is no longer reported as a source with no inflow, each covered by a regression test.
   4. Private-function handling in `sinks.rs` follows an explicit, documented visibility rule instead of the underscore-prefix heuristic.
   5. Each added Go and JS sanitizer has a fixture proving it clears taint, and synth and real-CVE numbers before and after the rework are recorded as the new baseline.
-**Plans**: TBD
+**Plans**: implemented. `flowscope scan` and `flowscope fix` default to `--source-mode framework`. `compare --verify-recall`, the probe gate, and the synth bench stay on `all-params`. On `bsommers/synth@9e90d89a` (all-params): pooled precision 0.6433 → 0.6923, recall 0.5314 → 0.5217, F1 0.5820 → 0.5950, MCC +0.1392 → +0.2140 (TP/FP/FN/TN 110/61/97/95 → 108/48/99/108). Python precision 0.6977 → 0.8056, taint-CWE recall 29/34 → 28/34 (CWE-020 3/3 → 2/3). Go precision 0.5714 → 0.6585, taint-CWE recall 27/34 → 26/34 (CWE-502 3/3 → 2/3). JavaScript and TypeScript unchanged. Real-CVE feasibility sample (n=6, still not a headline): pooled TP/FP/FN/TN 2/5/4/5 → 2/10/4/2, precision 0.2857 → 0.1667, recall 0.3333 unchanged, MCC −0.1627 → −0.5000. The two synth misses are propagator gaps unmasked by private-helper suppression (`int(request["query"]["size"])`, `base64.StdEncoding.DecodeString`); a direct parameter passed through two private helpers still reports. `flowscope pr` still scans with all-params.
 
 ### Phase 10: Synth Corpus Expansion (Re-scoped)
 **Goal**: The synth corpus has the statistical power to detect regressions and exercises the language constructs and framework sources that Phases 6 and 9 now model.

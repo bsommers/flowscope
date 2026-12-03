@@ -123,6 +123,8 @@ def run_compare(
                 flowscope_bin,
                 "compare",
                 "--verify-recall",
+                "--source-mode",
+                "all-params",
                 "--language",
                 language,
                 "--format",
@@ -246,7 +248,7 @@ def run_scan_sarif(
         {"FLOWSCOPE_RULES_DIR": _rules_dir_for_language(repo_root, language)}
     )
     proc = subprocess.run(
-        [flowscope_bin, "scan", f"corpus/{language}"],
+        [flowscope_bin, "scan", "--source-mode", "all-params", f"corpus/{language}"],
         cwd=synth_root,
         env=env,
         capture_output=True,

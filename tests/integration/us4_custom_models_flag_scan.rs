@@ -43,6 +43,8 @@ def run_user_cmd(cmd):
     // Run scan passing --model <model_file>
     let outcome = run_raw(&[
         "scan",
+        "--source-mode",
+        "all-params",
         code_file.to_str().unwrap(),
         "--model",
         model_file.to_str().unwrap(),
@@ -96,6 +98,8 @@ def crawl(target_url):
 
     let outcome = run_raw(&[
         "scan",
+        "--source-mode",
+        "all-params",
         src_dir.to_str().unwrap(),
         "--models-dir",
         models_dir.to_str().unwrap(),

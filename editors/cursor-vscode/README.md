@@ -4,7 +4,7 @@ Sub-second real-time Static Application Security Testing (SAST) taint analysis a
 
 ## Features
 
-- ⚡ **Sub-15ms Live Keystroke Linting**: Continuous taint analysis running on active in-memory document buffers.
+- ⚡ **Sub-15ms Live Keystroke Linting**: Continuous taint analysis running on active in-memory document buffers. Live lint and Scan Workspace follow the CLI default: framework request objects seed taint, and a bare parameter does not. A library audit uses `flowscope scan --source-mode all-params`.
 - 🛡️ **Comprehensive CWE & MITRE Coverage**: Real-time detection across Python, JavaScript, TypeScript, and Go.
 - 💡 **One-Click Quick-Fix Suppressions**: Inline `# flowscope: ignore[CWE-XXX]` code action proposals.
 - 🔍 **Interactive Code Flow Tracing**: Inspect source-to-sink multi-hop propagation steps directly in editor tooltips.

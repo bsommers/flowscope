@@ -120,6 +120,8 @@ def entry(req):
 
     let outcome = run_raw(&[
         "scan",
+        "--source-mode",
+        "all-params",
         py_file.to_str().unwrap(),
         "--format",
         "html",

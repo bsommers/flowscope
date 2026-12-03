@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-02  
 **Branch:** `master` at `305e518` (synced on `upstream/master` and `origin/master`).  
-**Status:** Phases 5 and 8 complete (`bench.yml` green on both repos at `8b94d8a`; probe gate `60/60`); Phases 6 and 7 landed with documented caveats. `v0.5.0` is in progress — ready for Phase 9.
+**Status:** Phases 5, 8, and 9 complete (`bench.yml` green on both repos at `8b94d8a`; probe gate `60/60`); Phases 6 and 7 landed with documented caveats. `v0.5.0` is in progress — next is Phase 10.
 
 ---
 
@@ -10,7 +10,7 @@
 
 - **Maintained copy:** [`.planning/CHECKPOINT.md`](../.planning/CHECKPOINT.md) is the maintained copy; [`.planning/ROADMAP.md`](../.planning/ROADMAP.md) and [`.planning/STATE.md`](../.planning/STATE.md) are canonical.
 - **Shipped baseline:** `v0.4.4–v0.4.6` shipped as point releases (2026-10-22 to 2026-11-02).
-- **Active milestone:** `v0.5.0` (*Frontend Taint Fidelity, Real-World Ground Truth & Opt-in LLM Triage*) is in progress — Phases 5 & 8 complete, Phases 6 & 7 landed with caveats, next **Phase 9** (Framework-Aware Source/Sink Model, `MODEL-01..05`).
+- **Active milestone:** `v0.5.0` (*Frontend Taint Fidelity, Real-World Ground Truth & Opt-in LLM Triage*) is in progress — Phases 5, 8, and 9 complete, Phases 6 & 7 landed with caveats, next **Phase 10** (Synth Corpus Expansion, `SYNTH-01..02`).
 
 ---
 
@@ -55,5 +55,6 @@ Authorizations above were single-use (commit, push, release upload). Re-confirm 
 
 ## 5. Open Items & Next Command
 
-- **Next Phase:** Phase 9 — Framework-Aware Source/Sink Model (`MODEL-01..05`).
+- **Phase 9 (`MODEL-01..05`)**: Landed. Scan and fix default to `--source-mode framework`. Synth rescore (`all-params`, `bsommers/synth@9e90d89a`): pooled precision 0.6433 → 0.6923, recall 0.5314 → 0.5217, MCC +0.1392 → +0.2140. Real-CVE n=6: precision 0.2857 → 0.1667, recall 0.3333 unchanged, MCC −0.1627 → −0.5000.
+- **Next Phase:** Phase 10 — Synth Corpus Expansion (`SYNTH-01..02`).
 - Former Synth Corpus Expansion Phases 2–3 remain re-scoped into `v0.5.0` Phase 10.

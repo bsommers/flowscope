@@ -15,7 +15,7 @@ use tree_sitter::{Node, Parser};
 use crate::ir::parser::ParseError;
 use crate::ir::{
     Binding, CallTarget, ClassFieldIr, ClassSchemaIr, DecoratorIr, Expr, FStringPart,
-    FrameworkType, FunctionIr, ImportIr, InterfaceIr, RouteInfo, SourceFile, Stmt,
+    FrameworkType, FunctionIr, ImportIr, InterfaceIr, RouteInfo, SourceFile, Stmt, Visibility,
 };
 
 /// Parses a JavaScript or TypeScript file into a `SourceFile` semantic IR representation.
@@ -306,6 +306,11 @@ fn process_top_level_node(
                         f.class_bases = class_bases.clone();
                         f.decorators.extend(std::mem::take(&mut pending_decorators));
                         f.decorators.extend(class_decorators.iter().cloned());
+                        if f.route_info.is_none() {
+                            f.route_info = infer_nestjs_route_from_decorators(&f.decorators);
+                        }
+                        f.visibility =
+                            compute_js_visibility(member, src, &f.name, f.route_info.as_ref());
                         functions.push(f);
                     } else {
                         pending_decorators.clear();
@@ -945,14 +950,69 @@ fn extract_express_route(call_node: Node, src: &[u8]) -> Option<FunctionIr> {
         path_suffix
     );
 
-    let route_info = Some(RouteInfo {
-        framework: FrameworkType::Express,
+    let mut f = parse_function(cb, src, func_name, None);
+    let framework = if f.parameters.first().map(|p| p.as_str()) == Some("ctx") {
+        FrameworkType::Koa
+    } else {
+        FrameworkType::Express
+    };
+    f.route_info = Some(RouteInfo {
+        framework,
         path: path_str,
         methods: vec![method_name],
         dependencies: vec![],
     });
+    f.visibility = Visibility::Public;
 
-    Some(parse_function(cb, src, func_name, route_info))
+    Some(f)
+}
+
+fn infer_nestjs_route_from_decorators(decorators: &[DecoratorIr]) -> Option<RouteInfo> {
+    for d in decorators {
+        let bare = d.name.rsplit('.').next().unwrap_or(&d.name);
+        let method = match bare {
+            "Get" => "GET",
+            "Post" => "POST",
+            "Put" => "PUT",
+            "Delete" => "DELETE",
+            "Patch" => "PATCH",
+            "All" => "ALL",
+            _ => continue,
+        };
+        return Some(RouteInfo {
+            framework: FrameworkType::Express,
+            path: d.first_string_arg.clone().unwrap_or_default(),
+            methods: vec![method.to_string()],
+            dependencies: vec![],
+        });
+    }
+    None
+}
+
+fn compute_js_visibility(
+    func_node: Node,
+    src: &[u8],
+    full_name: &str,
+    route_info: Option<&RouteInfo>,
+) -> Visibility {
+    if route_info.is_some() {
+        return Visibility::Public;
+    }
+    let mut c = func_node.walk();
+    for ch in func_node.children(&mut c) {
+        if ch.kind() == "accessibility_modifier" {
+            let mod_text = text(ch, src).trim();
+            if mod_text == "private" || mod_text == "protected" {
+                return Visibility::Private;
+            }
+        }
+    }
+    let bare = full_name.rsplit('.').next().unwrap_or(full_name);
+    if bare.starts_with('#') || bare.starts_with('_') {
+        Visibility::Private
+    } else {
+        Visibility::Public
+    }
 }
 
 fn parse_function(
@@ -1054,6 +1114,8 @@ fn parse_function(
         }
     }
 
+    let visibility = compute_js_visibility(func_node, src, &func_name, route_info.as_ref());
+
     FunctionIr {
         name: func_name,
         parameters,
@@ -1068,6 +1130,7 @@ fn parse_function(
         // JS/TS's fixed `this` receiver convention is already what `receiver_field_name`
         // hardcodes.
         receiver_var: None,
+        visibility,
     }
 }
 

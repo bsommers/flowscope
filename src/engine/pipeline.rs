@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 
 use crate::contracts::ApiContract;
 use crate::engine::model::{CoverageGapFinding, GitProvenance};
+use crate::engine::propagate::SourceMode;
 use crate::engine::summary::{DEFAULT_WORK_BUDGET, SummaryMap};
 use crate::engine::{Finding, ScanError, ScanRun};
 use crate::ir::SourceFile;
@@ -30,6 +31,7 @@ pub struct ScanPipeline {
     pub git_provenance: Option<GitProvenance>,
     pub emit_warnings: bool,
     pub honor_suppressions: bool,
+    pub source_mode: SourceMode,
 }
 
 impl ScanPipeline {
@@ -47,7 +49,13 @@ impl ScanPipeline {
             git_provenance: None,
             emit_warnings: false,
             honor_suppressions: true,
+            source_mode: SourceMode::default(),
         }
+    }
+
+    pub fn with_source_mode(mut self, source_mode: SourceMode) -> Self {
+        self.source_mode = source_mode;
+        self
     }
 
     pub fn with_rules_dir(mut self, dir: impl Into<PathBuf>) -> Self {
@@ -144,11 +152,37 @@ impl ScanPipeline {
         work_budget: usize,
         honor_suppressions: bool,
     ) -> (Vec<Finding>, Vec<CoverageGapFinding>, usize, usize) {
+        Self::analyze_source_files_with_mode(
+            source_files,
+            package_roots,
+            rule_set,
+            contracts,
+            cache_dir,
+            in_memory_cache,
+            work_budget,
+            honor_suppressions,
+            SourceMode::Framework,
+        )
+    }
+
+    /// Full-control pipeline analysis entrypoint supporting explicit [`SourceMode`] selection.
+    #[allow(clippy::too_many_arguments)]
+    pub fn analyze_source_files_with_mode(
+        source_files: &[SourceFile],
+        package_roots: &[PathBuf],
+        rule_set: &RuleSet,
+        contracts: Option<&[ApiContract]>,
+        cache_dir: Option<&Path>,
+        in_memory_cache: Option<&mut SummaryMap>,
+        work_budget: usize,
+        honor_suppressions: bool,
+        source_mode: SourceMode,
+    ) -> (Vec<Finding>, Vec<CoverageGapFinding>, usize, usize) {
         let naming_env = crate::engine::naming::build(source_files, package_roots);
         let indices = crate::engine::summary::PrebuiltIndices::build(source_files);
 
         let computation = match in_memory_cache {
-            Some(mem_cache) => crate::engine::summary::compute_summaries_in_memory_with_indices(
+            Some(mem_cache) => crate::engine::summary::compute_summaries_in_memory_with_mode(
                 source_files,
                 &naming_env,
                 rule_set,
@@ -156,6 +190,7 @@ impl ScanPipeline {
                 work_budget,
                 contracts,
                 &indices,
+                source_mode,
             ),
             None => {
                 let owned_default_cache_dir;
@@ -166,7 +201,7 @@ impl ScanPipeline {
                         &owned_default_cache_dir
                     }
                 };
-                crate::engine::summary::compute_summaries_with_indices(
+                crate::engine::summary::compute_summaries_with_mode(
                     source_files,
                     &naming_env,
                     rule_set,
@@ -174,6 +209,7 @@ impl ScanPipeline {
                     work_budget,
                     contracts,
                     &indices,
+                    source_mode,
                 )
             }
         };
@@ -186,7 +222,8 @@ impl ScanPipeline {
             .with_class_index(&indices.class_index)
             .with_class_hierarchy(&indices.class_hierarchy_index)
             .with_class_schemas(&indices.class_schema_index)
-            .with_bare_index(&indices.bare_index);
+            .with_bare_index(&indices.bare_index)
+            .with_source_mode(source_mode);
 
         let mut raw_findings = Vec::new();
         for source_file in source_files {
@@ -316,7 +353,7 @@ impl ScanPipeline {
         }
 
         let (findings, coverage_gaps, reused_from_cache, computed_fresh) =
-            Self::analyze_source_files_with_options(
+            Self::analyze_source_files_with_mode(
                 &source_files,
                 &package_roots,
                 &rule_set,
@@ -325,6 +362,7 @@ impl ScanPipeline {
                 None,
                 self.work_budget,
                 self.honor_suppressions,
+                self.source_mode,
             );
 
         if std::env::var("FLOWSCOPE_DEBUG_CACHE").is_ok() {
@@ -593,6 +631,7 @@ def f(a, b, c, d):
             .with_cache_dir(Some(tmp.path().to_path_buf()))
             .with_work_budget(DEFAULT_WORK_BUDGET)
             .with_git_provenance(None)
+            .with_source_mode(SourceMode::AllParams)
             .with_warnings(false)
             .execute()
             .expect("pipeline should execute");
@@ -610,7 +649,7 @@ def f(a, b, c, d):
         let py_file = root.join("app.py");
         fs::write(
             &py_file,
-            "import os\ndef run_py(cmd):\n    os.system(cmd)\n",
+            "import os\nfrom flask import request\n\n@app.route('/run')\ndef run_py():\n    cmd = request.args.get('cmd')\n    os.system(cmd)\n",
         )
         .unwrap();
 

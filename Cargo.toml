@@ -726,3 +726,7 @@ path = "tests/integration/cwe_022_zipslip.rs"
 name = "cwe_078_shell_true"
 path = "tests/integration/cwe_078_shell_true.rs"
 
+[[test]]
+name = "phase9_model_rework"
+path = "tests/integration/phase9_model_rework.rs"
+

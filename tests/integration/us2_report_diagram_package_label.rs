@@ -8,6 +8,8 @@ use common::run_raw;
 fn report_diagrams_show_package_labels_for_multi_root_scan() {
     let outcome = run_raw(&[
         "scan",
+        "--source-mode",
+        "all-params",
         "tests/fixtures/crossmodule/chain/packages/app/src",
         "tests/fixtures/crossmodule/chain/packages/forward/src",
         "tests/fixtures/crossmodule/chain/packages/sink/src",

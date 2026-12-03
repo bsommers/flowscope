@@ -63,6 +63,9 @@ flowscope scan src/ --output .flowscope/baseline.sarif
 
 # 2. In CI on PR branches, compare against baseline
 flowscope scan src/ --baseline .flowscope/baseline.sarif --fail-on-findings
+
+# A library with no framework entrypoints uses the same flag on both commands:
+# flowscope scan src/ --source-mode all-params --output .flowscope/baseline.sarif
 ```
 
 ---

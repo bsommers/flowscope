@@ -21,6 +21,12 @@
 - cwe_id: CWE-078
   kind: source
   pattern:
+    call: r.URL.Query
+  description: net/http Request URL query map
+
+- cwe_id: CWE-078
+  kind: source
+  pattern:
     call: r.URL.Query.Get
   description: net/http Request URL query parameter
 
@@ -29,6 +35,24 @@
   pattern:
     call: r.FormValue
   description: net/http Request FormValue parameter
+
+- cwe_id: CWE-078
+  kind: source
+  pattern:
+    call: r.PostFormValue
+  description: net/http Request PostFormValue parameter
+
+- cwe_id: CWE-078
+  kind: source
+  pattern:
+    call: r.Header.Get
+  description: net/http Request HTTP header value
+
+- cwe_id: CWE-078
+  kind: source
+  pattern:
+    call: r.Cookie
+  description: net/http Request cookie value
 
 - cwe_id: CWE-022
   kind: source

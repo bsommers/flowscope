@@ -9,6 +9,8 @@ use common::run_raw;
 fn report_includes_both_ascii_and_mermaid_diagrams() {
     let outcome = run_raw(&[
         "scan",
+        "--source-mode",
+        "all-params",
         "tests/fixtures/crossfile/from_import/",
         "--format",
         "markdown",

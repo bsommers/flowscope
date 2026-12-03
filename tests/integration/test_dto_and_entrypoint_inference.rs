@@ -418,7 +418,7 @@ package main
 
 import "os/exec"
 
-func runCmd(cmd *Command, args []string) {
+func RunCmd(cmd *Command, args []string) {
     var name string
     cmd.Flags().StringVar(&name, "name", "", "the name")
     exec.Command("sh", "-c", name).Run()

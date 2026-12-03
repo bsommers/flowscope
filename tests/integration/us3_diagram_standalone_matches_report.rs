@@ -13,6 +13,8 @@ fn standalone_diagram_matches_embedded_report_diagram() {
     // Generate SARIF output
     let scan_sarif = run_raw(&[
         "scan",
+        "--source-mode",
+        "all-params",
         "tests/fixtures/crossfile/from_import/",
         "--format",
         "sarif",
@@ -24,6 +26,8 @@ fn standalone_diagram_matches_embedded_report_diagram() {
     // Generate full Markdown report
     let scan_md = run_raw(&[
         "scan",
+        "--source-mode",
+        "all-params",
         "tests/fixtures/crossfile/from_import/",
         "--format",
         "markdown",

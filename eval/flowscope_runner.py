@@ -80,7 +80,11 @@ def scan(flowscope_bin: str, directory: str) -> ScanResult:
     """Runs `flowscope scan <directory>` and parses its SARIF stdout."""
     env = dict(os.environ, FLOWSCOPE_RULES_DIR=_RULES_DIR)
     proc = subprocess.run(
-        [flowscope_bin, "scan", directory], capture_output=True, text=True, check=False, env=env
+        [flowscope_bin, "scan", "--source-mode", "all-params", directory],
+        capture_output=True,
+        text=True,
+        check=False,
+        env=env,
     )
     return _parse_sarif(json.loads(proc.stdout))
 
@@ -95,7 +99,9 @@ def scan_with_rusage(flowscope_bin: str, directory: str) -> tuple[ScanResult, in
     """
     env = dict(os.environ, FLOWSCOPE_RULES_DIR=_RULES_DIR)
     proc = subprocess.Popen(
-        [flowscope_bin, "scan", directory], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+        [flowscope_bin, "scan", "--source-mode", "all-params", directory],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
         text=True, env=env,
     )
     stdout = proc.stdout.read()

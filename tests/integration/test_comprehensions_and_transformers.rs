@@ -240,7 +240,7 @@ package main
 
 import "os/exec"
 
-func handler(payload []string) {
+func Handler(payload []string) {
     for _, v := range payload {
         exec.Command("sh", "-c", v).Run()
     }
@@ -265,7 +265,7 @@ package main
 
 import "os/exec"
 
-func handler() {
+func Handler() {
     for _, v := range []string{"safe", "literal"} {
         exec.Command("sh", "-c", v).Run()
     }

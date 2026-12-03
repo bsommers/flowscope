@@ -54,7 +54,7 @@ def run_cmd(user_cmd):
 
     let git_url = format!("file://{}", temp_dir.display());
 
-    let outcome = run_raw(&["scan", &git_url, "--format", "sarif"]);
+    let outcome = run_raw(&["scan", "--source-mode", "all-params", &git_url, "--format", "sarif"]);
     assert_eq!(
         outcome.exit_code, 0,
         "scan should exit 0: {}",
@@ -155,6 +155,8 @@ def get_record(cursor, user_input):
 
     let outcome = run_raw(&[
         "scan",
+        "--source-mode",
+        "all-params",
         &git_url,
         "--ref",
         "release/v2",
@@ -213,7 +215,7 @@ def handle(param):
 
     let git_url = format!("file://{}", temp_dir.display());
 
-    let outcome = run_raw(&["scan", &git_url, "--format", "html"]);
+    let outcome = run_raw(&["scan", "--source-mode", "all-params", &git_url, "--format", "html"]);
     assert_eq!(
         outcome.exit_code, 0,
         "html scan should succeed: {}",
@@ -252,7 +254,7 @@ fn test_remote_git_scan_nonexistent_subpath_fails_gracefully() {
 
     let git_url = format!("file://{}", temp_dir.display());
 
-    let outcome = run_raw(&["scan", &git_url, "--subpath", "nonexistent_subfolder"]);
+    let outcome = run_raw(&["scan", "--source-mode", "all-params", &git_url, "--subpath", "nonexistent_subfolder"]);
     assert_eq!(
         outcome.exit_code, 2,
         "invalid subpath should exit 2: stdout: {}, stderr: {}",

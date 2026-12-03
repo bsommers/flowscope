@@ -16,6 +16,8 @@ fn test_pdf_scan_output_to_file() {
     let outcome = run_raw_with_env(
         &[
             "scan",
+            "--source-mode",
+            "all-params",
             synth_file.to_str().unwrap(),
             "--format",
             "pdf",
@@ -82,6 +84,8 @@ fn test_pdf_report_command_from_sarif() {
     let scan_outcome = run_raw_with_env(
         &[
             "scan",
+            "--source-mode",
+            "all-params",
             synth_file.to_str().unwrap(),
             "--format",
             "sarif",
@@ -136,6 +140,8 @@ fn test_pdf_pagination_with_multiple_findings() {
     let outcome = run_raw_with_env(
         &[
             "scan",
+            "--source-mode",
+            "all-params",
             synth_dir.to_str().unwrap(),
             "--format",
             "pdf",

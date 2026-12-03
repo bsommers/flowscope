@@ -58,6 +58,11 @@ pub enum Pattern {
         call: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         keyword_args: Option<std::collections::BTreeMap<String, String>>,
+        /// Optional receiver type constraint (single type or `|`-separated alternatives, e.g.
+        /// `"HttpResponse|Response|HttpResponseBase"`). When present and the call's receiver type
+        /// is statically known, the rule matches only if the receiver type matches (`MODEL-03`).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        receiver_type: Option<String>,
     },
     /// Matches any function parameter. Phase 1's only source pattern: per
     /// BETTER_SCANNER.md #5.3's own framing ("given tainted parameter X..."), a function's

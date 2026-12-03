@@ -13,7 +13,7 @@ use tree_sitter::{Node, Parser};
 use crate::ir::parser::ParseError;
 use crate::ir::{
     Binding, CallTarget, ClassFieldIr, ClassSchemaIr, Expr, FStringPart, FrameworkType,
-    FunctionIr, ImportIr, InterfaceIr, RouteInfo, SourceFile, Stmt,
+    FunctionIr, ImportIr, InterfaceIr, RouteInfo, SourceFile, Stmt, Visibility,
 };
 
 /// Parses a Go (.go) file into a `SourceFile` semantic IR representation.
@@ -396,6 +396,8 @@ fn parse_go_function(
         parse_go_stmt(b, src, &mut body);
     }
 
+    let visibility = compute_go_visibility(&func_name, route_info.as_ref());
+
     FunctionIr {
         name: func_name,
         parameters,
@@ -408,6 +410,22 @@ fn parse_go_function(
         route_info,
         class_name,
         receiver_var,
+        visibility,
+    }
+}
+
+fn compute_go_visibility(func_name: &str, route_info: Option<&RouteInfo>) -> Visibility {
+    if route_info.is_some() {
+        return Visibility::Public;
+    }
+    let bare = func_name.rsplit('.').next().unwrap_or(func_name);
+    if bare == "main" || bare == "init" {
+        return Visibility::Public;
+    }
+    if bare.chars().next().is_some_and(|c| c.is_uppercase()) {
+        Visibility::Public
+    } else {
+        Visibility::Private
     }
 }
 
@@ -1066,6 +1084,22 @@ pub fn parse_go_expr(node: Node, src: &[u8]) -> Expr {
                 for child in body.named_children(&mut c) {
                     elements.push(parse_go_expr(child, src));
                 }
+            }
+            if let Some(ty_node) = node.child_by_field_name("type")
+                && matches!(ty_node.kind(), "type_identifier" | "qualified_type")
+            {
+                let ty_name = text(ty_node, src).trim().to_string();
+                let target = if ty_name.contains('.') {
+                    CallTarget::Dotted(ty_name)
+                } else {
+                    CallTarget::Name(ty_name)
+                };
+                return Expr::Call {
+                    target,
+                    args: elements,
+                    keyword_args: Vec::new(),
+                    line: ln,
+                };
             }
             Expr::Collection { elements, line: ln }
         }

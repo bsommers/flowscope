@@ -28,6 +28,14 @@
   kind: sink
   pattern:
     call: w.Write
+    receiver_type: "http.ResponseWriter|ResponseWriter"
+  description: http.ResponseWriter Write directly outputs unescaped bytes
+
+- cwe_id: CWE-079
+  kind: sink
+  pattern:
+    call: Write
+    receiver_type: "http.ResponseWriter|ResponseWriter"
   description: http.ResponseWriter Write directly outputs unescaped bytes
 
 - cwe_id: CWE-079
@@ -41,3 +49,33 @@
   pattern:
     call: html.EscapeString
   description: html.EscapeString escapes HTML special characters
+
+- cwe_id: CWE-079
+  kind: sanitizer
+  pattern:
+    call: template.HTMLEscapeString
+  description: html/template HTMLEscapeString escapes HTML special characters
+
+- cwe_id: CWE-079
+  kind: sanitizer
+  pattern:
+    call: template.JSEscapeString
+  description: html/template JSEscapeString escapes JavaScript special characters
+
+- cwe_id: CWE-079
+  kind: sanitizer
+  pattern:
+    call: url.QueryEscape
+  description: net/url QueryEscape percent-encodes query strings
+
+- cwe_id: CWE-079
+  kind: sanitizer
+  pattern:
+    call: bluemonday.UGCPolicy.Sanitize
+  description: bluemonday UGC policy strips unsafe HTML markup
+
+- cwe_id: CWE-079
+  kind: sanitizer
+  pattern:
+    call: Sanitize
+  description: bluemonday policy Sanitize strips unsafe HTML markup

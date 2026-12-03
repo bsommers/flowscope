@@ -3,12 +3,6 @@
 - cwe_id: CWE-020
   kind: source
   pattern:
-    parameter: any
-  description: Any function parameter is untrusted for intraprocedural analysis.
-
-- cwe_id: CWE-020
-  kind: source
-  pattern:
     call: r.URL.Query.Get
   description: net/http query parameter
 
@@ -17,6 +11,18 @@
   pattern:
     call: r.FormValue
   description: net/http form value
+
+- cwe_id: CWE-020
+  kind: source
+  pattern:
+    call: c.Query
+  description: Gin Context URL query parameter
+
+- cwe_id: CWE-020
+  kind: source
+  pattern:
+    call: c.Param
+  description: Gin Context URL route parameter
 
 - cwe_id: CWE-020
   kind: sink

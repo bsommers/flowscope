@@ -18,8 +18,8 @@ fn test_lsp_handler_python_live_analysis_and_latency() {
         text: r#"
 import os
 
-def run_cmd(payload):
-    os.system(payload)
+def run_cmd():
+    os.system(request.args.get("payload"))
 "#
         .to_string(),
     };
@@ -44,7 +44,8 @@ def run_cmd(payload):
 import os
 import shlex
 
-def run_cmd(payload):
+def run_cmd():
+    payload = request.args.get("payload")
     safe_payload = shlex.quote(payload)
     os.system(safe_payload)
 "#;

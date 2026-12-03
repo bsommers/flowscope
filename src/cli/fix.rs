@@ -27,6 +27,7 @@ pub fn run_fix(
     finding_idx: Option<usize>,
     default_rules_dir: &Path,
     default_invariants_dir: &Path,
+    source_mode_raw: &str,
 ) -> ExitCode {
     let proposals = if let Some(sarif_file) = sarif_path {
         match load_proposals_from_sarif(&sarif_file) {
@@ -45,7 +46,12 @@ pub fn run_fix(
         } else {
             paths
         };
-        match generate_proposals_from_scan(&scan_paths, default_rules_dir, default_invariants_dir) {
+        match generate_proposals_from_scan(
+            &scan_paths,
+            default_rules_dir,
+            default_invariants_dir,
+            source_mode_raw,
+        ) {
             Ok(props) => props,
             Err(e) => {
                 eprintln!("error: scan failed during fix analysis: {e}");
@@ -154,6 +160,7 @@ pub fn run_ai_fix(
     non_interactive: bool,
     default_rules_dir: &Path,
     default_invariants_dir: &Path,
+    source_mode_raw: &str,
 ) -> ExitCode {
     // Scope cut (see Task 5 brief): the AI path needs a real `Finding` (with its `code_flow`) to
     // build an `IsolatedFindingContext`. The existing `load_proposals_from_sarif` above
@@ -172,11 +179,19 @@ pub fn run_ai_fix(
         paths
     };
 
-    let findings = match crate::remediation::context::scan_paths(
+    let source_mode = match crate::cli::parse_source_mode(source_mode_raw) {
+        Ok(mode) => mode,
+        Err(msg) => {
+            eprintln!("error: {msg}");
+            return ExitCode::from(2);
+        }
+    };
+    let findings = match crate::remediation::context::scan_paths_with_mode(
         &scan_target_paths,
         default_rules_dir,
         default_invariants_dir,
         None,
+        source_mode,
     ) {
         Ok(f) => f,
         Err(e) => {
@@ -249,7 +264,8 @@ pub fn run_ai_fix(
             provider,
             default_rules_dir.to_path_buf(),
             default_invariants_dir.to_path_buf(),
-        );
+        )
+        .with_source_mode(source_mode);
 
         let result = match coordinator.coordinate_remediation(finding, &repo_root, 3) {
             Ok(r) => r,
@@ -356,11 +372,14 @@ fn generate_proposals_from_scan(
     paths: &[PathBuf],
     default_rules_dir: &Path,
     default_invariants_dir: &Path,
+    source_mode_raw: &str,
 ) -> Result<Vec<RemediationProposal>, String> {
+    let source_mode = crate::cli::parse_source_mode(source_mode_raw)?;
     let (scan_run, _rule_set, _package_roots, _total_files) =
         ScanPipeline::new(paths.to_vec())
             .with_rules_dir(default_rules_dir)
             .with_invariants_dir(default_invariants_dir)
+            .with_source_mode(source_mode)
             .execute()?;
 
     let mut proposals = Vec::new();

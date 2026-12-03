@@ -169,6 +169,8 @@ fn cli_ai_fix_exports_patch_and_sarif_fixes_for_verified_finding() {
 
     let outcome = run_raw(&[
         "fix",
+        "--source-mode",
+        "all-params",
         "--ai",
         "--non-interactive",
         "--export-patches-dir",
@@ -230,6 +232,8 @@ fn cli_ai_fix_does_not_export_unverified_patch() {
 
     let outcome = run_raw(&[
         "fix",
+        "--source-mode",
+        "all-params",
         "--ai",
         "--non-interactive",
         "--export-patches-dir",

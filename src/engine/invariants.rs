@@ -680,6 +680,7 @@ mod tests {
             target_action: Pattern::Call {
                 call: "Model.delete".to_string(),
                 keyword_args: None,
+                receiver_type: None,
             },
             required_guards: vec![
                 GuardPattern::Decorator {
@@ -804,6 +805,7 @@ def delete_user(user_id: int):
         rule.target_action = Pattern::Call {
             call: "db_delete_user".to_string(),
             keyword_args: None,
+            receiver_type: None,
         };
         let rules = RuleSet {
             rules: vec![],
@@ -915,6 +917,7 @@ API_KEY = "changeme"
                 target_action: Pattern::Call {
                     call: "hashlib.md5".to_string(),
                     keyword_args: None,
+                    receiver_type: None,
                 },
                 required_guards: vec![],
             },
@@ -924,6 +927,7 @@ API_KEY = "changeme"
                 target_action: Pattern::Call {
                     call: "hashlib.sha1".to_string(),
                     keyword_args: None,
+                    receiver_type: None,
                 },
                 required_guards: vec![],
             },
@@ -933,6 +937,7 @@ API_KEY = "changeme"
                 target_action: Pattern::Call {
                     call: "Crypto.Cipher.DES.new".to_string(),
                     keyword_args: None,
+                    receiver_type: None,
                 },
                 required_guards: vec![],
             },

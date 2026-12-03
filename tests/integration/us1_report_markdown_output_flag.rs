@@ -11,6 +11,8 @@ fn markdown_report_output_flag_writes_file_silent_stdout() {
 
     let outcome = run_raw(&[
         "scan",
+        "--source-mode",
+        "all-params",
         "tests/fixtures/crossfile/from_import/",
         "--format",
         "markdown",

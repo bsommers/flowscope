@@ -88,7 +88,7 @@ package main
 
 import "os/exec"
 
-func handleGo(raw string) {
+func HandleGo(raw string) {
     ch := make(chan string)
     ch <- raw
     cmd := <-ch

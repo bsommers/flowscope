@@ -18,8 +18,8 @@ use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
 
 use crate::contracts::ApiContract;
-use crate::ir::FunctionIr;
 use crate::ir::dfg::Dfg;
+use crate::ir::{FrameworkType, FunctionIr};
 use crate::rules::{Kind, Pattern, RuleSet};
 
 use super::naming::{ClassHierarchyIndex, NamingEnvironment};
@@ -46,7 +46,7 @@ pub fn analyze_function_with_world(
     let mut findings = Vec::new();
     for cwe_id in world.rules.active_cwes() {
         let (f, _hits, _return_hits, _field_mutation_paths) =
-            analyze_for_cwe(file, func, cwe_id, world);
+            analyze_for_cwe(file, func, cwe_id, world, false);
         findings.extend(f);
     }
     findings
@@ -100,6 +100,7 @@ pub fn propagate_taint_with_index(
         class_index,
         class_schemas,
         bare_index: None,
+        source_mode: SourceMode::default(),
     };
     propagate_taint_with_world(file, &world)
 }
@@ -129,6 +130,7 @@ pub fn analyze_function_composed(
         class_index,
         class_schemas,
         bare_index: None,
+        source_mode: SourceMode::default(),
     };
     analyze_function_with_world(file, func, &world)
 }
@@ -142,8 +144,215 @@ pub(crate) fn collect_summary_facts(
     world: &WorldIndex<'_>,
 ) -> (Vec<SinkHit>, Vec<ReturnHit>, FieldMutationPaths) {
     let (_findings, hits, return_hits, field_mutation_paths) =
-        analyze_for_cwe(file, func, cwe_id, world);
+        analyze_for_cwe(file, func, cwe_id, world, true);
     (hits, return_hits, field_mutation_paths)
+}
+
+fn record_seeded_source(
+    dfg: &mut Dfg,
+    tainted: &mut Tainted,
+    func: &FunctionIr,
+    file: &Path,
+    key: String,
+    label: String,
+) {
+    if tainted.contains_key(&key) {
+        return;
+    }
+    let node = dfg.record(
+        None,
+        func.start_line,
+        func.name.clone(),
+        file.to_path_buf(),
+        label,
+    );
+    tainted.insert(
+        key.clone(),
+        TaintValue {
+            node,
+            params: BTreeSet::from([key]),
+        },
+    );
+}
+
+fn extract_flask_path_params(path: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut rest = path;
+    while let Some(start) = rest.find('<') {
+        let after = &rest[start + 1..];
+        let Some(end) = after.find('>') else {
+            break;
+        };
+        let inner = &after[..end];
+        let name = inner.rsplit(':').next().unwrap_or(inner).trim();
+        if !name.is_empty() {
+            out.push(name.to_string());
+        }
+        rest = &after[end + 1..];
+    }
+    out
+}
+
+fn seed_framework_route_and_aliases(
+    func: &FunctionIr,
+    file: &Path,
+    dfg: &mut Dfg,
+    tainted: &mut Tainted,
+) {
+    if let Some(route) = &func.route_info {
+        match route.framework {
+            FrameworkType::FastApi => {
+                for (i, param) in func.parameters.iter().enumerate() {
+                    let is_req_type = func
+                        .param_types
+                        .get(i)
+                        .and_then(|t| t.as_deref())
+                        .is_some_and(|t| t.ends_with("Request"));
+                    if is_req_type {
+                        for prop in ["query_params", "headers", "cookies", "path_params", "json"] {
+                            record_seeded_source(
+                                dfg,
+                                tainted,
+                                func,
+                                file,
+                                format!("{param}.{prop}"),
+                                format!("source: {param}.{prop}"),
+                            );
+                        }
+                        continue;
+                    }
+                    if matches!(
+                        param.as_str(),
+                        "self" | "cls" | "response" | "background_tasks" | "db" | "session"
+                    ) {
+                        continue;
+                    }
+                    record_seeded_source(
+                        dfg,
+                        tainted,
+                        func,
+                        file,
+                        param.clone(),
+                        format!("source: FastAPI route parameter '{param}'"),
+                    );
+                }
+            }
+            FrameworkType::Flask => {
+                let path_params = extract_flask_path_params(&route.path);
+                for param in &func.parameters {
+                    if path_params.iter().any(|p| p == param) {
+                        record_seeded_source(
+                            dfg,
+                            tainted,
+                            func,
+                            file,
+                            param.clone(),
+                            format!("source: Flask path parameter '{param}'"),
+                        );
+                    }
+                }
+            }
+            FrameworkType::Django => {
+                for (i, param) in func.parameters.iter().enumerate() {
+                    if param == "self" || param == "cls" {
+                        continue;
+                    }
+                    let is_req = i == 0
+                        || param == "request"
+                        || param == "req"
+                        || func
+                            .param_types
+                            .get(i)
+                            .and_then(|t| t.as_deref())
+                            .is_some_and(|t| t.contains("Request"));
+                    if is_req {
+                        for prop in [
+                            "GET",
+                            "POST",
+                            "COOKIES",
+                            "META",
+                            "headers",
+                            "body",
+                            "FILES",
+                            "data",
+                            "query_params",
+                        ] {
+                            record_seeded_source(
+                                dfg,
+                                tainted,
+                                func,
+                                file,
+                                format!("{param}.{prop}"),
+                                format!("source: {param}.{prop}"),
+                            );
+                        }
+                        break;
+                    }
+                }
+            }
+            FrameworkType::Express | FrameworkType::NextJs => {
+                if let Some(req_param) = func.parameters.first()
+                    && !matches!(req_param.as_str(), "res" | "response" | "next" | "err" | "error")
+                {
+                    for prop in ["query", "body", "params", "headers", "cookies"] {
+                        record_seeded_source(
+                            dfg,
+                            tainted,
+                            func,
+                            file,
+                            format!("{req_param}.{prop}"),
+                            format!("source: {req_param}.{prop}"),
+                        );
+                    }
+                }
+            }
+            FrameworkType::Koa => {
+                if let Some(ctx_param) = func.parameters.first() {
+                    for prop in [
+                        "query",
+                        "querystring",
+                        "params",
+                        "headers",
+                        "request.query",
+                        "request.body",
+                        "request.headers",
+                    ] {
+                        record_seeded_source(
+                            dfg,
+                            tainted,
+                            func,
+                            file,
+                            format!("{ctx_param}.{prop}"),
+                            format!("source: {ctx_param}.{prop}"),
+                        );
+                    }
+                }
+            }
+            FrameworkType::GoNetHttp => {
+                for (i, param) in func.parameters.iter().enumerate() {
+                    let is_req = func
+                        .param_types
+                        .get(i)
+                        .and_then(|t| t.as_deref())
+                        .is_some_and(|t| t.contains("http.Request"))
+                        || (i == 1 && func.parameters.len() >= 2);
+                    if is_req {
+                        for prop in ["Form", "PostForm", "Header", "Body", "URL.RawQuery", "URL.Path"] {
+                            record_seeded_source(
+                                dfg,
+                                tainted,
+                                func,
+                                file,
+                                format!("{param}.{prop}"),
+                                format!("source: {param}.{prop}"),
+                            );
+                        }
+                    }
+                }
+            }
+            FrameworkType::GoGin | FrameworkType::GoChi | FrameworkType::GoFiber | FrameworkType::GoEcho => {}
+        }
+    }
 }
 
 fn analyze_for_cwe(
@@ -151,6 +360,7 @@ fn analyze_for_cwe(
     func: &FunctionIr,
     cwe_id: &str,
     world: &WorldIndex<'_>,
+    for_summary: bool,
 ) -> (
     Vec<Finding>,
     Vec<SinkHit>,
@@ -160,104 +370,55 @@ fn analyze_for_cwe(
     let rules = world.rules;
     let mut dfg = Dfg::new();
     let mut tainted: Tainted = HashMap::new();
-    if source_is_any_parameter(rules, cwe_id) {
+    if for_summary || world.source_mode == SourceMode::AllParams || source_is_any_parameter(rules, cwe_id) {
         for param in &func.parameters {
-            let node = dfg.record(
-                None,
-                func.start_line,
-                func.name.clone(),
-                file.to_path_buf(),
+            if func.class_name.is_some()
+                && (param == "self"
+                    || param == "cls"
+                    || func.receiver_var.as_deref() == Some(param.as_str()))
+            {
+                continue;
+            }
+            record_seeded_source(
+                &mut dfg,
+                &mut tainted,
+                func,
+                file,
+                param.clone(),
                 format!("source: parameter '{param}'"),
             );
-            tainted.insert(
-                param.clone(),
-                TaintValue {
-                    node,
-                    params: BTreeSet::from([param.clone()]),
-                },
-            );
         }
+    } else {
+        seed_framework_route_and_aliases(func, file, &mut dfg, &mut tainted);
     }
 
     for r in rules.for_kind(cwe_id, Kind::Source) {
-        match &r.pattern {
-            Pattern::Parameter { parameter } => {
-                if parameter.starts_with("request") {
-                    if !tainted.contains_key("request") {
-                        let node = dfg.record(
-                            None,
-                            func.start_line,
-                            func.name.clone(),
-                            file.to_path_buf(),
-                            "source: request".to_string(),
-                        );
-                        tainted.insert(
-                            "request".to_string(),
-                            TaintValue {
-                                node,
-                                params: BTreeSet::from(["request".to_string()]),
-                            },
-                        );
-                    }
-                } else if parameter != "any" && !tainted.contains_key(parameter) {
-                    let node = dfg.record(
-                        None,
-                        func.start_line,
-                        func.name.clone(),
-                        file.to_path_buf(),
-                        format!("source: {parameter}"),
-                    );
-                    tainted.insert(
-                        parameter.clone(),
-                        TaintValue {
-                            node,
-                            params: BTreeSet::from([parameter.clone()]),
-                        },
-                    );
-                }
-            }
-            Pattern::Call { call, .. }
-                if call.starts_with("request.") && !tainted.contains_key("request") =>
-            {
-                let node = dfg.record(
-                    None,
-                    func.start_line,
-                    func.name.clone(),
-                    file.to_path_buf(),
-                    "source: request".to_string(),
-                );
-                tainted.insert(
-                    "request".to_string(),
-                    TaintValue {
-                        node,
-                        params: BTreeSet::from(["request".to_string()]),
-                    },
-                );
-            }
-            _ => {}
+        if let Pattern::Parameter { parameter } = &r.pattern
+            && parameter != "any"
+        {
+            record_seeded_source(
+                &mut dfg,
+                &mut tainted,
+                func,
+                file,
+                parameter.clone(),
+                format!("source: {parameter}"),
+            );
         }
     }
 
-    if func.class_name.is_some() {
+    if for_summary && func.class_name.is_some() {
         let mut field_names = BTreeSet::new();
         collect_receiver_field_names(&func.body, func.receiver_var.as_deref(), &mut field_names);
         for field in field_names {
-            if !tainted.contains_key(&field) {
-                let node = dfg.record(
-                    None,
-                    func.start_line,
-                    func.name.clone(),
-                    file.to_path_buf(),
-                    format!("source: receiver field '{field}'"),
-                );
-                tainted.insert(
-                    field.clone(),
-                    TaintValue {
-                        node,
-                        params: BTreeSet::from([field]),
-                    },
-                );
-            }
+            record_seeded_source(
+                &mut dfg,
+                &mut tainted,
+                func,
+                file,
+                field.clone(),
+                format!("source: receiver field '{field}'"),
+            );
         }
     }
 
@@ -266,7 +427,9 @@ fn analyze_for_cwe(
     let interface_impls: Option<&HashMap<String, BTreeSet<String>>> =
         world.class_hierarchy.and_then(|chi| chi.get(file));
 
-    if let Some(class_schemas) = world.class_schemas {
+    if (for_summary || world.source_mode == SourceMode::AllParams || func.route_info.is_some())
+        && let Some(class_schemas) = world.class_schemas
+    {
         for (pname, ptype) in func.parameters.iter().zip(func.param_types.iter()) {
             let Some(ty) = ptype else { continue };
             if resolve_class_schema_with_bare_index(
@@ -315,6 +478,16 @@ fn analyze_for_cwe(
         }
     }
 
+    let mut var_types = HashMap::new();
+    for (pname, ptype) in func.parameters.iter().zip(func.param_types.iter()) {
+        if let Some(ty) = ptype {
+            let norm = sinks::normalize_type_name(ty);
+            if !norm.is_empty() {
+                var_types.insert(pname.clone(), norm);
+            }
+        }
+    }
+
     let mut findings = Vec::new();
     let mut hits = Vec::new();
     let mut return_hits = Vec::new();
@@ -324,11 +497,14 @@ fn analyze_for_cwe(
         cwe_id,
         file,
         func_name: &func.name,
+        func_visibility: func.visibility,
+        is_route_handler: func.route_info.is_some(),
         findings: &mut findings,
         hits: &mut hits,
         return_hits: &mut return_hits,
         known_classes,
         receiver_state: HashMap::new(),
+        var_types,
         local_closures: HashMap::new(),
         closure_invoke_depth: 0,
         known_collections: HashMap::new(),
@@ -425,7 +601,7 @@ mod tests {
 
         let caller_ir = parse_file(
             &caller_path,
-            "import os\nfrom callee import run_sink\n\ndef entry(user_input):\n    run_sink(user_input)\n\ndef local_only(user_input):\n    os.system(user_input)\n",
+            "import os\nfrom flask import request\nfrom callee import run_sink\n\n@app.route('/entry')\ndef entry():\n    cmd = request.args.get('cmd')\n    run_sink(cmd)\n\n@app.route('/local')\ndef local_only():\n    cmd = request.args.get('cmd')\n    os.system(cmd)\n",
         )
         .expect("parse caller.py");
 
@@ -601,7 +777,8 @@ export class ExecController {
             .with_class_index(&indices.class_index)
             .with_class_hierarchy(&indices.class_hierarchy_index)
             .with_class_schemas(&indices.class_schema_index)
-            .with_bare_index(&indices.bare_index);
+            .with_bare_index(&indices.bare_index)
+            .with_source_mode(SourceMode::AllParams);
         propagate_taint_with_world(target, &world).expect("propagate")
     }
 

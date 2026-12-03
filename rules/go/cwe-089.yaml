@@ -47,3 +47,27 @@
   pattern:
     call: db.Where
   description: GORM DB.Where clause with unparameterized condition
+
+- cwe_id: CWE-089
+  kind: sanitizer
+  pattern:
+    call: strconv.Atoi
+  description: strconv.Atoi coerces input to integer
+
+- cwe_id: CWE-089
+  kind: sanitizer
+  pattern:
+    call: strconv.ParseInt
+  description: strconv.ParseInt coerces input to integer
+
+- cwe_id: CWE-089
+  kind: sanitizer
+  pattern:
+    call: pq.QuoteIdentifier
+  description: lib/pq QuoteIdentifier quotes SQL identifiers
+
+- cwe_id: CWE-089
+  kind: sanitizer
+  pattern:
+    call: pq.QuoteLiteral
+  description: lib/pq QuoteLiteral quotes SQL string literals

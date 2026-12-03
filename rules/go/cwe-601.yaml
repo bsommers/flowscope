@@ -11,3 +11,15 @@
   pattern:
     call: c.Redirect
   description: Gin / Fiber / Echo Context Redirect redirects client to target URL
+
+- cwe_id: CWE-601
+  kind: sanitizer
+  pattern:
+    call: url.PathEscape
+  description: net/url PathEscape encodes URL path segments
+
+- cwe_id: CWE-601
+  kind: sanitizer
+  pattern:
+    call: url.QueryEscape
+  description: net/url QueryEscape encodes URL query parameters

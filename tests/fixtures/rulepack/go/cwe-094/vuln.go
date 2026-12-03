@@ -1,5 +1,5 @@
 package rulepack
 
-func run(code string) (interface{}, error) {
+func Run(code string) (interface{}, error) {
 	return expr.Eval(code)
 }

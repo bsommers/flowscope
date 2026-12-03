@@ -8,13 +8,15 @@ use common::run_raw;
 fn sarif_output_unaffected_by_report_feature() {
     let explicit_sarif = run_raw(&[
         "scan",
+        "--source-mode",
+        "all-params",
         "tests/fixtures/crossfile/from_import/",
         "--format",
         "sarif",
     ]);
     assert_eq!(explicit_sarif.exit_code, 0);
 
-    let default_format = run_raw(&["scan", "tests/fixtures/crossfile/from_import/"]);
+    let default_format = run_raw(&["scan", "--source-mode", "all-params", "tests/fixtures/crossfile/from_import/"]);
     assert_eq!(default_format.exit_code, 0);
 
     assert_eq!(

@@ -15,8 +15,8 @@ pub use compare::{
     GoldStandardMetrics, LATENCY_CEILING_MS, RecallVerificationReport, ScannerBenchmarkEntry,
     VerifyRecallError, compute_mcc, get_benchmark_suite, render_compare_html,
     render_compare_json, render_compare_markdown, render_recall_verification_text,
-    run_recall_verification, score_against_gold, score_against_gold_with_negatives,
-    score_flow_aware, score_flow_aware_with_negatives,
+    run_recall_verification, run_recall_verification_with_source_mode, score_against_gold,
+    score_against_gold_with_negatives, score_flow_aware, score_flow_aware_with_negatives,
 };
 pub use coverage::{
     CoverageMatrix, CweCoverageEntry, LanguageCoverage, build_coverage_matrix,

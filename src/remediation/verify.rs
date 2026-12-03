@@ -7,7 +7,10 @@
 //! longer reproduces in the re-scan. On failure, a description of the failure is fed back into
 //! the conversation history and the provider is asked again, up to `max_attempts` times.
 use crate::engine::model::Finding;
-use crate::remediation::context::{extract_finding_context, scan_paths_ignoring_suppressions};
+use crate::engine::SourceMode;
+use crate::remediation::context::{
+    extract_finding_context, scan_paths_ignoring_suppressions_with_mode,
+};
 use crate::remediation::provider::{
     ConversationMessage, FilePatchCandidate, LlmProvider, RemediationPromptRequest,
 };
@@ -39,6 +42,9 @@ pub struct RemediationCoordinator {
     pub provider: Box<dyn LlmProvider>,
     pub rules_dir: PathBuf,
     pub invariants_dir: PathBuf,
+    /// Source mode for the baseline and post-patch scans. `new` uses `AllParams` so existing
+    /// library-snippet tests keep reproducing. `flowscope fix` sets this from `--source-mode`.
+    pub source_mode: SourceMode,
 }
 
 impl RemediationCoordinator {
@@ -51,7 +57,13 @@ impl RemediationCoordinator {
             provider,
             rules_dir,
             invariants_dir,
+            source_mode: SourceMode::AllParams,
         }
+    }
+
+    pub fn with_source_mode(mut self, source_mode: SourceMode) -> Self {
+        self.source_mode = source_mode;
+        self
     }
 
     pub fn coordinate_remediation(
@@ -88,11 +100,12 @@ impl RemediationCoordinator {
         //
         // Suppressions are disabled here exactly as in the re-scan below, so a pre-existing,
         // unrelated `# nosec` counts identically in both and `baseline_count` stays comparable.
-        let baseline_findings = scan_paths_ignoring_suppressions(
+        let baseline_findings = scan_paths_ignoring_suppressions_with_mode(
             &baseline_paths,
             &self.rules_dir,
             &self.invariants_dir,
             Some(baseline_sandbox.path()),
+            self.source_mode,
         )
         .map_err(|e| format!("baseline sandbox scan failed: {e}"))?;
         // The target is identified by CWE *and* enclosing function: with suppressions disabled,
@@ -264,11 +277,12 @@ impl RemediationCoordinator {
             // analysis summaries derived from an unverified, LLM-proposed candidate would persist
             // to a durable, non-sandboxed location, violating this plan's "0 filesystem leakage"
             // constraint even though no source file is touched.
-            match scan_paths_ignoring_suppressions(
+            match scan_paths_ignoring_suppressions_with_mode(
                 &sandbox_paths,
                 &self.rules_dir,
                 &self.invariants_dir,
                 Some(temp_sandbox.path()),
+                self.source_mode,
             ) {
                 Ok(new_findings) => {
                     let still_present = new_findings.iter().any(is_target);
@@ -612,7 +626,7 @@ mod tests {
 
         let dir = tempfile::tempdir().expect("tempdir");
         let file_path = dir.path().join("vuln.py");
-        let src = "import os\n\ndef run(cmd):\n    os.system(cmd)\n";
+        let src = "import os\nfrom flask import request\n\n@app.route('/run')\ndef run():\n    cmd = request.args.get('cmd')\n    os.system(cmd)\n";
         fs::write(&file_path, src).expect("write vuln.py");
 
         let rules_dir = PathBuf::from("rules");
@@ -680,7 +694,7 @@ mod tests {
         // "introduced" a finding.
         let dir = tempfile::tempdir().expect("tempdir");
         let file_path = dir.path().join("vuln.py");
-        let src = "import os\nimport subprocess\n\ndef run(cmd):\n    os.system(cmd)\n\ndef legacy(other):\n    os.system(other)  # nosec\n";
+        let src = "import os\nimport subprocess\nfrom flask import request\n\n@app.route('/run')\ndef run():\n    cmd = request.args.get('cmd')\n    os.system(cmd)\n\n@app.route('/legacy')\ndef legacy():\n    other = request.args.get('other')\n    os.system(other)  # nosec\n";
         fs::write(&file_path, src).expect("write vuln.py");
 
         let rules_dir = PathBuf::from("rules");
@@ -740,8 +754,8 @@ mod tests {
                     explanation: "Use shell=False".to_string(),
                     patches: vec![FilePatchCandidate {
                         file: self.target_file.clone(),
-                        original_snippet: "import os\n\ndef run(cmd):\n    os.system(cmd)".to_string(),
-                        replacement_snippet: "import subprocess\n\ndef run(cmd):\n    subprocess.run(['echo', cmd], shell=False)".to_string(),
+                        original_snippet: "import os\nfrom flask import request\n\n@app.route('/run')\ndef run():\n    cmd = request.args.get('cmd')\n    os.system(cmd)".to_string(),
+                        replacement_snippet: "import subprocess\nfrom flask import request\n\n@app.route('/run')\ndef run():\n    cmd = request.args.get('cmd')\n    subprocess.run(['echo', cmd], shell=False)".to_string(),
                         explanation: "Use shell=False".to_string(),
                     }],
                     raw_response: String::new(),
@@ -751,7 +765,7 @@ mod tests {
 
         let dir = tempfile::tempdir().expect("tempdir");
         let file_path = dir.path().join("vuln.py");
-        let src = "import os\n\ndef run(cmd):\n    os.system(cmd)\n";
+        let src = "import os\nfrom flask import request\n\n@app.route('/run')\ndef run():\n    cmd = request.args.get('cmd')\n    os.system(cmd)\n";
         fs::write(&file_path, src).expect("write vuln.py");
 
         let rules_dir = PathBuf::from("rules");

@@ -28,6 +28,8 @@ def run_cmd(user_arg):
     // 1. First run to generate baseline SARIF
     let initial_run = run_raw(&[
         "scan",
+        "--source-mode",
+        "all-params",
         test_file.to_str().unwrap(),
         "--output",
         baseline_sarif_file.to_str().unwrap(),
@@ -39,6 +41,8 @@ def run_cmd(user_arg):
     // Since the finding exists in the baseline, it is suppressed and does not fail CI
     let baseline_run = run_raw(&[
         "scan",
+        "--source-mode",
+        "all-params",
         test_file.to_str().unwrap(),
         "--baseline",
         baseline_sarif_file.to_str().unwrap(),
@@ -74,6 +78,8 @@ def run_cmd(user_arg):
     // 1. Generate baseline from file A only
     let initial_run = run_raw(&[
         "scan",
+        "--source-mode",
+        "all-params",
         file_a.to_str().unwrap(),
         "--output",
         baseline_sarif_file.to_str().unwrap(),
@@ -95,6 +101,8 @@ def run_query(user_id):
     // File B's finding is new (not in baseline), so it must fail with exit code 1
     let new_run = run_raw(&[
         "scan",
+        "--source-mode",
+        "all-params",
         file_a.to_str().unwrap(),
         file_b.to_str().unwrap(),
         "--baseline",

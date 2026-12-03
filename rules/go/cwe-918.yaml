@@ -3,14 +3,20 @@
 - cwe_id: CWE-918
   kind: source
   pattern:
-    parameter: any
-  description: Any function parameter is untrusted for intraprocedural analysis.
+    call: r.URL.Query.Get
+  description: net/http query parameter
 
 - cwe_id: CWE-918
   kind: source
   pattern:
-    call: r.URL.Query.Get
-  description: net/http query parameter
+    call: r.FormValue
+  description: net/http form value
+
+- cwe_id: CWE-918
+  kind: source
+  pattern:
+    call: c.Query
+  description: Gin Context URL query parameter
 
 - cwe_id: CWE-918
   kind: sink
@@ -29,3 +35,15 @@
   pattern:
     call: http.NewRequest
   description: http.NewRequest builds a request to an untrusted URL (CWE-918).
+
+- cwe_id: CWE-918
+  kind: sanitizer
+  pattern:
+    call: url.PathEscape
+  description: net/url PathEscape encodes URL path segments
+
+- cwe_id: CWE-918
+  kind: sanitizer
+  pattern:
+    call: url.QueryEscape
+  description: net/url QueryEscape encodes URL query parameters

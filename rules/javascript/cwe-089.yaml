@@ -53,3 +53,33 @@
   pattern:
     call: prisma.$queryRaw
   description: Prisma parameterized tagged template literal
+
+- cwe_id: CWE-089
+  kind: sanitizer
+  pattern:
+    call: sqlstring.escape
+  description: sqlstring SQL value escaping
+
+- cwe_id: CWE-089
+  kind: sanitizer
+  pattern:
+    call: mysql2.escape
+  description: mysql2 SQL value escaping
+
+- cwe_id: CWE-089
+  kind: sanitizer
+  pattern:
+    call: pgFormat.literal
+  description: pg-format SQL literal quoting
+
+- cwe_id: CWE-089
+  kind: sanitizer
+  pattern:
+    call: Number
+  description: Number() coerces input to numeric scalar
+
+- cwe_id: CWE-089
+  kind: sanitizer
+  pattern:
+    call: parseInt
+  description: parseInt() coerces input to integer scalar

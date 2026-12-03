@@ -554,17 +554,37 @@ impl std::fmt::Display for VerifyRecallError {
 
 impl std::error::Error for VerifyRecallError {}
 
-/// Runs a real `flowscope scan` of `corpus_root/<language>` (via `flowscope_bin`, invoked the
-/// same way `tests/integration/phase0_smoke.rs` does — cwd set to the corpus's parent so SARIF
-/// URIs come out relative and match `gold.sarif.json`'s), times it, and scores the result against
-/// that language's gold SARIF. Never fabricates a result: any failure to locate the corpus, run
-/// the scan, or parse SARIF surfaces as `Err`, not a synthesized pass or zeroed report.
+/// Runs a real `flowscope scan --source-mode all-params` of `corpus_root/<language>` (via
+/// `flowscope_bin`, cwd set to the corpus's parent so SARIF URIs come out relative and match
+/// `gold.sarif.json`). The synth gold corpus labels bare parameters, so recall verification
+/// uses `all-params` rather than the product default `framework`. Never fabricates a result:
+/// any failure to locate the corpus, run the scan, or parse SARIF surfaces as `Err`.
 pub fn run_recall_verification(
     corpus_root: &Path,
     language: &str,
     rules_dir: &Path,
     flowscope_bin: &Path,
     threshold: f64,
+) -> Result<RecallVerificationReport, VerifyRecallError> {
+    run_recall_verification_with_source_mode(
+        corpus_root,
+        language,
+        rules_dir,
+        flowscope_bin,
+        threshold,
+        "all-params",
+    )
+}
+
+/// Same as [`run_recall_verification`], passing `--source-mode <source_mode>` to the child
+/// `flowscope scan` invocation.
+pub fn run_recall_verification_with_source_mode(
+    corpus_root: &Path,
+    language: &str,
+    rules_dir: &Path,
+    flowscope_bin: &Path,
+    threshold: f64,
+    source_mode: &str,
 ) -> Result<RecallVerificationReport, VerifyRecallError> {
     let lang_dir = corpus_root.join(language);
     if !lang_dir.is_dir() {
@@ -584,6 +604,8 @@ pub fn run_recall_verification(
         .current_dir(synth_root)
         .env("FLOWSCOPE_RULES_DIR", rules_dir)
         .arg("scan")
+        .arg("--source-mode")
+        .arg(source_mode)
         .arg(&relative_target)
         .output()
         .map_err(|e| VerifyRecallError::ScanFailed(e.to_string()))?;

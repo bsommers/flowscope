@@ -23,6 +23,8 @@ fn recall_against_synth_gold_meets_the_published_baseline_floor() {
         .current_dir(&synth_dir)
         .env("FLOWSCOPE_RULES_DIR", &rules_dir)
         .arg("scan")
+        .arg("--source-mode")
+        .arg("all-params")
         .arg("corpus/python")
         .output()
         .expect("failed to run flowscope");

@@ -15,6 +15,8 @@ fn run_scan_with_contract(paths: &[&Path], contract: &Path) -> Value {
     let output = Command::new(exe)
         .current_dir(repo_root())
         .arg("scan")
+        .arg("--source-mode")
+        .arg("all-params")
         .args(paths)
         .arg("--contract")
         .arg(contract)

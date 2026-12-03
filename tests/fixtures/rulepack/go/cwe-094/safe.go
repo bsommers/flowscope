@@ -1,6 +1,6 @@
 package rulepack
 
-func run(code string) int {
+func Run(code string) int {
 	switch code {
 	case "add":
 		return 1

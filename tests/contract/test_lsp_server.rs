@@ -75,8 +75,8 @@ fn test_lsp_live_diagnostics_and_code_actions() {
     let py_code = r#"
 import os
 
-def vulnerable_handler(user_input):
-    os.system(user_input)
+def vulnerable_handler():
+    os.system(request.args.get("user_input"))
 "#;
 
     let did_open = json!({

@@ -22,6 +22,8 @@ fn cross_service_call_cycle_terminates_and_still_finds_the_reachable_sink() {
     let mut cmd = Command::new(exe);
     cmd.current_dir(repo_root())
         .arg("scan")
+        .arg("--source-mode")
+        .arg("all-params")
         .arg(&a_root)
         .arg(&b_root)
         .arg("--contract")

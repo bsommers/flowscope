@@ -17,6 +17,8 @@ fn full_corpus_scan_is_byte_identical_across_runs() {
         Command::new(exe)
             .current_dir(env!("CARGO_MANIFEST_DIR"))
             .arg("scan")
+            .arg("--source-mode")
+            .arg("all-params")
             .arg(&corpus)
             .output()
             .expect("failed to execute flowscope binary")

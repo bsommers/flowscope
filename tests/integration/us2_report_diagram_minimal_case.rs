@@ -8,6 +8,8 @@ use common::run_raw;
 fn report_diagrams_render_minimal_two_step_finding() {
     let outcome = run_raw(&[
         "scan",
+        "--source-mode",
+        "all-params",
         "tests/fixtures/crossfile/from_import/utils.py",
         "--format",
         "markdown",

@@ -17,24 +17,28 @@
   kind: sink
   pattern:
     call: session.execute
+    receiver_type: "DatabaseCursor|DatabaseConnection|Cursor|Connection|Session|Engine"
   description: SQLAlchemy Session.execute running raw or text() SQL statement
 
 - cwe_id: CWE-089
   kind: sink
   pattern:
     call: conn.execute
+    receiver_type: "DatabaseCursor|DatabaseConnection|Cursor|Connection|Session|Engine"
   description: SQLAlchemy Connection.execute running raw SQL statement
 
 - cwe_id: CWE-089
   kind: sink
   pattern:
     call: connection.execute
+    receiver_type: "DatabaseCursor|DatabaseConnection|Cursor|Connection|Session|Engine"
   description: SQLAlchemy Connection.execute running raw SQL statement
 
 - cwe_id: CWE-089
   kind: sink
   pattern:
     call: engine.execute
+    receiver_type: "DatabaseCursor|DatabaseConnection|Cursor|Connection|Session|Engine"
   description: SQLAlchemy Engine.execute running raw SQL statement
 
 - cwe_id: CWE-089

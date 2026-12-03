@@ -119,7 +119,7 @@ func worker(cmd string) {
     exec.Command("sh", "-c", cmd).Run()
 }
 
-func handler(userInput string) {
+func Handler(userInput string) {
     go worker(userInput)
 }
 "#;
@@ -144,7 +144,7 @@ import (
     "os/exec"
 )
 
-func processChannel(userInput string) {
+func ProcessChannel(userInput string) {
     ch := make(chan string)
     ch <- userInput
     val := <-ch

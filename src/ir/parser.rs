@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 
 use super::{
     Binding, CallTarget, ClassFieldIr, ClassSchemaIr, DecoratorIr, Expr, FStringPart,
-    FrameworkType, FunctionIr, ImportIr, RouteInfo, SourceFile, Stmt,
+    FrameworkType, FunctionIr, ImportIr, RouteInfo, SourceFile, Stmt, Visibility,
 };
 
 #[derive(Debug)]
@@ -89,6 +89,7 @@ fn parse_file_with_mode(
                 let mut f = parse_function(child, src);
                 let param_defaults = extract_param_defaults(child, src);
                 f.route_info = infer_route_info(&f.decorators, &f.parameters, &param_defaults);
+                f.visibility = compute_python_visibility(&f.name, f.route_info.as_ref());
                 functions.push(f);
             }
             "decorated_definition" => {
@@ -102,6 +103,10 @@ fn parse_file_with_mode(
                             &function_ir.decorators,
                             &function_ir.parameters,
                             &param_defaults,
+                        );
+                        function_ir.visibility = compute_python_visibility(
+                            &function_ir.name,
+                            function_ir.route_info.as_ref(),
                         );
                         functions.push(function_ir);
                     } else if n.kind() == "class_definition" {
@@ -277,6 +282,18 @@ fn text<'a>(node: tree_sitter::Node, src: &'a [u8]) -> &'a str {
     std::str::from_utf8(&src[node.start_byte()..node.end_byte()]).unwrap_or("")
 }
 
+fn compute_python_visibility(name: &str, route_info: Option<&RouteInfo>) -> Visibility {
+    if route_info.is_some() {
+        return Visibility::Public;
+    }
+    let bare = name.rsplit('.').next().unwrap_or(name);
+    if bare.starts_with('_') {
+        Visibility::Private
+    } else {
+        Visibility::Public
+    }
+}
+
 fn line(node: tree_sitter::Node) -> usize {
     node.start_position().row + 1
 }
@@ -339,6 +356,7 @@ fn parse_function(node: tree_sitter::Node, src: &[u8]) -> FunctionIr {
         // Python's fixed `self` receiver convention is already what `receiver_field_name`
         // hardcodes — only Go's per-method arbitrary receiver identifier needs this set.
         receiver_var: None,
+        visibility: Visibility::Public,
     }
 }
 
@@ -407,6 +425,7 @@ fn parse_class_methods(
                         f.route_info = infer_class_view_route(&f.name);
                     }
                     f.is_servicer_method = is_servicer;
+                    f.visibility = compute_python_visibility(&f.name, f.route_info.as_ref());
                     methods.push(f);
                 }
                 "decorated_definition" => {
@@ -427,6 +446,7 @@ fn parse_class_methods(
                             f.route_info = infer_class_view_route(&f.name);
                         }
                         f.is_servicer_method = is_servicer;
+                        f.visibility = compute_python_visibility(&f.name, f.route_info.as_ref());
                         methods.push(f);
                     }
                 }

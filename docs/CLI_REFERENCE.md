@@ -18,7 +18,7 @@ flowscope [COMMAND] [OPTIONS]
 | [`flowscope report`](#2-flowscope-report) | Convert existing SARIF scan results into HTML or Markdown reports | `--format`, `--output` |
 | [`flowscope coverage`](#3-flowscope-coverage) | Generate vulnerability and attack vector coverage matrices | `--format`, `--output`, `--models-dir` |
 | [`flowscope init`](#4-flowscope-init) | Scaffold `.flowscope/` configuration and custom model packs | `--force` |
-| [`flowscope fix`](#5-flowscope-fix) | Preview and automatically apply code remediation patches | `--sarif`, `--apply`, `--finding` |
+| [`flowscope fix`](#5-flowscope-fix) | Preview and automatically apply code remediation patches | `--sarif`, `--apply`, `--finding`, `--source-mode` |
 | [`flowscope model`](#6-flowscope-model) | Validate and inspect declarative YAML framework model packs | `validate`, `list` |
 | [`flowscope diagram`](#7-flowscope-diagram) | Render ASCII or Mermaid dataflow diagrams from findings | `--input`, `--finding`, `--format` |
 | [`flowscope compare`](#8-flowscope-compare) | Multi-scanner comparative benchmark report generation | `--format`, `--output` |
@@ -54,6 +54,7 @@ flowscope scan <PATH_OR_GIT_URL>... [OPTIONS]
 | `--model <FILE>` | Path | `None` | Path to a specific custom framework model pack YAML file (repeatable). |
 | `--contract <FILE>` | Path | `None` | Path to an OpenAPI (JSON/YAML) or Protobuf (`.proto`) microservice contract linking cross-service calls (repeatable). |
 | `--work-budget <NUM>` | Integer | `auto` | Maximum interprocedural work budget iterations for summary fixed-point computation (Phase 25). Defaults to `max(1000, functions * 15 * cwes)`. |
+| `--source-mode <MODE>` | String | `framework` | Where taint starts. `framework` (the default) seeds modeled request objects and route parameters: Flask, Django, FastAPI, Express, Koa, `net/http`, and gin. A bare function parameter is not a source. `all-params` treats every parameter as a source, for a library audit or the bare-parameter synth corpus. |
 | `-h, --help` | Flag | — | Print command-line help and options. |
 
 ### Examples
@@ -80,6 +81,9 @@ flowscope scan ./services/auth ./services/billing \
   --contract ./contracts/auth_api.yaml \
   --format html \
   --output report.html
+
+# Library audit: treat every function parameter as a source
+flowscope scan ./pkg --source-mode all-params
 
 # CI gate: fail build on newly introduced vulnerabilities
 flowscope scan src/ --baseline .flowscope/baseline.sarif --fail-on-findings
@@ -201,6 +205,7 @@ flowscope fix [PATHS]... [OPTIONS]
 | `--sarif <FILE>` | Path | `None` | Input SARIF file containing findings to remediate. |
 | `--apply` | Flag | `false` | Directly modify target source code files. When omitted, runs in **dry-run preview mode** showing proposed diffs. A patch is skipped when its target line no longer matches the scanned source, and the command then exits `1`. Line endings (LF or CRLF) are preserved. |
 | `--finding <INDEX>` | Integer | `None` | Apply remediation fix to a specific finding index only. |
+| `--source-mode <MODE>` | String | `framework` | Same modes as `scan`. A library snippet needs `all-params`. |
 | `-h, --help` | Flag | — | Print help information. |
 
 ### Examples
@@ -306,6 +311,7 @@ flowscope compare [OPTIONS]
 | `--gold <FILE>` | Path | `None` | Gold findings JSON: an array of `uri`, `start_line`, and `cwe_id` objects. Required with `--score-flow-aware`. |
 | `--scan <FILE>` | Path | `None` | Scanner SARIF JSON. Required with `--score-flow-aware`. |
 | `--tolerance <N>` | Integer | `3` | Line tolerance for `--score-flow-aware`. |
+| `--source-mode <MODE>` | String | `all-params` | Source mode for `--verify-recall`. The synth gold corpus labels bare parameters, so the default is `all-params`. Pass `framework` to score only modeled request sources. `flowscope scan` itself still defaults to `framework`. |
 
 ### Examples
 
@@ -350,7 +356,7 @@ flowscope lsp [OPTIONS]
 
 ## 10. `flowscope pr`
 
-Automatically generate GitHub Pull Requests, verified remediation patches, multi-step taint dataflow provenance tables, and authoritative taxonomy citations for detected vulnerabilities.
+Automatically generate GitHub Pull Requests, verified remediation patches, multi-step taint dataflow provenance tables, and authoritative taxonomy citations for detected vulnerabilities. The PR scan treats every function parameter as a source (the `all-params` mode). `flowscope scan` and `flowscope fix` default to `framework` instead.
 
 ### Syntax
 ```bash

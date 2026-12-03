@@ -104,6 +104,7 @@ pub fn run_cli(cli: Cli) -> ExitCode {
             git_ref,
             subpath,
             work_budget,
+            source_mode,
         } => run_scan(
             paths,
             output,
@@ -116,6 +117,7 @@ pub fn run_cli(cli: Cli) -> ExitCode {
             git_ref,
             subpath,
             work_budget,
+            &source_mode,
         ),
         Command::Init { path, force } => init::run_init(path, force),
         Command::Fix {
@@ -128,6 +130,7 @@ pub fn run_cli(cli: Cli) -> ExitCode {
             model,
             export_patches_dir,
             non_interactive,
+            source_mode,
         } => {
             if ai {
                 fix::run_ai_fix(
@@ -141,6 +144,7 @@ pub fn run_cli(cli: Cli) -> ExitCode {
                     non_interactive,
                     &default_rules_dir(),
                     &default_invariants_dir(),
+                    &source_mode,
                 )
             } else {
                 fix::run_fix(
@@ -150,6 +154,7 @@ pub fn run_cli(cli: Cli) -> ExitCode {
                     finding,
                     &default_rules_dir(),
                     &default_invariants_dir(),
+                    &source_mode,
                 )
             }
         }
@@ -195,11 +200,12 @@ pub fn run_cli(cli: Cli) -> ExitCode {
             gold,
             scan,
             tolerance,
+            source_mode,
         } => {
             if score_flow_aware {
                 run_score_flow_aware(gold, scan, tolerance, &format, output)
             } else if verify_recall {
-                run_verify_recall(&language, threshold, &format, output)
+                run_verify_recall(&language, threshold, &format, output, &source_mode)
             } else {
                 run_compare(&format, output)
             }
@@ -248,6 +254,16 @@ fn run_lsp(models_dir: Option<PathBuf>) -> ExitCode {
     }
 }
 
+pub(crate) fn parse_source_mode(raw: &str) -> Result<engine::SourceMode, String> {
+    match raw {
+        "framework" => Ok(engine::SourceMode::Framework),
+        "all-params" => Ok(engine::SourceMode::AllParams),
+        other => Err(format!(
+            "unsupported --source-mode: '{other}' (expected 'framework' or 'all-params')"
+        )),
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn run_scan(
     paths: Vec<PathBuf>,
@@ -261,7 +277,15 @@ fn run_scan(
     git_ref: Option<String>,
     subpath: Option<PathBuf>,
     cli_work_budget: Option<usize>,
+    source_mode_raw: &str,
 ) -> ExitCode {
+    let source_mode = match parse_source_mode(source_mode_raw) {
+        Ok(m) => m,
+        Err(msg) => {
+            eprintln!("error: {msg}");
+            return ExitCode::from(2);
+        }
+    };
     // Phase 18 (specs/018-remote-git-url-ingestion-and-sandboxed-scanning):
     // Check if a single remote Git URL was provided as the scan target.
     let (_sandbox_guard, effective_paths, git_provenance) =
@@ -313,6 +337,7 @@ fn run_scan(
             .with_contracts(api_contracts)
             .with_work_budget(cli_work_budget.unwrap_or_else(work_budget))
             .with_git_provenance(git_provenance)
+            .with_source_mode(source_mode)
             .with_warnings(true)
             .execute()
         {
@@ -697,7 +722,12 @@ fn run_verify_recall(
     threshold: f64,
     format: &str,
     output: Option<PathBuf>,
+    source_mode_raw: &str,
 ) -> ExitCode {
+    if let Err(msg) = parse_source_mode(source_mode_raw) {
+        eprintln!("error: {msg}");
+        return ExitCode::from(2);
+    }
     let corpus_root = default_benchmark_corpus_dir();
     let rules_dir = rules_dir_for_language(language);
     let rules_dir = fs::canonicalize(&rules_dir).unwrap_or(rules_dir);
@@ -710,12 +740,13 @@ fn run_verify_recall(
         }
     };
 
-    let verification = match report::run_recall_verification(
+    let verification = match report::run_recall_verification_with_source_mode(
         &corpus_root,
         language,
         &rules_dir,
         &flowscope_bin,
         threshold,
+        source_mode_raw,
     ) {
         Ok(v) => v,
         Err(e) => {

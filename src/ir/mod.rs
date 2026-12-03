@@ -122,12 +122,22 @@ pub enum FrameworkType {
     Django,
     Flask,
     Express,
+    Koa,
     NextJs,
     GoNetHttp,
     GoGin,
     GoChi,
     GoFiber,
     GoEcho,
+}
+
+/// Explicit function/method visibility for standalone finding emission (`MODEL-04`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Visibility {
+    #[default]
+    Public,
+    Private,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -182,6 +192,8 @@ pub struct FunctionIr {
     /// `w.field` read/write as a receiver field without hardcoding Go's convention alongside
     /// Python's/JS's, and without renaming identifiers at parse time.
     pub receiver_var: Option<String>,
+    /// Explicit visibility (`Public` vs `Private`), derived by each language frontend (`MODEL-04`).
+    pub visibility: Visibility,
 }
 
 impl FunctionIr {

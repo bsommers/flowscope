@@ -3,8 +3,32 @@
 - cwe_id: CWE-078
   kind: source
   pattern:
-    parameter: any
-  description: JavaScript function parameter
+    parameter: req.query
+  description: Express req.query URL query parameters
+
+- cwe_id: CWE-078
+  kind: source
+  pattern:
+    parameter: req.body
+  description: Express req.body parsed request body
+
+- cwe_id: CWE-078
+  kind: source
+  pattern:
+    parameter: req.params
+  description: Express req.params route parameters
+
+- cwe_id: CWE-078
+  kind: source
+  pattern:
+    parameter: ctx.query
+  description: Koa ctx.query parameters
+
+- cwe_id: CWE-078
+  kind: source
+  pattern:
+    parameter: ctx.request.body
+  description: Koa ctx.request.body payload
 
 - cwe_id: CWE-078
   kind: source
@@ -16,36 +40,42 @@
   kind: sink
   pattern:
     call: child_process.exec
+    receiver_type: "child_process|ChildProcess"
   description: Node.js child_process.exec runs command in system shell
 
 - cwe_id: CWE-078
   kind: sink
   pattern:
     call: exec
+    receiver_type: "child_process|ChildProcess"
   description: Node.js exec executes shell command string
 
 - cwe_id: CWE-078
   kind: sink
   pattern:
     call: child_process.execSync
+    receiver_type: "child_process|ChildProcess"
   description: Node.js child_process.execSync runs synchronous shell command
 
 - cwe_id: CWE-078
   kind: sink
   pattern:
     call: execSync
+    receiver_type: "child_process|ChildProcess"
   description: Node.js execSync runs synchronous shell command
 
 - cwe_id: CWE-078
   kind: sink
   pattern:
     call: child_process.spawn
+    receiver_type: "child_process|ChildProcess"
   description: Node.js child_process.spawn executes process
 
 - cwe_id: CWE-078
   kind: sink
   pattern:
     call: spawn
+    receiver_type: "child_process|ChildProcess"
   description: Node.js spawn executes process
 
 - cwe_id: CWE-078
@@ -53,3 +83,33 @@
   pattern:
     call: child_process.execFile
   description: Node.js child_process.execFile executes executable
+
+- cwe_id: CWE-078
+  kind: sanitizer
+  pattern:
+    call: shellEscape
+  description: shell-escape neutralizes shell metacharacters
+
+- cwe_id: CWE-078
+  kind: sanitizer
+  pattern:
+    call: shellQuote.quote
+  description: shell-quote quotes and escapes command arguments
+
+- cwe_id: CWE-078
+  kind: sanitizer
+  pattern:
+    call: Number
+  description: Number() coerces input to numeric scalar
+
+- cwe_id: CWE-078
+  kind: sanitizer
+  pattern:
+    call: parseInt
+  description: parseInt() coerces input to integer scalar
+
+- cwe_id: CWE-078
+  kind: sanitizer
+  pattern:
+    call: parseFloat
+  description: parseFloat() coerces input to float scalar

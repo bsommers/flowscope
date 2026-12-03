@@ -71,3 +71,21 @@
   pattern:
     call: path.Clean
   description: path.Clean sanitizes path separators and dots
+
+- cwe_id: CWE-022
+  kind: sanitizer
+  pattern:
+    call: filepath.Base
+  description: filepath.Base strips directory components from a file path
+
+- cwe_id: CWE-022
+  kind: sanitizer
+  pattern:
+    call: path.Base
+  description: path.Base strips directory components from a slash-separated path
+
+- cwe_id: CWE-022
+  kind: sanitizer
+  pattern:
+    call: filepath.Rel
+  description: filepath.Rel computes a constrained relative path

@@ -272,7 +272,7 @@
   - [ ] **Phase 6 (`FRONT-02..06`)**: *Landed on `master` (latency caveat)* — `Expr::Other`/`Stmt::Other` child/nested propagation and Python/JS/Go lowering fixes raised the probe gate to `60/60` (Python `24/24`, JS `20/20`, Go `16/16` after Phase 8); sub-25ms full-corpus latency not re-proven.
   - [ ] **Phase 7 (`TRUTH-01..05`)**: *Landed on `master` (`n=6` caveat)* — shared `flowscope compare --score-flow-aware` matcher and deterministic `eval/real_cve.py` scoring across 6 pinned CVEs (pooled P=`0.2857`, R=`0.3333`, MCC=`-0.1627`; `sample_size_too_small_for_headline: true`).
   - [x] **Phase 8 (`RULE-01..03`)**: Go/JS/TS rules for CWE-020/434/502/918 (+ Go CWE-094), language × CWE matrix test, `subprocess.check_output` arg-list matching, Go taint-CWE recall `13/34 -> 27/34` (`0.4667 -> 0.5714` precision).
-  - [ ] **Phase 9 (`MODEL-01..05`)**: Framework-Aware Source/Sink Model.
+  - [x] **Phase 9 (`MODEL-01..05`)**: Framework-Aware Source/Sink Model. Scan and fix default to `--source-mode framework`. Synth rescore on `bsommers/synth@9e90d89a` with `--source-mode all-params`: pooled precision `0.6433 -> 0.6923`, recall `0.5314 -> 0.5217`, MCC `+0.1392 -> +0.2140`. Real-CVE feasibility sample (n=6) pooled precision `0.2857 -> 0.1667`, recall `0.3333` unchanged, MCC `-0.1627 -> -0.5000`.
   - [ ] **Phase 10 (`SYNTH-01..02`)**: Synth Corpus Expansion (Re-scoped).
   - [ ] **Phase 11 (`LLM-01..03`, `LLM-06`, `MODEL-06`)**: Opt-in LLM Substrate & Spec Mining.
   - [ ] **Phase 12 (`LLM-04..05`)**: LLM Semantic Detectors & FP Triage.

@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use crate::contracts::ApiContract;
-use crate::ir::{CallTarget, Expr, FStringPart, FunctionIr, Stmt};
+use crate::ir::{CallTarget, Expr, FStringPart, FunctionIr, Stmt, Visibility};
 use crate::rules::{Pattern, RuleSet};
 
 use super::super::model::{CallSite, CodeFlowStep, Finding};
@@ -20,6 +20,143 @@ pub(super) fn call_dotted_name(target: &CallTarget) -> Option<&str> {
         CallTarget::Name(n) | CallTarget::Dotted(n) => Some(n.as_str()),
         CallTarget::MethodOnExpr { .. } | CallTarget::Lambda(..) => None,
     }
+}
+
+/// Flattens a call target (including chained `obj.method().submethod()`) into a dotted name
+/// when all base segments are identifiers or calls, so rule patterns like `r.URL.Query.Get` or
+/// `bluemonday.UGCPolicy.Sanitize` match uniformly across frontends.
+pub(super) fn extract_call_chain_name(target: &CallTarget) -> Option<String> {
+    match target {
+        CallTarget::Name(n) | CallTarget::Dotted(n) => Some(n.clone()),
+        CallTarget::MethodOnExpr { object, attr } => match object.as_ref() {
+            Expr::Name { name, .. } => Some(format!("{name}.{attr}")),
+            Expr::Call {
+                target: inner_target,
+                ..
+            } => extract_call_chain_name(inner_target).map(|prefix| format!("{prefix}.{attr}")),
+            _ => None,
+        },
+        CallTarget::Lambda(..) => None,
+    }
+}
+
+/// Normalizes type names across Python, TypeScript, and Go annotations (`*http.Request` ->
+/// `"http.Request"`, `Optional[Request]` -> `"Request"`).
+pub(super) fn normalize_type_name(raw: &str) -> String {
+    let mut s = raw
+        .trim()
+        .trim_start_matches('*')
+        .trim_start_matches('&')
+        .trim_end_matches('?')
+        .trim();
+    if let Some(rest) = s.strip_prefix("Optional[")
+        && let Some(inner) = rest.strip_suffix(']')
+    {
+        s = inner.trim();
+    }
+    if let Some((first, _)) = s.split_once('|') {
+        s = first.trim();
+    }
+    s.to_string()
+}
+
+/// Best-effort local type inference for receiver-type sink qualification (`MODEL-03`).
+pub(super) fn infer_expr_type(expr: &Expr, ctx: &Ctx) -> Option<String> {
+    match expr {
+        Expr::Name { name, .. } => {
+            if let Some(ty) = ctx.var_types.get(name) {
+                return Some(ty.clone());
+            }
+            if let Some(rs) = ctx.receiver_state.get(name)
+                && rs.candidate_classes.len() == 1
+            {
+                return Some(rs.candidate_classes[0].clone());
+            }
+            None
+        }
+        Expr::Call { target, args, .. } => {
+            let name = extract_call_chain_name(target)?;
+            let bare = name.rsplit('.').next().unwrap_or(name.as_str());
+            match name.as_str() {
+                "open" | "builtins.open" | "io.open" | "aiofiles.open" | "os.fdopen"
+                | "os.Open" | "os.Create" | "os.OpenFile" => Some("File".to_string()),
+                "io.StringIO" | "io.BytesIO" | "StringIO" | "BytesIO" => {
+                    Some("IOBuffer".to_string())
+                }
+                "logging.getLogger" => Some("Logger".to_string()),
+                "re.compile" | "RegExp" => Some("RegExp".to_string()),
+                "sqlite3.connect" | "psycopg2.connect" | "pymysql.connect"
+                | "mysql.connector.connect" | "sql.Open" => Some("DatabaseConnection".to_string()),
+                "HttpResponse" | "django.http.HttpResponse" | "HTMLResponse"
+                | "fastapi.responses.HTMLResponse" | "Response" | "flask.Response"
+                | "make_response" | "flask.make_response" => Some("HttpResponse".to_string()),
+                "tarfile.open" | "tarfile.TarFile" => Some("TarFile".to_string()),
+                "zipfile.ZipFile" | "ZipFile" => Some("ZipFile".to_string()),
+                "template.New" | "html/template.New" | "text/template.New" => {
+                    Some("Template".to_string())
+                }
+                "require" => {
+                    if let Some(Expr::Literal { text: Some(arg), .. }) = args.first()
+                        && arg.trim_matches(['\'', '"']) == "child_process"
+                    {
+                        return Some("child_process".to_string());
+                    }
+                    None
+                }
+                _ if bare == "cursor" => Some("DatabaseCursor".to_string()),
+                _ if ctx.known_classes.is_some_and(|kc| kc.contains(bare))
+                    || ctx
+                        .world
+                        .class_schemas
+                        .is_some_and(|cs| cs.get(ctx.file).is_some_and(|m| m.contains_key(bare)))
+                    || bare.chars().next().is_some_and(|c| c.is_ascii_uppercase()) =>
+                {
+                    if matches!(
+                        bare,
+                        "String" | "Number" | "Boolean" | "Array" | "Object" | "Promise" | "JSON"
+                    ) {
+                        None
+                    } else {
+                        Some(bare.to_string())
+                    }
+                }
+                _ => None,
+            }
+        }
+        _ => None,
+    }
+}
+
+/// Resolves the receiver's static/inferred type for a method or dotted call when available.
+pub(super) fn resolve_receiver_type(target: &CallTarget, ctx: &Ctx) -> Option<String> {
+    match target {
+        CallTarget::Name(_) | CallTarget::Lambda(..) => None,
+        CallTarget::Dotted(full) => {
+            let (prefix, _) = full.rsplit_once('.')?;
+            if let Some(ty) = ctx.var_types.get(prefix) {
+                return Some(ty.clone());
+            }
+            if let Some(rs) = ctx.receiver_state.get(prefix)
+                && rs.candidate_classes.len() == 1
+            {
+                return Some(rs.candidate_classes[0].clone());
+            }
+            if prefix == "child_process" {
+                return Some("child_process".to_string());
+            }
+            None
+        }
+        CallTarget::MethodOnExpr { object, .. } => infer_expr_type(object, ctx),
+    }
+}
+
+pub(super) fn receiver_type_matches(expected: &str, actual: &str) -> bool {
+    let actual_bare = actual.rsplit('.').next().unwrap_or(actual);
+    expected.split('|').any(|cand| {
+        let c = cand.trim();
+        let c_bare = c.rsplit('.').next().unwrap_or(c);
+        actual.eq_ignore_ascii_case(c) || actual_bare.eq_ignore_ascii_case(c_bare)
+    })
 }
 
 /// Resolves a call target to its callee's own defining file, name, parsed `FunctionIr`, and
@@ -102,13 +239,21 @@ pub(super) fn pattern_matches_call(
     pattern: &Pattern,
     name: &str,
     keyword_args: &[(String, String)],
+    resolved_receiver_type: Option<&str>,
 ) -> bool {
     match pattern {
         Pattern::Call {
             call,
             keyword_args: required_kwargs,
+            receiver_type,
         } => {
             if !call_name_matches(call, name) {
+                return false;
+            }
+            if let Some(expected_type) = receiver_type
+                && let Some(actual_type) = resolved_receiver_type
+                && !receiver_type_matches(expected_type, actual_type)
+            {
                 return false;
             }
             if let Some(req_kwargs) = required_kwargs {
@@ -439,26 +584,41 @@ pub(super) fn check_sinks_in_expr(expr: &Expr, tainted: &Tainted, ctx: &mut Ctx)
                 CallTarget::Lambda(..) => None,
             };
             if let Some(name) = call_name {
+                let resolved_receiver = resolve_receiver_type(target, ctx);
                 let matched_sink = ctx
                     .world
                     .rules
                     .sinks()
                     .find(|r| {
                         r.cwe_id == ctx.cwe_id
-                            && (pattern_matches_call(&r.pattern, name, keyword_args)
-                                || match target {
-                                    CallTarget::MethodOnExpr { object, attr } => {
-                                        if let Expr::Name { name: obj_name, .. } = object.as_ref() {
-                                            let full = format!("{obj_name}.{attr}");
-                                            pattern_matches_call(&r.pattern, &full, keyword_args)
-                                        } else {
-                                            false
-                                        }
+                            && (pattern_matches_call(
+                                &r.pattern,
+                                name,
+                                keyword_args,
+                                resolved_receiver.as_deref(),
+                            ) || match target {
+                                CallTarget::MethodOnExpr { object, attr } => {
+                                    if let Expr::Name { name: obj_name, .. } = object.as_ref() {
+                                        let full = format!("{obj_name}.{attr}");
+                                        pattern_matches_call(
+                                            &r.pattern,
+                                            &full,
+                                            keyword_args,
+                                            resolved_receiver.as_deref(),
+                                        )
+                                    } else {
+                                        false
                                     }
-                                    _ => false,
-                                })
+                                }
+                                _ => false,
+                            })
                     })
                     .cloned();
+                let is_regexp_exec = ctx.cwe_id == "CWE-078"
+                    && (name == "exec" || name.ends_with(".exec"))
+                    && resolved_receiver
+                        .as_deref()
+                        .is_some_and(|t| t.eq_ignore_ascii_case("RegExp"));
                 let tainted_arg = if sink_taints_first_argument_only(ctx.cwe_id, name) {
                     args.first().and_then(|a| eval_taint(a, tainted, ctx))
                 } else {
@@ -472,6 +632,7 @@ pub(super) fn check_sinks_in_expr(expr: &Expr, tainted: &Tainted, ctx: &mut Ctx)
                         .iter()
                         .any(|(k, v)| k == "filter" && (v.contains("data") || v.contains("tar")));
                 if let Some(sink) = matched_sink
+                    && !is_regexp_exec
                     && let Some(tv) = tainted_arg
                     && cwe_434_sink_ok(name, args, tainted, ctx)
                     && cwe_020_make_ok(name, args, ctx)
@@ -577,6 +738,14 @@ pub(super) fn emit_finding(ctx: &mut Ctx, pred: TaintValue, line: usize, sink_de
     record_hit_and_finding(ctx, pred.params, code_flow, sink_description);
 }
 
+/// Explicit visibility rule (`MODEL-04`): only `Visibility::Public` symbols (exported APIs,
+/// entrypoints, and route handlers) emit standalone findings. `Visibility::Private` helpers
+/// still record `SinkHit`s for interprocedural summary composition so flows from public callers
+/// through private helpers are reported at the caller without duplicate helper noise.
+fn should_emit_direct_finding(ctx: &Ctx) -> bool {
+    ctx.func_visibility == Visibility::Public
+}
+
 /// Pushes both the real `Finding` (Phase 1's original output, unaffected in shape) and the
 /// per-parameter `SinkHit` record `engine::summary` needs to build a `FunctionSummary`
 /// (research.md #4).
@@ -586,7 +755,7 @@ pub(super) fn record_hit_and_finding(
     code_flow: Vec<CodeFlowStep>,
     message: String,
 ) {
-    if !ctx.func_name.starts_with('_') {
+    if should_emit_direct_finding(ctx) {
         ctx.findings.push(Finding {
             cwe_id: ctx.cwe_id.to_string(),
             message: message.clone(),

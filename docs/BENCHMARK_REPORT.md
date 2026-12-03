@@ -3,7 +3,7 @@
 **Target Benchmark**: [`bsommers/synth`](https://github.com/bsommers/synth) Security Corpus & Multi-Scanner Gold Standard  
 **Evaluator Tooling**: `eval/bench_summary.py`, `eval/bench_render.py`, and `flowscope compare --verify-recall`
 
-> **Generated Metrics**: Flowscope's per-language synth corpus precision, recall, F1, MCC, and 9-taint-CWE recall below are generated directly from `eval/results/bench-summary.json` (pooled precision: <!-- bench:begin precision-inline -->64.3%<!-- bench:end precision-inline -->). Third-party scanner rows and v0.3.1 depth/latency sections are carried over in dated historical blocks and were not re-run.
+> **Generated Metrics**: Flowscope's per-language synth corpus precision, recall, F1, MCC, and 9-taint-CWE recall below are generated directly from `eval/results/bench-summary.json` (pooled precision: <!-- bench:begin precision-inline -->69.2%<!-- bench:end precision-inline -->). Third-party scanner rows and v0.3.1 depth/latency sections are carried over in dated historical blocks and were not re-run.
 
 ---
 
@@ -12,11 +12,11 @@
 <!-- bench:begin synth-table -->
 | Language | TP | FP | FN | TN | Precision | Recall | F1 | MCC | 9-Taint-CWE Recall |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Python** | 30 | 13 | 20 | 26 | 0.6977 | 0.6000 | 0.6452 | +0.2648 | 29/34 |
+| **Python** | 29 | 7 | 21 | 32 | 0.8056 | 0.5800 | 0.6744 | +0.4049 | 28/34 |
 | **JavaScript** | 26 | 14 | 24 | 25 | 0.6500 | 0.5200 | 0.5778 | +0.1606 | 24/34 |
 | **TypeScript** | 26 | 13 | 24 | 26 | 0.6667 | 0.5200 | 0.5843 | +0.1867 | 26/34 |
-| **Go** | 28 | 21 | 29 | 18 | 0.5714 | 0.4912 | 0.5283 | -0.0464 | 27/34 |
-| **Pooled** | 110 | 61 | 97 | 95 | **0.6433** | **0.5314** | **0.5820** | **+0.1392** | 106/136 |
+| **Go** | 27 | 14 | 30 | 25 | 0.6585 | 0.4737 | 0.5510 | +0.1139 | 26/34 |
+| **Pooled** | 108 | 48 | 99 | 108 | **0.6923** | **0.5217** | **0.5950** | **+0.2140** | 104/136 |
 <!-- bench:end synth-table -->
 
 <!-- bench:begin synth-provenance -->
@@ -24,9 +24,9 @@
 <!-- bench:end synth-provenance -->
 
 <!-- bench:begin synth-reading -->
-Precision is the share of alerts that match a gold bug (110 of 171, 64.3%). Recall is the share of gold bugs found (110 of 207, 53.1%). F1 (0.58) blends those two and stays positive whenever both are positive. MCC is the correlation of alerts with labels once safe cases count: +1 is perfect agreement, 0 is chance, and a negative value means the alerts and the labels disagree. Pooled MCC is +0.14 (weak agreement).
+Precision is the share of alerts that match a gold bug (108 of 156, 69.2%). Recall is the share of gold bugs found (108 of 207, 52.2%). F1 (0.59) blends those two and stays positive whenever both are positive. MCC is the correlation of alerts with labels once safe cases count: +1 is perfect agreement, 0 is chance, and a negative value means the alerts and the labels disagree. Pooled MCC is +0.21 (modest agreement).
 
-Go is the row where F1 and MCC part company: F1 is 0.53, while MCC is -0.05 (no better than chance). Use recall for missed bugs, precision for review noise, and MCC when you need to know whether alerts track the labels.
+Go is the row where F1 and MCC part company: F1 is 0.55, while MCC is +0.11 (weak agreement). Use recall for missed bugs, precision for review noise, and MCC when you need to know whether alerts track the labels.
 
 True negatives are the safe-file count minus unmatched alerts, so an extra alert on a vulnerable file also lowers MCC.
 <!-- bench:end synth-reading -->
@@ -150,9 +150,9 @@ Deterministic repo-level vulnerable/fixed file evaluation via `eval/real_cve.py`
 | Language | TP | FP | FN | TN | Precision | Recall | MCC |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **Python** | 0 | 0 | 1 | 1 | 0.0000 | 0.0000 | 0.0000 |
-| **Go** | 1 | 5 | 0 | 0 | 0.1667 | 1.0000 | 0.0000 |
-| **JavaScript** | 1 | 0 | 1 | 2 | 1.0000 | 0.5000 | +0.5774 |
-| **TypeScript** | 0 | 0 | 2 | 2 | 0.0000 | 0.0000 | 0.0000 |
-| **Pooled** | **2** | **5** | **4** | **5** | **0.2857** | **0.3333** | **-0.1627** |
+| **Go** | 0 | 6 | 1 | 0 | 0.0000 | 0.0000 | -1.0000 |
+| **JavaScript** | 1 | 1 | 1 | 1 | 0.5000 | 0.5000 | 0.0000 |
+| **TypeScript** | 1 | 3 | 1 | 0 | 0.2500 | 0.5000 | -0.6124 |
+| **Pooled** | **2** | **10** | **4** | **2** | **0.1667** | **0.3333** | **-0.5000** |
 
-*Note: Two-run determinism verified (`diff` empty across separate runs). Sample size (`n=6`) is feasibility-scale only and not representative as a headline benchmark.*
+*Note: Rescored after the Phase 9 source/sink rework with `--source-mode all-params` (the same parameter seeding the Phase 7 run had by default). Previous pooled result: TP/FP/FN/TN 2/5/4/5, precision 0.2857, recall 0.3333, MCC −0.1627. The Go true positive (`getRepoInitFile` in the gogs fixture) sits in an unexported helper whose public caller does not compose a flow onto the gold line. Sample size (`n=6`) is feasibility-scale only and not representative as a headline benchmark.*

@@ -32,20 +32,40 @@ pub struct ScanOutcome {
     pub exit_code: i32,
 }
 
-/// Runs `flowscope scan <paths>` and parses stdout as SARIF JSON. Panics (failing the test)
-/// if the process can't run or its stdout isn't valid JSON — a scan that "fails" in the sense
-/// this feature cares about (a bad file among good ones) still exits 0 with valid JSON;
-/// only a genuinely broken invocation should hit this panic path.
+/// Runs `flowscope scan --source-mode all-params <paths>` and parses stdout as SARIF JSON.
+///
+/// Integration tests and the probe gate exercise bare-parameter fixtures. The product default
+/// is `framework` (Phase 9); those fixtures opt into `all-params` so a source-model change does
+/// not silently zero the suite. Panics if the process can't run or stdout isn't valid JSON.
 pub fn run_scan(paths: &[&Path]) -> ScanOutcome {
     run_scan_with_env(paths, &[])
 }
 
+/// Product default: `--source-mode framework`. Framework request objects seed taint; a bare
+/// parameter does not.
+pub fn run_scan_framework(paths: &[&Path]) -> ScanOutcome {
+    run_scan_with_mode(paths, &[], "framework")
+}
+
+/// Opt-in `--source-mode all-params` scan helper for legacy bare-parameter corpus and unit tests.
+pub fn run_scan_all_params(paths: &[&Path]) -> ScanOutcome {
+    run_scan_with_mode(paths, &[], "all-params")
+}
+
 /// Like `run_scan`, but with additional environment variables set on the child process (e.g.
-/// `FLOWSCOPE_CACHE_DIR`, `FLOWSCOPE_TEST_WORK_BUDGET`).
+/// `FLOWSCOPE_CACHE_DIR`, `FLOWSCOPE_TEST_WORK_BUDGET`). Still uses `all-params`.
 pub fn run_scan_with_env(paths: &[&Path], env: &[(&str, &str)]) -> ScanOutcome {
+    run_scan_with_mode(paths, env, "all-params")
+}
+
+fn run_scan_with_mode(paths: &[&Path], env: &[(&str, &str)], source_mode: &str) -> ScanOutcome {
     let exe = env!("CARGO_BIN_EXE_flowscope");
     let mut cmd = Command::new(exe);
-    cmd.current_dir(repo_root()).arg("scan").args(paths);
+    cmd.current_dir(repo_root())
+        .arg("scan")
+        .arg("--source-mode")
+        .arg(source_mode)
+        .args(paths);
     for (k, v) in env {
         cmd.env(k, v);
     }

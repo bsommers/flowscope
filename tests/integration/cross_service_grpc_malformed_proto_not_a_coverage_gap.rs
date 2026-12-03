@@ -20,6 +20,8 @@ fn malformed_proto_file_is_skipped_cleanly_with_zero_coverage_gaps() {
     let output = Command::new(exe)
         .current_dir(repo_root())
         .arg("scan")
+        .arg("--source-mode")
+        .arg("all-params")
         .arg(&client_root)
         .arg("--contract")
         .arg(&bad_contract)

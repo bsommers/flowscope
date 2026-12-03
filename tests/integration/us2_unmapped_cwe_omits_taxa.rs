@@ -61,7 +61,7 @@ fn unmapped_cwe_omits_annotation_in_markdown_report() {
         temp_empty_mapping.to_str().unwrap(),
     )];
     let outcome = run_raw_with_env(
-        &["scan", file.to_str().unwrap(), "--format", "markdown"],
+        &["scan", "--source-mode", "all-params", file.to_str().unwrap(), "--format", "markdown"],
         env,
     );
     let _ = fs::remove_file(&temp_empty_mapping);

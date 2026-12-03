@@ -1,32 +1,55 @@
-# CWE-079: Cross-Site Scripting (research.md #2).
+# CWE-079: Cross-Site Scripting (MODEL-01 / MODEL-03).
 #
-# Sink shape: **the function's own return value**, not a call — this corpus's XSS samples
-# simply return an HTML-templated string built from untrusted input
-# (corpus/python/cwe-079-cross-site-scripting/vuln_variant_1.py:3), with no
-# `render_template`/response-write call to key off. The negative sample calls `html.escape`
-# before returning, which *is* a genuine value-transforming sanitizer call (unlike CWE-020/022's
-# guard-clause style), so it's declared explicitly below.
-#
-# Known, disclosed limitation: because the sink is "this function returns tainted data" rather
-# than a call tied to an actual rendering context, this rule will flag *any* function whose
-# return value is built via string concatenation (`+`) or an f-string from an unescaped
-# parameter — including helper functions with nothing to do with HTML. Verified: it also fires
-# on several other in-scope CWEs' own fixtures (e.g. CWE-078's `_build_ping_command`, CWE-089's
-# `_build_query`) whenever their helper returns a tainted, string-built value — this is expected
-# cross-CWE noise from a deliberately broad sink definition, not a bug, and is exactly the kind
-# of forced over-approximation BETTER_SCANNER.md #5.2's source/sanitizer/sink model doesn't
-# claim to eliminate (the *sink* pattern's specificity is what's limited here, not the taint
-# tracking itself). `engine::propagate`'s `is_string_building_shape` at least excludes non-string
-# operations (e.g. CWE-020's `[0] * n` list repetition) from triggering this sink.
+# Uses modeled Python web request sources (Flask, Django, FastAPI) and HTML-rendering /
+# HTTP-response sinks (never arbitrary file `.write()` or bare `parameter: any`).
 
 - cwe_id: CWE-079
   kind: source
   pattern:
-    parameter: any
-  description: >
-    Any function parameter is treated as untrusted input for intraprocedural analysis
-    (BETTER_SCANNER.md #5.3): a per-function scanner without caller context cannot verify a
-    parameter's provenance, so it must conservatively assume it may be attacker-controlled.
+    parameter: request.args
+  description: Flask request.args query parameters
+
+- cwe_id: CWE-079
+  kind: source
+  pattern:
+    parameter: request.form
+  description: Flask request.form POST body parameters
+
+- cwe_id: CWE-079
+  kind: source
+  pattern:
+    parameter: request.values
+  description: Flask request.values combined parameters
+
+- cwe_id: CWE-079
+  kind: source
+  pattern:
+    parameter: request.GET
+  description: Django request.GET query parameters
+
+- cwe_id: CWE-079
+  kind: source
+  pattern:
+    parameter: request.POST
+  description: Django request.POST body parameters
+
+- cwe_id: CWE-079
+  kind: source
+  pattern:
+    call: request.get_json
+  description: Flask request.get_json() payload
+
+- cwe_id: CWE-079
+  kind: source
+  pattern:
+    call: fastapi.Query
+  description: FastAPI Query parameter value
+
+- cwe_id: CWE-079
+  kind: source
+  pattern:
+    call: fastapi.Body
+  description: FastAPI Body parameter value
 
 - cwe_id: CWE-079
   kind: sanitizer
@@ -41,20 +64,50 @@
   pattern:
     return_value: true
   description: >
-    The function returns HTML-templated content built from untrusted input without escaping,
-    which allows Cross-Site Scripting (CWE-079) if that value is rendered to a browser.
+    A web route handler returns HTML-templated content built from untrusted input without escaping,
+    which allows Cross-Site Scripting (CWE-079) when rendered to a browser.
 
 - cwe_id: CWE-079
   kind: sink
   pattern:
     call: response.write
+    receiver_type: "HttpResponse|Response|HttpResponseBase"
   description: >
     Writing unsanitized content to an HTTP response body allows Cross-Site Scripting (CWE-079).
 
 - cwe_id: CWE-079
   kind: sink
   pattern:
-    call: write
+    call: resp.write
+    receiver_type: "HttpResponse|Response|HttpResponseBase"
   description: >
-    Writing unsanitized content to a response output stream allows Cross-Site Scripting (CWE-079).
+    Writing unsanitized content to an HTTP response body allows Cross-Site Scripting (CWE-079).
+
+- cwe_id: CWE-079
+  kind: sink
+  pattern:
+    call: render_template_string
+  description: >
+    Rendering an unescaped dynamic HTML template string allows Cross-Site Scripting (CWE-079).
+
+- cwe_id: CWE-079
+  kind: sink
+  pattern:
+    call: markupsafe.Markup
+  description: >
+    Marking untrusted input as safe HTML via markupsafe.Markup disables autoescaping (CWE-079).
+
+- cwe_id: CWE-079
+  kind: sink
+  pattern:
+    call: HttpResponse
+  description: >
+    Constructing a Django HttpResponse directly from untrusted HTML content allows XSS (CWE-079).
+
+- cwe_id: CWE-079
+  kind: sink
+  pattern:
+    call: HTMLResponse
+  description: >
+    Constructing a FastAPI HTMLResponse directly from untrusted HTML content allows XSS (CWE-079).
 

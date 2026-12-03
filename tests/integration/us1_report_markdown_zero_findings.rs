@@ -12,7 +12,7 @@ fn markdown_report_with_zero_findings_states_no_findings() {
     let clean_file = temp_dir.join("clean.py");
     std::fs::write(&clean_file, "x = 1\n").expect("write clean.py");
 
-    let outcome = run_raw(&["scan", temp_dir.to_str().unwrap(), "--format", "markdown"]);
+    let outcome = run_raw(&["scan", "--source-mode", "all-params", temp_dir.to_str().unwrap(), "--format", "markdown"]);
     assert_eq!(outcome.exit_code, 0);
     assert!(outcome.stdout.contains("# flowscope Scan Report"));
     assert!(outcome.stdout.contains("No findings were reported."));

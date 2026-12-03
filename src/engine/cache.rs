@@ -320,6 +320,7 @@ mod tests {
             route_info: None,
             class_name: None,
             receiver_var: None,
+            visibility: crate::ir::Visibility::Public,
         }
     }
 

@@ -21,7 +21,7 @@ def ping_server(host):
 "#;
     fs::write(&vuln_file, vuln_code).expect("write vuln file");
 
-    let outcome = run_raw(&["scan", vuln_file.to_str().unwrap(), "--format", "html"]);
+    let outcome = run_raw(&["scan", "--source-mode", "all-params", vuln_file.to_str().unwrap(), "--format", "html"]);
     assert_eq!(
         outcome.exit_code, 0,
         "scan should exit 0: {}",
@@ -71,6 +71,8 @@ def find_user(cursor, user_id):
     let html_out = temp_dir.join("dashboard.html");
     let outcome = run_raw(&[
         "scan",
+        "--source-mode",
+        "all-params",
         vuln_file.to_str().unwrap(),
         "--format",
         "html",
@@ -110,6 +112,8 @@ fn test_html_dashboard_report_subcommand_from_sarif() {
     let sarif_out = temp_dir.join("findings.sarif");
     let scan_res = run_raw(&[
         "scan",
+        "--source-mode",
+        "all-params",
         vuln_file.to_str().unwrap(),
         "--output",
         sarif_out.to_str().unwrap(),
@@ -152,7 +156,7 @@ fn test_html_dashboard_clean_scan_renders_clean_hero() {
 "#;
     fs::write(&safe_file, safe_code).expect("write safe file");
 
-    let outcome = run_raw(&["scan", safe_file.to_str().unwrap(), "--format", "html"]);
+    let outcome = run_raw(&["scan", "--source-mode", "all-params", safe_file.to_str().unwrap(), "--format", "html"]);
     assert_eq!(outcome.exit_code, 0);
     assert!(
         outcome
@@ -180,7 +184,7 @@ fn test_html_dashboard_zero_external_network_dependencies() {
 "#;
     fs::write(&vuln_file, vuln_code).expect("write file");
 
-    let outcome = run_raw(&["scan", vuln_file.to_str().unwrap(), "--format", "html"]);
+    let outcome = run_raw(&["scan", "--source-mode", "all-params", vuln_file.to_str().unwrap(), "--format", "html"]);
     let html = outcome.stdout;
 
     // Check that there are NO external <script src="http..."> or <link href="http...">

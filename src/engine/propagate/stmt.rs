@@ -9,7 +9,8 @@ use super::context::{Ctx, ReturnHit, TaintValue, Tainted};
 use super::expr::{eval_iterable_taint, eval_taint, maybe_bind_cli_flag_var, maybe_bind_list_append};
 use super::receiver::{bind_constructor_call, is_known_class, maybe_chain_receiver_call};
 use super::sinks::{
-    check_sinks_in_expr, emit_finding, is_string_building_shape, resolve_call, sink_is_return_value,
+    check_sinks_in_expr, emit_finding, infer_expr_type, is_string_building_shape, resolve_call,
+    sink_is_return_value,
 };
 
 /// Walks one block, mutating `tainted` in place and appending any findings to `ctx.findings`.
@@ -102,6 +103,11 @@ pub(super) fn walk_block(stmts: &[Stmt], tainted: &mut Tainted, ctx: &mut Ctx) -
                         bind_constructor_call(target, class_name, args, *line, tainted, ctx);
                     }
                 }
+                if let Some(ty) = infer_expr_type(value, ctx) {
+                    ctx.var_types.insert(target.clone(), ty);
+                } else {
+                    ctx.var_types.remove(target);
+                }
                 maybe_chain_receiver_call(value, *line, tainted, ctx);
                 // Phase 6, FRONT-03..05: a lambda/arrow-function/closure/func-literal bound to a
                 // plain name is remembered so a later call through that name can walk its body
@@ -171,6 +177,8 @@ pub(super) fn walk_block(stmts: &[Stmt], tainted: &mut Tainted, ctx: &mut Ctx) -
                         _ => false,
                     };
                 if sink_is_return_value(ctx.world.rules, ctx.cwe_id)
+                    && (ctx.is_route_handler
+                        || ctx.world.source_mode == super::context::SourceMode::AllParams)
                     && is_str_ret
                     && let Some(t) = &tv
                 {
@@ -221,6 +229,13 @@ pub(super) fn walk_block(stmts: &[Stmt], tainted: &mut Tainted, ctx: &mut Ctx) -
                         if let Some(name) = target {
                             tainted.remove(name);
                         }
+                    }
+                }
+                if let Some(name) = target {
+                    if let Some(ty) = infer_expr_type(context_expr, ctx) {
+                        ctx.var_types.insert(name.clone(), ty);
+                    } else {
+                        ctx.var_types.remove(name);
                     }
                 }
                 if walk_block(body, tainted, ctx) {

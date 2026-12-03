@@ -5,14 +5,20 @@
 - cwe_id: CWE-502
   kind: source
   pattern:
-    parameter: any
-  description: Any function parameter is untrusted for intraprocedural analysis.
+    parameter: req.query
+  description: Express req.query
 
 - cwe_id: CWE-502
   kind: source
   pattern:
     parameter: req.body
   description: Express req.body
+
+- cwe_id: CWE-502
+  kind: source
+  pattern:
+    parameter: ctx.request.body
+  description: Koa ctx.request.body
 
 - cwe_id: CWE-502
   kind: sink
@@ -31,3 +37,15 @@
   pattern:
     call: yaml.load
   description: js-yaml yaml.load without a safe schema can instantiate arbitrary objects (CWE-502).
+
+- cwe_id: CWE-502
+  kind: sanitizer
+  pattern:
+    call: JSON.parse
+  description: JSON.parse parses JSON data without instantiating arbitrary functions or prototypes
+
+- cwe_id: CWE-502
+  kind: sanitizer
+  pattern:
+    call: yaml.safeLoad
+  description: js-yaml safeLoad restricts YAML parsing to safe schema types

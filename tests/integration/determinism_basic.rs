@@ -13,6 +13,8 @@ fn repeated_scan_is_byte_identical() {
         Command::new(exe)
             .current_dir(common::repo_root())
             .arg("scan")
+            .arg("--source-mode")
+            .arg("all-params")
             .arg(&file)
             .output()
             .expect("failed to execute flowscope binary")

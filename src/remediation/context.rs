@@ -192,11 +192,31 @@ pub fn scan_paths(
     invariants_dir: &Path,
     cache_dir: Option<&Path>,
 ) -> Result<Vec<Finding>, String> {
+    // In-process remediation callers (and their tests) analyze library-shaped snippets whose
+    // taint enters through parameters. That is `--source-mode all-params`, not the `scan`
+    // default of `framework`.
+    scan_paths_with_mode(
+        paths,
+        rules_dir,
+        invariants_dir,
+        cache_dir,
+        crate::engine::SourceMode::AllParams,
+    )
+}
+
+pub fn scan_paths_with_mode(
+    paths: &[PathBuf],
+    rules_dir: &Path,
+    invariants_dir: &Path,
+    cache_dir: Option<&Path>,
+    source_mode: crate::engine::SourceMode,
+) -> Result<Vec<Finding>, String> {
     let (scan_run, _rule_set, _package_roots, _total_files) =
         crate::engine::pipeline::ScanPipeline::new(paths.to_vec())
             .with_rules_dir(rules_dir)
             .with_invariants_dir(invariants_dir)
             .with_cache_dir(cache_dir.map(Path::to_path_buf))
+            .with_source_mode(source_mode)
             .execute()?;
     Ok(scan_run.findings)
 }
@@ -210,12 +230,29 @@ pub fn scan_paths_ignoring_suppressions(
     invariants_dir: &Path,
     cache_dir: Option<&Path>,
 ) -> Result<Vec<Finding>, String> {
+    scan_paths_ignoring_suppressions_with_mode(
+        paths,
+        rules_dir,
+        invariants_dir,
+        cache_dir,
+        crate::engine::SourceMode::AllParams,
+    )
+}
+
+pub fn scan_paths_ignoring_suppressions_with_mode(
+    paths: &[PathBuf],
+    rules_dir: &Path,
+    invariants_dir: &Path,
+    cache_dir: Option<&Path>,
+    source_mode: crate::engine::SourceMode,
+) -> Result<Vec<Finding>, String> {
     let (scan_run, _rule_set, _package_roots, _total_files) =
         crate::engine::pipeline::ScanPipeline::new(paths.to_vec())
             .with_rules_dir(rules_dir)
             .with_invariants_dir(invariants_dir)
             .with_cache_dir(cache_dir.map(Path::to_path_buf))
             .with_suppressions(false)
+            .with_source_mode(source_mode)
             .execute()?;
     Ok(scan_run.findings)
 }

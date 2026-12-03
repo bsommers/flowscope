@@ -35,3 +35,21 @@
   pattern:
     call: path.basename
   description: Path basename sanitizer strips directory traversal sequences
+
+- cwe_id: CWE-022
+  kind: sanitizer
+  pattern:
+    call: path.posix.basename
+  description: POSIX path.basename strips directory traversal sequences
+
+- cwe_id: CWE-022
+  kind: sanitizer
+  pattern:
+    call: path.win32.basename
+  description: Win32 path.basename strips directory traversal sequences
+
+- cwe_id: CWE-022
+  kind: sanitizer
+  pattern:
+    call: sanitizeFilename
+  description: sanitize-filename strips directory traversal and unsafe characters

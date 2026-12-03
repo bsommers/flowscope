@@ -10,19 +10,22 @@ use crate::rules::{Kind, Pattern, RuleSet};
 
 use super::super::model::{CallSite, CodeFlowStep};
 use super::context::{ClosureDef, Ctx, TaintValue, Tainted};
-use super::sinks::{call_dotted_name, pattern_call_matches, resolve_call};
+use super::sinks::{
+    call_dotted_name, extract_call_chain_name, pattern_call_matches, resolve_call,
+    resolve_receiver_type,
+};
 use super::stmt::walk_specialized_block;
 
 pub(super) fn source_is_any_parameter(rules: &RuleSet, cwe_id: &str) -> bool {
     rules
         .for_kind(cwe_id, Kind::Source)
-        .any(|r| matches!(&r.pattern, Pattern::Parameter { .. }))
+        .any(|r| matches!(&r.pattern, Pattern::Parameter { parameter } if parameter == "any"))
 }
 
 pub(super) fn is_scalar_neutralizing_call(name: &str, cwe_id: &str) -> bool {
     match cwe_id {
         "CWE-089" | "CWE-078" | "CWE-079" | "CWE-022" | "CWE-094" | "CWE-502" | "CWE-918"
-        | "CWE-434" => matches!(
+        | "CWE-434" | "CWE-020" | "CWE-601" => matches!(
             name,
             "int"
                 | "float"
@@ -36,9 +39,90 @@ pub(super) fn is_scalar_neutralizing_call(name: &str, cwe_id: &str) -> bool {
                 | "UUID"
                 | "math.floor"
                 | "math.ceil"
+                | "strconv.Atoi"
+                | "strconv.ParseInt"
+                | "strconv.ParseUint"
+                | "strconv.ParseFloat"
+                | "strconv.ParseBool"
+                | "Number"
+                | "parseInt"
+                | "parseFloat"
+                | "Boolean"
         ),
         _ => false,
     }
+}
+
+/// Walks dotted prefixes of `name` longest-to-shortest (`a.b.c` -> `a.b.c`, `a.b`, `a`) so
+/// seeding `req.query` or `ctx.request.body` taints child properties without over-tainting
+/// bare `req` or `ctx`.
+pub(super) fn lookup_dotted_taint(name: &str, tainted: &Tainted) -> Option<TaintValue> {
+    if let Some(tv) = tainted.get(name) {
+        return Some(tv.clone());
+    }
+    let mut prefix = name;
+    while let Some((head, _)) = prefix.rsplit_once('.') {
+        if let Some(tv) = tainted.get(head) {
+            return Some(tv.clone());
+        }
+        prefix = head;
+    }
+    None
+}
+
+fn is_framework_request_type(ty: &str) -> bool {
+    let bare = ty.rsplit('.').next().unwrap_or(ty);
+    matches!(
+        bare,
+        "Request"
+            | "HttpRequest"
+            | "Context"
+            | "Ctx"
+            | "ParameterizedContext"
+            | "FastifyRequest"
+            | "NextApiRequest"
+            | "NextRequest"
+    ) || matches!(
+        ty,
+        "http.Request" | "gin.Context" | "echo.Context" | "fiber.Ctx"
+    )
+}
+
+fn call_matches_source_rule(
+    target: &CallTarget,
+    full_name: &str,
+    rule_call: &str,
+    ctx: &Ctx,
+) -> bool {
+    if pattern_call_matches(
+        &Pattern::Call {
+            call: rule_call.to_string(),
+            keyword_args: None,
+            receiver_type: None,
+        },
+        full_name,
+    ) {
+        return true;
+    }
+    // Receiver-alias matching for typed/route request parameters (e.g. `req.FormValue` matching
+    // `r.FormValue` when `req` is `*http.Request`, or `c.Query` in a Gin route handler).
+    if let Some((rule_recv, rule_rest)) = rule_call.split_once('.')
+        && matches!(rule_recv, "r" | "c" | "request" | "req" | "ctx")
+        && let Some((actual_recv, actual_rest)) = full_name.split_once('.')
+        && actual_rest == rule_rest
+    {
+        let has_req_type = ctx
+            .var_types
+            .get(actual_recv)
+            .is_some_and(|ty| is_framework_request_type(ty));
+        let is_route_alias = ctx.is_route_handler
+            && matches!(actual_recv, "r" | "c" | "request" | "req" | "ctx");
+        if has_req_type || is_route_alias {
+            return true;
+        }
+    }
+    let _ = target;
+    false
 }
 
 /// Recognizes a Python `argparse` result call — `parser.parse_args(...)` (any receiver name) or
@@ -128,14 +212,7 @@ pub(super) fn eval_taint(expr: &Expr, tainted: &Tainted, ctx: &mut Ctx) -> Optio
                 .expect("just checked contains_key");
             invoke_closure(&params, &body, args, tainted, ctx)
         }
-        Expr::Name { name, .. } => {
-            if let Some(tv) = tainted.get(name) {
-                Some(tv.clone())
-            } else {
-                let base = name.split('.').next().unwrap_or(name);
-                tainted.get(base).cloned()
-            }
-        }
+        Expr::Name { name, .. } => lookup_dotted_taint(name, tainted),
         Expr::BinOp { left, right, .. } => {
             let l = eval_taint(left, tainted, ctx);
             let r = eval_taint(right, tainted, ctx);
@@ -205,16 +282,26 @@ pub(super) fn eval_taint(expr: &Expr, tainted: &Tainted, ctx: &mut Ctx) -> Optio
         Expr::Call {
             target, args, line, ..
         } => {
-            if let Some(name) = call_dotted_name(target) {
+            let full_call_name = extract_call_chain_name(target)
+                .or_else(|| call_dotted_name(target).map(str::to_string));
+            let attr_only = match target {
+                CallTarget::MethodOnExpr { attr, .. } => Some(attr.as_str()),
+                _ => None,
+            };
+            let resolved_recv = resolve_receiver_type(target, ctx);
+
+            if let Some(name) = full_call_name.as_deref().or(attr_only) {
                 if is_scalar_neutralizing_call(name, ctx.cwe_id) {
                     return None;
                 }
-                if ctx
-                    .world
-                    .rules
-                    .sanitizers_for(ctx.cwe_id)
-                    .any(|r| pattern_call_matches(&r.pattern, name))
-                {
+                let matches_sanitizer = ctx.world.rules.sanitizers_for(ctx.cwe_id).any(|r| {
+                    pattern_call_matches(&r.pattern, name)
+                        || attr_only.is_some_and(|a| pattern_call_matches(&r.pattern, a))
+                        || (resolved_recv.as_deref().zip(attr_only)).is_some_and(|(ty, a)| {
+                            pattern_call_matches(&r.pattern, &format!("{ty}.{a}"))
+                        })
+                });
+                if matches_sanitizer {
                     return None;
                 }
                 if is_cli_arg_parser_source_call(name) {
@@ -224,6 +311,22 @@ pub(super) fn eval_taint(expr: &Expr, tainted: &Tainted, ctx: &mut Ctx) -> Optio
                         ctx.func_name.to_string(),
                         ctx.file.to_path_buf(),
                         format!("source: CLI argument parser '{name}'"),
+                    );
+                    return Some(TaintValue {
+                        node,
+                        params: BTreeSet::from([name.to_string()]),
+                    });
+                }
+                let matched_source_call = ctx.world.rules.for_kind(ctx.cwe_id, Kind::Source).any(|r| {
+                    matches!(&r.pattern, Pattern::Call { call, .. } if call_matches_source_rule(target, name, call, ctx))
+                });
+                if matched_source_call {
+                    let node = ctx.dfg.record(
+                        None,
+                        *line,
+                        ctx.func_name.to_string(),
+                        ctx.file.to_path_buf(),
+                        format!("source: call '{name}'"),
                     );
                     return Some(TaintValue {
                         node,
@@ -488,15 +591,10 @@ pub(super) fn conservative_call_default(
             });
         }
     }
-    if let CallTarget::Dotted(dotted) = target {
-        if let Some(tv) = tainted.get(dotted) {
-            result = Some(tv.clone());
-        } else {
-            let base = dotted.split('.').next().unwrap_or(dotted);
-            if let Some(tv) = tainted.get(base) {
-                result = Some(tv.clone());
-            }
-        }
+    if let CallTarget::Dotted(dotted) = target
+        && let Some(tv) = lookup_dotted_taint(dotted, tainted)
+    {
+        result = Some(tv);
     }
     for a in args {
         if let Some(tv) = eval_taint(a, tainted, ctx) {

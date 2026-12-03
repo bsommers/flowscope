@@ -7,8 +7,19 @@ use petgraph::graph::NodeIndex;
 
 use crate::contracts::ApiContract;
 use crate::ir::dfg::Dfg;
-use crate::ir::{Expr, FunctionIr, SourceFile, Stmt};
+use crate::ir::{Expr, FunctionIr, SourceFile, Stmt, Visibility};
 use crate::rules::RuleSet;
+
+/// Controls how taint sources are seeded for function parameters (`MODEL-01..02`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum SourceMode {
+    /// Default: only modeled framework request/route sources and CLI entrypoints seed taint.
+    #[default]
+    Framework,
+    /// Opt-in (`--source-mode all-params`): treats every function parameter as a potential
+    /// untrusted source (useful for standalone library audits and legacy bare-parameter corpora).
+    AllParams,
+}
 
 use super::super::model::{CodeFlowStep, Finding, FunctionSummary};
 use super::super::naming::{ClassHierarchyIndex, NamingEnvironment};
@@ -115,6 +126,7 @@ pub struct WorldIndex<'a> {
     pub class_index: Option<&'a ClassIndex>,
     pub class_schemas: Option<&'a ClassSchemaIndex>,
     pub bare_index: Option<&'a BareClassIndex>,
+    pub source_mode: SourceMode,
 }
 
 /// Alias for [`WorldIndex`] (`MOD-01`).
@@ -135,7 +147,13 @@ impl<'a> WorldIndex<'a> {
             class_index: None,
             class_schemas: None,
             bare_index: None,
+            source_mode: SourceMode::default(),
         }
+    }
+
+    pub fn with_source_mode(mut self, source_mode: SourceMode) -> Self {
+        self.source_mode = source_mode;
+        self
     }
 
     pub fn with_function_index(mut self, function_index: &'a FunctionIndex<'a>) -> Self {
@@ -224,11 +242,14 @@ pub(super) struct Ctx<'a> {
     pub(super) cwe_id: &'a str,
     pub(super) file: &'a Path,
     pub(super) func_name: &'a str,
+    pub(super) func_visibility: Visibility,
+    pub(super) is_route_handler: bool,
     pub(super) findings: &'a mut Vec<Finding>,
     pub(super) hits: &'a mut Vec<SinkHit>,
     pub(super) return_hits: &'a mut Vec<ReturnHit>,
     pub(super) known_classes: Option<&'a BTreeSet<String>>,
     pub(super) receiver_state: HashMap<String, ReceiverState>,
+    pub(super) var_types: HashMap<String, String>,
     /// Every lambda/arrow-function/closure/func-literal (`Expr::Lambda`) bound to a plain name
     /// within the function currently being walked (Phase 6, FRONT-03..05) — name -> (its
     /// params, its body). Populated when `Stmt::Assign`'s value is `Expr::Lambda`; consulted by

@@ -12,6 +12,8 @@ fn diagram_unknown_selector_produces_clear_error() {
 
     let scan_sarif = run_raw(&[
         "scan",
+        "--source-mode",
+        "all-params",
         "tests/fixtures/crossfile/from_import/",
         "--format",
         "sarif",

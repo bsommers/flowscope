@@ -24,7 +24,7 @@ def execute_user_query(query):
     fs::write(&vuln_file, vuln_code).expect("write vuln file");
 
     // 1. Dry run fix
-    let dry_run_outcome = run_raw(&["fix", vuln_file.to_str().unwrap()]);
+    let dry_run_outcome = run_raw(&["fix", "--source-mode", "all-params", vuln_file.to_str().unwrap()]);
     assert_eq!(
         dry_run_outcome.exit_code, 0,
         "dry-run fix should exit 0, got: {}",
@@ -51,7 +51,7 @@ def execute_user_query(query):
     assert_eq!(content_before, vuln_code);
 
     // 2. Apply fix
-    let apply_outcome = run_raw(&["fix", "--apply", vuln_file.to_str().unwrap()]);
+    let apply_outcome = run_raw(&["fix", "--source-mode", "all-params", "--apply", vuln_file.to_str().unwrap()]);
     assert_eq!(
         apply_outcome.exit_code, 0,
         "apply fix should exit 0: {}",
@@ -77,7 +77,7 @@ def execute_user_query(query):
     );
 
     // 3. Subsequent scan with --fail-on-findings should now pass with exit code 0
-    let scan_after_outcome = run_raw(&["scan", "--fail-on-findings", vuln_file.to_str().unwrap()]);
+    let scan_after_outcome = run_raw(&["scan", "--source-mode", "all-params", "--fail-on-findings", vuln_file.to_str().unwrap()]);
     assert_eq!(
         scan_after_outcome.exit_code, 0,
         "scan after applying fix should find no vulnerabilities and exit 0: {}",
@@ -104,6 +104,8 @@ fn test_flowscope_fix_from_sarif() {
     // Scan to SARIF
     let scan_outcome = run_raw(&[
         "scan",
+        "--source-mode",
+        "all-params",
         vuln_file.to_str().unwrap(),
         "--output",
         sarif_output.to_str().unwrap(),
@@ -112,7 +114,7 @@ fn test_flowscope_fix_from_sarif() {
     assert!(sarif_output.exists());
 
     // Fix using SARIF file with --apply
-    let fix_outcome = run_raw(&["fix", "--sarif", sarif_output.to_str().unwrap(), "--apply"]);
+    let fix_outcome = run_raw(&["fix", "--source-mode", "all-params", "--sarif", sarif_output.to_str().unwrap(), "--apply"]);
     assert_eq!(
         fix_outcome.exit_code, 0,
         "fix from SARIF should exit 0: {}",
@@ -162,7 +164,7 @@ def execute_suppressed(query):
         "remediation::context::scan_paths must filter inline-suppressed findings, got: {findings:?}"
     );
 
-    let fix_outcome = run_raw(&["fix", suppressed_file.to_str().unwrap()]);
+    let fix_outcome = run_raw(&["fix", "--source-mode", "all-params", suppressed_file.to_str().unwrap()]);
     assert_eq!(fix_outcome.exit_code, 0);
     assert!(
         fix_outcome
@@ -209,7 +211,7 @@ def caller_two(other_input):
         "findings reaching the same physical sink line must be deduplicated, got: {findings:?}"
     );
 
-    let fix_outcome = run_raw(&["fix", multi_caller_file.to_str().unwrap()]);
+    let fix_outcome = run_raw(&["fix", "--source-mode", "all-params", multi_caller_file.to_str().unwrap()]);
     assert_eq!(fix_outcome.exit_code, 0);
     assert!(
         fix_outcome
@@ -245,7 +247,7 @@ def b(cmd2):
 "#;
     fs::write(&vuln_file, code).expect("write vuln file");
 
-    let outcome = run_raw(&["fix", "--apply", vuln_file.to_str().unwrap()]);
+    let outcome = run_raw(&["fix", "--source-mode", "all-params", "--apply", vuln_file.to_str().unwrap()]);
     assert_eq!(
         outcome.exit_code, 0,
         "apply should exit 0: {}",
@@ -284,7 +286,7 @@ fn test_flowscope_fix_apply_preserves_crlf_line_endings() {
     let code = "import os\r\n\r\ndef run(cmd):\r\n    os.system(cmd)\r\n";
     fs::write(&vuln_file, code).expect("write vuln file");
 
-    let outcome = run_raw(&["fix", "--apply", vuln_file.to_str().unwrap()]);
+    let outcome = run_raw(&["fix", "--source-mode", "all-params", "--apply", vuln_file.to_str().unwrap()]);
     assert_eq!(
         outcome.exit_code, 0,
         "apply should exit 0: {}",
