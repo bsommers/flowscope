@@ -45,16 +45,16 @@
 - [x] **MODEL-03**: Sinks are receiver-typed where the type is resolvable, and the `self.<field>` "source with no inflow" behaviour is fixed.
 - [x] **MODEL-04**: The `sinks.rs` "private by underscore prefix" heuristic is replaced by an explicit, documented visibility rule.
 - [x] **MODEL-05**: Sanitizer packs are expanded (Go 3 → broader, JS 6 → broader) with a fixture per sanitizer.
-- [ ] **MODEL-06**: Library specs can be added by optional LLM-assisted mining (IRIS-style) producing reviewable YAML; mined specs are never applied without a human-reviewed commit.
+- [x] **MODEL-06**: Library specs can be added by optional LLM-assisted mining (IRIS-style) producing reviewable YAML; mined specs are never applied without a human-reviewed commit. `flowscope llm mine` writes the draft, and the loader skips a file that still has `flowscope-mined-unreviewed: true`.
 
 ### Opt-in LLM Layer (`LLM`)
 
-- [ ] **LLM-01**: An LLM layer is available only behind an explicit flag/config (default off); with it off, scans make no network calls and results are bit-identical to today.
-- [ ] **LLM-02**: Verdicts are cached keyed by (finding, code context, model, prompt version) so repeat runs are deterministic and offline-replayable.
-- [ ] **LLM-03**: A local Ollama backend is supported alongside the existing OpenAI/Anthropic/Gemini providers in `src/remediation/provider/*`.
-- [ ] **LLM-04**: Semantic detectors for authorization-family CWEs (862, 863, 306, 287, 269, 352, 276) reuse `context.rs` slicing; the 14 of 50 Python gold findings in these families are evaluated and the detection rate is reported.
-- [ ] **LLM-05**: An LLM false-positive triage pass annotates (never silently deletes) findings; SARIF records the verdict, model, and cache key, and measured precision gain and recall loss are reported on the real-CVE set.
-- [ ] **LLM-06**: No code or findings leave the machine unless the user selected a hosted provider; docs state this and the air-gapped Principle IV default is unchanged.
+- [x] **LLM-01**: An LLM layer is available only behind an explicit flag/config (default off); with it off, scans make no network calls and results are bit-identical to today. The entry point is `flowscope llm`. `flowscope scan` does not call it.
+- [x] **LLM-02**: Verdicts are cached keyed by (finding, code context, model, prompt version) so repeat runs are deterministic and offline-replayable.
+- [x] **LLM-03**: A local Ollama backend is supported alongside the existing OpenAI/Anthropic/Gemini providers in `src/remediation/provider/*`. Ollama is the default for `flowscope llm`.
+- [x] **LLM-04**: Semantic detectors for authorization-family CWEs (862, 863, 306, 287, 269, 352, 276) reuse `context.rs` slicing; the 14 of 50 Python gold findings in these families are evaluated and the detection rate is reported. (`flowscope llm detect`; measured with local Ollama `qwen2.5-coder:7b`: 9/14 = 0.6429 detection rate, precision 0.2571, file-level TN 4/11.)
+- [x] **LLM-05**: An LLM false-positive triage pass annotates (never silently deletes) findings; SARIF records the verdict, model, and cache key, and measured precision gain and recall loss are reported on the real-CVE set. (`flowscope llm triage`; measured with local Ollama `qwen2.5-coder:7b` on n=6 real-CVE feasibility set: precision 0.1667 -> 0.1818 (+0.0151 gain), recall 0.3333 (0.0000 loss), MCC -0.5000 -> -0.4848.)
+- [x] **LLM-06**: No code or findings leave the machine unless the user selected a hosted provider; docs state this and the air-gapped Principle IV default is unchanged. See `docs/LLM.md`.
 
 ### Synth Corpus & CI (`SYNTH`, `OPS`)
 
@@ -115,13 +115,13 @@
 | MODEL-05 | Phase 9 | Done |
 | SYNTH-01 | Phase 10 | Done (`bsommers/synth@3e4e66f`) |
 | SYNTH-02 | Phase 10 | Done (`bsommers/synth@3e4e66f`) |
-| LLM-01 | Phase 11 | Pending |
-| LLM-02 | Phase 11 | Pending |
-| LLM-03 | Phase 11 | Pending |
-| LLM-06 | Phase 11 | Pending |
-| MODEL-06 | Phase 11 | Pending |
-| LLM-04 | Phase 12 | Pending |
-| LLM-05 | Phase 12 | Pending |
+| LLM-01 | Phase 11 | Done |
+| LLM-02 | Phase 11 | Done |
+| LLM-03 | Phase 11 | Done |
+| LLM-06 | Phase 11 | Done |
+| MODEL-06 | Phase 11 | Done |
+| LLM-04 | Phase 12 | Done (`9/14` = `0.6429` Python auth detection rate, `qwen2.5-coder:7b`) |
+| LLM-05 | Phase 12 | Done (`+0.0151` precision gain, `0.0000` recall loss on `n=6` real-CVE set) |
 
 **Coverage:**
 - v1 requirements: 33 total (BASE 4, FRONT 6, TRUTH 5, RULE 3, MODEL 6, LLM 6, SYNTH 2, OPS 1)

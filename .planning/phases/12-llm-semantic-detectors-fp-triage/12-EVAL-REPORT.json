@@ -1,0 +1,312 @@
+{
+  "real_cve_triage": {
+    "annotate_only_verified": true,
+    "deltas": {
+      "f1_delta": 0.0131,
+      "mcc_delta": 0.0152,
+      "precision_gain": 0.0151,
+      "recall_loss": 0.0
+    },
+    "languages": {
+      "go": {
+        "baseline": {
+          "fn": 1,
+          "fp": 6,
+          "mcc": -1.0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tn": 0,
+          "tp": 0
+        },
+        "triaged_view": {
+          "fn": 1,
+          "fp": 5,
+          "mcc": -1.0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tn": 0,
+          "tp": 0
+        }
+      },
+      "javascript": {
+        "baseline": {
+          "fn": 1,
+          "fp": 1,
+          "mcc": 0.0,
+          "precision": 0.5,
+          "recall": 0.5,
+          "tn": 1,
+          "tp": 1
+        },
+        "triaged_view": {
+          "fn": 1,
+          "fp": 1,
+          "mcc": 0.0,
+          "precision": 0.5,
+          "recall": 0.5,
+          "tn": 1,
+          "tp": 1
+        }
+      },
+      "python": {
+        "baseline": {
+          "fn": 1,
+          "fp": 0,
+          "mcc": 0.0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tn": 1,
+          "tp": 0
+        },
+        "triaged_view": {
+          "fn": 1,
+          "fp": 0,
+          "mcc": 0.0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tn": 1,
+          "tp": 0
+        }
+      },
+      "typescript": {
+        "baseline": {
+          "fn": 1,
+          "fp": 3,
+          "mcc": -0.6124,
+          "precision": 0.25,
+          "recall": 0.5,
+          "tn": 0,
+          "tp": 1
+        },
+        "triaged_view": {
+          "fn": 1,
+          "fp": 3,
+          "mcc": -0.6124,
+          "precision": 0.25,
+          "recall": 0.5,
+          "tn": 0,
+          "tp": 1
+        }
+      }
+    },
+    "model": "qwen2.5-coder:7b",
+    "pooled_baseline": {
+      "f1": 0.2222,
+      "fn": 4,
+      "fp": 10,
+      "mcc": -0.5,
+      "precision": 0.1667,
+      "recall": 0.3333,
+      "tn": 2,
+      "tp": 2
+    },
+    "pooled_triaged_view": {
+      "f1": 0.2353,
+      "fn": 4,
+      "fp": 9,
+      "mcc": -0.4848,
+      "precision": 0.1818,
+      "recall": 0.3333,
+      "tn": 2,
+      "tp": 2
+    },
+    "provider": "ollama",
+    "replay_all_from_cache": true,
+    "requirement": "LLM-05",
+    "sample_size_too_small_for_headline": true,
+    "verdicts": [
+      {
+        "cacheKey": "64558dbc6b459d54",
+        "language": "javascript",
+        "model": "qwen2.5-coder:7b",
+        "rationale": "The input 'msg' from the 'growl' function is used directly in the 'spawn' command without any validation or sanitization. This input could be untrusted or external, making it a potential risk for CWE-078.",
+        "ruleId": "CWE-078",
+        "startLine": 288,
+        "uri": "./fix/node-growl/growl.js",
+        "verdict": "true_positive"
+      },
+      {
+        "cacheKey": "dfb0093c040d78c5",
+        "language": "javascript",
+        "model": "qwen2.5-coder:7b",
+        "rationale": "The 'msg' parameter is appended to the 'args' array and then passed to the 'exec' function, which executes a shell command string. Without effective validation or sanitization of the 'msg' parameter, this could lead to command injection vulnerabilities.",
+        "ruleId": "CWE-078",
+        "startLine": 289,
+        "uri": "./vuln/node-growl/growl.js",
+        "verdict": "true_positive"
+      },
+      {
+        "cacheKey": "883ca18971876bfc",
+        "language": "typescript",
+        "model": "qwen2.5-coder:7b",
+        "rationale": "The function 'runAndroidLoggingProcess' accepts an untrusted/external input 'adbPath' as a parameter, which is directly used as the command in the 'spawn' function. Without any validation or sanitization of 'adbPath', this input could lead to command injection vulnerabilities.",
+        "ruleId": "CWE-078",
+        "startLine": 37,
+        "uri": "./fix/logkitty/adb.ts",
+        "verdict": "true_positive"
+      },
+      {
+        "cacheKey": "581b69f5ba1ec6e7",
+        "language": "typescript",
+        "model": "qwen2.5-coder:7b",
+        "rationale": "The 'adbPath' parameter reaches the 'execSync' sink without effective validation or sanitization. The parameter could be manipulated by an untrusted caller, leading to a potential command injection vulnerability.",
+        "ruleId": "CWE-078",
+        "startLine": 28,
+        "uri": "./vuln/logkitty/adb.ts",
+        "verdict": "true_positive"
+      },
+      {
+        "cacheKey": "441b32ead9621545",
+        "language": "typescript",
+        "model": "qwen2.5-coder:7b",
+        "rationale": "The 'adbPath' parameter is passed directly to the Node.js 'spawn' function without any validation or sanitization, making it a potential source of untrusted/external input that could lead to command injection if 'adbPath' is not controlled by the application.",
+        "ruleId": "CWE-078",
+        "startLine": 37,
+        "uri": "./vuln/logkitty/adb.ts",
+        "verdict": "true_positive"
+      },
+      {
+        "cacheKey": "80a312e47f6adf9a",
+        "language": "typescript",
+        "model": "qwen2.5-coder:7b",
+        "rationale": "The function 'getApplicationPid' takes user-controlled input ('adbPath' and 'applicationId') and directly incorporates it into a shell command using 'execSync'. This input is not validated or sanitized before being used in the command, making it susceptible to command injection attacks.",
+        "ruleId": "CWE-078",
+        "startLine": 54,
+        "uri": "./vuln/logkitty/adb.ts",
+        "verdict": "true_positive"
+      },
+      {
+        "cacheKey": "22df288150956fe3",
+        "language": "go",
+        "model": "qwen2.5-coder:7b",
+        "rationale": "The 'patch' parameter from the 'SavePatch' function is passed directly to ioutil.WriteFile without any validation or sanitization, making it a potential security risk.",
+        "ruleId": "CWE-022",
+        "startLine": 587,
+        "uri": "./fix/gogs-repo/repo.go",
+        "verdict": "true_positive"
+      },
+      {
+        "cacheKey": "f9005b3dbeb75842",
+        "language": "go",
+        "model": "qwen2.5-coder:7b",
+        "rationale": "The 'repoPath' parameter from the 'CleanUpMigrateInfo' function is used as a filename in 'ioutil.WriteFile' without effective validation or sanitization. This could potentially lead to arbitrary file writes if 'repoPath' is not properly controlled.",
+        "ruleId": "CWE-022",
+        "startLine": 788,
+        "uri": "./fix/gogs-repo/repo.go",
+        "verdict": "true_positive"
+      },
+      {
+        "cacheKey": "5bdd3847220fd893",
+        "language": "go",
+        "model": "qwen2.5-coder:7b",
+        "rationale": "The 'pageSize' parameter is directly used to allocate a slice without any validation or sanitization. This can lead to an excessive slice allocation if 'pageSize' is provided with untrusted input.",
+        "ruleId": "CWE-020",
+        "startLine": 1114,
+        "uri": "./fix/gogs-repo/repo.go",
+        "verdict": "true_positive"
+      },
+      {
+        "cacheKey": "1f77ef9ea301ff47",
+        "language": "go",
+        "model": "qwen2.5-coder:7b",
+        "rationale": "The input 'patch' is not directly used in the dangerous sink (ioutil.WriteFile) without any validation or sanitization. The input is used to populate the 'patchPath', which is constructed using safe methods, and then passed to ioutil.WriteFile. Therefore, the function 'SavePatch' is safe.",
+        "ruleId": "CWE-022",
+        "startLine": 587,
+        "uri": "./vuln/gogs-repo/repo.go",
+        "verdict": "false_positive"
+      },
+      {
+        "cacheKey": "20a6ffeac8e59d26",
+        "language": "go",
+        "model": "qwen2.5-coder:7b",
+        "rationale": "The parameter 'repoPath' is derived from the 'repo' parameter passed to 'CleanUpMigrateInfo'. There is no indication of validation or sanitization of 'repoPath' before it is used as a filename in the 'ioutil.WriteFile' call in 'createDelegateHooks'. Therefore, this could be a potential security issue.",
+        "ruleId": "CWE-022",
+        "startLine": 788,
+        "uri": "./vuln/gogs-repo/repo.go",
+        "verdict": "true_positive"
+      },
+      {
+        "cacheKey": "0a5fe9f6840f90a5",
+        "language": "go",
+        "model": "qwen2.5-coder:7b",
+        "rationale": "The 'pageSize' parameter from untrusted input is used to allocate an excessive slice in the 'Repositories' function without effective validation or sanitization. This can lead to an excessive memory allocation, which is a potential security risk (CWE-020).",
+        "ruleId": "CWE-020",
+        "startLine": 1114,
+        "uri": "./vuln/gogs-repo/repo.go",
+        "verdict": "true_positive"
+      }
+    ]
+  },
+  "schema_version": 1,
+  "semantic_auth": {
+    "anti_leakage_applied": true,
+    "detection_rate": 0.6429,
+    "f1": 0.3673,
+    "fn": 5,
+    "fp": 26,
+    "gold_total": 14,
+    "mcc_file_negatives": -0.2584,
+    "model": "qwen2.5-coder:7b",
+    "negative_file_alerts": 8,
+    "negative_files": 11,
+    "per_cwe": {
+      "CWE-269": {
+        "detection_rate": 1.0,
+        "fn": 0,
+        "fp": 6,
+        "gold": 2,
+        "tp": 2
+      },
+      "CWE-276": {
+        "detection_rate": 1.0,
+        "fn": 0,
+        "fp": 2,
+        "gold": 2,
+        "tp": 2
+      },
+      "CWE-287": {
+        "detection_rate": 0.5,
+        "fn": 1,
+        "fp": 4,
+        "gold": 2,
+        "tp": 1
+      },
+      "CWE-306": {
+        "detection_rate": 0.5,
+        "fn": 1,
+        "fp": 5,
+        "gold": 2,
+        "tp": 1
+      },
+      "CWE-352": {
+        "detection_rate": 0.5,
+        "fn": 1,
+        "fp": 1,
+        "gold": 2,
+        "tp": 1
+      },
+      "CWE-862": {
+        "detection_rate": 1.0,
+        "fn": 0,
+        "fp": 7,
+        "gold": 2,
+        "tp": 2
+      },
+      "CWE-863": {
+        "detection_rate": 0.0,
+        "fn": 2,
+        "fp": 1,
+        "gold": 2,
+        "tp": 0
+      }
+    },
+    "precision": 0.2571,
+    "provider": "ollama",
+    "recall": 0.6429,
+    "replay_all_from_cache": true,
+    "requirement": "LLM-04",
+    "tn_files": 4,
+    "total_files": 25,
+    "tp": 9
+  }
+}

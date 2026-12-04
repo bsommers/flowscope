@@ -47,8 +47,8 @@ Point releases delivered outside the numbered-phase workflow (no phase directori
 - [x] **Phase 8: Go/JS/TS Rule-Pack Parity** - Go and JavaScript/TypeScript rules for CWE-020/434/502/918 (Go also CWE-094), a language × CWE matrix test, and Go taint-CWE recall 27/34 at precision 0.5714
 - [x] **Phase 9: Framework-Aware Source/Sink Model** - Framework request sources, receiver-typed sinks, documented visibility, sanitizer fixtures. Synth pooled precision 0.6433 → 0.6923, recall 0.5314 → 0.5217, MCC +0.1392 → +0.2140 (`--source-mode all-params`)
 - [x] **Phase 10: Synth Corpus Expansion (Re-scoped)** - Five framework mirrors at 39/39 and the vuln_01..08 / safe_01..08 matrix on python, javascript, typescript, and go. Pinned at `bsommers/synth@3e4e66f`
-- [ ] **Phase 11: Opt-in LLM Substrate & Spec Mining** - Flag-gated, cached, Ollama-capable LLM layer with documented privacy boundary and reviewable spec mining
-- [ ] **Phase 12: LLM Semantic Detectors & FP Triage** - Authorization-family detectors and annotate-only false-positive triage with measured precision/recall impact
+- [x] **Phase 11: Opt-in LLM Substrate & Spec Mining** - `flowscope llm` is opt-in. Verdicts are cached. Ollama is the default local provider. Mined YAML stays unloaded until the unreviewed marker is removed
+- [x] **Phase 12: LLM Semantic Detectors & FP Triage** - `flowscope llm detect` and annotate-only `flowscope llm triage`. Python auth gold `9/14` (`0.6429`). Real-CVE n=6 triage precision `+0.0151`, recall loss `0.0000`. Scan SARIF is unchanged when the layer is off
 
 ## Phase Details
 
@@ -140,7 +140,7 @@ Plans:
   3. Ollama is selectable alongside the OpenAI, Anthropic, and Gemini providers in `src/remediation/provider/*`.
   4. Docs state that no code or findings leave the machine unless the user selected a hosted provider, and the air-gapped Principle IV default is unchanged.
   5. Running spec mining on a library produces reviewable YAML that the rule loader does not read until a human-reviewed commit adds it to a rule pack.
-**Plans**: TBD
+**Plans**: implemented. `flowscope scan` does not call the layer, so a scan makes no provider call and its report is unchanged. `flowscope llm verdict` caches a verdict by finding, code context, model, and prompt version; a repeat run does not call the completer, and a different model or prompt version misses. `create_completer` selects `ollama` beside `openai`, `anthropic`, and `gemini`. Ollama is the default and stays on the host in `OLLAMA_HOST`. Hosted providers send the prompt off the machine only when named. `flowscope llm mine` writes framework-model YAML outside the rule pack. The file carries `flowscope-mined-unreviewed: true`, and the loader skips it until that marker is removed. A proposal is kept only when the call or parameter was in the Tree-sitter IR. See `docs/LLM.md`.
 
 ### Phase 12: LLM Semantic Detectors & FP Triage
 **Goal**: Users who opt in get semantic detection for authorization-family CWEs and an annotate-only false-positive triage pass, with measured evidence of the precision gain and recall cost.
@@ -151,7 +151,7 @@ Plans:
   2. The triage pass annotates findings and never removes them, and each annotated SARIF result records the verdict, model, and cache key.
   3. Precision gain and recall loss from triage on the real-CVE set are measured and published with numbers.
   4. With the layer off, SARIF output for the same inputs is unchanged from Phase 11.
-**Plans**: TBD
+**Plans**: implemented. `flowscope llm detect` runs semantic detectors for `CWE-862`, `CWE-863`, `CWE-306`, `CWE-287`, `CWE-269`, `CWE-352`, and `CWE-276` using `remediation::context` function slices (`extract_function_slice`, `detect_language`) without file paths in prompts and caches under `semantic-v1`. On the 14 Python gold findings and 11 negative controls (neutral filenames, `# GOLD:` markers stripped, local Ollama `qwen2.5-coder:7b`), measured detection rate is `9/14` (`0.6429`: CWE-269 `2/2`, CWE-276 `2/2`, CWE-862 `2/2`, CWE-287 `1/2`, CWE-306 `1/2`, CWE-352 `1/2`, CWE-863 `0/2`), precision `0.2571` (`FP = 26`), file-level `TN = 4/11`, `MCC = -0.2584`, `replay_all_from_cache: true`. `flowscope llm triage` annotates every SARIF result under `properties["flowscope.llmTriage"]` (`verdict`, `rationale`, `model`, `promptVersion`, `cacheKey`, `fromCache`) using `extract_sarif_result_slice` without ever deleting a finding. On the Phase 7 real-CVE feasibility set (`n=6`, `sample_size_too_small_for_headline: true`), baseline precision `0.1667` / recall `0.3333` / MCC `-0.5000` vs triaged scoring view (excluding `false_positive`) precision `0.1818` (`+0.0151` gain) / recall `0.3333` (`0.0000` loss) / MCC `-0.4848` (`+0.0152`). With the LLM layer off, `flowscope scan` sets `properties: None` (`skip_serializing_if`) so scan SARIF is unchanged. Evidence: `.planning/phases/12-llm-semantic-detectors-fp-triage/12-SUMMARY.md` and `12-EVAL-REPORT.json`.
 
 ## Progress
 
@@ -168,7 +168,7 @@ Phases execute in numeric order: 5 → 6 / 7 (parallel) → 8 → 9 → 10 → 1
 | 6. Frontend Taint Fidelity | v0.5.0 | 1/1 | Landed (latency caveat) | - |
 | 7. Real-World CVE Ground Truth | v0.5.0 | 1/1 | Landed (n=6 caveat) | - |
 | 8. Go/JS/TS Rule-Pack Parity | v0.5.0 | 1/1 | Complete | 2026-12-01 |
-| 9. Framework-Aware Source/Sink Model | v0.5.0 | 0/TBD | Not started | - |
-| 10. Synth Corpus Expansion (Re-scoped) | v0.5.0 | 0/TBD | Not started | - |
-| 11. Opt-in LLM Substrate & Spec Mining | v0.5.0 | 0/TBD | Not started | - |
-| 12. LLM Semantic Detectors & FP Triage | v0.5.0 | 0/TBD | Not started | - |
+| 9. Framework-Aware Source/Sink Model | v0.5.0 | 1/1 | Complete | 2026-12-02 |
+| 10. Synth Corpus Expansion (Re-scoped) | v0.5.0 | 1/1 | Complete | 2026-12-03 |
+| 11. Opt-in LLM Substrate & Spec Mining | v0.5.0 | 1/1 | Complete | 2026-12-03 |
+| 12. LLM Semantic Detectors & FP Triage | v0.5.0 | 1/1 | Complete | 2026-12-03 |

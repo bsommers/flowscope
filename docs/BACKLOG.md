@@ -1,6 +1,6 @@
 # Flowscope Backlog & Strategic Pipeline
 
-**Last Updated**: 2026-12-02  
+**Last Updated**: 2026-12-03  
 **Current Release**: `v0.4.6`  
 **Current Milestone**: `v0.5.0` (in progress — see [`.planning/ROADMAP.md`](../.planning/ROADMAP.md))  
 **Status**: Active Backlog & Strategic Roadmap  
@@ -273,8 +273,8 @@
   - [x] **Phase 8 (`RULE-01..03`)**: Go/JS/TS rules for CWE-020/434/502/918 (+ Go CWE-094), language × CWE matrix test, `subprocess.check_output` arg-list matching, Go taint-CWE recall `13/34 -> 27/34` (`0.4667 -> 0.5714` precision).
   - [x] **Phase 9 (`MODEL-01..05`)**: Framework-Aware Source/Sink Model. Scan and fix default to `--source-mode framework`. Synth rescore on `bsommers/synth@9e90d89a` with `--source-mode all-params`: pooled precision `0.6433 -> 0.6923`, recall `0.5314 -> 0.5217`, MCC `+0.1392 -> +0.2140`. Real-CVE feasibility sample (n=6) pooled precision `0.2857 -> 0.1667`, recall `0.3333` unchanged, MCC `-0.1627 -> -0.5000`.
   - [x] **Phase 10 (`SYNTH-01..02`)**: Synth corpus expansion in the gitignored checkout. Five framework mirrors are 39 vulnerable and 39 safe. Python, JavaScript, TypeScript, and Go have the eight-pair taint matrix. Pinned at `bsommers/synth@3e4e66f`.
-  - [ ] **Phase 11 (`LLM-01..03`, `LLM-06`, `MODEL-06`)**: Opt-in LLM Substrate & Spec Mining.
-  - [ ] **Phase 12 (`LLM-04..05`)**: LLM Semantic Detectors & FP Triage.
+  - [x] **Phase 11 (`LLM-01..03`, `LLM-06`, `MODEL-06`)**: Opt-in LLM substrate. `flowscope llm verdict` and `flowscope llm mine` are the only scan-adjacent entry points; `flowscope scan` does not call a provider. Verdicts are cached. Ollama is the default local provider. Mined YAML stays unloaded until the unreviewed marker is removed. See [`docs/LLM.md`](LLM.md).
+  - [x] **Phase 12 (`LLM-04..05`)**: LLM Semantic Detectors & FP Triage. Added `flowscope llm detect` (auth-family CWEs 862/863/306/287/269/352/276 via `context.rs` slices) and annotate-only `flowscope llm triage`. Measured with local Ollama (`qwen2.5-coder:7b`): `9/14` (`0.6429`) Python gold auth detection rate (`precision 0.2571`, `TN 4/11`); real-CVE (`n=6` feasibility set) precision `0.1667 -> 0.1818` (`+0.0151`), recall `0.3333` (`0.0000` loss), MCC `-0.5000 -> -0.4848`.
 
 - [x] **Issue #14**: Matthews Correlation Coefficient (MCC) in Evaluation Metrics Schema.
 - [x] **Issue #16**: Self-Contained Tracked Benchmark Corpus Fixtures & Clean-Clone Contract Resolution.

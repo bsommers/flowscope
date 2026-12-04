@@ -189,6 +189,7 @@ flowscope pr src/ --cwe CWE-089 --dry-run
 - **🧩 Declarative Framework Models**: Built-in and user-extensible YAML models for FastAPI, Django, Flask, Celery, and Redis/RQ task queues.
 - **🛠️ Automated Fixes & CI Integrations**: Pre-commit hooks, GitHub Actions workflows, project scaffolding (`flowscope init`), and auto-remediation (`flowscope fix`).
 - **🤖 Automated GitHub PR Remediation Generator (`flowscope pr`)**: Synthesizes production-ready pull requests and patches with multi-step taint provenance, authoritative taxonomy citations (CWE, CAPEC, ATT&CK, ATLAS, OWASP), unit test templates, and headless Git dispatch.
+- **🔒 Opt-in LLM layer (`flowscope llm`)**: Off unless you run it. `flowscope scan` stays air-gapped. Verdicts are cached by finding, code context, model, and prompt version. The default provider is local Ollama. `llm detect` reports authorization-family findings from code slices, and `llm triage` annotates SARIF without deleting findings. Mined library specs are reviewable YAML that the rule loader ignores until the unreviewed marker is removed. See [`docs/LLM.md`](docs/LLM.md).
 
 ---
 
@@ -218,7 +219,8 @@ cargo install --git https://github.com/bsommers/flowscope.git
 
 | Document | Description |
 | :--- | :--- |
-| 📖 **[`docs/CLI_REFERENCE.md`](docs/CLI_REFERENCE.md)** | **Complete CLI Reference Manual** — All subcommands (`scan`, `report`, `pr`, `coverage`, `init`, `fix`, `lsp`, `model`, `diagram`, `compare`), arguments, and flags, plus the `flowscope-eval` harness. |
+| 📖 **[`docs/CLI_REFERENCE.md`](docs/CLI_REFERENCE.md)** | **Complete CLI Reference Manual** — All subcommands (`scan`, `report`, `pr`, `coverage`, `init`, `fix`, `lsp`, `model`, `diagram`, `compare`, `llm`), arguments, and flags, plus the `flowscope-eval` harness. |
+| 🔒 **[`docs/LLM.md`](docs/LLM.md)** | **Opt-in LLM layer** — Local Ollama by default, hosted providers only when selected, verdict cache, review-before-load spec mining, semantic auth detection (`detect`), and annotate-only FP triage (`triage`). |
 | 🔄 **[`docs/INTEGRATIONS.md`](docs/INTEGRATIONS.md)** | **CI/CD & Developer Workflows** — Pre-commit hooks, GitHub Actions, baseline CI gating, and comment suppressions. |
 | 📦 **[`docs/DISTRIBUTION.md`](docs/DISTRIBUTION.md)** | **Binary Distribution & Packaging Guide** — Multi-platform release packaging for Linux, macOS (Apple Silicon / Intel), and Windows. |
 | 📊 **[`docs/BENCHMARK_REPORT.md`](docs/BENCHMARK_REPORT.md)** | **Benchmark Matrix** — Detailed performance & accuracy scores vs CodeQL, Semgrep, Bearer, Bandit, gosec, flawfinder. |

@@ -13,7 +13,7 @@ Flowscope is a static application security testing (SAST) engine, written in Rus
 | Version | 0.4.6 |
 | License | Apache-2.0 |
 | Language / distribution | Pure Rust; single compiled binary with embedded rule & MITRE catalog, Linux/macOS (`install.sh`) & Windows PowerShell (`install.ps1`) installers, Homebrew tap |
-| Network dependency (core scan) | None — taint-analysis and LSP daemon run entirely local and air-gapped |
+| Network dependency (core scan) | None — taint analysis and the LSP daemon run entirely local and air-gapped. `flowscope llm` is a separate opt-in command; the default provider is local Ollama |
 | Languages scanned | Python, JavaScript, TypeScript, Go |
 | Framework-aware rule models | Django, FastAPI, Flask, SQLAlchemy, Celery, RQ (Python); Express, Next.js (JS/TS); Net/HTTP, Gin, Chi, Fiber, Echo, GORM (Go) |
 | Vulnerability classes covered | 26 recognized CWE IDs with 100% CAPEC, ATT&CK, and ATLAS taxonomies |
@@ -23,7 +23,7 @@ Flowscope is a static application security testing (SAST) engine, written in Rus
 
 ## How detection works
 
-Flowscope's core engine is a **deterministic interprocedural dataflow analysis — not a machine-learning or LLM-based classifier.** It parses source files into an intermediate representation with tree-sitter, builds a memoized summary per function describing how tainted data flows through parameters, return values, asynchronous promises, channels, and object state, then composes those summaries across function and file boundaries to produce a concrete, traceable path from source to sink.
+Flowscope's core engine is a **deterministic interprocedural dataflow analysis — not a machine-learning or LLM-based classifier.** It parses source files into an intermediate representation with tree-sitter, builds a memoized summary per function describing how tainted data flows through parameters, return values, asynchronous promises, channels, and object state, then composes those summaries across function and file boundaries to produce a concrete, traceable path from source to sink. An optional `flowscope llm` command can request a cached verdict, draft a library spec, run semantic auth detection (`detect`), or annotate findings with triage verdicts (`triage`). That command is not part of a scan, never deletes findings, and a mined spec is not loaded until a person reviews it.
 
 Given the same input, it produces the same output every time — the same findings, the same SARIF, run to run. Each finding includes the full call-chain trace (SARIF `codeFlows`), not just the location of the sink.
 

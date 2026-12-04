@@ -2,8 +2,8 @@
 //! this plan (no API key is set in the test environment) — it only needs to compile cleanly and
 //! return a sensible `Err` when `GEMINI_API_KEY` is absent.
 use super::{
-    LlmPatchResponse, LlmProvider, RemediationPromptRequest, build_remediation_prompt,
-    parse_llm_patch_response, redact_secrets,
+    LlmPatchResponse, LlmProvider, RemediationPromptRequest, TextCompleter,
+    build_remediation_prompt, parse_llm_patch_response, redact_secrets,
 };
 
 pub struct GeminiProvider {
@@ -20,41 +20,37 @@ impl GeminiProvider {
     }
 }
 
-pub(crate) fn extract_gemini_response(res: &serde_json::Value) -> Result<LlmPatchResponse, String> {
-    let text = res["candidates"]
+fn gemini_message_text(res: &serde_json::Value) -> Result<String, String> {
+    res["candidates"]
         .get(0)
         .and_then(|c| c.get("content"))
         .and_then(|c| c.get("parts"))
         .and_then(|p| p.get(0))
         .and_then(|p| p.get("text"))
         .and_then(|t| t.as_str())
+        .map(str::to_string)
         .ok_or_else(|| {
             "Gemini response missing candidates[0].content.parts[0].text string".to_string()
-        })?;
-    parse_llm_patch_response("gemini", text)
+        })
 }
 
-impl LlmProvider for GeminiProvider {
-    fn name(&self) -> &str {
-        "gemini"
-    }
-    fn generate_patch(
-        &self,
-        request: &RemediationPromptRequest,
-    ) -> Result<LlmPatchResponse, String> {
+#[cfg(test)]
+pub(crate) fn extract_gemini_response(res: &serde_json::Value) -> Result<LlmPatchResponse, String> {
+    let text = gemini_message_text(res)?;
+    parse_llm_patch_response("gemini", &text)
+}
+
+impl GeminiProvider {
+    pub fn complete_text(&self, prompt: &str) -> Result<String, String> {
         let key = self
             .api_key
             .as_ref()
             .ok_or("GEMINI_API_KEY environment variable not set")?;
-        let prompt = build_remediation_prompt(request);
         let body = serde_json::json!({
             "contents": [{"parts": [{"text": prompt}]}]
         });
-        // The API key goes in the `x-goog-api-key` HEADER, never the URL's `?key=` query
-        // parameter. `ureq` 2.x's `Error::Display` includes the full request URL for both its
-        // `Status` and `Transport` variants, so a key in the query string is printed verbatim
-        // into stderr/CI logs on any 401/429/network failure — a plaintext credential leak on
-        // the most common error paths. Gemini accepts the header form for the same call.
+        // The API key stays in the header, never the URL. See `generate_patch`'s history:
+        // ureq prints the request URL on failure.
         let url = format!(
             "https://generativelanguage.googleapis.com/v1beta/models/{}:generateContent",
             self.model
@@ -66,8 +62,35 @@ impl LlmProvider for GeminiProvider {
             .map_err(|e| redact_secrets(format!("Gemini API request failed: {e}"), &[key]))?
             .into_json()
             .map_err(|e| redact_secrets(format!("Failed to parse response: {e}"), &[key]))?;
+        gemini_message_text(&res).map_err(|e| redact_secrets(e, &[key]))
+    }
+}
 
-        extract_gemini_response(&res)
+impl LlmProvider for GeminiProvider {
+    fn name(&self) -> &str {
+        "gemini"
+    }
+    fn generate_patch(
+        &self,
+        request: &RemediationPromptRequest,
+    ) -> Result<LlmPatchResponse, String> {
+        let prompt = build_remediation_prompt(request);
+        let text = self.complete_text(&prompt)?;
+        parse_llm_patch_response("gemini", &text)
+    }
+}
+
+impl TextCompleter for GeminiProvider {
+    fn provider_name(&self) -> &str {
+        "gemini"
+    }
+
+    fn model_id(&self) -> &str {
+        &self.model
+    }
+
+    fn complete(&self, prompt: &str) -> Result<String, String> {
+        self.complete_text(prompt)
     }
 }
 

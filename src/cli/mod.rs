@@ -5,6 +5,7 @@
 pub mod args;
 pub mod fix;
 pub mod init;
+pub mod llm;
 pub mod model;
 pub mod pr;
 
@@ -211,6 +212,7 @@ pub fn run_cli(cli: Cli) -> ExitCode {
             }
         }
         Command::Lsp { models_dir } => run_lsp(models_dir),
+        Command::Llm { command } => llm::run_llm(command, &default_rules_dir()),
         Command::Pr {
             target,
             output_dir,
@@ -812,7 +814,10 @@ fn run_score_flow_aware(
     let gold: Vec<report::GoldFinding> = match serde_json::from_slice(&gold_bytes) {
         Ok(g) => g,
         Err(e) => {
-            eprintln!("error: failed to parse {} as gold JSON: {e}", gold_path.display());
+            eprintln!(
+                "error: failed to parse {} as gold JSON: {e}",
+                gold_path.display()
+            );
             return ExitCode::from(2);
         }
     };
@@ -827,7 +832,10 @@ fn run_score_flow_aware(
     let scanner_sarif: serde_json::Value = match serde_json::from_slice(&scan_bytes) {
         Ok(v) => v,
         Err(e) => {
-            eprintln!("error: failed to parse {} as SARIF JSON: {e}", scan_path.display());
+            eprintln!(
+                "error: failed to parse {} as SARIF JSON: {e}",
+                scan_path.display()
+            );
             return ExitCode::from(2);
         }
     };

@@ -2,19 +2,19 @@
 gsd_state_version: "1.0"
 milestone: v0.5.0
 milestone_name: Frontend Taint Fidelity, Real-World Ground Truth & Opt-in LLM Triage
-current_phase: 11
-current_phase_name: Opt-in LLM Substrate & Spec Mining
-status: ready
-stopped_at: Phase 10 pinned at bsommers/synth@3e4e66f; ready for Phase 11
-last_updated: "2026-12-03T01:40:00Z"
-last_activity: 2026-12-03
-last_activity_desc: Wrote the Phase 10 synth corpus in the gitignored checkout
-state_head: 305e518
+current_phase: 12
+current_phase_name: LLM Semantic Detectors & FP Triage
+status: milestone_complete_pending_commit
+stopped_at: Phase 12 landed and measured against local Ollama; ready for commit authorization
+last_updated: "2026-12-04T18:25:00Z"
+last_activity: 2026-12-04
+last_activity_desc: Verified Phases 11-12 gates and refreshed session checkpoint
+state_head: 55fde01
 progress:
   total_phases: 8
-  completed_phases: 4
-  total_plans: 11
-  completed_plans: 11
+  completed_phases: 6
+  total_plans: 12
+  completed_plans: 12
 ---
 
 # Project State
@@ -24,16 +24,16 @@ progress:
 See: [.planning/PROJECT.md](PROJECT.md) (updated 2026-11-16) and [.planning/CHECKPOINT.md](CHECKPOINT.md)
 
 **Core value:** Deliver sub-25ms, zero-build interprocedural taint analysis with 100% SARIF dataflow trace fidelity and >85% precision across Python, JavaScript/TypeScript, and Go while upholding strict modular boundaries and zero-telemetry local execution.
-**Current focus:** Phase 11 — Opt-in LLM Substrate & Spec Mining (milestone v0.5.0; `v0.4.4–v0.4.6` shipped as point releases). Phase 10 is pinned at `bsommers/synth@3e4e66f`.
+**Current focus:** Milestone `v0.5.0` implementation complete (`v0.4.4–v0.4.6` shipped as point releases; `v0.5.0` in progress pending commit/caveat review). Phases 5, 8, 9, 10, 11, and 12 complete; Phases 6 & 7 landed with documented caveats. Phase 10 is pinned at `bsommers/synth@3e4e66f`.
 
 ## Current Position
 
-Phase: 11 of 12 (Opt-in LLM Substrate & Spec Mining) — Phases 5, 8, 9, and 10 complete; Phases 6 & 7 landed with caveats
-Plan: — (ready to plan/execute)
-Status: Ready for Phase 11
-Last activity: 2026-12-03 — Phase 10 synth corpus pinned at `3e4e66f`
+Phase: 12 of 12 (LLM Semantic Detectors & FP Triage) — Phases 5, 8, 9, 10, 11, and 12 complete; Phases 6 & 7 landed with caveats
+Plan: 1/1 (complete; uncommitted)
+Status: Phase 12 complete; awaiting user commit authorization
+Last activity: 2026-12-03 — Phase 12 semantic auth detectors and annotate-only FP triage landed and measured
 
-Progress: [██████░░] 75% (6 of 8 v0.5.0 phases landed; 4 complete, 2 with caveats)
+Progress: [████████] 100% (8 of 8 v0.5.0 phases landed; 6 complete, 2 with caveats)
 
 ## Milestone v0.5.0 Phase Map
 
@@ -93,6 +93,6 @@ Progress: [██████░░] 75% (6 of 8 v0.5.0 phases landed; 4 complet
 
 ## Session Continuity
 
-Last session: 2026-12-02T23:45:00Z
-Stopped at: Phase 9 landed (uncommitted); ready for Phase 10
-Resume file: .planning/ROADMAP.md
+Last session: 2026-12-04T18:25:00Z
+Stopped at: Phases 11 and 12 landed and verified (uncommitted on master at 55fde01); checkpoint refreshed
+Resume file: docs/HANDOFF.md

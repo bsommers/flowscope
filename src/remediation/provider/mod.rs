@@ -49,6 +49,16 @@ pub trait LlmProvider: Send + Sync {
     ) -> Result<LlmPatchResponse, String>;
 }
 
+/// Raw text completion used by the opt-in verdict and spec-mining layer.
+///
+/// Patch generation stays on [`LlmProvider`]. This trait is the seam tests use
+/// so a verdict or a mined spec can be replayed without a live server.
+pub trait TextCompleter: Send + Sync {
+    fn provider_name(&self) -> &str;
+    fn model_id(&self) -> &str;
+    fn complete(&self, prompt: &str) -> Result<String, String>;
+}
+
 /// Strips every entry of `secrets` out of `message`, replacing it with `[REDACTED]`.
 ///
 /// Defense in depth for the one place a credential can realistically escape this module:
@@ -222,6 +232,27 @@ pub fn create_provider(name: &str, model: Option<&str>) -> Result<Box<dyn LlmPro
     }
 }
 
+/// Selects a text completer. `ollama` talks to a local server. `openai`,
+/// `anthropic`, and `gemini` send the prompt to a hosted API. `mock` stays on machine.
+pub fn create_completer(name: &str, model: Option<&str>) -> Result<Box<dyn TextCompleter>, String> {
+    match name.to_lowercase().as_str() {
+        "mock" | "offline" => Ok(Box::new(mock::MockProvider::new())),
+        "anthropic" | "claude" => Ok(Box::new(anthropic::AnthropicProvider::new(model))),
+        "openai" | "gpt" => Ok(Box::new(openai::OpenAiProvider::new(model))),
+        "gemini" | "google" => Ok(Box::new(gemini::GeminiProvider::new(model))),
+        "ollama" => Ok(Box::new(ollama::OllamaProvider::new(model))),
+        unknown => Err(format!("Unknown LLM provider: {unknown}")),
+    }
+}
+
+/// Hosted providers send findings and code off the machine. Ollama and mock do not.
+pub fn provider_leaves_the_machine(name: &str) -> bool {
+    matches!(
+        name.to_lowercase().as_str(),
+        "openai" | "gpt" | "anthropic" | "claude" | "gemini" | "google"
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -283,8 +314,23 @@ mod tests {
     }
 
     #[test]
+    fn ollama_is_selectable_beside_the_hosted_providers() {
+        for name in ["ollama", "openai", "anthropic", "gemini"] {
+            let completer = create_completer(name, Some("phase11-model")).expect(name);
+            assert_eq!(completer.provider_name(), name);
+            assert_eq!(completer.model_id(), "phase11-model");
+        }
+        assert!(!provider_leaves_the_machine("ollama"));
+        assert!(!provider_leaves_the_machine("mock"));
+        assert!(provider_leaves_the_machine("openai"));
+        assert!(provider_leaves_the_machine("anthropic"));
+        assert!(provider_leaves_the_machine("gemini"));
+    }
+
+    #[test]
     fn redact_secrets_replaces_long_secrets_and_ignores_short_ones() {
-        let msg = "failed calling https://example.com?key=supersecretkey123 and short=abc".to_string();
+        let msg =
+            "failed calling https://example.com?key=supersecretkey123 and short=abc".to_string();
         let redacted = redact_secrets(msg, &["supersecretkey123", "abc"]);
         assert_eq!(
             redacted,

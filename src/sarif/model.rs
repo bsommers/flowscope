@@ -119,6 +119,8 @@ pub struct SarifResult {
     pub taxa: Vec<ReportingDescriptorReference>,
     #[serde(rename = "codeFlows", skip_serializing_if = "Vec::is_empty")]
     pub code_flows: Vec<CodeFlow>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub properties: Option<serde_json::Map<String, serde_json::Value>>,
 }
 
 #[derive(Debug, Serialize, Clone)]

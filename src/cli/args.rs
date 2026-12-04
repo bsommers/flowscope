@@ -256,6 +256,11 @@ pub enum Command {
         #[arg(long)]
         model: Option<String>,
     },
+    /// Opt-in LLM verdicts and library spec mining. `flowscope scan` does not use this.
+    Llm {
+        #[command(subcommand)]
+        command: LlmCommand,
+    },
 }
 
 #[derive(Subcommand, Debug)]
@@ -277,5 +282,87 @@ pub enum ModelCommand {
         /// Output format: "table" (the default) or "json".
         #[arg(long, default_value = "table")]
         format: String,
+    },
+}
+
+#[derive(Subcommand, Debug)]
+pub enum LlmCommand {
+    /// Request one cached verdict. A repeat with the same finding, context, model, and prompt version does not call the provider.
+    Verdict {
+        /// Finding id, for example `CWE-089:app.py:12`.
+        #[arg(long)]
+        finding: String,
+        /// File whose text is the code context sent to the provider (capped at 32 KiB).
+        #[arg(long)]
+        context: PathBuf,
+        /// Provider: `ollama` (default, local), `openai`, `anthropic`, `gemini`, or `mock`.
+        #[arg(long, default_value = "ollama")]
+        provider: String,
+        /// Model id. Changing it invalidates the cache entry.
+        #[arg(long)]
+        model: Option<String>,
+        /// Cache directory. Defaults to `.flowscope/llm-cache` or `FLOWSCOPE_LLM_CACHE_DIR`.
+        #[arg(long = "cache-dir")]
+        cache_dir: Option<PathBuf>,
+    },
+    /// Mine a reviewable framework-model YAML from a library. The rule loader ignores it until the unreviewed marker is removed.
+    Mine {
+        /// Library file or directory to read through the Tree-sitter IR.
+        #[arg(long)]
+        library: PathBuf,
+        /// Directory for the unreviewed YAML. Must not be the rule pack.
+        #[arg(long)]
+        out: PathBuf,
+        /// Provider: `ollama` (default, local), `openai`, `anthropic`, `gemini`, or `mock`.
+        #[arg(long, default_value = "ollama")]
+        provider: String,
+        /// Model id. Changing it invalidates the cache entry.
+        #[arg(long)]
+        model: Option<String>,
+        /// Cache directory. Defaults to `.flowscope/llm-cache` or `FLOWSCOPE_LLM_CACHE_DIR`.
+        #[arg(long = "cache-dir")]
+        cache_dir: Option<PathBuf>,
+    },
+    /// Run opt-in semantic detectors for authorization-family CWEs (862, 863, 306, 287, 269, 352, 276).
+    Detect {
+        /// Files or directories to inspect using `context.rs` function slices.
+        #[arg(required = true)]
+        paths: Vec<PathBuf>,
+        /// Write the SARIF document to this file instead of stdout.
+        #[arg(long, short = 'o')]
+        output: Option<PathBuf>,
+        /// Provider: `ollama` (default, local), `openai`, `anthropic`, `gemini`, or `mock`.
+        #[arg(long, default_value = "ollama")]
+        provider: String,
+        /// Model id. Changing it invalidates the cache entry.
+        #[arg(long)]
+        model: Option<String>,
+        /// Cache directory. Defaults to `.flowscope/llm-cache` or `FLOWSCOPE_LLM_CACHE_DIR`.
+        #[arg(long = "cache-dir")]
+        cache_dir: Option<PathBuf>,
+        /// Optional comma-separated subset of authorization-family CWEs.
+        #[arg(long)]
+        cwes: Option<String>,
+    },
+    /// Annotate an existing SARIF report with false-positive triage verdicts without deleting any findings.
+    Triage {
+        /// Path to an input SARIF JSON file produced by `flowscope scan`.
+        #[arg(long)]
+        sarif: PathBuf,
+        /// Root directory used to resolve source file URIs for `context.rs` slicing.
+        #[arg(long = "source-root", default_value = ".")]
+        source_root: PathBuf,
+        /// Write the annotated SARIF document to this file instead of stdout.
+        #[arg(long, short = 'o')]
+        output: Option<PathBuf>,
+        /// Provider: `ollama` (default, local), `openai`, `anthropic`, `gemini`, or `mock`.
+        #[arg(long, default_value = "ollama")]
+        provider: String,
+        /// Model id. Changing it invalidates the cache entry.
+        #[arg(long)]
+        model: Option<String>,
+        /// Cache directory. Defaults to `.flowscope/llm-cache` or `FLOWSCOPE_LLM_CACHE_DIR`.
+        #[arg(long = "cache-dir")]
+        cache_dir: Option<PathBuf>,
     },
 }

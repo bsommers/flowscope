@@ -2,8 +2,8 @@
 //! API key is set in the test environment) — it only needs to compile cleanly and return a
 //! sensible `Err` when `ANTHROPIC_API_KEY` is absent.
 use super::{
-    LlmPatchResponse, LlmProvider, RemediationPromptRequest, build_remediation_prompt,
-    parse_llm_patch_response, redact_secrets,
+    LlmPatchResponse, LlmProvider, RemediationPromptRequest, TextCompleter,
+    build_remediation_prompt, parse_llm_patch_response, redact_secrets,
 };
 
 pub struct AnthropicProvider {
@@ -20,30 +20,29 @@ impl AnthropicProvider {
     }
 }
 
-pub(crate) fn extract_anthropic_response(
-    res: &serde_json::Value,
-) -> Result<LlmPatchResponse, String> {
-    let text = res["content"]
+fn anthropic_message_text(res: &serde_json::Value) -> Result<String, String> {
+    res["content"]
         .get(0)
         .and_then(|c| c.get("text"))
         .and_then(|t| t.as_str())
-        .ok_or_else(|| "Anthropic response missing content[0].text string".to_string())?;
-    parse_llm_patch_response("anthropic", text)
+        .map(str::to_string)
+        .ok_or_else(|| "Anthropic response missing content[0].text string".to_string())
 }
 
-impl LlmProvider for AnthropicProvider {
-    fn name(&self) -> &str {
-        "anthropic"
-    }
-    fn generate_patch(
-        &self,
-        request: &RemediationPromptRequest,
-    ) -> Result<LlmPatchResponse, String> {
+#[cfg(test)]
+pub(crate) fn extract_anthropic_response(
+    res: &serde_json::Value,
+) -> Result<LlmPatchResponse, String> {
+    let text = anthropic_message_text(res)?;
+    parse_llm_patch_response("anthropic", &text)
+}
+
+impl AnthropicProvider {
+    pub fn complete_text(&self, prompt: &str) -> Result<String, String> {
         let key = self
             .api_key
             .as_ref()
             .ok_or("ANTHROPIC_API_KEY environment variable not set")?;
-        let prompt = build_remediation_prompt(request);
         let body = serde_json::json!({
             "model": self.model,
             "max_tokens": 2048,
@@ -57,8 +56,35 @@ impl LlmProvider for AnthropicProvider {
             .map_err(|e| redact_secrets(format!("Anthropic API request failed: {e}"), &[key]))?
             .into_json()
             .map_err(|e| redact_secrets(format!("Failed to parse response: {e}"), &[key]))?;
+        anthropic_message_text(&res).map_err(|e| redact_secrets(e, &[key]))
+    }
+}
 
-        extract_anthropic_response(&res)
+impl LlmProvider for AnthropicProvider {
+    fn name(&self) -> &str {
+        "anthropic"
+    }
+    fn generate_patch(
+        &self,
+        request: &RemediationPromptRequest,
+    ) -> Result<LlmPatchResponse, String> {
+        let prompt = build_remediation_prompt(request);
+        let text = self.complete_text(&prompt)?;
+        parse_llm_patch_response("anthropic", &text)
+    }
+}
+
+impl TextCompleter for AnthropicProvider {
+    fn provider_name(&self) -> &str {
+        "anthropic"
+    }
+
+    fn model_id(&self) -> &str {
+        &self.model
+    }
+
+    fn complete(&self, prompt: &str) -> Result<String, String> {
+        self.complete_text(prompt)
     }
 }
 

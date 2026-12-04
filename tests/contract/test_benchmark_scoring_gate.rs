@@ -15,6 +15,22 @@ mod common;
 use common::run_raw_with_env;
 use flowscope::report::compare::{GoldStandardMetrics, score_against_gold};
 
+fn python_gold_result_count() -> u64 {
+    let root = if std::path::Path::new("tests/fixtures/synth/corpus").is_dir() {
+        "tests/fixtures/synth/corpus"
+    } else {
+        "tests/fixtures/corpus"
+    };
+    let text = std::fs::read_to_string(format!("{root}/python/gold.sarif.json"))
+        .unwrap_or_else(|e| panic!("reading {root}/python/gold.sarif.json: {e}"));
+    let value: serde_json::Value =
+        serde_json::from_str(&text).expect("python gold.sarif.json is JSON");
+    value["runs"][0]["results"]
+        .as_array()
+        .map(|results| results.len() as u64)
+        .expect("python gold.sarif.json has runs[0].results")
+}
+
 fn gold_sarif(entries: &[(&str, &str, i64)]) -> serde_json::Value {
     let results: Vec<serde_json::Value> = entries
         .iter()
@@ -130,14 +146,10 @@ fn verify_recall_reports_real_measured_numbers_and_fails_the_gate_when_below_flo
     let ground_truth_total = report["metrics"]["ground_truth_total"]
         .as_u64()
         .expect("expected metrics.ground_truth_total");
-    let expected_total = if std::path::Path::new("tests/fixtures/synth/corpus").is_dir() {
-        50
-    } else {
-        37
-    };
+    let expected_total = python_gold_result_count();
     assert_eq!(
         ground_truth_total, expected_total,
-        "expected the real {expected_total}-item python gold corpus to be scored, got report: {report}"
+        "expected the on-disk python gold corpus ({expected_total} results) to be scored, got report: {report}"
     );
 
     let precision = report["metrics"]["precision"]
@@ -159,8 +171,16 @@ fn verify_recall_reports_real_measured_numbers_and_fails_the_gate_when_below_flo
     // Ruling 1 (benchmark honesty): assert the gate's booleans are *consistent with* the
     // measured numbers, not that the numbers clear 85% — whatever the true current recall and
     // precision are, the gate must report them faithfully and gate on them correctly.
-    assert_eq!(precision_pass, precision >= 0.85, "precision_pass must match measured precision {precision} against the 0.85 threshold");
-    assert_eq!(recall_pass, recall >= 0.85, "recall_pass must match measured recall {recall} against the 0.85 threshold");
+    assert_eq!(
+        precision_pass,
+        precision >= 0.85,
+        "precision_pass must match measured precision {precision} against the 0.85 threshold"
+    );
+    assert_eq!(
+        recall_pass,
+        recall >= 0.85,
+        "recall_pass must match measured recall {recall} against the 0.85 threshold"
+    );
     assert_eq!(
         overall_pass,
         report["precision_pass"].as_bool().unwrap()
@@ -202,8 +222,13 @@ fn verify_recall_with_a_trivial_threshold_still_gates_latency_independently() {
     assert_eq!(report["recall_pass"].as_bool(), Some(true));
 
     let latency_ms = report["latency_ms"].as_f64().expect("expected latency_ms");
-    let latency_pass = report["latency_pass"].as_bool().expect("expected latency_pass");
-    assert!(latency_ms > 0.0, "expected a real positive measured latency, got {latency_ms}");
+    let latency_pass = report["latency_pass"]
+        .as_bool()
+        .expect("expected latency_pass");
+    assert!(
+        latency_ms > 0.0,
+        "expected a real positive measured latency, got {latency_ms}"
+    );
     assert_eq!(
         latency_pass,
         latency_ms < 25.0,
@@ -211,7 +236,10 @@ fn verify_recall_with_a_trivial_threshold_still_gates_latency_independently() {
     );
 
     let overall_pass = report["overall_pass"].as_bool().unwrap();
-    assert_eq!(overall_pass, latency_pass, "with precision/recall trivially passing, overall_pass must track latency_pass alone");
+    assert_eq!(
+        overall_pass, latency_pass,
+        "with precision/recall trivially passing, overall_pass must track latency_pass alone"
+    );
     let expected_exit = if overall_pass { 0 } else { 1 };
     assert_eq!(outcome.exit_code, expected_exit);
 }

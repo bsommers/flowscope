@@ -24,6 +24,7 @@ flowscope [COMMAND] [OPTIONS]
 | [`flowscope compare`](#8-flowscope-compare) | Multi-scanner comparative benchmark report generation | `--format`, `--output` |
 | [`flowscope lsp`](#9-flowscope-lsp) | Language Server Protocol (LSP 3.17) daemon for IDE live linting | `--models-dir` |
 | [`flowscope pr`](#10-flowscope-pr) | Automatically generate GitHub Pull Requests and verified patches for detected vulnerabilities | `--output-dir`, `--script`, `--create-pr`, `--dry-run`, `--per-finding`, `--cwe` |
+| [`flowscope llm`](#flowscope-llm) | Opt-in cached verdicts, spec mining, semantic auth detection, and annotate-only FP triage. `scan` does not call it | `verdict`, `mine`, `detect`, `triage`, `--provider`, `--model`, `--cache-dir` |
 | [`flowscope-eval power` / `stability`](#13-evaluation-harness-flowscope-eval) | Statistical power, Wilson CI, MDE, and measurement-stability analysis (Python eval harness) | `--report`, `--csv`, `--margin`, `--format`, `--fail-on-underpowered` |
 
 ---
@@ -427,6 +428,86 @@ flowscope pr https://github.com/org/payment-service --output-dir /tmp/pr-artifac
 
 ---
 
+## `flowscope llm`
+
+Opt-in LLM commands. `flowscope scan` never runs them, and with this command omitted a scan makes no provider call and writes the same report it did before the layer existed. The default provider is local Ollama. See [`docs/LLM.md`](LLM.md).
+
+### `flowscope llm verdict`
+
+```bash
+flowscope llm verdict --finding <ID> --context <FILE> [OPTIONS]
+```
+
+| Option | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--finding <ID>` | String | required | Finding id, for example `CWE-089:app.py:12`. |
+| `--context <FILE>` | Path | required | File whose text is the code context. Only the first 32 KiB is read. |
+| `--provider <NAME>` | String | `ollama` | `ollama` (local), `openai`, `anthropic`, `gemini`, or `mock`. |
+| `--model <ID>` | String | provider default | Model id. A different id is a cache miss. |
+| `--cache-dir <DIR>` | Path | `.flowscope/llm-cache` | Directory of cached verdicts. `FLOWSCOPE_LLM_CACHE_DIR` overrides the default. |
+
+A second run with the same finding, context, model, and prompt version (`verdict-v1`) prints the cached JSON and does not call the provider. `from_cache` is `true` on that run.
+
+### `flowscope llm mine`
+
+```bash
+flowscope llm mine --library <PATH> --out <DIR> [OPTIONS]
+```
+
+| Option | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--library <PATH>` | Path | required | Library file or directory. Names come from the Tree-sitter IR. |
+| `--out <DIR>` | Path | required | Directory for the draft YAML. Refused when it is inside the rule pack. |
+| `--provider <NAME>` | String | `ollama` | Same set as `verdict`. |
+| `--model <ID>` | String | provider default | Model id. A different id is a cache miss. |
+| `--cache-dir <DIR>` | Path | `.flowscope/llm-cache` | Shared with verdicts. Mining entries use prompt version `mine-v1`. |
+
+The written file starts with `# flowscope-mined-unreviewed: true`. The rule loader skips it until that line is removed and the file is committed to a rule pack.
+
+### `flowscope llm detect`
+
+```bash
+flowscope llm detect <PATH>... [OPTIONS]
+```
+
+| Option | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `<PATH>...` | Path | required | Source files or directories to slice per function via `context.rs`. |
+| `-o, --output <FILE>` | Path | `stdout` | Write SARIF v2.1.0 output to file instead of stdout. |
+| `--cwes <LIST>` | String | all 7 auth CWEs | Comma-separated subset of `CWE-862,CWE-863,CWE-306,CWE-287,CWE-269,CWE-352,CWE-276`. |
+| `--provider <NAME>` | String | `ollama` | `ollama` (local), `openai`, `anthropic`, `gemini`, or `mock`. |
+| `--model <ID>` | String | provider default | Model id. A different id is a cache miss (`semantic-v1`). |
+| `--cache-dir <DIR>` | Path | `.flowscope/llm-cache` | Cache directory (`FLOWSCOPE_LLM_CACHE_DIR` overrides). |
+
+### `flowscope llm triage`
+
+```bash
+flowscope llm triage --sarif <FILE> [OPTIONS]
+```
+
+| Option | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--sarif <FILE>` | Path | required | Input SARIF JSON from `flowscope scan`. |
+| `--source-root <DIR>` | Path | `.` | Root directory to resolve artifact URIs for `context.rs` slicing. |
+| `-o, --output <FILE>` | Path | `stdout` | Write annotated SARIF JSON to file instead of stdout. |
+| `--provider <NAME>` | String | `ollama` | `ollama` (local), `openai`, `anthropic`, `gemini`, or `mock`. |
+| `--model <ID>` | String | provider default | Model id. A different id is a cache miss (`triage-v1`). |
+| `--cache-dir <DIR>` | Path | `.flowscope/llm-cache` | Cache directory (`FLOWSCOPE_LLM_CACHE_DIR` overrides). |
+
+Triage never removes a finding; every result keeps its original fields and gains `properties["flowscope.llmTriage"]` (`verdict`, `rationale`, `model`, `promptVersion`, `cacheKey`, `fromCache`).
+
+```bash
+flowscope llm verdict --finding CWE-089:app.py:12 --context app.py
+flowscope llm mine --library ./vendor/tinyorm --out ./mined-specs --provider ollama
+flowscope llm detect src/ --provider ollama --model qwen2.5-coder:7b --output auth.sarif.json
+flowscope llm triage --sarif scan.sarif --source-root . --provider ollama --model qwen2.5-coder:7b --output triaged.sarif.json
+flowscope llm verdict --finding CWE-089:app.py:12 --context app.py --provider openai --model gpt-4o-mini
+```
+
+The last command sends the finding and the context file to OpenAI. The first two stay on the machine when Ollama is local.
+
+---
+
 ## 11. Environment Variables
 
 | Variable | Description |
@@ -436,6 +517,8 @@ flowscope pr https://github.com/org/payment-service --output-dir /tmp/pr-artifac
 | `FLOWSCOPE_INVARIANTS_DIR` | Override the default directory for invariant policy rules. A path that does not exist prints a warning and the scan runs without invariant rules (`v0.4.4+`). |
 | `FLOWSCOPE_CACHE_DIR` | Override the cache directory for function summary reuse. |
 | `FLOWSCOPE_DEBUG_CACHE` | When set to `1`, prints debug summary cache hit/miss statistics to stderr. |
+| `FLOWSCOPE_LLM_CACHE_DIR` | Override the directory for cached LLM verdicts and mined specs (default `.flowscope/llm-cache`). |
+| `OLLAMA_HOST` | Ollama server for `--provider ollama` (default `http://localhost:11434`). |
 
 ---
 

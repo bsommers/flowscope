@@ -4,7 +4,9 @@
 //! pattern-matching heuristics keyed on the actual snippet text (never on the CWE id alone), so
 //! a fixture that doesn't match a known shape falls through cleanly to a no-patch response
 //! rather than panicking.
-use super::{FilePatchCandidate, LlmPatchResponse, LlmProvider, RemediationPromptRequest};
+use super::{
+    FilePatchCandidate, LlmPatchResponse, LlmProvider, RemediationPromptRequest, TextCompleter,
+};
 
 pub struct MockProvider {
     custom_responses: std::sync::Mutex<Vec<LlmPatchResponse>>,
@@ -78,6 +80,84 @@ impl LlmProvider for MockProvider {
             raw_response: "Mock: no heuristic match".to_string(),
         })
     }
+}
+
+impl TextCompleter for MockProvider {
+    fn provider_name(&self) -> &str {
+        "mock"
+    }
+
+    fn model_id(&self) -> &str {
+        "mock"
+    }
+
+    fn complete(&self, prompt: &str) -> Result<String, String> {
+        if prompt.contains("TASK: SEMANTIC_AUTH_DETECT") {
+            if let Some(line) = find_line_matching(prompt, "0o777") {
+                return Ok(format!(
+                    r#"{{"findings":[{{"cwe_id":"CWE-276","line":{line},"message":"Overly permissive file permissions","rationale":"mock detected 0o777"}}]}}"#
+                ));
+            }
+            return Ok(r#"{"findings":[]}"#.to_string());
+        }
+        if prompt.contains("TASK: TRIAGE_FP") {
+            if prompt.contains("spawn(") && !prompt.contains("shell: true") {
+                return Ok(
+                    r#"{"verdict":"false_positive","rationale":"mock safe spawn without shell"}"#
+                        .to_string(),
+                );
+            }
+            return Ok(
+                r#"{"verdict":"true_positive","rationale":"offline mock triage"}"#.to_string(),
+            );
+        }
+        if let Some(call) = first_observed_call(prompt) {
+            return Ok(format!(
+                r#"{{"rules":[{{"cwe_id":"CWE-089","kind":"sink","call":"{call}","description":"mock mined sink"}}]}}"#
+            ));
+        }
+        Ok(r#"{"verdict":"true_positive","rationale":"offline mock"}"#.to_string())
+    }
+}
+
+fn find_line_matching(prompt: &str, needle: &str) -> Option<usize> {
+    let mut in_slice = false;
+    for line in prompt.lines() {
+        if line.trim() == "CODE_SLICE:" {
+            in_slice = true;
+            continue;
+        }
+        if in_slice
+            && line.contains(needle)
+            && let Some((num, _)) = line.split_once(':')
+            && let Ok(parsed) = num.trim().parse::<usize>()
+        {
+            return Some(parsed);
+        }
+    }
+    None
+}
+
+fn first_observed_call(prompt: &str) -> Option<&str> {
+    let mut in_calls = false;
+    for line in prompt.lines() {
+        let line = line.trim();
+        if line == "OBSERVED_CALLS:" {
+            in_calls = true;
+            continue;
+        }
+        if !in_calls {
+            continue;
+        }
+        if let Some(rest) = line.strip_prefix("- ") {
+            if !rest.is_empty() && !rest.contains(' ') {
+                return Some(rest);
+            }
+        } else if !line.is_empty() {
+            break;
+        }
+    }
+    None
 }
 
 // Turns a two-line CWE-089 shape:

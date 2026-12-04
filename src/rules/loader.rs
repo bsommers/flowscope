@@ -11,48 +11,128 @@ use super::model::{DetectionRule, Kind, RuleSet};
 /// silently-ignored extra, since this boundary is deliberate (spec.md FR-012), not an
 /// oversight.
 pub const IN_SCOPE_CWES: &[&str] = &[
-    "CWE-020", "CWE-022", "CWE-078", "CWE-079", "CWE-089", "CWE-090",
-    "CWE-094", "CWE-125", "CWE-190", "CWE-269", "CWE-276", "CWE-287",
-    "CWE-306", "CWE-327", "CWE-328", "CWE-352", "CWE-362", "CWE-416",
-    "CWE-434", "CWE-476", "CWE-502", "CWE-601", "CWE-611", "CWE-787",
+    "CWE-020", "CWE-022", "CWE-078", "CWE-079", "CWE-089", "CWE-090", "CWE-094", "CWE-125",
+    "CWE-190", "CWE-269", "CWE-276", "CWE-287", "CWE-306", "CWE-327", "CWE-328", "CWE-352",
+    "CWE-362", "CWE-416", "CWE-434", "CWE-476", "CWE-502", "CWE-601", "CWE-611", "CWE-787",
     "CWE-798", "CWE-862", "CWE-863", "CWE-918", "CWE-943",
 ];
 
 const EMBEDDED_PYTHON_RULES: &[(&str, &str)] = &[
-    ("cwe-020.yaml", include_str!("../../rules/python/cwe-020.yaml")),
-    ("cwe-022.yaml", include_str!("../../rules/python/cwe-022.yaml")),
-    ("cwe-078.yaml", include_str!("../../rules/python/cwe-078.yaml")),
-    ("cwe-079.yaml", include_str!("../../rules/python/cwe-079.yaml")),
-    ("cwe-089.yaml", include_str!("../../rules/python/cwe-089.yaml")),
-    ("cwe-094.yaml", include_str!("../../rules/python/cwe-094.yaml")),
-    ("cwe-434.yaml", include_str!("../../rules/python/cwe-434.yaml")),
-    ("cwe-502.yaml", include_str!("../../rules/python/cwe-502.yaml")),
-    ("cwe-918.yaml", include_str!("../../rules/python/cwe-918.yaml")),
-    ("django.yaml", include_str!("../../rules/python/django.yaml")),
-    ("fastapi.yaml", include_str!("../../rules/python/fastapi.yaml")),
+    (
+        "cwe-020.yaml",
+        include_str!("../../rules/python/cwe-020.yaml"),
+    ),
+    (
+        "cwe-022.yaml",
+        include_str!("../../rules/python/cwe-022.yaml"),
+    ),
+    (
+        "cwe-078.yaml",
+        include_str!("../../rules/python/cwe-078.yaml"),
+    ),
+    (
+        "cwe-079.yaml",
+        include_str!("../../rules/python/cwe-079.yaml"),
+    ),
+    (
+        "cwe-089.yaml",
+        include_str!("../../rules/python/cwe-089.yaml"),
+    ),
+    (
+        "cwe-094.yaml",
+        include_str!("../../rules/python/cwe-094.yaml"),
+    ),
+    (
+        "cwe-434.yaml",
+        include_str!("../../rules/python/cwe-434.yaml"),
+    ),
+    (
+        "cwe-502.yaml",
+        include_str!("../../rules/python/cwe-502.yaml"),
+    ),
+    (
+        "cwe-918.yaml",
+        include_str!("../../rules/python/cwe-918.yaml"),
+    ),
+    (
+        "django.yaml",
+        include_str!("../../rules/python/django.yaml"),
+    ),
+    (
+        "fastapi.yaml",
+        include_str!("../../rules/python/fastapi.yaml"),
+    ),
     ("flask.yaml", include_str!("../../rules/python/flask.yaml")),
     ("ldap.yaml", include_str!("../../rules/python/ldap.yaml")),
     ("nosql.yaml", include_str!("../../rules/python/nosql.yaml")),
-    ("sqlalchemy.yaml", include_str!("../../rules/python/sqlalchemy.yaml")),
-    ("templates.yaml", include_str!("../../rules/python/templates.yaml")),
+    (
+        "sqlalchemy.yaml",
+        include_str!("../../rules/python/sqlalchemy.yaml"),
+    ),
+    (
+        "templates.yaml",
+        include_str!("../../rules/python/templates.yaml"),
+    ),
     ("xxe.yaml", include_str!("../../rules/python/xxe.yaml")),
 ];
 
 const EMBEDDED_JAVASCRIPT_RULES: &[(&str, &str)] = &[
-    ("cwe-020.yaml", include_str!("../../rules/javascript/cwe-020.yaml")),
-    ("cwe-022.yaml", include_str!("../../rules/javascript/cwe-022.yaml")),
-    ("cwe-078.yaml", include_str!("../../rules/javascript/cwe-078.yaml")),
-    ("cwe-079.yaml", include_str!("../../rules/javascript/cwe-079.yaml")),
-    ("cwe-089.yaml", include_str!("../../rules/javascript/cwe-089.yaml")),
-    ("cwe-094.yaml", include_str!("../../rules/javascript/cwe-094.yaml")),
-    ("cwe-434.yaml", include_str!("../../rules/javascript/cwe-434.yaml")),
-    ("cwe-502.yaml", include_str!("../../rules/javascript/cwe-502.yaml")),
-    ("cwe-918.yaml", include_str!("../../rules/javascript/cwe-918.yaml")),
-    ("express.yaml", include_str!("../../rules/javascript/express.yaml")),
-    ("fastify_koa.yaml", include_str!("../../rules/javascript/fastify_koa.yaml")),
-    ("nextjs.yaml", include_str!("../../rules/javascript/nextjs.yaml")),
-    ("nosql.yaml", include_str!("../../rules/javascript/nosql.yaml")),
-    ("templates.yaml", include_str!("../../rules/javascript/templates.yaml")),
+    (
+        "cwe-020.yaml",
+        include_str!("../../rules/javascript/cwe-020.yaml"),
+    ),
+    (
+        "cwe-022.yaml",
+        include_str!("../../rules/javascript/cwe-022.yaml"),
+    ),
+    (
+        "cwe-078.yaml",
+        include_str!("../../rules/javascript/cwe-078.yaml"),
+    ),
+    (
+        "cwe-079.yaml",
+        include_str!("../../rules/javascript/cwe-079.yaml"),
+    ),
+    (
+        "cwe-089.yaml",
+        include_str!("../../rules/javascript/cwe-089.yaml"),
+    ),
+    (
+        "cwe-094.yaml",
+        include_str!("../../rules/javascript/cwe-094.yaml"),
+    ),
+    (
+        "cwe-434.yaml",
+        include_str!("../../rules/javascript/cwe-434.yaml"),
+    ),
+    (
+        "cwe-502.yaml",
+        include_str!("../../rules/javascript/cwe-502.yaml"),
+    ),
+    (
+        "cwe-918.yaml",
+        include_str!("../../rules/javascript/cwe-918.yaml"),
+    ),
+    (
+        "express.yaml",
+        include_str!("../../rules/javascript/express.yaml"),
+    ),
+    (
+        "fastify_koa.yaml",
+        include_str!("../../rules/javascript/fastify_koa.yaml"),
+    ),
+    (
+        "nextjs.yaml",
+        include_str!("../../rules/javascript/nextjs.yaml"),
+    ),
+    (
+        "nosql.yaml",
+        include_str!("../../rules/javascript/nosql.yaml"),
+    ),
+    (
+        "templates.yaml",
+        include_str!("../../rules/javascript/templates.yaml"),
+    ),
 ];
 
 const EMBEDDED_GO_RULES: &[(&str, &str)] = &[
@@ -66,18 +146,39 @@ const EMBEDDED_GO_RULES: &[(&str, &str)] = &[
     ("cwe-502.yaml", include_str!("../../rules/go/cwe-502.yaml")),
     ("cwe-918.yaml", include_str!("../../rules/go/cwe-918.yaml")),
     ("cwe-601.yaml", include_str!("../../rules/go/cwe-601.yaml")),
-    ("fiber_echo.yaml", include_str!("../../rules/go/fiber_echo.yaml")),
-    ("frameworks.yaml", include_str!("../../rules/go/frameworks.yaml")),
+    (
+        "fiber_echo.yaml",
+        include_str!("../../rules/go/fiber_echo.yaml"),
+    ),
+    (
+        "frameworks.yaml",
+        include_str!("../../rules/go/frameworks.yaml"),
+    ),
     ("gin.yaml", include_str!("../../rules/go/gin.yaml")),
     ("nethttp.yaml", include_str!("../../rules/go/nethttp.yaml")),
 ];
 
 const EMBEDDED_INVARIANT_RULES: &[(&str, &str)] = &[
-    ("cwe-287.yaml", include_str!("../../rules/invariants/cwe-287.yaml")),
-    ("cwe-327.yaml", include_str!("../../rules/invariants/cwe-327.yaml")),
-    ("cwe-352.yaml", include_str!("../../rules/invariants/cwe-352.yaml")),
-    ("cwe-798.yaml", include_str!("../../rules/invariants/cwe-798.yaml")),
-    ("cwe-862.yaml", include_str!("../../rules/invariants/cwe-862.yaml")),
+    (
+        "cwe-287.yaml",
+        include_str!("../../rules/invariants/cwe-287.yaml"),
+    ),
+    (
+        "cwe-327.yaml",
+        include_str!("../../rules/invariants/cwe-327.yaml"),
+    ),
+    (
+        "cwe-352.yaml",
+        include_str!("../../rules/invariants/cwe-352.yaml"),
+    ),
+    (
+        "cwe-798.yaml",
+        include_str!("../../rules/invariants/cwe-798.yaml"),
+    ),
+    (
+        "cwe-862.yaml",
+        include_str!("../../rules/invariants/cwe-862.yaml"),
+    ),
 ];
 
 const EMBEDDED_MITRE_JSON: &str = include_str!("../../rules/mappings/mitre.json");
@@ -91,6 +192,22 @@ impl std::fmt::Display for RuleLoadError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "{}", self.message)
     }
+}
+
+impl RuleLoadError {
+    pub fn is_unreviewed(&self) -> bool {
+        self.message.starts_with("unreviewed mined spec:")
+    }
+}
+
+/// Comment marker written on LLM-mined specs. The loader skips a file that
+/// still has it. Removing the marker is the human review step.
+pub const MINED_UNREVIEWED_MARKER: &str = "flowscope-mined-unreviewed: true";
+
+pub fn is_unreviewed_mined_spec(text: &str) -> bool {
+    text.lines()
+        .take(32)
+        .any(|line| line.contains(MINED_UNREVIEWED_MARKER))
 }
 
 pub fn load_embedded_attack_mappings() -> Result<super::model::AttackMappingFile, RuleLoadError> {
@@ -269,6 +386,9 @@ pub fn load_rules(dir: &Path) -> Result<RuleSet, RuleLoadError> {
         let text = fs::read_to_string(path).map_err(|e| RuleLoadError {
             message: format!("reading {}: {e}", path.display()),
         })?;
+        if is_unreviewed_mined_spec(&text) {
+            continue;
+        }
         let file_rules: Vec<DetectionRule> =
             serde_yaml::from_str(&text).map_err(|e| RuleLoadError {
                 message: format!("parsing {}: {e}", path.display()),
@@ -387,6 +507,17 @@ pub fn load_cwe_attack_mappings(
 
 /// Loads and validates a single framework model YAML file (Phase 8, `specs/014-declarative-framework-schema`).
 pub fn load_framework_model_file(path: &Path) -> Result<super::model::LoadedModel, RuleLoadError> {
+    let text = fs::read_to_string(path).map_err(|e| RuleLoadError {
+        message: format!("reading {}: {e}", path.display()),
+    })?;
+    if is_unreviewed_mined_spec(&text) {
+        return Err(RuleLoadError {
+            message: format!(
+                "unreviewed mined spec: {} still has `{MINED_UNREVIEWED_MARKER}`; review it and remove that marker before committing it to a rule pack",
+                path.display()
+            ),
+        });
+    }
     let parsed = super::schema::validate_model_file(path).map_err(|e| RuleLoadError {
         message: format!("validating model {}: {e}", path.display()),
     })?;
@@ -490,8 +621,13 @@ pub fn discover_and_load_models(
 
     let files = discover_model_files(package_roots, custom_dirs, custom_files);
     for file in files {
-        let model = load_framework_model_file(&file)?;
-        loaded.push(model);
+        match load_framework_model_file(&file) {
+            Ok(model) => loaded.push(model),
+            Err(error)
+                if error.is_unreviewed()
+                    && !custom_files.iter().any(|explicit| explicit == &file) => {}
+            Err(error) => return Err(error),
+        }
     }
     Ok(loaded)
 }

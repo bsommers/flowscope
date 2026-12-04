@@ -3,8 +3,8 @@
 //! return a sensible `Err` when the request fails. Unlike the cloud providers, Ollama needs no
 //! API key; `OLLAMA_HOST` is optional and defaults to `http://localhost:11434`.
 use super::{
-    LlmPatchResponse, LlmProvider, RemediationPromptRequest, build_remediation_prompt,
-    parse_llm_patch_response, redact_secrets,
+    LlmPatchResponse, LlmProvider, RemediationPromptRequest, TextCompleter,
+    build_remediation_prompt, parse_llm_patch_response, redact_secrets,
 };
 
 pub struct OllamaProvider {
@@ -22,12 +22,43 @@ impl OllamaProvider {
     }
 }
 
-pub(crate) fn extract_ollama_response(res: &serde_json::Value) -> Result<LlmPatchResponse, String> {
-    let text = res
-        .get("response")
+fn ollama_response_text(res: &serde_json::Value) -> Result<String, String> {
+    res.get("response")
         .and_then(|r| r.as_str())
-        .ok_or_else(|| "Ollama response missing \"response\" string".to_string())?;
-    parse_llm_patch_response("ollama", text)
+        .map(str::to_string)
+        .ok_or_else(|| "Ollama response missing \"response\" string".to_string())
+}
+
+#[cfg(test)]
+pub(crate) fn extract_ollama_response(res: &serde_json::Value) -> Result<LlmPatchResponse, String> {
+    let text = ollama_response_text(res)?;
+    parse_llm_patch_response("ollama", &text)
+}
+
+impl OllamaProvider {
+    pub fn complete_text(&self, prompt: &str) -> Result<String, String> {
+        let body = serde_json::json!({
+            "model": self.model,
+            "prompt": prompt,
+            "stream": false
+        });
+        let url = format!("{}/api/generate", self.host.trim_end_matches('/'));
+        let res: serde_json::Value = ureq::post(&url)
+            .set("content-type", "application/json")
+            .send_json(body)
+            .map_err(|e| {
+                redact_secrets(
+                    format!(
+                        "Ollama request failed (is Ollama running at {}?): {e}",
+                        self.host
+                    ),
+                    &[],
+                )
+            })?
+            .into_json()
+            .map_err(|e| redact_secrets(format!("Failed to parse response: {e}"), &[]))?;
+        ollama_response_text(&res)
+    }
 }
 
 impl LlmProvider for OllamaProvider {
@@ -39,28 +70,22 @@ impl LlmProvider for OllamaProvider {
         request: &RemediationPromptRequest,
     ) -> Result<LlmPatchResponse, String> {
         let prompt = build_remediation_prompt(request);
-        let body = serde_json::json!({
-            "model": self.model,
-            "prompt": prompt,
-            "stream": false
-        });
-        let url = format!("{}/api/generate", self.host.trim_end_matches('/'));
-        let res: serde_json::Value = ureq::post(&url)
-            .set("content-type", "application/json")
-            .send_json(body)
-            // Ollama is unauthenticated, so there is no credential to strip today — routing
-            // through `redact_secrets` anyway keeps every provider's error formatting uniform,
-            // so adding auth here later can't reintroduce Gemini's leak by omission.
-            .map_err(|e| {
-                redact_secrets(
-                    format!("Ollama request failed (is Ollama running at {}?): {e}", self.host),
-                    &[],
-                )
-            })?
-            .into_json()
-            .map_err(|e| redact_secrets(format!("Failed to parse response: {e}"), &[]))?;
+        let text = self.complete_text(&prompt)?;
+        parse_llm_patch_response("ollama", &text)
+    }
+}
 
-        extract_ollama_response(&res)
+impl TextCompleter for OllamaProvider {
+    fn provider_name(&self) -> &str {
+        "ollama"
+    }
+
+    fn model_id(&self) -> &str {
+        &self.model
+    }
+
+    fn complete(&self, prompt: &str) -> Result<String, String> {
+        self.complete_text(prompt)
     }
 }
 

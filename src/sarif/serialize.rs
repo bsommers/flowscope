@@ -318,6 +318,7 @@ fn finding_to_result(
                 locations: thread_flow_locations,
             }],
         }],
+        properties: None,
     }
 }
 
@@ -631,5 +632,26 @@ mod tests {
         assert!(!json.contains(r#""taxa""#));
         assert!(!json.contains(r#""supportedTaxonomies""#));
         assert!(!json.contains(r#""taxonomies""#));
+        assert!(!json.contains(r#""properties""#));
+    }
+
+    #[test]
+    fn test_sarif_result_omits_properties_when_none() {
+        let run = ScanRun {
+            tool_version: "0.1.0".to_string(),
+            findings: vec![Finding {
+                cwe_id: "CWE-089".to_string(),
+                message: "sql sink".to_string(),
+                file: PathBuf::from("app.py"),
+                function: "handler".to_string(),
+                code_flow: vec![],
+                level: "error",
+            }],
+            ..Default::default()
+        };
+        let doc = to_sarif(&run, &RuleSet::default(), &[]);
+        assert!(doc.runs[0].results[0].properties.is_none());
+        let json = to_json_string(&doc).unwrap();
+        assert!(!json.contains(r#""properties""#));
     }
 }

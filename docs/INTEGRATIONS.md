@@ -172,3 +172,9 @@ jobs:
           fi
 ```
 
+---
+
+## 8. Opt-in LLM commands are not part of CI
+
+`flowscope scan` in the workflows above does not call a model and does not need an API key. `flowscope llm` subcommands (`verdict`, `mine`, `detect`, `triage`) run only when you invoke them. Leave them out of pre-commit and GitHub Actions unless you have decided to run Ollama or a hosted provider on that runner. A hosted provider sends the finding and the code context off the machine. See [`LLM.md`](LLM.md).
+

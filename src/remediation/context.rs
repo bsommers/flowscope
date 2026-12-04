@@ -49,7 +49,7 @@ pub struct IsolatedFindingContext {
 /// `"python"`. Uses `Path::extension()` rather than string-suffix matching, since
 /// `Path::ends_with` matches whole path *components*, not string suffixes, and would silently
 /// misclassify every file.
-pub(crate) fn detect_language(file: &Path) -> String {
+pub fn detect_language(file: &Path) -> String {
     match file.extension().and_then(|e| e.to_str()) {
         Some("ts") | Some("tsx") => "typescript",
         Some("js") | Some("jsx") | Some("mjs") | Some("cjs") => "javascript",
@@ -59,19 +59,80 @@ pub(crate) fn detect_language(file: &Path) -> String {
     .to_string()
 }
 
-/// Slices ±10 lines of `source` around the 1-indexed `center_line`, returning
+/// Slices ±`radius` lines of `source` around the 1-indexed `center_line`, returning
 /// `(start_line, end_line, content)`. An empty file yields `(1, 0, "")`; a `center_line` past
 /// the end of the file clamps to the last line.
-fn slice_around(source: &str, center_line: usize) -> (usize, usize, String) {
+pub fn slice_code_around(source: &str, center_line: usize, radius: usize) -> (usize, usize, String) {
     let lines: Vec<&str> = source.lines().collect();
     let total_lines = lines.len();
     if total_lines == 0 {
         return (1, 0, String::new());
     }
-    let end_line = (center_line + 10).min(total_lines);
-    let start_line = center_line.saturating_sub(10).max(1).min(end_line);
+    let end_line = (center_line.saturating_add(radius)).min(total_lines);
+    let start_line = center_line.saturating_sub(radius).max(1).min(end_line);
     let content = lines[(start_line - 1)..end_line].join("\n");
     (start_line, end_line, content)
+}
+
+/// Slices ±10 lines of `source` around the 1-indexed `center_line`, returning
+/// `(start_line, end_line, content)`.
+fn slice_around(source: &str, center_line: usize) -> (usize, usize, String) {
+    slice_code_around(source, center_line, 10)
+}
+
+/// Extracts a bounded slice for a single function starting at `start_line` (1-indexed),
+/// spanning at most `max_lines` lines.
+pub fn extract_function_slice(
+    file: &Path,
+    source: &str,
+    function_name: &str,
+    start_line: usize,
+    max_lines: usize,
+) -> FileCodeSlice {
+    let lines: Vec<&str> = source.lines().collect();
+    let total_lines = lines.len();
+    if total_lines == 0 || max_lines == 0 {
+        return FileCodeSlice {
+            file: file.to_path_buf(),
+            start_line: 1,
+            end_line: 0,
+            content: String::new(),
+            enclosing_function: Some(function_name.to_string()),
+        };
+    }
+    let start = start_line.max(1).min(total_lines);
+    let end = start.saturating_add(max_lines - 1).min(total_lines);
+    let content = lines[(start - 1)..end].join("\n");
+    FileCodeSlice {
+        file: file.to_path_buf(),
+        start_line: start,
+        end_line: end,
+        content,
+        enclosing_function: Some(function_name.to_string()),
+    }
+}
+
+/// Reads `file_path` and slices ±`radius` lines around `center_line` for SARIF triage.
+pub fn extract_sarif_result_slice(
+    file_path: &Path,
+    center_line: usize,
+    radius: usize,
+    enclosing_function: Option<String>,
+) -> Result<FileCodeSlice, String> {
+    let source = fs::read_to_string(file_path).map_err(|e| {
+        format!(
+            "failed to read {} for context extraction: {e}",
+            file_path.display()
+        )
+    })?;
+    let (start_line, end_line, content) = slice_code_around(&source, center_line, radius);
+    Ok(FileCodeSlice {
+        file: file_path.to_path_buf(),
+        start_line,
+        end_line,
+        content,
+        enclosing_function,
+    })
 }
 
 /// Extracts an isolated, LLM-ready context for `finding` under `repo_root`.
@@ -255,4 +316,31 @@ pub fn scan_paths_ignoring_suppressions_with_mode(
             .with_source_mode(source_mode)
             .execute()?;
     Ok(scan_run.findings)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn slice_code_around_handles_empty_and_clamps_bounds() {
+        assert_eq!(slice_code_around("", 5, 10), (1, 0, String::new()));
+        let src = "l1\nl2\nl3\nl4\nl5";
+        assert_eq!(slice_code_around(src, 3, 1), (2, 4, "l2\nl3\nl4".to_string()));
+        assert_eq!(slice_code_around(src, 99, 2), (5, 5, "l5".to_string()));
+    }
+
+    #[test]
+    fn extract_function_slice_bounds_to_max_lines() {
+        let src = "def f():\n    a = 1\n    b = 2\n    return a + b\ndef g():\n    pass\n";
+        let slice = extract_function_slice(Path::new("app.py"), src, "f", 1, 4);
+        assert_eq!(slice.start_line, 1);
+        assert_eq!(slice.end_line, 4);
+        assert_eq!(slice.enclosing_function.as_deref(), Some("f"));
+        assert!(slice.content.contains("return a + b"));
+        assert!(!slice.content.contains("def g"));
+
+        let empty = extract_function_slice(Path::new("empty.py"), "", "m", 1, 10);
+        assert_eq!((empty.start_line, empty.end_line, empty.content.as_str()), (1, 0, ""));
+    }
 }
