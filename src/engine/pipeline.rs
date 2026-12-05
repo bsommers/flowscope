@@ -7,6 +7,8 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use rayon::prelude::*;
+
 use crate::contracts::ApiContract;
 use crate::engine::model::{CoverageGapFinding, GitProvenance};
 use crate::engine::propagate::SourceMode;
@@ -214,7 +216,9 @@ impl ScanPipeline {
             }
         };
 
+        let rule_index = crate::rules::RuleIndex::build(rule_set);
         let world = crate::engine::propagate::WorldIndex::new(rule_set)
+            .with_rule_index(&rule_index)
             .with_function_index(&indices.function_index)
             .with_summaries(&computation.summaries)
             .with_naming(&naming_env)
@@ -225,18 +229,40 @@ impl ScanPipeline {
             .with_bare_index(&indices.bare_index)
             .with_source_mode(source_mode);
 
-        let mut raw_findings = Vec::new();
-        for source_file in source_files {
-            raw_findings.extend(crate::engine::invariants::check_invariants_for_file(
-                source_file,
-                rule_set,
-            ));
-            if let Ok(file_findings) =
-                crate::engine::propagate::propagate_taint_with_world(source_file, &world)
-            {
-                raw_findings.extend(file_findings);
-            }
-        }
+        let per_file_findings: Vec<Vec<Finding>> = if source_files.len() > 2 {
+            source_files
+                .par_iter()
+                .map(|source_file| {
+                    let mut out = crate::engine::invariants::check_invariants_for_file(
+                        source_file,
+                        rule_set,
+                    );
+                    if let Ok(file_findings) =
+                        crate::engine::propagate::propagate_taint_with_world(source_file, &world)
+                    {
+                        out.extend(file_findings);
+                    }
+                    out
+                })
+                .collect()
+        } else {
+            source_files
+                .iter()
+                .map(|source_file| {
+                    let mut out = crate::engine::invariants::check_invariants_for_file(
+                        source_file,
+                        rule_set,
+                    );
+                    if let Ok(file_findings) =
+                        crate::engine::propagate::propagate_taint_with_world(source_file, &world)
+                    {
+                        out.extend(file_findings);
+                    }
+                    out
+                })
+                .collect()
+        };
+        let raw_findings: Vec<Finding> = per_file_findings.into_iter().flatten().collect();
 
         let deduped = deduplicate_findings(raw_findings);
         let filtered = if honor_suppressions {
@@ -321,32 +347,46 @@ impl ScanPipeline {
             ..Default::default()
         };
 
-        let mut source_files = Vec::new();
-        for file in &files {
-            match fs::read_to_string(file) {
-                Ok(source) => match ir_parser::parse_file(file, &source) {
-                    Ok(source_file) => source_files.push(source_file),
-                    Err(e) => {
-                        if self.emit_warnings {
-                            eprintln!(
-                                "warning: skipping unparseable file: {} ({})",
-                                file.display(),
-                                e.message
-                            );
-                        }
-                        scan_run.errors.push(ScanError {
-                            file: file.clone(),
-                            reason: e.message,
-                        });
-                    }
-                },
-                Err(e) => {
+        enum FileLoadError {
+            Parse(String),
+            Read(String),
+        }
+        let load_one = |file: &PathBuf| -> Result<SourceFile, FileLoadError> {
+            let source = fs::read_to_string(file)
+                .map_err(|e| FileLoadError::Read(e.to_string()))?;
+            ir_parser::parse_file(file, &source)
+                .map_err(|e| FileLoadError::Parse(e.message))
+        };
+        let parsed_results: Vec<(&PathBuf, Result<SourceFile, FileLoadError>)> = if files.len() > 4
+        {
+            files.par_iter().map(|file| (file, load_one(file))).collect()
+        } else {
+            files.iter().map(|file| (file, load_one(file))).collect()
+        };
+
+        let mut source_files = Vec::with_capacity(files.len());
+        for (file, res) in parsed_results {
+            match res {
+                Ok(source_file) => source_files.push(source_file),
+                Err(FileLoadError::Parse(reason)) => {
                     if self.emit_warnings {
-                        eprintln!("warning: could not read file: {} ({e})", file.display());
+                        eprintln!(
+                            "warning: skipping unparseable file: {} ({reason})",
+                            file.display(),
+                        );
                     }
                     scan_run.errors.push(ScanError {
                         file: file.clone(),
-                        reason: e.to_string(),
+                        reason,
+                    });
+                }
+                Err(FileLoadError::Read(reason)) => {
+                    if self.emit_warnings {
+                        eprintln!("warning: could not read file: {} ({reason})", file.display());
+                    }
+                    scan_run.errors.push(ScanError {
+                        file: file.clone(),
+                        reason,
                     });
                 }
             }

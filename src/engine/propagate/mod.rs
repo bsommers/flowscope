@@ -17,10 +17,12 @@ pub mod stmt;
 use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
 
+use rayon::prelude::*;
+
 use crate::contracts::ApiContract;
 use crate::ir::dfg::Dfg;
 use crate::ir::{FrameworkType, FunctionIr};
-use crate::rules::{Kind, Pattern, RuleSet};
+use crate::rules::{Pattern, RuleSet};
 
 use super::naming::{ClassHierarchyIndex, NamingEnvironment};
 
@@ -32,7 +34,6 @@ pub use schema::{
 };
 
 use context::{Ctx, ReceiverState, TaintValue, Tainted};
-use expr::source_is_any_parameter;
 use schema::{collect_dto_field_names_cross_file, collect_receiver_field_names};
 use stmt::walk_block;
 
@@ -44,7 +45,7 @@ pub fn analyze_function_with_world(
     world: &WorldIndex<'_>,
 ) -> Vec<Finding> {
     let mut findings = Vec::new();
-    for cwe_id in world.rules.active_cwes() {
+    for cwe_id in world.rules.active_taint_cwes() {
         let (f, _hits, _return_hits, _field_mutation_paths) =
             analyze_for_cwe(file, func, cwe_id, world, false);
         findings.extend(f);
@@ -58,10 +59,18 @@ pub fn propagate_taint_with_world(
     file: &FileIr,
     world: &WorldIndex<'_>,
 ) -> Result<Vec<Finding>, crate::engine::ScanError> {
-    let mut findings = Vec::new();
-    for func in &file.functions {
-        findings.extend(analyze_function_with_world(&file.path, func, world));
-    }
+    let findings: Vec<Finding> = if file.functions.len() > 2 {
+        file.functions
+            .par_iter()
+            .flat_map_iter(|func| analyze_function_with_world(&file.path, func, world))
+            .collect()
+    } else {
+        let mut out = Vec::new();
+        for func in &file.functions {
+            out.extend(analyze_function_with_world(&file.path, func, world));
+        }
+        out
+    };
     Ok(findings)
 }
 
@@ -92,6 +101,7 @@ pub fn propagate_taint_with_index(
 ) -> Result<Vec<Finding>, crate::engine::ScanError> {
     let world = WorldIndex {
         rules,
+        rule_index: None,
         function_index,
         summaries,
         naming: naming_env,
@@ -122,6 +132,7 @@ pub fn analyze_function_composed(
 ) -> Vec<Finding> {
     let world = WorldIndex {
         rules,
+        rule_index: None,
         function_index,
         summaries,
         naming: naming_env,
@@ -367,10 +378,12 @@ fn analyze_for_cwe(
     Vec<ReturnHit>,
     FieldMutationPaths,
 ) {
-    let rules = world.rules;
     let mut dfg = Dfg::new();
     let mut tainted: Tainted = HashMap::new();
-    if for_summary || world.source_mode == SourceMode::AllParams || source_is_any_parameter(rules, cwe_id) {
+    if for_summary
+        || world.source_mode == SourceMode::AllParams
+        || world.source_is_any_parameter(cwe_id)
+    {
         for param in &func.parameters {
             if func.class_name.is_some()
                 && (param == "self"
@@ -392,7 +405,7 @@ fn analyze_for_cwe(
         seed_framework_route_and_aliases(func, file, &mut dfg, &mut tainted);
     }
 
-    for r in rules.for_kind(cwe_id, Kind::Source) {
+    world.for_each_source(cwe_id, |r| {
         if let Pattern::Parameter { parameter } = &r.pattern
             && parameter != "any"
         {
@@ -405,7 +418,7 @@ fn analyze_for_cwe(
                 format!("source: {parameter}"),
             );
         }
-    }
+    });
 
     if for_summary && func.class_name.is_some() {
         let mut field_names = BTreeSet::new();

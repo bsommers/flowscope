@@ -200,6 +200,24 @@ constructs) shows no measurable change. Both figures are well above this
 project's own pre-existing, already-documented 25ms target on these
 fixtures — not a new or Phase-6-introduced violation.
 
+### Post-Phase-6 Engine Latency Optimization (`2026-12-04`)
+
+Before cutting `v0.5.0`, engine pipeline bottlenecks were resolved (`RuleSet::active_taint_cwes()` filtering out CWEs with zero taint sinks, O(1) `RuleIndex` per-CWE rule bucketing, zero-allocation `call_name_matches`, `rayon` parallel file parsing / per-CWE summary convergence / per-file propagation, conditional cache writes, and compact JSON `summary-cache.json`).
+
+Measured wall-clock latencies (release binary, median of 5 warm trials, pre-optimization vs post-optimization on the same `master` state):
+
+| Benchmark Target | Files | Pre-Optimization | Post-Optimization | Speedup | `<25ms` Gate |
+| --- | ---: | ---: | ---: | ---: | --- |
+| `tests/fixtures/interprocedural/` (CI `bench.yml` target) | 18 | 15.97 ms | **7.47 ms** | 2.1× | PASS |
+| `tests/fixtures/probes/` (full 60-probe suite, `60/60`) | 86 | 74.52 ms | **17.63 ms** | 4.2× | PASS |
+| `tests/fixtures/corpus/` | 240 | 167.37 ms | **26.80 ms** | 6.2× | ~1.8 ms over 25 ms |
+| `synth/python` (`bsommers/synth@3e4e66f`) | 331 | 537.50 ms | **105.00 ms** | 5.1× | multi-hundred-file corpus |
+| `synth/javascript` (`bsommers/synth@3e4e66f`) | 242 | 380.35 ms | **54.51 ms** | 7.0× | multi-hundred-file corpus |
+| `synth/typescript` (`bsommers/synth@3e4e66f`) | 242 | 459.08 ms | **200.11 ms** | 2.3× | multi-hundred-file corpus |
+| `synth/go` (`bsommers/synth@3e4e66f`) | 245 | 461.18 ms | **98.00 ms** | 4.7× | multi-hundred-file corpus |
+
+Precision, recall, MCC, and `60/60` probe counts are identical before and after optimization (`LATENCY_CEILING_MS = 25.0` kept unchanged). Both `tests/fixtures/interprocedural` (`7.47 ms`) and the full 60-probe suite (`17.63 ms`) run well under 25 ms; the expanded 242–331-file Phase 10 synth corpora run in `54.5–200.1 ms`.
+
 ## Precision/recall vs. the Phase 5 frozen baseline
 
 Could not reproduce `eval/results/bench-summary.json`'s per-CWE/per-language synth

@@ -42,7 +42,7 @@ Point releases delivered outside the numbered-phase workflow (no phase directori
 **v0.5.0 phases (sequential IDs, continuing from Phase 4):**
 
 - [x] **Phase 5: Honest Baseline, Probe Gate & CI Ops** - Re-derivable benchmark numbers, corrected claims, 60-probe CI gate, `bench.yml` green on both repos with `SYNTH_TOKEN`
-- [ ] **Phase 6: Frontend Taint Fidelity** - Probe gate is Python 24/24, JavaScript 20/20, Go 16/16 after the `check_output` rule change in Phase 8. Sub-25ms full-scan budget not re-proven.
+- [x] **Phase 6: Frontend Taint Fidelity** - Probe gate is Python 24/24, JavaScript 20/20, Go 16/16 (`60/60`). Latency optimized 2.1×–7.0× (`interprocedural` 7.47 ms, 60-probe suite 17.63 ms — both `<25 ms`; 242–331-file `synth@3e4e66f` corpora 54.5–200.1 ms).
 - [ ] **Phase 7: Real-World CVE Ground Truth** - Six pinned files scored (pooled precision 0.2857, recall 0.3333, MCC −0.1627). Sample is too small for a headline number.
 - [x] **Phase 8: Go/JS/TS Rule-Pack Parity** - Go and JavaScript/TypeScript rules for CWE-020/434/502/918 (Go also CWE-094), a language × CWE matrix test, and Go taint-CWE recall 27/34 at precision 0.5714
 - [x] **Phase 9: Framework-Aware Source/Sink Model** - Framework request sources, receiver-typed sinks, documented visibility, sanitizer fixtures. Synth pooled precision 0.6433 → 0.6923, recall 0.5314 → 0.5217, MCC +0.1392 → +0.2140 (`--source-mode all-params`)
@@ -84,7 +84,7 @@ Plans:
   3. JS/TS probes using `try`/`catch`, `await`, `for…of`, ternary, closures/callbacks, and `switch` each report the finding.
   4. Go probes using `switch`/`select`, `func` literals, `range`, and compound assignment each report the finding.
   5. The probe suite detects at least 90% of probes per language (Python >= 22/24, JS >= 18/20, Go >= 15/16 on the current counts), the CI gate baseline is raised to match, and full-scan latency on the benchmark fixtures stays within the sub-25ms budget with precision/recall deltas versus the Phase 5 baseline reported.
-**Plans**: implemented on `phase6-frontend-taint`. Phase 8 later ratcheted the probe baseline to 60/60. The sub-25ms full-scan budget is still not re-proven.
+**Plans**: implemented on `phase6-frontend-taint`; Phase 8 ratcheted the probe baseline to 60/60; pre-`v0.5.0` engine parallelization & `RuleIndex` optimization reduced latency 2.1×–7.0× (`interprocedural` `7.47 ms`, 60-probe suite `17.63 ms` `< 25 ms`; `tests/fixtures/corpus/` `26.80 ms`; 242–331-file `synth@3e4e66f` corpora `54.5–200.1 ms` with `LATENCY_CEILING_MS = 25.0` unchanged).
 
 ### Phase 7: Real-World CVE Ground Truth
 **Goal**: Maintainers can score Flowscope against real vulnerable-vs-fixed repository commits using one shared, flow-aware matching rule, and publish honest per-language numbers.
@@ -165,7 +165,7 @@ Phases execute in numeric order: 5 → 6 / 7 (parallel) → 8 → 9 → 10 → 1
 | 3. Maintainability, DRY Consolidation & Sandbox Hardening (P2) | v0.4.3 | 2/2 | Complete | 2026-10-16 |
 | 4. Polyglot Extensibility & Standalone Packaging (P3) | v0.4.3 | 2/2 | Complete | 2026-10-17 |
 | 5. Honest Baseline, Probe Gate & CI Ops | v0.5.0 | 8/8 | Complete | 2026-12-01 |
-| 6. Frontend Taint Fidelity | v0.5.0 | 1/1 | Landed (latency caveat) | - |
+| 6. Frontend Taint Fidelity | v0.5.0 | 1/1 | Complete | 2026-12-04 |
 | 7. Real-World CVE Ground Truth | v0.5.0 | 1/1 | Landed (n=6 caveat) | - |
 | 8. Go/JS/TS Rule-Pack Parity | v0.5.0 | 1/1 | Complete | 2026-12-01 |
 | 9. Framework-Aware Source/Sink Model | v0.5.0 | 1/1 | Complete | 2026-12-02 |

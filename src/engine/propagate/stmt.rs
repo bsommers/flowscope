@@ -10,7 +10,6 @@ use super::expr::{eval_iterable_taint, eval_taint, maybe_bind_cli_flag_var, mayb
 use super::receiver::{bind_constructor_call, is_known_class, maybe_chain_receiver_call};
 use super::sinks::{
     check_sinks_in_expr, emit_finding, infer_expr_type, is_string_building_shape, resolve_call,
-    sink_is_return_value,
 };
 
 /// Walks one block, mutating `tainted` in place and appending any findings to `ctx.findings`.
@@ -176,7 +175,7 @@ pub(super) fn walk_block(stmts: &[Stmt], tainted: &mut Tainted, ctx: &mut Ctx) -
                         }
                         _ => false,
                     };
-                if sink_is_return_value(ctx.world.rules, ctx.cwe_id)
+                if ctx.world.sink_is_return_value(ctx.cwe_id)
                     && (ctx.is_route_handler
                         || ctx.world.source_mode == super::context::SourceMode::AllParams)
                     && is_str_ret

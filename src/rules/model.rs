@@ -190,3 +190,59 @@ impl RuleSet {
             })
     }
 }
+
+/// Pre-indexed per-CWE rule buckets built once per scan so taint propagation performs O(1)
+/// CWE lookups instead of scanning all rules on every AST node.
+#[derive(Debug, Default, Clone)]
+pub struct CweRuleBucket {
+    pub sources: Vec<usize>,
+    pub sinks: Vec<usize>,
+    pub sanitizers: Vec<usize>,
+    pub source_is_any_param: bool,
+    pub sink_is_return_value: bool,
+    pub sink_is_list_repetition: bool,
+}
+
+#[derive(Debug, Default, Clone)]
+pub struct RuleIndex {
+    pub by_cwe: std::collections::HashMap<String, CweRuleBucket>,
+}
+
+impl RuleIndex {
+    pub fn build(rules: &RuleSet) -> Self {
+        let mut by_cwe: std::collections::HashMap<String, CweRuleBucket> =
+            std::collections::HashMap::new();
+        for (idx, r) in rules.rules.iter().enumerate() {
+            let bucket = by_cwe.entry(r.cwe_id.clone()).or_default();
+            match r.kind {
+                Kind::Source => {
+                    if matches!(&r.pattern, Pattern::Parameter { parameter } if parameter == "any") {
+                        bucket.source_is_any_param = true;
+                    }
+                    bucket.sources.push(idx);
+                }
+                Kind::Sink => {
+                    match r.pattern {
+                        Pattern::ReturnValue { return_value: true } => {
+                            bucket.sink_is_return_value = true;
+                        }
+                        Pattern::ListRepetition {
+                            list_repetition: true,
+                        } => {
+                            bucket.sink_is_list_repetition = true;
+                        }
+                        _ => {}
+                    }
+                    bucket.sinks.push(idx);
+                }
+                Kind::Sanitizer => bucket.sanitizers.push(idx),
+                Kind::Propagator | Kind::Invariant => {}
+            }
+        }
+        Self { by_cwe }
+    }
+
+    pub fn bucket(&self, cwe_id: &str) -> Option<&CweRuleBucket> {
+        self.by_cwe.get(cwe_id)
+    }
+}

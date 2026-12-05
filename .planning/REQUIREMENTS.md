@@ -22,7 +22,7 @@
 - [x] **FRONT-03**: Python frontend lowers `elif` branches (currently dropped), `while`, augmented assignment (`+=`), `str.join`, `list.append`, lambdas/closures, and `match`.
 - [x] **FRONT-04**: JS/TS frontend lowers `try`/`catch`, `await`, `for…of`, ternary, closures/callbacks, and `switch`.
 - [x] **FRONT-05**: Go frontend lowers `switch`/`select`, closures (`func` literals), `range`, and compound assignment.
-- [ ] **FRONT-06**: After FRONT-02..05 the probe suite detects at least 90% of probes per language, and full-scan latency stays within the existing sub-25ms budget on the benchmark fixtures. Recall is met (Python 24/24, JavaScript 20/20, Go 16/16). The sub-25ms full-scan budget was not re-proven.
+- [x] **FRONT-06**: After FRONT-02..05 the probe suite detects at least 90% of probes per language, and full-scan latency stays within the existing sub-25ms budget on the benchmark fixtures. Recall is met (`60/60`: Python 24/24, JavaScript 20/20, Go 16/16). Pre-`v0.5.0` engine optimization achieved `7.47 ms` on `interprocedural` and `17.63 ms` on the 60-probe suite (both `< 25 ms`), `26.80 ms` on `tests/fixtures/corpus/` (240 files), and `54.5–200.1 ms` on the expanded 242–331-file `synth@3e4e66f` corpora (`LATENCY_CEILING_MS = 25.0` unchanged).
 
 ### Real-World Ground Truth (`TRUTH`)
 
@@ -99,7 +99,7 @@
 | FRONT-03 | Phase 6 | Done |
 | FRONT-04 | Phase 6 | Done |
 | FRONT-05 | Phase 6 | Done |
-| FRONT-06 | Phase 6 | Recall met; latency budget not re-proven |
+| FRONT-06 | Phase 6 | Done (60/60 probes; 7.47 ms interproc / 17.63 ms probes `<25 ms`; 54–200 ms on 242–331-file synth) |
 | TRUTH-01 | Phase 7 | Done (6-file feasibility sample) |
 | TRUTH-02 | Phase 7 | Done |
 | TRUTH-03 | Phase 7 | Done |

@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 
 use petgraph::algo::tarjan_scc;
 use petgraph::graph::DiGraph;
+use rayon::prelude::*;
 use twox_hash::XxHash64;
 
 use crate::contracts::ApiContract;
@@ -256,6 +257,8 @@ pub fn compute_summaries_with_mode(
     source_mode: SourceMode,
 ) -> SummaryComputation {
     let mut persisted = cache::load(cache_dir);
+    let had_cache_file = cache_dir.join("summary-cache.json").is_file();
+    let before_len = persisted.len();
     let computation = compute_summaries_in_memory_with_mode(
         files,
         naming_env,
@@ -266,7 +269,9 @@ pub fn compute_summaries_with_mode(
         indices,
         source_mode,
     );
-    cache::save(cache_dir, &computation.summaries);
+    if !had_cache_file || computation.computed_fresh > 0 || persisted.len() != before_len {
+        cache::save(cache_dir, &computation.summaries);
+    }
     computation
 }
 
@@ -391,61 +396,230 @@ pub fn compute_summaries_in_memory_with_mode(
     // topological order (callees before callers), so non-recursive DAG chains converge in 1 pass.
     let scc_nodes = tarjan_scc(&graph);
 
-    let mut summaries: SummaryTable = HashMap::new();
-    let mut coverage_gaps = Vec::new();
-    let mut seen_gaps = std::collections::HashSet::new();
-    let mut served_from_cache: HashMap<(PathBuf, String, String), bool> = HashMap::new();
-
-    let active_cwes = rules.active_cwes();
+    let active_cwes = rules.active_taint_cwes();
     let effective_budget = if work_budget == DEFAULT_WORK_BUDGET {
         work_budget.max(all_functions.len() * 15 * active_cwes.len().max(1))
     } else {
         work_budget
     };
+    let rule_index = crate::rules::RuleIndex::build(rules);
+    let cache_ref: &SummaryMap = &*cache_map;
 
-    for cwe_id in active_cwes {
-        let context_hash = compute_context_hash(
-            rules,
-            cwe_id,
-            class_schema_index,
-            class_hierarchy_index,
-            source_mode,
-        );
-        let mut work_used = 0usize;
-        for (file, name) in &all_functions {
-            summaries
-                .entry((file.clone(), name.clone(), cwe_id.to_string()))
-                .or_insert_with(|| FunctionSummary {
-                    function_name: name.clone(),
-                    file: file.clone(),
-                    cwe_id: cwe_id.to_string(),
-                    ..Default::default()
-                });
-        }
+    let per_cwe_results: Vec<(
+        SummaryTable,
+        Vec<CoverageGapFinding>,
+        usize,
+        usize,
+    )> = active_cwes
+        .par_iter()
+        .map(|&cwe_id| {
+            let context_hash = compute_context_hash(
+                rules,
+                cwe_id,
+                class_schema_index,
+                class_hierarchy_index,
+                source_mode,
+            );
+            let mut cwe_summaries: SummaryTable = HashMap::with_capacity(all_functions.len());
+            let mut cwe_gaps: Vec<CoverageGapFinding> = Vec::new();
+            let mut cwe_seen_gaps = std::collections::HashSet::new();
+            let mut cwe_reused = 0usize;
+            let mut cwe_fresh = 0usize;
+            let mut work_used = 0usize;
 
-        for scc in &scc_nodes {
-            let is_cyclic =
-                scc.len() > 1 || (scc.len() == 1 && graph.contains_edge(scc[0], scc[0]));
-            let max_scc_rounds = if is_cyclic {
-                MAX_RECURSION_DEPTH.max(scc.len() + 1)
-            } else {
-                1
-            };
+            for (file, name) in &all_functions {
+                cwe_summaries
+                    .entry((file.clone(), name.clone(), cwe_id.to_string()))
+                    .or_insert_with(|| FunctionSummary {
+                        function_name: name.clone(),
+                        file: file.clone(),
+                        cwe_id: cwe_id.to_string(),
+                        ..Default::default()
+                    });
+            }
 
-            let mut converged = false;
-            for _scc_round in 0..max_scc_rounds {
-                let mut scc_changed = false;
-                for &node_idx in scc {
-                    let (file, name) = &graph[node_idx];
-                    work_used += 1;
-                    if work_used > effective_budget {
-                        if seen_gaps.insert((file.clone(), name.clone())) {
-                            coverage_gaps.push(CoverageGapFinding {
+            for scc in &scc_nodes {
+                let is_cyclic =
+                    scc.len() > 1 || (scc.len() == 1 && graph.contains_edge(scc[0], scc[0]));
+                let max_scc_rounds = if is_cyclic {
+                    MAX_RECURSION_DEPTH.max(scc.len() + 1)
+                } else {
+                    1
+                };
+
+                let mut converged = false;
+                for _scc_round in 0..max_scc_rounds {
+                    let mut scc_changed = false;
+                    for &node_idx in scc {
+                        let (file, name) = &graph[node_idx];
+                        work_used += 1;
+                        if work_used > effective_budget {
+                            if cwe_seen_gaps.insert((file.clone(), name.clone())) {
+                                cwe_gaps.push(CoverageGapFinding {
+                                    function: name.clone(),
+                                    file: file.clone(),
+                                    reason:
+                                        "summary computation work budget exceeded; cross-function facts for \
+                                         this function may be incomplete"
+                                            .to_string(),
+                                    line: function_index
+                                        .get(&(file.clone(), name.clone()))
+                                        .map(|f| f.start_line)
+                                        .unwrap_or(1),
+                                });
+                            }
+                            continue;
+                        }
+                        let func_key = (file.clone(), name.clone());
+                        let Some(&func) = function_index.get(&func_key) else {
+                            continue;
+                        };
+
+                        let callee_keys: Vec<(String, String)> = resolvable_calls
+                            .get(&func_key)
+                            .map(|callees| {
+                                callees
+                                    .iter()
+                                    .map(|(callee_file, callee_name)| {
+                                        let key = cwe_summaries
+                                            .get(&(
+                                                callee_file.clone(),
+                                                callee_name.clone(),
+                                                cwe_id.to_string(),
+                                            ))
+                                            .map(|s| s.cache_key.clone())
+                                            .unwrap_or_default();
+                                        (callee_name.clone(), key)
+                                    })
+                                    .collect()
+                            })
+                            .unwrap_or_default();
+                        let func_hash = func_hashes
+                            .get(&func_key)
+                            .copied()
+                            .unwrap_or_else(|| func.structural_hash());
+                        let cache_key = cache::compute_key_with_context_hash(
+                            func_hash,
+                            context_hash,
+                            file,
+                            cwe_id,
+                            &callee_keys,
+                        );
+                        let key_of = (file.clone(), name.clone(), cwe_id.to_string());
+
+                        if let Some(existing) = cwe_summaries.get(&key_of)
+                            && !existing.cache_key.is_empty()
+                            && existing.cache_key == cache_key
+                        {
+                            continue;
+                        }
+
+                        let new_summary = if let Some(cached) = cache_ref.get(&cache_key) {
+                            cwe_reused += 1;
+                            cached.clone()
+                        } else {
+                            cwe_fresh += 1;
+                            let world = WorldIndex::new(rules)
+                                .with_rule_index(&rule_index)
+                                .with_function_index(function_index)
+                                .with_summaries(&cwe_summaries)
+                                .with_naming(naming_env)
+                                .with_contracts(contracts)
+                                .with_class_index(class_index)
+                                .with_class_hierarchy(class_hierarchy_index)
+                                .with_class_schemas(class_schema_index)
+                                .with_bare_index(bare_index)
+                                .with_source_mode(source_mode);
+                            let (hits, return_hits, field_mutation_paths) =
+                                collect_summary_facts(file, func, cwe_id, &world);
+                            let mut s = FunctionSummary {
+                                function_name: name.clone(),
+                                file: file.clone(),
+                                cwe_id: cwe_id.to_string(),
+                                cache_key: cache_key.clone(),
+                                ..Default::default()
+                            };
+                            for hit in &hits {
+                                for id in &hit.params {
+                                    match super::propagate::receiver_field_name(
+                                        id,
+                                        func.receiver_var.as_deref(),
+                                    ) {
+                                        Some(field) => {
+                                            push_shortest_sink_path(
+                                                s.field_sink_paths
+                                                    .entry(field.to_string())
+                                                    .or_default(),
+                                                hit.path.clone(),
+                                            );
+                                        }
+                                        None => {
+                                            push_shortest_sink_path(
+                                                s.param_sink_paths.entry(id.clone()).or_default(),
+                                                hit.path.clone(),
+                                            );
+                                        }
+                                    }
+                                }
+                            }
+                            for hit in &return_hits {
+                                for id in &hit.params {
+                                    if super::propagate::receiver_field_name(
+                                        id,
+                                        func.receiver_var.as_deref(),
+                                    )
+                                    .is_none()
+                                    {
+                                        match s.param_return_path.entry(id.clone()) {
+                                            std::collections::hash_map::Entry::Occupied(mut e) => {
+                                                if hit.path.len() < e.get().len() {
+                                                    e.insert(hit.path.clone());
+                                                }
+                                            }
+                                            std::collections::hash_map::Entry::Vacant(e) => {
+                                                e.insert(hit.path.clone());
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            s.field_mutation_paths = field_mutation_paths;
+                            s.instance_state_in = s.field_sink_paths.keys().cloned().collect();
+                            s.instance_state_out = s.field_mutation_paths.keys().cloned().collect();
+                            s
+                        };
+
+                        let facts_differ = match cwe_summaries.get(&key_of) {
+                            Some(old) => {
+                                old.param_sink_paths != new_summary.param_sink_paths
+                                    || old.param_return_path != new_summary.param_return_path
+                                    || old.field_sink_paths != new_summary.field_sink_paths
+                                    || old.field_mutation_paths != new_summary.field_mutation_paths
+                                    || old.instance_state_in != new_summary.instance_state_in
+                                    || old.instance_state_out != new_summary.instance_state_out
+                            }
+                            None => true,
+                        };
+                        if facts_differ {
+                            scc_changed = true;
+                        }
+                        cwe_summaries.insert(key_of, new_summary);
+                    }
+                    if !scc_changed {
+                        converged = true;
+                        break;
+                    }
+                }
+                if is_cyclic && !converged {
+                    for &node_idx in scc {
+                        let (file, name) = &graph[node_idx];
+                        if cwe_seen_gaps.insert((file.clone(), name.clone())) {
+                            cwe_gaps.push(CoverageGapFinding {
                                 function: name.clone(),
                                 file: file.clone(),
                                 reason:
-                                    "summary computation work budget exceeded; cross-function facts for \
-                                     this function may be incomplete"
+                                    "recursive SCC did not converge within maximum recursion depth; \
+                                     cross-function facts for this function may be incomplete"
                                         .to_string(),
                                 line: function_index
                                     .get(&(file.clone(), name.clone()))
@@ -453,165 +627,30 @@ pub fn compute_summaries_in_memory_with_mode(
                                     .unwrap_or(1),
                             });
                         }
-                        continue;
                     }
-                    let func_key = (file.clone(), name.clone());
-                    let Some(&func) = function_index.get(&func_key) else {
-                        continue;
-                    };
-
-                    let callee_keys: Vec<(String, String)> = resolvable_calls
-                        .get(&func_key)
-                        .map(|callees| {
-                            callees
-                                .iter()
-                                .map(|(callee_file, callee_name)| {
-                                    let key = summaries
-                                        .get(&(
-                                            callee_file.clone(),
-                                            callee_name.clone(),
-                                            cwe_id.to_string(),
-                                        ))
-                                        .map(|s| s.cache_key.clone())
-                                        .unwrap_or_default();
-                                    (callee_name.clone(), key)
-                                })
-                                .collect()
-                        })
-                        .unwrap_or_default();
-                    let func_hash = func_hashes
-                        .get(&func_key)
-                        .copied()
-                        .unwrap_or_else(|| func.structural_hash());
-                    let cache_key = cache::compute_key_with_context_hash(
-                        func_hash,
-                        context_hash,
-                        file,
-                        cwe_id,
-                        &callee_keys,
-                    );
-                    let key_of = (file.clone(), name.clone(), cwe_id.to_string());
-
-                    if let Some(existing) = summaries.get(&key_of)
-                        && !existing.cache_key.is_empty()
-                        && existing.cache_key == cache_key
-                    {
-                        continue;
-                    }
-
-                    let new_summary = if let Some(cached) = cache_map.get(&cache_key) {
-                        served_from_cache.insert(key_of.clone(), true);
-                        cached.clone()
-                    } else {
-                        served_from_cache.insert(key_of.clone(), false);
-                        let world = WorldIndex::new(rules)
-                            .with_function_index(function_index)
-                            .with_summaries(&summaries)
-                            .with_naming(naming_env)
-                            .with_contracts(contracts)
-                            .with_class_index(class_index)
-                            .with_class_hierarchy(class_hierarchy_index)
-                            .with_class_schemas(class_schema_index)
-                            .with_bare_index(bare_index)
-                            .with_source_mode(source_mode);
-                        let (hits, return_hits, field_mutation_paths) =
-                            collect_summary_facts(file, func, cwe_id, &world);
-                        let mut s = FunctionSummary {
-                            function_name: name.clone(),
-                            file: file.clone(),
-                            cwe_id: cwe_id.to_string(),
-                            cache_key: cache_key.clone(),
-                            ..Default::default()
-                        };
-                        for hit in &hits {
-                            for id in &hit.params {
-                                match super::propagate::receiver_field_name(
-                                    id,
-                                    func.receiver_var.as_deref(),
-                                ) {
-                                    Some(field) => {
-                                        push_shortest_sink_path(
-                                            s.field_sink_paths.entry(field.to_string()).or_default(),
-                                            hit.path.clone(),
-                                        );
-                                    }
-                                    None => {
-                                        push_shortest_sink_path(
-                                            s.param_sink_paths.entry(id.clone()).or_default(),
-                                            hit.path.clone(),
-                                        );
-                                    }
-                                }
-                            }
-                        }
-                        for hit in &return_hits {
-                            for id in &hit.params {
-                                if super::propagate::receiver_field_name(
-                                    id,
-                                    func.receiver_var.as_deref(),
-                                )
-                                .is_none()
-                                {
-                                    match s.param_return_path.entry(id.clone()) {
-                                        std::collections::hash_map::Entry::Occupied(mut e) => {
-                                            if hit.path.len() < e.get().len() {
-                                                e.insert(hit.path.clone());
-                                            }
-                                        }
-                                        std::collections::hash_map::Entry::Vacant(e) => {
-                                            e.insert(hit.path.clone());
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        s.field_mutation_paths = field_mutation_paths;
-                        s.instance_state_in = s.field_sink_paths.keys().cloned().collect();
-                        s.instance_state_out = s.field_mutation_paths.keys().cloned().collect();
-                        s
-                    };
-
-                    let facts_differ = match summaries.get(&key_of) {
-                        Some(old) => {
-                            old.param_sink_paths != new_summary.param_sink_paths
-                                || old.param_return_path != new_summary.param_return_path
-                                || old.field_sink_paths != new_summary.field_sink_paths
-                                || old.field_mutation_paths != new_summary.field_mutation_paths
-                                || old.instance_state_in != new_summary.instance_state_in
-                                || old.instance_state_out != new_summary.instance_state_out
-                        }
-                        None => true,
-                    };
-                    if facts_differ {
-                        scc_changed = true;
-                    }
-                    summaries.insert(key_of, new_summary);
-                }
-                if !scc_changed {
-                    converged = true;
-                    break;
                 }
             }
-            if is_cyclic && !converged {
-                for &node_idx in scc {
-                    let (file, name) = &graph[node_idx];
-                    if seen_gaps.insert((file.clone(), name.clone())) {
-                        coverage_gaps.push(CoverageGapFinding {
-                            function: name.clone(),
-                            file: file.clone(),
-                            reason:
-                                "recursive SCC did not converge within maximum recursion depth; \
-                                 cross-function facts for this function may be incomplete"
-                                    .to_string(),
-                            line: function_index
-                                .get(&(file.clone(), name.clone()))
-                                .map(|f| f.start_line)
-                                .unwrap_or(1),
-                        });
-                    }
-                }
+
+            (cwe_summaries, cwe_gaps, cwe_reused, cwe_fresh)
+        })
+        .collect();
+
+    let mut summaries: SummaryTable =
+        HashMap::with_capacity(all_functions.len() * active_cwes.len());
+    let mut coverage_gaps = Vec::new();
+    let mut seen_gaps = std::collections::HashSet::new();
+    let mut reused_from_cache = 0usize;
+    let mut computed_fresh = 0usize;
+
+    for (cwe_summaries, cwe_gaps, cwe_reused, cwe_fresh) in per_cwe_results {
+        summaries.extend(cwe_summaries);
+        for gap in cwe_gaps {
+            if seen_gaps.insert((gap.file.clone(), gap.function.clone())) {
+                coverage_gaps.push(gap);
             }
         }
+        reused_from_cache += cwe_reused;
+        computed_fresh += cwe_fresh;
     }
 
     for summary in summaries.values() {
@@ -631,8 +670,6 @@ pub fn compute_summaries_in_memory_with_mode(
         !scanned_files.contains(v.file.as_path()) || active_keys.contains(k.as_str())
     });
 
-    let reused_from_cache = served_from_cache.values().filter(|v| **v).count();
-    let computed_fresh = served_from_cache.values().filter(|v| !**v).count();
     SummaryComputation {
         summaries,
         coverage_gaps,
@@ -1370,7 +1407,7 @@ mod tests {
         assert_eq!(ordered_names, vec!["d", "c", "b", "a"]);
 
         let rule_set = rules::load_rules(Path::new("rules/python")).expect("rules load");
-        let active_cwe_count = rule_set.active_cwes().len();
+        let active_cwe_count = rule_set.active_taint_cwes().len();
         let mut cache_map = SummaryMap::new();
         // Exact budget for 1 pass per function per active CWE: 4 functions * active_cwe_count
         let exact_single_pass_budget = 4 * active_cwe_count;

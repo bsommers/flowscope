@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use crate::contracts::ApiContract;
 use crate::ir::{CallTarget, Expr, FStringPart, FunctionIr, Stmt, Visibility};
-use crate::rules::{Pattern, RuleSet};
+use crate::rules::Pattern;
 
 use super::super::model::{CallSite, CodeFlowStep, Finding};
 use super::super::naming::{self, NamingEnvironment};
@@ -209,6 +209,13 @@ pub(super) fn resolve_call<'a>(
     Some((callee_file, name, callee, effective_args))
 }
 
+#[inline]
+fn ends_with_dot_segment(name: &str, suffix: &str) -> bool {
+    name.len() > suffix.len()
+        && name.as_bytes()[name.len() - suffix.len() - 1] == b'.'
+        && name.ends_with(suffix)
+}
+
 pub(super) fn call_name_matches(call: &str, name: &str) -> bool {
     if call == name {
         return true;
@@ -219,12 +226,12 @@ pub(super) fn call_name_matches(call: &str, name: &str) -> bool {
             "builtins.open" | "io.open" | "os.open" | "aiofiles.open"
         );
     }
-    if name.ends_with(&format!(".{call}")) {
+    if ends_with_dot_segment(name, call) {
         return true;
     }
     if let Some(suffix) = call.rsplit('.').next()
         && matches!(suffix, "extractall" | "extract")
-        && (name == suffix || name.ends_with(&format!(".{suffix}")))
+        && (name == suffix || ends_with_dot_segment(name, suffix))
     {
         return true;
     }
@@ -489,26 +496,6 @@ pub(super) fn is_cwe_434_upload_open(
             .any(|k| k.contains("filename") || k.contains("upload"))
 }
 
-pub(super) fn sink_is_return_value(rules: &RuleSet, cwe_id: &str) -> bool {
-    rules.sinks().any(|r| {
-        r.cwe_id == cwe_id && matches!(r.pattern, Pattern::ReturnValue { return_value: true })
-    })
-}
-
-pub(super) fn sink_is_list_repetition(rules: &RuleSet, cwe_id: &str) -> bool {
-    rules.sinks().any(|r| {
-        r.cwe_id == cwe_id
-            && matches!(
-                r.pattern,
-                Pattern::ListRepetition {
-                    list_repetition: true
-                }
-            )
-    })
-}
-
-/// Recursively checks `expr` (and its sub-expressions) against every sink rule for the active
-/// CWE, emitting a finding for each match whose relevant argument/operand is tainted.
 pub(super) fn check_sinks_in_expr(expr: &Expr, tainted: &Tainted, ctx: &mut Ctx) {
     match expr {
         Expr::Call {
@@ -517,7 +504,7 @@ pub(super) fn check_sinks_in_expr(expr: &Expr, tainted: &Tainted, ctx: &mut Ctx)
             keyword_args,
             line: call_line,
         } => {
-            if !sink_is_return_value(ctx.world.rules, ctx.cwe_id)
+            if !ctx.world.sink_is_return_value(ctx.cwe_id)
                 && let (Some(fi), Some(sums)) = (ctx.world.function_index, ctx.world.summaries)
                 && let Some((callee_file, name, callee, effective_args)) = resolve_call(
                     target,
@@ -585,33 +572,32 @@ pub(super) fn check_sinks_in_expr(expr: &Expr, tainted: &Tainted, ctx: &mut Ctx)
             };
             if let Some(name) = call_name {
                 let resolved_receiver = resolve_receiver_type(target, ctx);
+                let method_full = match target {
+                    CallTarget::MethodOnExpr { object, attr } => {
+                        if let Expr::Name { name: obj_name, .. } = object.as_ref() {
+                            Some(format!("{obj_name}.{attr}"))
+                        } else {
+                            None
+                        }
+                    }
+                    _ => None,
+                };
                 let matched_sink = ctx
                     .world
-                    .rules
-                    .sinks()
-                    .find(|r| {
-                        r.cwe_id == ctx.cwe_id
-                            && (pattern_matches_call(
+                    .find_sink(ctx.cwe_id, |r| {
+                        pattern_matches_call(
+                            &r.pattern,
+                            name,
+                            keyword_args,
+                            resolved_receiver.as_deref(),
+                        ) || method_full.as_deref().is_some_and(|full| {
+                            pattern_matches_call(
                                 &r.pattern,
-                                name,
+                                full,
                                 keyword_args,
                                 resolved_receiver.as_deref(),
-                            ) || match target {
-                                CallTarget::MethodOnExpr { object, attr } => {
-                                    if let Expr::Name { name: obj_name, .. } = object.as_ref() {
-                                        let full = format!("{obj_name}.{attr}");
-                                        pattern_matches_call(
-                                            &r.pattern,
-                                            &full,
-                                            keyword_args,
-                                            resolved_receiver.as_deref(),
-                                        )
-                                    } else {
-                                        false
-                                    }
-                                }
-                                _ => false,
-                            })
+                            )
+                        })
                     })
                     .cloned();
                 let is_regexp_exec = ctx.cwe_id == "CWE-078"
@@ -657,21 +643,18 @@ pub(super) fn check_sinks_in_expr(expr: &Expr, tainted: &Tainted, ctx: &mut Ctx)
             line: bl,
         } => {
             if op == "*"
-                && sink_is_list_repetition(ctx.world.rules, ctx.cwe_id)
+                && ctx.world.sink_is_list_repetition(ctx.cwe_id)
                 && let Some(tv) = list_repetition_operand(left, right, tainted, ctx)
             {
                 let desc = ctx
                     .world
-                    .rules
-                    .sinks()
-                    .find(|r| {
-                        r.cwe_id == ctx.cwe_id
-                            && matches!(
-                                r.pattern,
-                                Pattern::ListRepetition {
-                                    list_repetition: true
-                                }
-                            )
+                    .find_sink(ctx.cwe_id, |r| {
+                        matches!(
+                            r.pattern,
+                            Pattern::ListRepetition {
+                                list_repetition: true
+                            }
+                        )
                     })
                     .map(|r| r.description.clone())
                     .unwrap_or_default();

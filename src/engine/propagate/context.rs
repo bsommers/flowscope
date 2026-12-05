@@ -8,7 +8,8 @@ use petgraph::graph::NodeIndex;
 use crate::contracts::ApiContract;
 use crate::ir::dfg::Dfg;
 use crate::ir::{Expr, FunctionIr, SourceFile, Stmt, Visibility};
-use crate::rules::RuleSet;
+use crate::rules::model::DetectionRule;
+use crate::rules::{Kind, Pattern, RuleIndex, RuleSet};
 
 /// Controls how taint sources are seeded for function parameters (`MODEL-01..02`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
@@ -118,6 +119,7 @@ impl BareClassIndex {
 #[derive(Clone, Copy)]
 pub struct WorldIndex<'a> {
     pub rules: &'a RuleSet,
+    pub rule_index: Option<&'a RuleIndex>,
     pub function_index: Option<&'a FunctionIndex<'a>>,
     pub summaries: Option<&'a SummaryTable>,
     pub naming: Option<&'a NamingEnvironment>,
@@ -139,6 +141,7 @@ impl<'a> WorldIndex<'a> {
     pub fn new(rules: &'a RuleSet) -> Self {
         Self {
             rules,
+            rule_index: None,
             function_index: None,
             summaries: None,
             naming: None,
@@ -148,6 +151,100 @@ impl<'a> WorldIndex<'a> {
             class_schemas: None,
             bare_index: None,
             source_mode: SourceMode::default(),
+        }
+    }
+
+    pub fn with_rule_index(mut self, rule_index: &'a RuleIndex) -> Self {
+        self.rule_index = Some(rule_index);
+        self
+    }
+
+    pub fn source_is_any_parameter(&self, cwe_id: &str) -> bool {
+        if let Some(idx) = self.rule_index {
+            return idx.bucket(cwe_id).is_some_and(|b| b.source_is_any_param);
+        }
+        self.rules
+            .for_kind(cwe_id, Kind::Source)
+            .any(|r| matches!(&r.pattern, Pattern::Parameter { parameter } if parameter == "any"))
+    }
+
+    pub fn sink_is_return_value(&self, cwe_id: &str) -> bool {
+        if let Some(idx) = self.rule_index {
+            return idx.bucket(cwe_id).is_some_and(|b| b.sink_is_return_value);
+        }
+        self.rules.sinks().any(|r| {
+            r.cwe_id == cwe_id && matches!(r.pattern, Pattern::ReturnValue { return_value: true })
+        })
+    }
+
+    pub fn sink_is_list_repetition(&self, cwe_id: &str) -> bool {
+        if let Some(idx) = self.rule_index {
+            return idx
+                .bucket(cwe_id)
+                .is_some_and(|b| b.sink_is_list_repetition);
+        }
+        self.rules.sinks().any(|r| {
+            r.cwe_id == cwe_id
+                && matches!(
+                    r.pattern,
+                    Pattern::ListRepetition {
+                        list_repetition: true
+                    }
+                )
+        })
+    }
+
+    pub fn find_sink(
+        &self,
+        cwe_id: &str,
+        mut pred: impl FnMut(&DetectionRule) -> bool,
+    ) -> Option<&DetectionRule> {
+        if let Some(idx) = self.rule_index {
+            let bucket = idx.bucket(cwe_id)?;
+            for &i in &bucket.sinks {
+                let r = &self.rules.rules[i];
+                if pred(r) {
+                    return Some(r);
+                }
+            }
+            return None;
+        }
+        self.rules
+            .sinks()
+            .find(|r| r.cwe_id == cwe_id && pred(r))
+    }
+
+    pub fn any_sanitizer(&self, cwe_id: &str, mut pred: impl FnMut(&DetectionRule) -> bool) -> bool {
+        if let Some(idx) = self.rule_index {
+            let Some(bucket) = idx.bucket(cwe_id) else {
+                return false;
+            };
+            return bucket.sanitizers.iter().any(|&i| pred(&self.rules.rules[i]));
+        }
+        self.rules.sanitizers_for(cwe_id).any(pred)
+    }
+
+    pub fn any_source(&self, cwe_id: &str, mut pred: impl FnMut(&DetectionRule) -> bool) -> bool {
+        if let Some(idx) = self.rule_index {
+            let Some(bucket) = idx.bucket(cwe_id) else {
+                return false;
+            };
+            return bucket.sources.iter().any(|&i| pred(&self.rules.rules[i]));
+        }
+        self.rules.for_kind(cwe_id, Kind::Source).any(pred)
+    }
+
+    pub fn for_each_source(&self, cwe_id: &str, mut f: impl FnMut(&DetectionRule)) {
+        if let Some(idx) = self.rule_index {
+            if let Some(bucket) = idx.bucket(cwe_id) {
+                for &i in &bucket.sources {
+                    f(&self.rules.rules[i]);
+                }
+            }
+            return;
+        }
+        for r in self.rules.for_kind(cwe_id, Kind::Source) {
+            f(r);
         }
     }
 

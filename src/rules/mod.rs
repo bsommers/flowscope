@@ -10,8 +10,9 @@ pub use loader::{
 };
 #[allow(unused_imports)]
 pub use model::{
-    AttackMappingFile, CweAttackMapping, FrameworkModel, GuardPattern, InvariantRule, Kind,
-    LoadedModel, Pattern, RuleSet, TaskQueueModel, TaxonomyDefinition,
+    AttackMappingFile, CweAttackMapping, CweRuleBucket, FrameworkModel, GuardPattern,
+    InvariantRule, Kind, LoadedModel, Pattern, RuleIndex, RuleSet, TaskQueueModel,
+    TaxonomyDefinition,
 };
 #[allow(unused_imports)]
 pub use schema::{
@@ -26,6 +27,18 @@ impl RuleSet {
         let mut set: std::collections::BTreeSet<&str> =
             loader::IN_SCOPE_CWES.iter().copied().collect();
         set.extend(self.rules.iter().map(|r| r.cwe_id.as_str()));
+        set.into_iter().collect()
+    }
+
+    /// Returns only CWEs that declare at least one `Kind::Sink` rule in deterministic sorted order.
+    /// Any CWE without a sink rule can never emit a taint finding or summary sink hit.
+    pub fn active_taint_cwes(&self) -> Vec<&str> {
+        let mut set: std::collections::BTreeSet<&str> = std::collections::BTreeSet::new();
+        for r in &self.rules {
+            if r.kind == Kind::Sink {
+                set.insert(r.cwe_id.as_str());
+            }
+        }
         set.into_iter().collect()
     }
 }

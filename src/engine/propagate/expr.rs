@@ -6,21 +6,15 @@ use std::collections::{BTreeSet, HashMap};
 use petgraph::graph::NodeIndex;
 
 use crate::ir::{CallTarget, Expr, FStringPart, Stmt};
-use crate::rules::{Kind, Pattern, RuleSet};
+use crate::rules::Pattern;
 
 use super::super::model::{CallSite, CodeFlowStep};
 use super::context::{ClosureDef, Ctx, TaintValue, Tainted};
 use super::sinks::{
-    call_dotted_name, extract_call_chain_name, pattern_call_matches, resolve_call,
-    resolve_receiver_type,
+    call_dotted_name, call_name_matches, extract_call_chain_name, pattern_call_matches,
+    resolve_call, resolve_receiver_type,
 };
 use super::stmt::walk_specialized_block;
-
-pub(super) fn source_is_any_parameter(rules: &RuleSet, cwe_id: &str) -> bool {
-    rules
-        .for_kind(cwe_id, Kind::Source)
-        .any(|r| matches!(&r.pattern, Pattern::Parameter { parameter } if parameter == "any"))
-}
 
 pub(super) fn is_scalar_neutralizing_call(name: &str, cwe_id: &str) -> bool {
     match cwe_id {
@@ -94,14 +88,7 @@ fn call_matches_source_rule(
     rule_call: &str,
     ctx: &Ctx,
 ) -> bool {
-    if pattern_call_matches(
-        &Pattern::Call {
-            call: rule_call.to_string(),
-            keyword_args: None,
-            receiver_type: None,
-        },
-        full_name,
-    ) {
+    if call_name_matches(rule_call, full_name) {
         return true;
     }
     // Receiver-alias matching for typed/route request parameters (e.g. `req.FormValue` matching
@@ -294,7 +281,7 @@ pub(super) fn eval_taint(expr: &Expr, tainted: &Tainted, ctx: &mut Ctx) -> Optio
                 if is_scalar_neutralizing_call(name, ctx.cwe_id) {
                     return None;
                 }
-                let matches_sanitizer = ctx.world.rules.sanitizers_for(ctx.cwe_id).any(|r| {
+                let matches_sanitizer = ctx.world.any_sanitizer(ctx.cwe_id, |r| {
                     pattern_call_matches(&r.pattern, name)
                         || attr_only.is_some_and(|a| pattern_call_matches(&r.pattern, a))
                         || (resolved_recv.as_deref().zip(attr_only)).is_some_and(|(ty, a)| {
@@ -317,7 +304,7 @@ pub(super) fn eval_taint(expr: &Expr, tainted: &Tainted, ctx: &mut Ctx) -> Optio
                         params: BTreeSet::from([name.to_string()]),
                     });
                 }
-                let matched_source_call = ctx.world.rules.for_kind(ctx.cwe_id, Kind::Source).any(|r| {
+                let matched_source_call = ctx.world.any_source(ctx.cwe_id, |r| {
                     matches!(&r.pattern, Pattern::Call { call, .. } if call_matches_source_rule(target, name, call, ctx))
                 });
                 if matched_source_call {

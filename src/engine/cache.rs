@@ -292,7 +292,7 @@ pub fn save(cache_dir: &Path, summaries: &HashMap<(PathBuf, String, String), Fun
         );
         return;
     }
-    match serde_json::to_string_pretty(&file) {
+    match serde_json::to_vec(&file) {
         Ok(json) => {
             if let Err(e) = fs::write(cache_file_path(cache_dir), json) {
                 eprintln!("warning: could not write summary cache: {e}");
