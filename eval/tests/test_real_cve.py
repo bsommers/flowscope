@@ -73,7 +73,9 @@ def test_manifest_fixtures_exist_and_are_unmodified_copies():
 def test_gold_for_language_strips_language_prefix():
     manifest = real_cve.load_manifest()
     gold = real_cve.gold_for_language(manifest, "python")
-    assert gold == [{"uri": "vuln/mailcap/mailcap.py", "start_line": 213, "cwe_id": "CWE-078"}]
+    assert len(gold) >= 5
+    assert {"uri": "vuln/mailcap/mailcap.py", "start_line": 213, "cwe_id": "CWE-078"} in gold
+    assert all(not g["uri"].startswith("python/") for g in gold)
 
 
 def test_matcher_agreement_fixture():
@@ -160,6 +162,9 @@ def test_real_cve_benchmark_two_runs_are_identical_end_to_end():
 
     for language in ("python", "javascript", "typescript", "go"):
         assert language in s1["languages"], f"missing language {language}"
+        assert s1["languages"][language]["n_entries"] >= 5
+        assert s1["languages"][language]["sample_size_too_small_for_headline"] is False
+    assert s1["sample_size_too_small_for_headline"] is False
 
     # No raw network call is made by this function; only `fetch.py` touches the network. This
     # process-level sanity check can't observe a subprocess's network use (e.g. a sandbox

@@ -143,16 +143,16 @@ Evaluated via `tools/score_codeflows.py` against depth true positives:
 
 ---
 
-## 6. Real-World CVE Feasibility Baseline (Phase 7)
+## 6. Real-World CVE Ground Truth (Phase 7)
 
-Deterministic repo-level vulnerable/fixed file evaluation via `eval/real_cve.py` and `flowscope compare --score-flow-aware` across 6 pinned CVEs (`sample_size_too_small_for_headline: true`, `n=6`; see [`eval/data/real_cve/THIRD_PARTY_NOTICES.md`](../eval/data/real_cve/THIRD_PARTY_NOTICES.md)):
+Deterministic repo-level vulnerable/fixed file evaluation via `eval/real_cve.py` and `flowscope compare --score-flow-aware` across 24 pinned CVEs (6 Python, 6 Go, 6 JavaScript, 6 TypeScript; `sample_size_too_small_for_headline: false`; see [`eval/data/real_cve/THIRD_PARTY_NOTICES.md`](../eval/data/real_cve/THIRD_PARTY_NOTICES.md)):
 
-| Language | TP | FP | FN | TN | Precision | Recall | MCC |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Python** | 0 | 0 | 1 | 1 | 0.0000 | 0.0000 | 0.0000 |
-| **Go** | 0 | 6 | 1 | 0 | 0.0000 | 0.0000 | -1.0000 |
-| **JavaScript** | 1 | 1 | 1 | 1 | 0.5000 | 0.5000 | 0.0000 |
-| **TypeScript** | 1 | 3 | 1 | 0 | 0.2500 | 0.5000 | -0.6124 |
-| **Pooled** | **2** | **10** | **4** | **2** | **0.1667** | **0.3333** | **-0.5000** |
+| Language | n | TP | FP | FN | TN | Precision | Recall | MCC |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Python** | 6 | 0 | 12 | 6 | 0 | 0.0000 | 0.0000 | -1.0000 |
+| **Go** | 6 | 0 | 22 | 6 | 0 | 0.0000 | 0.0000 | -1.0000 |
+| **JavaScript** | 6 | 1 | 2 | 5 | 4 | 0.3333 | 0.1667 | -0.1925 |
+| **TypeScript** | 6 | 1 | 5 | 5 | 1 | 0.1667 | 0.1667 | -0.6667 |
+| **Pooled** | **24** | **2** | **41** | **22** | **5** | **0.0465** | **0.0833** | **-0.7879** |
 
-*Note: Rescored after the Phase 9 source/sink rework with `--source-mode all-params` (the same parameter seeding the Phase 7 run had by default). Previous pooled result: TP/FP/FN/TN 2/5/4/5, precision 0.2857, recall 0.3333, MCC −0.1627. The Go true positive (`getRepoInitFile` in the gogs fixture) sits in an unexported helper whose public caller does not compose a flow onto the gold line. Sample size (`n=6`) is feasibility-scale only and not representative as a headline benchmark.*
+*Note: Scored with `--source-mode all-params` on unmodified single-file extractions from pinned vulnerable/fixed commits (prior `n=6` feasibility pass had pooled TP/FP/FN/TN `2/10/4/2`, precision `0.1667`, recall `0.3333`, MCC `-0.5000`). Scanning large real-world library files in isolation (`all-params`) surfaces unrelated parameter-to-sink alerts across both vulnerable and fixed commits while missing cross-file/framework-specific sinks (`aiohttp`, `tornado`, `kubeflow`, `ddev`, `sqlite-mcp`, `flyto-core`), highlighting why whole-file precision and library ecosystem coverage matter.*

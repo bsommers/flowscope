@@ -100,11 +100,11 @@
 | FRONT-04 | Phase 6 | Done |
 | FRONT-05 | Phase 6 | Done |
 | FRONT-06 | Phase 6 | Done (60/60 probes; 7.47 ms interproc / 17.63 ms probes `<25 ms`; 54–200 ms on 242–331-file synth) |
-| TRUTH-01 | Phase 7 | Done (6-file feasibility sample) |
+| TRUTH-01 | Phase 7 | Done (24 entries: 6 per language) |
 | TRUTH-02 | Phase 7 | Done |
 | TRUTH-03 | Phase 7 | Done |
 | TRUTH-04 | Phase 7 | Done |
-| TRUTH-05 | Phase 7 | Done (not a headline sample) |
+| TRUTH-05 | Phase 7 | Done (n=24; deterministic byte-identical) |
 | RULE-01 | Phase 8 | Done |
 | RULE-02 | Phase 8 | Done |
 | RULE-03 | Phase 8 | Done (Go taint-CWE 27/34, precision 0.5714) |

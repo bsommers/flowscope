@@ -225,6 +225,19 @@ def build_real_cve_summary(
 
     total_entries = sum(r["n_entries"] for r in lang_results.values())
 
+    sample_note = (
+        (
+            f"{total_entries} manifest entries across {len(lang_results)} languages "
+            "(1-2 per language) is a feasibility-scale real-world benchmark, not a "
+            "statistically powered one; see 07-SUMMARY.md."
+        )
+        if total_entries < 20
+        else (
+            f"{total_entries} manifest entries across {len(lang_results)} languages "
+            "(>= 5 per language; Phase 7 expanded real-CVE set)."
+        )
+    )
+
     return {
         "schema_version": 1,
         "dataset": "real_cve",
@@ -242,11 +255,7 @@ def build_real_cve_summary(
             "mcc": _round4(mcc),
         },
         "sample_size_too_small_for_headline": total_entries < 20,
-        "sample_size_note": (
-            f"{total_entries} manifest entries across {len(lang_results)} languages "
-            "(1-2 per language) is a feasibility-scale real-world benchmark, not a "
-            "statistically powered one; see 07-SUMMARY.md."
-        ),
+        "sample_size_note": sample_note,
     }
 
 

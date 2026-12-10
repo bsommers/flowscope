@@ -21,7 +21,112 @@
         "name": "Python Software Foundation License",
         "url": "https://github.com/python/cpython/blob/main/LICENSE"
       },
-      "notes": "Gold line is subst()'s unescaped `res = res + filename` substitution (bpo-24778 / gh-68966) - the construct the fix guards earlier in findmatch() via _find_unsafe(). No CWE-078 sink (os.system/subprocess.*) is called anywhere in mailcap.py itself: the library returns an unescaped command line, and the actual os.system() call is in application code outside cpython. MEASURED: false negative (0 findings in either commit), as expected, since the file never calls a sink - not a benchmark defect, documented in 07-SUMMARY.md."
+      "notes": "Gold line is subst()'s unescaped `res = res + filename` substitution (bpo-24778 / gh-68966) - the construct the fix guards earlier in findmatch() via _find_unsafe(). No CWE-078 sink (os.system/subprocess.*) is called anywhere in mailcap.py itself."
+    },
+    {
+      "id": "python-aiohttp-static-cve-2024-23334",
+      "cve": "CVE-2024-23334",
+      "language": "python",
+      "repository": "https://github.com/aio-libs/aiohttp.git",
+      "vuln_commit": "33ccdfb0a12690af5bb49bda2319ec0907fa7827",
+      "fix_commit": "1c335944d6a8b1298baf179b7c0b3069f10c514b",
+      "file": "aiohttp/web_urldispatcher.py",
+      "fixture_path": "python/vuln/aiohttp-static/web_urldispatcher.py",
+      "fixture_fix_path": "python/fix/aiohttp-static/web_urldispatcher.py",
+      "start_line": 643,
+      "end_line": 643,
+      "cwe_id": "CWE-022",
+      "source": "GitHub Security Advisory GHSA-5h86-8mv2-jq9f (CVE-2024-23334) + fix commit parent",
+      "license": {
+        "spdx_id": "Apache-2.0",
+        "name": "Apache License 2.0",
+        "url": "https://github.com/aio-libs/aiohttp/blob/master/LICENSE.txt"
+      },
+      "notes": "StaticResource._handle() resolves request.match_info['filename'] via self._directory.joinpath(filename).resolve() without checking containment when follow_symlinks=True."
+    },
+    {
+      "id": "python-werkzeug-safejoin-cve-2024-49766",
+      "cve": "CVE-2024-49766",
+      "language": "python",
+      "repository": "https://github.com/pallets/werkzeug.git",
+      "vuln_commit": "50cfeebcb0727e18cc52ffbeb125f4a66551179b",
+      "fix_commit": "2767bcb10a7dd1c297d812cc5e6d11a474c1f092",
+      "file": "src/werkzeug/security.py",
+      "fixture_path": "python/vuln/werkzeug-safejoin/security.py",
+      "fixture_fix_path": "python/fix/werkzeug-safejoin/security.py",
+      "start_line": 161,
+      "end_line": 161,
+      "cwe_id": "CWE-022",
+      "source": "GitHub Security Advisory GHSA-f9vj-2wh5-fj8j (CVE-2024-49766) + fix commit parent",
+      "license": {
+        "spdx_id": "BSD-3-Clause",
+        "name": "BSD 3-Clause License",
+        "url": "https://github.com/pallets/werkzeug/blob/main/LICENSE.txt"
+      },
+      "notes": "safe_join() returns posixpath.join(*parts) without rejecting leading '/' on Python < 3.11 on Windows where ntpath.isabs('//server/share') is False."
+    },
+    {
+      "id": "python-tornado-redirect-cve-2026-116578",
+      "cve": "CVE-2026-116578",
+      "language": "python",
+      "repository": "https://github.com/tornadoweb/tornado.git",
+      "vuln_commit": "09591f65286a600c2196df9c33b792b889a6bccb",
+      "fix_commit": "940ea725bdd9bc68231d68a105eef17ea6e11233",
+      "file": "tornado/web.py",
+      "fixture_path": "python/vuln/tornado-redirect/web.py",
+      "fixture_fix_path": "python/fix/tornado-redirect/web.py",
+      "start_line": 2825,
+      "end_line": 2825,
+      "cwe_id": "CWE-601",
+      "source": "GitHub Security Advisory GHSA-pw9p-v7r6-gx4p (CVE-2026-116578) + fix commit parent",
+      "license": {
+        "spdx_id": "Apache-2.0",
+        "name": "Apache License 2.0",
+        "url": "https://github.com/tornadoweb/tornado/blob/master/LICENSE"
+      },
+      "notes": "RedirectHandler.get() calls self.redirect(to_url, ...) without rejecting protocol-relative '//' URLs built from request arguments."
+    },
+    {
+      "id": "python-ait-gui-tlm-cve-2026-77309",
+      "cve": "CVE-2026-77309",
+      "language": "python",
+      "repository": "https://github.com/NASA-AMMOS/AIT-GUI.git",
+      "vuln_commit": "fc58ddd2d603fc3258d7963115d8a16b104cebb3",
+      "fix_commit": "beb8fc0813eded89f985d3eb9a73535dd327726d",
+      "file": "ait/gui/__init__.py",
+      "fixture_path": "python/vuln/ait-gui/init.py",
+      "fixture_fix_path": "python/fix/ait-gui/init.py",
+      "start_line": 947,
+      "end_line": 947,
+      "cwe_id": "CWE-022",
+      "source": "GitHub Security Advisory (CVE-2026-77309) + fix commit parent",
+      "license": {
+        "spdx_id": "MIT",
+        "name": "MIT License",
+        "url": "https://github.com/NASA-AMMOS/AIT-GUI/blob/master/LICENSE"
+      },
+      "notes": "handle_tlm_query_post() passes bottle.request.forms.get('dataDir') directly into os.walk(data_dir) without path confinement."
+    },
+    {
+      "id": "python-flyto-core-slack-cve-2026-77316",
+      "cve": "CVE-2026-77316",
+      "language": "python",
+      "repository": "https://github.com/flytohub/flyto-core.git",
+      "vuln_commit": "bbb6f1cfec22fee1ea0e6ecf1129d7103c85e09f",
+      "fix_commit": "bf748df864d348004cf45d830bc59f62c5c4a58a",
+      "file": "src/core/modules/atomic/communication/slack_send.py",
+      "fixture_path": "python/vuln/flyto-slack/slack_send.py",
+      "fixture_fix_path": "python/fix/flyto-slack/slack_send.py",
+      "start_line": 125,
+      "end_line": 125,
+      "cwe_id": "CWE-918",
+      "source": "GitHub Security Advisory (CVE-2026-77316) + fix commit parent",
+      "license": {
+        "spdx_id": "Apache-2.0",
+        "name": "Apache License 2.0",
+        "url": "https://github.com/flytohub/flyto-core/blob/main/LICENSE"
+      },
+      "notes": "slack_send() sends an outbound aiohttp session.post(webhook_url, ...) without a guarded redirect/SSRF-safe client session."
     },
     {
       "id": "go-gogs-repo-cve-2017-14621",
@@ -42,7 +147,112 @@
         "name": "MIT License",
         "url": "https://github.com/gogs/gogs/blob/main/LICENSE"
       },
-      "notes": "getRepoInitFile(tp, name) builds relPath/customPath via path.Join(..., strings.TrimLeft(name, \"./\")) from its own `name` parameter, then ioutil.ReadFile(customPath) at line 862 - an intraprocedural param-to-sink flow matching rules/go/cwe-022.yaml's sinks exactly. MEASURED (corrects an earlier, pre-run assumption that this would be a false negative because no CWE-022 rule looked like a generic 'any parameter' source): Flowscope DOES flag this exact line as CWE-022 - a true positive. The same whole-file scan also flags 2 unrelated bare-parameter sinks elsewhere in this 2381-line file (SavePatch's `patch`, createDelegateHooks's `repoPath`), present identically in both the vuln and fix commits - 5 extra false-positive alerts total, a real precision cost of scanning a whole real-world file rather than an isolated snippet (see 07-SUMMARY.md). Separately, the fix commit's path.Clean() sanitizer is nested inside strings.TrimLeft(...)'s argument rather than wrapping the tainted value directly, so Flowscope's sanitizer match doesn't clear taint there either - a genuine frontend precision gap for Phase 6/8/9, not a benchmark defect."
+      "notes": "getRepoInitFile(tp, name) builds customPath via path.Join(..., strings.TrimLeft(name, \"./\")) from `name`, then ioutil.ReadFile(customPath) at line 862."
+    },
+    {
+      "id": "go-kubeflow-pipelines-ssrf-cve-2026-88983",
+      "cve": "CVE-2026-88983",
+      "language": "go",
+      "repository": "https://github.com/kubeflow/pipelines.git",
+      "vuln_commit": "9af3b2adb8385fdbb2d579670eb4a75f3a87c5e5",
+      "fix_commit": "504d7797c1e061327ddb2bcb8bc1c5dd4940cfc3",
+      "file": "backend/src/apiserver/server/pipeline_server.go",
+      "fixture_path": "go/vuln/kubeflow-ssrf/pipeline_server.go",
+      "fixture_fix_path": "go/fix/kubeflow-ssrf/pipeline_server.go",
+      "start_line": 203,
+      "end_line": 203,
+      "cwe_id": "CWE-918",
+      "source": "GitHub Security Advisory (CVE-2026-88983) + fix commit parent",
+      "license": {
+        "spdx_id": "Apache-2.0",
+        "name": "Apache License 2.0",
+        "url": "https://github.com/kubeflow/pipelines/blob/master/LICENSE"
+      },
+      "notes": "createPipelineAndPipelineVersion() fetches pipelineURL.String() via s.httpClient.Get(...) before validation.ValidatePipelineURL() was added."
+    },
+    {
+      "id": "go-kubeflow-pipelines-sqli-cve-2026-88985",
+      "cve": "CVE-2026-88985",
+      "language": "go",
+      "repository": "https://github.com/kubeflow/pipelines.git",
+      "vuln_commit": "f8ee99ce89fc0654a68ca13dc4e84b701874b3e0",
+      "fix_commit": "ac3a4c65677a3bc7a3d5b1e264fba41178d4ab32",
+      "file": "backend/src/apiserver/list/list.go",
+      "fixture_path": "go/vuln/kubeflow-sqli/list.go",
+      "fixture_fix_path": "go/fix/kubeflow-sqli/list.go",
+      "start_line": 226,
+      "end_line": 226,
+      "cwe_id": "CWE-089",
+      "source": "GitHub Security Advisory (CVE-2026-88985) + fix commit parent",
+      "license": {
+        "spdx_id": "Apache-2.0",
+        "name": "Apache License 2.0",
+        "url": "https://github.com/kubeflow/pipelines/blob/master/LICENSE"
+      },
+      "notes": "AddSortingToSelect() formats user-supplied SortByFieldName directly into sqlBuilder.OrderBy(fmt.Sprintf(\"%v %v\", ...))."
+    },
+    {
+      "id": "go-ddev-archive-cve-2026-108262",
+      "cve": "CVE-2026-108262",
+      "language": "go",
+      "repository": "https://github.com/ddev/ddev.git",
+      "vuln_commit": "e40c5e6bd74b76cf4207aded80532c096ec03e49",
+      "fix_commit": "7034963403c5374fecceb02070d27b335329cede",
+      "file": "pkg/archive/archive.go",
+      "fixture_path": "go/vuln/ddev-archive/archive.go",
+      "fixture_fix_path": "go/fix/ddev-archive/archive.go",
+      "start_line": 310,
+      "end_line": 310,
+      "cwe_id": "CWE-022",
+      "source": "GitHub Security Advisory (CVE-2026-108262) + fix commit parent",
+      "license": {
+        "spdx_id": "Apache-2.0",
+        "name": "Apache License 2.0",
+        "url": "https://github.com/ddev/ddev/blob/main/LICENSE"
+      },
+      "notes": "Untar() creates symlinks via os.Symlink(file.Linkname, fullPath) after a filepath.IsAbs check that missed backslash/drive-relative escapes."
+    },
+    {
+      "id": "go-zzet-gortex-cve-2026-62964",
+      "cve": "CVE-2026-62964",
+      "language": "go",
+      "repository": "https://github.com/zzet/gortex.git",
+      "vuln_commit": "54a28eb9960c030e053f7cf0adcbb975e758a910",
+      "fix_commit": "5ba2f066dd6dcd726c4e61b74851862dc596d994",
+      "file": "internal/mcp/tools_generate_skill.go",
+      "fixture_path": "go/vuln/gortex-skill/tools_generate_skill.go",
+      "fixture_fix_path": "go/fix/gortex-skill/tools_generate_skill.go",
+      "start_line": 216,
+      "end_line": 216,
+      "cwe_id": "CWE-022",
+      "source": "GitHub Security Advisory (CVE-2026-62964) + fix commit parent",
+      "license": {
+        "spdx_id": "Apache-2.0",
+        "name": "Apache License 2.0",
+        "url": "https://github.com/zzet/gortex/blob/main/LICENSE"
+      },
+      "notes": "handleGenerateSkill() falls back to unvalidated outputDir when resolveFilePath fails and writes SKILL.md via os.WriteFile(skillPath, ...)."
+    },
+    {
+      "id": "go-sqlite-mcp-query-cve-2026-130008",
+      "cve": "CVE-2026-130008",
+      "language": "go",
+      "repository": "https://github.com/StacklokLabs/sqlite-mcp.git",
+      "vuln_commit": "51aad11820a50ba0a68a15eba73dd922e89bf394",
+      "fix_commit": "1da5a6582a4f9d90c778db5687ddcd0c39d2c1ec",
+      "file": "internal/tools/query.go",
+      "fixture_path": "go/vuln/sqlite-mcp/query.go",
+      "fixture_fix_path": "go/fix/sqlite-mcp/query.go",
+      "start_line": 171,
+      "end_line": 171,
+      "cwe_id": "CWE-089",
+      "source": "GitHub Security Advisory (CVE-2026-130008) + fix commit parent",
+      "license": {
+        "spdx_id": "Apache-2.0",
+        "name": "Apache License 2.0",
+        "url": "https://github.com/StacklokLabs/sqlite-mcp/blob/main/LICENSE"
+      },
+      "notes": "handleExecuteQuery() passes MCP query string into qt.db.Query(query, params...) with a bypassable multi-statement token check."
     },
     {
       "id": "js-node-tar-cve-2018-20834",
@@ -63,7 +273,7 @@
         "name": "Blue Oak Model License 1.0.0",
         "url": "https://github.com/npm/node-tar/blob/main/LICENSE"
       },
-      "notes": "Zip Slip: entry.absolute (from the tar archive's own entry metadata, not an HTTP parameter) reaches a file-system write unguarded. Flowscope's JS CWE-022 source model is framework-request-parameter-based (req.query/req.body/req.params); an archive entry's own property is not a modelled source. MEASURED: false negative, as expected - exposes a real ecosystem-sink-breadth gap (see AGENTS.md's Recall Dimension 1), not a benchmark defect."
+      "notes": "Zip Slip: entry.absolute (from tar archive metadata) reaches a filesystem write unguarded."
     },
     {
       "id": "js-node-growl-cve-2017-16042",
@@ -84,7 +294,91 @@
         "name": "MIT License",
         "url": "https://github.com/tj/node-growl/blob/master/package.json"
       },
-      "notes": "growl(msg, options, fn)'s `msg` parameter (a generic 'parameter: any' CWE-078 source in rules/javascript/cwe-078.yaml) flows through a ternary, a ' .replace' call, an IIFE closure, and an array push/join before reaching exec(args.join(' '), fn) at line 289. Exercises several of the FRONT-04 JS construct gaps (ternary, closures) this worktree's Phase 6 counterpart (not included here) addresses. MEASURED: true positive at line 289 (CWE-078), and the fixed commit scans clean (true negative) - propagation through this construct chain works today; not a cherry-picked easy case, it was unknown before this run whether it would."
+      "notes": "growl(msg, options, fn) passes `msg` through ternary/closure/array join into exec(args.join(' '), fn) at line 289."
+    },
+    {
+      "id": "js-windows-cpu-cve-2017-1000219",
+      "cve": "CVE-2017-1000219",
+      "language": "javascript",
+      "repository": "https://github.com/KyleRoss/windows-cpu.git",
+      "vuln_commit": "da656c1a9d5edbf4e8bf0640f349aeb714a4f1a0",
+      "fix_commit": "b75e19aa2f7459a9506bceb577ba2341fe273117",
+      "file": "index.js",
+      "fixture_path": "javascript/vuln/windows-cpu/index.js",
+      "fixture_fix_path": "javascript/fix/windows-cpu/index.js",
+      "start_line": 82,
+      "end_line": 82,
+      "cwe_id": "CWE-078",
+      "source": "OSSF CVE Benchmark (github.com/ossf-cve-benchmark/ossf-cve-benchmark, MIT) CVEs/CVE-2017-1000219.json prePatch/postPatch commit + weakness location",
+      "license": {
+        "spdx_id": "MIT",
+        "name": "MIT License",
+        "url": "https://github.com/KyleRoss/windows-cpu/blob/master/LICENSE"
+      },
+      "notes": "findLoad() interpolates arg into shell command executed via child_process.exec()."
+    },
+    {
+      "id": "js-hostr-cve-2017-16029",
+      "cve": "CVE-2017-16029",
+      "language": "javascript",
+      "repository": "https://github.com/henrytseng/hostr.git",
+      "vuln_commit": "5827ba48fd4a08c26604b97798c57d45fe1cd51e",
+      "fix_commit": "789a00047459fd80b6f0a9701a1378a47fb73ba8",
+      "file": "lib/routes/statics.js",
+      "fixture_path": "javascript/vuln/hostr/statics.js",
+      "fixture_fix_path": "javascript/fix/hostr/statics.js",
+      "start_line": 31,
+      "end_line": 31,
+      "cwe_id": "CWE-022",
+      "source": "OSSF CVE Benchmark (github.com/ossf-cve-benchmark/ossf-cve-benchmark, MIT) CVEs/CVE-2017-16029.json prePatch/postPatch commit + weakness location",
+      "license": {
+        "spdx_id": "MIT",
+        "name": "MIT License",
+        "url": "https://github.com/henrytseng/hostr/blob/master/LICENSE"
+      },
+      "notes": "Static route joins req.params into filesystem path read without confinement."
+    },
+    {
+      "id": "js-pidusage-cve-2017-16034",
+      "cve": "CVE-2017-16034",
+      "language": "javascript",
+      "repository": "https://github.com/soyuka/pidusage.git",
+      "vuln_commit": "e3660d8a8e5e61afad9b02af67356a1e239d6bde",
+      "fix_commit": "b70eca15f7ca7f1b82a15f8a5d4bb48737f5a89d",
+      "file": "lib/stats.js",
+      "fixture_path": "javascript/vuln/pidusage/stats.js",
+      "fixture_fix_path": "javascript/fix/pidusage/stats.js",
+      "start_line": 103,
+      "end_line": 103,
+      "cwe_id": "CWE-078",
+      "source": "OSSF CVE Benchmark (github.com/ossf-cve-benchmark/ossf-cve-benchmark, MIT) CVEs/CVE-2017-16034.json prePatch/postPatch commit + weakness location",
+      "license": {
+        "spdx_id": "MIT",
+        "name": "MIT License",
+        "url": "https://github.com/soyuka/pidusage/blob/master/LICENSE"
+      },
+      "notes": "stat(pid) builds ps shell command string with unvalidated pid passed to child_process.exec()."
+    },
+    {
+      "id": "js-html-janitor-cve-2017-0931",
+      "cve": "CVE-2017-0931",
+      "language": "javascript",
+      "repository": "https://github.com/guardian/html-janitor.git",
+      "vuln_commit": "8c99e653a36a85edd740e756d7371ee47a9aee45",
+      "fix_commit": "0f60a4243f38b81cede9d5742aeccac2a95d0bcb",
+      "file": "src/html-janitor.js",
+      "fixture_path": "javascript/vuln/html-janitor/html-janitor.js",
+      "fixture_fix_path": "javascript/fix/html-janitor/html-janitor.js",
+      "start_line": 43,
+      "end_line": 43,
+      "cwe_id": "CWE-079",
+      "source": "OSSF CVE Benchmark (github.com/ossf-cve-benchmark/ossf-cve-benchmark, MIT) CVEs/CVE-2017-0931.json prePatch/postPatch commit + weakness location",
+      "license": {
+        "spdx_id": "Apache-2.0",
+        "name": "Apache License 2.0",
+        "url": "https://github.com/guardian/html-janitor/blob/master/LICENSE"
+      },
+      "notes": "clean() assigns unsanitized input into DOM innerHTML before sanitization."
     },
     {
       "id": "ts-logkitty-cve-2020-8149",
@@ -105,7 +399,7 @@
         "name": "MIT License",
         "url": "https://github.com/zamotany/logkitty/blob/master/LICENSE"
       },
-      "notes": "getApplicationPid's `applicationId` parameter is interpolated into an execSync template-literal shell command. rules/javascript/cwe-078.yaml's 'parameter: any' source applies per-language to .ts files loaded as JS/TS; template-literal interpolation into execSync is a realistic ecosystem-sink case. MEASURED: false negative (0 findings) - the .ts frontend does not propagate taint through this specific template-literal construct today; a real, now-documented gap for Phase 6/9, not a benchmark defect."
+      "notes": "getApplicationPid interpolates applicationId into an execSync template-literal shell command."
     },
     {
       "id": "ts-fs-git-cve-2017-16087",
@@ -126,7 +420,91 @@
         "name": "MIT License",
         "url": "https://github.com/vvakame/fs-git/blob/master/package.json"
       },
-      "notes": "showRef() passes this._buildCommand(\"show-ref\") (built from this.ref / repository state, not a function parameter) into child_process.exec. Not seeded by any modelled source in this single-file extraction (no generic 'any' source reaches a `this.*` field read). MEASURED: false negative (0 findings), as expected - illustrates MODEL-03's 'self.<field> source with no inflow' gap called out for Phase 9, not a benchmark defect."
+      "notes": "showRef() passes this._buildCommand('show-ref') into child_process.exec."
+    },
+    {
+      "id": "ts-devalue-cve-2019-13506",
+      "cve": "CVE-2019-13506",
+      "language": "typescript",
+      "repository": "https://github.com/Rich-Harris/devalue.git",
+      "vuln_commit": "751ed46deb404f5ed5d3ed49ee400903792530d5",
+      "fix_commit": "14cae90d1fcd5e0083e3a1741238e017684890d7",
+      "file": "src/index.ts",
+      "fixture_path": "typescript/vuln/devalue/index.ts",
+      "fixture_fix_path": "typescript/fix/devalue/index.ts",
+      "start_line": 190,
+      "end_line": 190,
+      "cwe_id": "CWE-094",
+      "source": "OSSF CVE Benchmark (github.com/ossf-cve-benchmark/ossf-cve-benchmark, MIT) CVEs/CVE-2019-13506.json prePatch/postPatch commit + weakness location",
+      "license": {
+        "spdx_id": "MIT",
+        "name": "MIT License",
+        "url": "https://github.com/sveltejs/devalue/blob/main/LICENSE"
+      },
+      "notes": "devalue() escapes JS string output without neutralizing object key code/XSS injection."
+    },
+    {
+      "id": "ts-status-board-cve-2019-15478",
+      "cve": "CVE-2019-15478",
+      "language": "typescript",
+      "repository": "https://github.com/jameswlane/status-board.git",
+      "vuln_commit": "115ccc389749a7a946d4e60563f1791ee2f39f7d",
+      "fix_commit": "1db3afd9332f5d743bc02143ae059bf21500600d",
+      "file": "src/webapp/logic.ts",
+      "fixture_path": "typescript/vuln/status-board/logic.ts",
+      "fixture_fix_path": "typescript/fix/status-board/logic.ts",
+      "start_line": 44,
+      "end_line": 44,
+      "cwe_id": "CWE-079",
+      "source": "OSSF CVE Benchmark (github.com/ossf-cve-benchmark/ossf-cve-benchmark, MIT) CVEs/CVE-2019-15478.json prePatch/postPatch commit + weakness location",
+      "license": {
+        "spdx_id": "MIT",
+        "name": "MIT License",
+        "url": "https://github.com/status-board/status-board/blob/master/LICENSE"
+      },
+      "notes": "Reflected XSS in webapp logic rendering unescaped parameters into HTML."
+    },
+    {
+      "id": "ts-ant-design-pro-cve-2019-18350",
+      "cve": "CVE-2019-18350",
+      "language": "typescript",
+      "repository": "https://github.com/ant-design/ant-design-pro.git",
+      "vuln_commit": "0ad1fb3109f9864fc728bd7c6ebcb99e248d9f25",
+      "fix_commit": "840034ca90a66ebe7835934cffcb85654e86f593",
+      "file": "src/models/login.ts",
+      "fixture_path": "typescript/vuln/ant-design-pro/login.ts",
+      "fixture_fix_path": "typescript/fix/ant-design-pro/login.ts",
+      "start_line": 56,
+      "end_line": 56,
+      "cwe_id": "CWE-079",
+      "source": "OSSF CVE Benchmark (github.com/ossf-cve-benchmark/ossf-cve-benchmark, MIT) CVEs/CVE-2019-18350.json prePatch/postPatch commit + weakness location",
+      "license": {
+        "spdx_id": "MIT",
+        "name": "MIT License",
+        "url": "https://github.com/ant-design/ant-design-pro/blob/master/LICENSE"
+      },
+      "notes": "Login redirect parameter flows unsanitized into window.location.href."
+    },
+    {
+      "id": "ts-confinit-cve-2020-7638",
+      "cve": "CVE-2020-7638",
+      "language": "typescript",
+      "repository": "https://github.com/davideicardi/confinit.git",
+      "vuln_commit": "d6c022c35aaee0794494651a4341fadd2db2b471",
+      "fix_commit": "a34e06ca5c1c8b047ef112ef188b2fe30d2a1eab",
+      "file": "index.ts",
+      "fixture_path": "typescript/vuln/confinit/index.ts",
+      "fixture_fix_path": "typescript/fix/confinit/index.ts",
+      "start_line": 108,
+      "end_line": 108,
+      "cwe_id": "CWE-094",
+      "source": "OSSF CVE Benchmark (github.com/ossf-cve-benchmark/ossf-cve-benchmark, MIT) CVEs/CVE-2020-7638.json prePatch/postPatch commit + weakness location",
+      "license": {
+        "spdx_id": "MIT",
+        "name": "MIT License",
+        "url": "https://github.com/davideicardi/confinit/blob/master/LICENSE"
+      },
+      "notes": "setDeepProperty() permits prototype pollution / property injection at line 108."
     }
   ]
 }
