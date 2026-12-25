@@ -10,7 +10,7 @@ Flowscope is a static application security testing (SAST) engine, written in Rus
 
 | Dimension | Specification |
 |---|---|
-| Version | 0.4.6 |
+| Version | 0.5.0 |
 | License | Apache-2.0 |
 | Language / distribution | Pure Rust; single compiled binary with embedded rule & MITRE catalog, Linux/macOS (`install.sh`) & Windows PowerShell (`install.ps1`) installers, Homebrew tap |
 | Network dependency (core scan) | None — taint analysis and the LSP daemon run entirely local and air-gapped. `flowscope llm` is a separate opt-in command; the default provider is local Ollama |

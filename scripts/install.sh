@@ -7,7 +7,7 @@
 set -e
 
 REPO_AUTHORITATIVE="bsommers/flowscope"
-FALLBACK_VERSION="v0.4.6"  # release-version-check: keep in sync with Cargo.toml
+FALLBACK_VERSION="v0.5.0"  # release-version-check: keep in sync with Cargo.toml
 REPO_FALLBACK="nonontic/flowscope"
 VERSION=""
 INSTALL_DIR=""

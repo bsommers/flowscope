@@ -133,7 +133,7 @@
     <!-- Version Pill -->
     <rect x="0" y="0" width="168" height="30" rx="15" fill="#0f172a" stroke="#38bdf8" stroke-width="1.2"/>
     <circle cx="16" cy="15" r="5" fill="#00f5ff"/>
-    <text x="32" y="20" fill="#38bdf8" font-family="'JetBrains Mono', monospace" font-size="12" font-weight="700" letter-spacing="1.5">v0.4.6 :: PRODUCTION</text>
+    <text x="32" y="20" fill="#38bdf8" font-family="'JetBrains Mono', monospace" font-size="12" font-weight="700" letter-spacing="1.5">v0.5.0 :: PRODUCTION</text>
 
     <!-- Main Title -->
     <text x="0" y="95" fill="url(#textWhite)" font-family="system-ui, -apple-system, sans-serif" font-size="78" font-weight="900" letter-spacing="4">
@@ -163,11 +163,11 @@
         <text x="16" y="26" fill="#64748b" font-family="system-ui, sans-serif" font-size="11" font-weight="600" letter-spacing="1">SCAN LATENCY</text>
         <text x="16" y="49" fill="#00f5ff" font-family="'JetBrains Mono', monospace" font-size="20" font-weight="800">~21 ms</text>
       </g>
-      <!-- Metric 2: Precision -->
+      <!-- Metric 2: pooled synth precision; keep equal to the README badge-precision block -->
       <g transform="translate(165, 0)">
         <rect x="0" y="0" width="150" height="60" rx="10" fill="#0f172a" stroke="#10b981" stroke-width="1.2" stroke-opacity="0.4"/>
-        <text x="16" y="26" fill="#64748b" font-family="system-ui, sans-serif" font-size="11" font-weight="600" letter-spacing="1">PRECISION</text>
-        <text x="16" y="49" fill="#34d399" font-family="'JetBrains Mono', monospace" font-size="20" font-weight="800">87.9%</text>
+        <text x="16" y="26" fill="#64748b" font-family="system-ui, sans-serif" font-size="11" font-weight="600" letter-spacing="1">SYNTH PRECISION</text>
+        <text x="16" y="49" fill="#34d399" font-family="'JetBrains Mono', monospace" font-size="20" font-weight="800">77.0%</text>
       </g>
       <!-- Metric 3: SARIF Flow -->
       <g transform="translate(330, 0)">

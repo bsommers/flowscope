@@ -18,7 +18,7 @@ $ErrorActionPreference = "Stop"
 
 $RepoAuthoritative = "bsommers/flowscope"
 $RepoFallback = "nonontic/flowscope"
-$DefaultVersion = "v0.4.6"  # release-version-check: keep in sync with Cargo.toml
+$DefaultVersion = "v0.5.0"  # release-version-check: keep in sync with Cargo.toml
 
 if ([string]::IsNullOrWhiteSpace($InstallDir)) {
     if (-not [string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) {

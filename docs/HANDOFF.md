@@ -1,43 +1,50 @@
 ---
-status: IN PROGRESS — ready for commit review
-next: Review `git status -s` and authorize committing Phases 11–12, then resolve pre-`v0.5.0` caveats (Phase 6 latency, Phase 7 `n=6`, Phase 10 `@3e4e66f` rescore) or cut `v0.5.0` and start `LANG-01` (Java)
+status: v0.5.0 released; v0.6.0 in progress (LANG-01 Java)
+next: Confirm the v0.5.0 GitHub release assets, then discuss and plan Phase 13 (LANG-01 Java)
 ---
 
-# Handoff — Phases 11 & 12 landed, ready for commit authorization — 2026-12-04
+# Handoff — v0.5.0 release cut — 2026-12-25
 
-**Status:** IN PROGRESS — ready for commit review
+**Status:** `v0.5.0` shipped. The release commit is the one tagged `v0.5.0`. `v0.6.0` (`LANG-01` Java frontend) has not started.
 
 ## Done (with evidence)
 
-- Reverted the 27 accidental format-only Rust diffs from Phase 11 via `git checkout -- ...` after verifying `rustfmt(HEAD) == WT` on all 27 files.
-- Phase 11 (`LLM-01..03`, `LLM-06`, `MODEL-06`) and Phase 12 (`LLM-04`, `LLM-05`) are both implemented on `master` at HEAD `55fde01` and are **not committed**.
-- `flowscope scan` does not call the LLM layer and omits `properties` (`None`) on `SarifResult` so scan SARIF output is unchanged.
-- `flowscope llm detect` evaluates authorization-family CWEs (`862`, `863`, `306`, `287`, `269`, `352`, `276`) using `remediation::context` slicing (`extract_function_slice`, `detect_language`), omitting file paths from prompts and caching under `semantic-v1`.
-  - Measured on `eval/llm_phase12.py` (`ollama`/`qwen2.5-coder:7b`, neutral filenames, `# GOLD:` comments stripped): `9/14` (`0.6429`) Python gold detection rate (`CWE-269` `2/2`, `CWE-276` `2/2`, `CWE-862` `2/2`, `CWE-287` `1/2`, `CWE-306` `1/2`, `CWE-352` `1/2`, `CWE-863` `0/2`), precision `0.2571` (`FP = 26`), file-level `TN = 4/11` (`MCC = -0.2584`), 100% cache replay.
-- `flowscope llm triage` annotates SARIF under `properties["flowscope.llmTriage"]` (`verdict`, `rationale`, `model`, `promptVersion`, `cacheKey`, `fromCache`) using `extract_sarif_result_slice` without ever deleting findings.
-  - Measured on the Phase 7 real-CVE feasibility set (`n=6`, `sample_size_too_small_for_headline: true`, `ollama`/`qwen2.5-coder:7b`): baseline precision `0.1667` / recall `0.3333` / MCC `-0.5000` vs triaged scoring view precision `0.1818` (`+0.0151` gain) / recall `0.3333` (`0.0000` loss) / MCC `-0.4848` (`+0.0152`), 100% annotate-only and cache replay verified.
-- Evidence: `docs/LLM.md`, `.planning/phases/12-llm-semantic-detectors-fp-triage/12-SUMMARY.md`, `.planning/phases/12-llm-semantic-detectors-fp-triage/12-EVAL-REPORT.json`.
-- Verification gates passed:
-  - `CARGO_TARGET_DIR=/datanapps/cargo-target/flowscope cargo clippy --all-targets -- -D warnings` → 0 warnings
-  - `CARGO_TARGET_DIR=/datanapps/cargo-target/flowscope cargo test` → 230 lib tests + all integration/contract suites passed
-  - `pytest -q eval/tests` → 123 passed
-  - `bash scripts/check_planning_sync.sh` → passed
-  - `python3 eval/harness.py check-claims --root .` → 0 violations
+- The three pre-release caveats are closed:
+  - Phase 6 latency: `2e30cad` (`perf(engine): parallelize pipeline, filter active taint CWEs, and compact cache`).
+  - Phase 7 sample size: `f294cef` (`feat(eval): expand real-CVE ground truth to n=24 (6 per language)`).
+  - Phase 10 rescore: `eval/results/bench-summary.json` at `bsommers/synth@3e4e66f`, in the release commit.
+- Both caveat commits were replayed onto `upstream/master` at `e6f524a`, which had gained `.github/CODE_OF_CONDUCT.md` and `.github/CONTRIBUTING.md` on 2026-12-23. Their earlier local SHAs `790a50b` and `541c246` are not the remote history.
+- The release commit bumps every tracked version literal from `0.4.6` to `0.5.0`, dates the changelog entry `[v0.5.0] - 2026-12-25`, adds the `v0.5.0` section to `docs/RELEASE_NOTES.md`, and regenerates the README and `docs/BENCHMARK_REPORT.md` benchmark blocks from the rescore.
+- The README banner `assets/flowscope-banner.png` is re-rendered with Inkscape from `assets/flowscope-banner.svg` (`inkscape <svg> --export-type=png -w 1280 -h 640`). It had shown `v0.4.5` and `PRECISION 87.9%`; it now shows `v0.5.0` and `SYNTH PRECISION 77.0%`.
+- The release date everywhere is the tag date, `2026-12-25`. The release prep was written on 2026-12-09 and was not committed, pushed, or tagged until 2026-12-25.
+- Gates run on the release tree on 2026-12-25 (Linux x86_64, `cargo 1.100.0`), all exit 0:
+  - `cargo clippy --all-targets -- -D warnings`: no lint warnings. Cargo prints one manifest note, `package.homepage is redundant with package.repository`, which is not a lint.
+  - `cargo test`: 660 passed, 0 failed, 0 ignored across 178 test binaries.
+  - `python3 eval/harness.py probes --check`: `60/60`.
+  - `python3 eval/harness.py bench-summary --check` against the pinned synth checkout: no drift. This is the step that failed in `bench.yml` on `bsommers/flowscope` at `cd5fb2d`, where the synth pin was `3e4e66f` and the committed summary was still the `9e90d89a` rescore.
+  - `python3 eval/harness.py bench-render --check`, `python3 eval/harness.py check-claims`, `scripts/check_planning_sync.sh`, `scripts/check_version_sync.sh v0.5.0`.
+  - `pytest -q eval/tests`: 117 passed, 1 skipped.
 
 ## Do not redo
 
-- Do not close Phase 6 (sub-25ms budget still unproven) or Phase 7 (real-CVE set is still `n=6`).
-- Do not rescore the bench. Published numbers stay the Phase 9 all-params baseline.
-- Do not change the MCC true-negative formula.
-- Planning text must keep `v0.4.4–v0.4.6` shipped and `v0.5.0` in progress.
+- Do not force-push. Do not change the MCC true-negative formula.
 - Put the cargo target on disk, not in `/tmp`. Do not run `cargo fmt --all`.
+- Planning text keeps `v0.4.4–v0.4.6` shipped, `v0.5.0` shipped, and `v0.6.0` in progress. `scripts/check_planning_sync.sh` enforces it.
+- Push tags one at a time by name, never with `--tags`. The local tags `v0.4.2`–`v0.4.6` predate the history rewrite and do not match the tags on the remotes.
+- `scripts/sync_repo.sh` pulls from `upstream` and pushes to `origin` only. Pushing to `upstream` is a separate `git push upstream master`.
+- `bench.yml` runs on one shared self-hosted runner. Push to one repo, let its run finish, then push to the other.
 
-## Working tree
+## Open items
 
-`git status` is dirty with clean Phase 11 + Phase 12 files (`src/llm/`, `src/cli/llm.rs`, `src/cli/args.rs`, `src/cli/mod.rs`, `src/lib.rs`, `src/remediation/`, `src/rules/loader.rs`, `src/sarif/`, `eval/llm_phase12.py`, `eval/tests/test_llm_phase12.py`, `tests/contract/test_benchmark_scoring_gate.rs`, `.planning/`, `docs/`, `README.md`, `editors/cursor-vscode/README.md`).
+- **Release binaries.** `release.yml` is disabled on both repos, so the tag publishes nothing by itself. Binaries are uploaded with `./scripts/package_release.sh --all-targets --both`, which needs the owner's go-ahead each time. Until they are uploaded, the `v0.5.0` download URLs in `docs/DISTRIBUTION.md` and the installer fallback version do not resolve.
+- **`scripts/install.ps1` byte-order mark.** A UTF-8 byte-order mark appeared at the start of the file during release prep with no recorded reason. It was left out of the release because it was not tested on Windows and the installer is run with `irm ... | iex`. The file has two non-ASCII `✓` characters, so decide deliberately: either test the mark on Windows PowerShell 5.1 and 7, or replace the two characters with ASCII.
+- **Cargo manifest note.** `package.homepage` duplicates `package.repository` in `Cargo.toml`.
+- **CI runners.** Both self-hosted `bench.yml` runners were offline on 2026-12-25, so `bench.yml` has not run on the release commit. When the runner VM is started, run it for one repo at a time.
+- **Banner figure.** The `77.0%` in `assets/flowscope-banner.svg` is hand-maintained; re-render the PNG after each rescore. `assets/flowscope-logo.png` was not re-rendered and may still carry an older version pill.
+- **Locale.** `scripts/check_planning_sync.sh` needs a UTF-8 locale. Under the `C` locale its `[-–]` bracket does not match the en dash and every `v0.4.4–v0.4.6` check fails.
 
 ## Next
 
-1. Review `git status -s` and `git diff --stat`.
-2. When authorized by the user, commit Phases 11 and 12 (optionally in two logical commits: Phase 11 substrate + Phase 12 semantic/triage) and sync remotes (`./scripts/sync_repo.sh`).
-3. Decide whether to resolve Phase 6 (sub-25ms latency re-proof), Phase 7 (`n=6` real-CVE expansion), and Phase 10 (`bsommers/synth@3e4e66f` bench rescore) caveats before tagging `v0.5.0`, or cut `v0.5.0` and start `LANG-01` (Java).
+1. `git status -sb && git describe --tags` — expect a clean `master` at `v0.5.0`, matching both remotes.
+2. `gh release view v0.5.0 --repo bsommers/flowscope` and the same for `nonontic/flowscope`. If either is missing, see the release-binaries item above.
+3. Start `LANG-01`: `/gsd-discuss-phase 13`, then `/gsd-plan-phase 13`. No phase directory, context, or plan exists yet. The synth `java` and `java-spring` corpora already exist.

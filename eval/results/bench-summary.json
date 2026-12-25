@@ -1,34 +1,34 @@
 {
   "corpus": {
-    "commit": "9e90d89a9080c36d5ceff6dafc197b6c34453a2c",
+    "commit": "3e4e66fc4b6898b34e187572b50f68cb12a81814",
     "name": "synth"
   },
-  "flowscope_version": "0.4.6",
+  "flowscope_version": "0.5.0",
   "languages": {
     "go": {
       "by_cwe": {
         "CWE-020": {
-          "gold": 3,
+          "gold": 11,
           "tp": 3
         },
         "CWE-022": {
-          "gold": 4,
+          "gold": 12,
           "tp": 3
         },
         "CWE-078": {
-          "gold": 5,
+          "gold": 13,
           "tp": 4
         },
         "CWE-079": {
-          "gold": 5,
+          "gold": 13,
           "tp": 2
         },
         "CWE-089": {
-          "gold": 5,
+          "gold": 13,
           "tp": 4
         },
         "CWE-094": {
-          "gold": 3,
+          "gold": 11,
           "tp": 3
         },
         "CWE-190": {
@@ -60,7 +60,7 @@
           "tp": 0
         },
         "CWE-434": {
-          "gold": 3,
+          "gold": 11,
           "tp": 2
         },
         "CWE-476": {
@@ -68,7 +68,7 @@
           "tp": 0
         },
         "CWE-502": {
-          "gold": 3,
+          "gold": 11,
           "tp": 2
         },
         "CWE-798": {
@@ -84,50 +84,50 @@
           "tp": 0
         },
         "CWE-918": {
-          "gold": 3,
+          "gold": 11,
           "tp": 3
         }
       },
-      "f1": 0.551,
-      "fn": 30,
+      "f1": 0.3176,
+      "fn": 102,
       "fp": 14,
-      "ground_truth_total": 57,
-      "mcc": 0.1139,
+      "ground_truth_total": 129,
+      "mcc": 0.1102,
       "precision": 0.6585,
-      "recall": 0.4737,
+      "recall": 0.2093,
       "scanner_alerts_total": 41,
       "taint_cwe_recall": {
-        "total": 34,
+        "total": 106,
         "tp": 26
       },
-      "tn": 25,
+      "tn": 97,
       "tp": 27
     },
     "javascript": {
       "by_cwe": {
         "CWE-020": {
-          "gold": 3,
+          "gold": 11,
           "tp": 0
         },
         "CWE-022": {
-          "gold": 4,
+          "gold": 12,
           "tp": 4
         },
         "CWE-078": {
-          "gold": 5,
-          "tp": 5
+          "gold": 13,
+          "tp": 10
         },
         "CWE-079": {
-          "gold": 5,
+          "gold": 13,
           "tp": 2
         },
         "CWE-089": {
-          "gold": 5,
-          "tp": 3
+          "gold": 13,
+          "tp": 8
         },
         "CWE-094": {
-          "gold": 3,
-          "tp": 3
+          "gold": 11,
+          "tp": 8
         },
         "CWE-269": {
           "gold": 2,
@@ -150,11 +150,11 @@
           "tp": 0
         },
         "CWE-434": {
-          "gold": 3,
+          "gold": 11,
           "tp": 2
         },
         "CWE-502": {
-          "gold": 3,
+          "gold": 11,
           "tp": 2
         },
         "CWE-798": {
@@ -170,50 +170,50 @@
           "tp": 0
         },
         "CWE-918": {
-          "gold": 3,
-          "tp": 3
+          "gold": 11,
+          "tp": 8
         }
       },
-      "f1": 0.5778,
-      "fn": 24,
+      "f1": 0.5055,
+      "fn": 76,
       "fp": 14,
-      "ground_truth_total": 50,
-      "mcc": 0.1606,
-      "precision": 0.65,
-      "recall": 0.52,
-      "scanner_alerts_total": 40,
+      "ground_truth_total": 122,
+      "mcc": 0.2866,
+      "precision": 0.7667,
+      "recall": 0.377,
+      "scanner_alerts_total": 60,
       "taint_cwe_recall": {
-        "total": 34,
-        "tp": 24
+        "total": 106,
+        "tp": 44
       },
-      "tn": 25,
-      "tp": 26
+      "tn": 97,
+      "tp": 46
     },
     "python": {
       "by_cwe": {
         "CWE-020": {
-          "gold": 3,
+          "gold": 11,
           "tp": 2
         },
         "CWE-022": {
-          "gold": 4,
-          "tp": 3
+          "gold": 12,
+          "tp": 8
         },
         "CWE-078": {
-          "gold": 5,
-          "tp": 4
+          "gold": 13,
+          "tp": 10
         },
         "CWE-079": {
-          "gold": 5,
-          "tp": 3
-        },
-        "CWE-089": {
-          "gold": 5,
+          "gold": 13,
           "tp": 4
         },
+        "CWE-089": {
+          "gold": 13,
+          "tp": 9
+        },
         "CWE-094": {
-          "gold": 3,
-          "tp": 3
+          "gold": 11,
+          "tp": 8
         },
         "CWE-269": {
           "gold": 2,
@@ -236,12 +236,12 @@
           "tp": 0
         },
         "CWE-434": {
-          "gold": 3,
+          "gold": 11,
           "tp": 3
         },
         "CWE-502": {
-          "gold": 3,
-          "tp": 3
+          "gold": 11,
+          "tp": 9
         },
         "CWE-798": {
           "gold": 2,
@@ -256,50 +256,50 @@
           "tp": 0
         },
         "CWE-918": {
-          "gold": 3,
-          "tp": 3
+          "gold": 11,
+          "tp": 8
         }
       },
-      "f1": 0.6744,
-      "fn": 21,
-      "fp": 7,
-      "ground_truth_total": 50,
-      "mcc": 0.4049,
-      "precision": 0.8056,
-      "recall": 0.58,
-      "scanner_alerts_total": 36,
+      "f1": 0.6294,
+      "fn": 60,
+      "fp": 13,
+      "ground_truth_total": 122,
+      "mcc": 0.4181,
+      "precision": 0.8267,
+      "recall": 0.5082,
+      "scanner_alerts_total": 75,
       "taint_cwe_recall": {
-        "total": 34,
-        "tp": 28
+        "total": 106,
+        "tp": 61
       },
-      "tn": 32,
-      "tp": 29
+      "tn": 98,
+      "tp": 62
     },
     "typescript": {
       "by_cwe": {
         "CWE-020": {
-          "gold": 3,
+          "gold": 11,
           "tp": 0
         },
         "CWE-022": {
-          "gold": 4,
+          "gold": 12,
           "tp": 4
         },
         "CWE-078": {
-          "gold": 5,
-          "tp": 4
+          "gold": 13,
+          "tp": 9
         },
         "CWE-079": {
-          "gold": 4,
+          "gold": 12,
           "tp": 2
         },
         "CWE-089": {
-          "gold": 5,
-          "tp": 4
+          "gold": 13,
+          "tp": 9
         },
         "CWE-094": {
-          "gold": 4,
-          "tp": 4
+          "gold": 12,
+          "tp": 9
         },
         "CWE-269": {
           "gold": 2,
@@ -322,11 +322,11 @@
           "tp": 0
         },
         "CWE-434": {
-          "gold": 3,
+          "gold": 11,
           "tp": 2
         },
         "CWE-502": {
-          "gold": 3,
+          "gold": 11,
           "tp": 3
         },
         "CWE-798": {
@@ -342,35 +342,35 @@
           "tp": 0
         },
         "CWE-918": {
-          "gold": 3,
-          "tp": 3
+          "gold": 11,
+          "tp": 8
         }
       },
-      "f1": 0.5843,
-      "fn": 24,
+      "f1": 0.5083,
+      "fn": 76,
       "fp": 13,
-      "ground_truth_total": 50,
-      "mcc": 0.1867,
-      "precision": 0.6667,
-      "recall": 0.52,
-      "scanner_alerts_total": 39,
+      "ground_truth_total": 122,
+      "mcc": 0.2985,
+      "precision": 0.7797,
+      "recall": 0.377,
+      "scanner_alerts_total": 59,
       "taint_cwe_recall": {
-        "total": 34,
-        "tp": 26
+        "total": 106,
+        "tp": 46
       },
-      "tn": 26,
-      "tp": 26
+      "tn": 98,
+      "tp": 46
     }
   },
   "pooled": {
-    "f1": 0.595,
-    "fn": 99,
-    "fp": 48,
-    "mcc": 0.214,
-    "precision": 0.6923,
-    "recall": 0.5217,
-    "tn": 108,
-    "tp": 108
+    "f1": 0.4959,
+    "fn": 314,
+    "fp": 54,
+    "mcc": 0.2813,
+    "precision": 0.7702,
+    "recall": 0.3657,
+    "tn": 390,
+    "tp": 181
   },
   "schema_version": 1
 }

@@ -1,8 +1,8 @@
 # Flowscope Backlog & Strategic Pipeline
 
-**Last Updated**: 2026-12-03  
-**Current Release**: `v0.4.6`  
-**Current Milestone**: `v0.5.0` (in progress — see [`.planning/ROADMAP.md`](../.planning/ROADMAP.md))  
+**Last Updated**: 2026-12-25  
+**Current Release**: `v0.5.0`  
+**Current Milestone**: `v0.6.0` (in progress — `LANG-01` Java frontend; `v0.5.0` shipped, see [`.planning/ROADMAP.md`](../.planning/ROADMAP.md))  
 **Status**: Active Backlog & Strategic Roadmap  
 
 ---
@@ -266,10 +266,10 @@
 
 ## 2. Active Feature Pipeline
 
-- [ ] **Milestone `v0.5.0` (in progress)**: Frontend Taint Fidelity, Real-World Ground Truth & Opt-in LLM Triage (Phases 5–12; see [`.planning/ROADMAP.md`](../.planning/ROADMAP.md)). Former Synth Corpus Expansion Phase 2–3 items are re-scoped into `v0.5.0` Phase 10.
+- [x] **Milestone `v0.5.0` (shipped)**: Frontend Taint Fidelity, Real-World Ground Truth & Opt-in LLM Triage (Phases 5–12; see [`.planning/ROADMAP.md`](../.planning/ROADMAP.md)). Former Synth Corpus Expansion Phase 2–3 items were re-scoped into `v0.5.0` Phase 10.
   - [x] **Phase 5 (`BASE-01..04`, `FRONT-01`, `OPS-01`)**: Re-derivable `bench-summary` / `bench-render` scripts, `check-claims` guard, 60-probe CI gate, `SYNTH_TOKEN` + green `bench.yml` across both remotes.
-  - [ ] **Phase 6 (`FRONT-02..06`)**: *Landed on `master` (latency caveat)* — `Expr::Other`/`Stmt::Other` child/nested propagation and Python/JS/Go lowering fixes raised the probe gate to `60/60` (Python `24/24`, JS `20/20`, Go `16/16` after Phase 8); sub-25ms full-corpus latency not re-proven.
-  - [ ] **Phase 7 (`TRUTH-01..05`)**: *Landed on `master` (`n=6` caveat)* — shared `flowscope compare --score-flow-aware` matcher and deterministic `eval/real_cve.py` scoring across 6 pinned CVEs (pooled P=`0.2857`, R=`0.3333`, MCC=`-0.1627`; `sample_size_too_small_for_headline: true`).
+  - [x] **Phase 6 (`FRONT-02..06`)**: `Expr::Other`/`Stmt::Other` child/nested propagation and Python/JS/Go lowering fixes raised the probe gate to `60/60` (Python `24/24`, JS `20/20`, Go `16/16`); pre-release engine parallelization & `RuleIndex` optimization reduced latency 2.1×–7.0× (`interprocedural` 7.47 ms, 60-probe suite 17.63 ms `<25 ms`; 242–331-file `synth@3e4e66f` corpora 54.5–200.1 ms).
+  - [x] **Phase 7 (`TRUTH-01..05`)**: Shared `flowscope compare --score-flow-aware` matcher and deterministic `eval/real_cve.py` scoring expanded to 24 pinned CVEs (6 per language; `sample_size_too_small_for_headline: false`; pooled P=`0.0465`, R=`0.0833`, MCC=`-0.7879`).
   - [x] **Phase 8 (`RULE-01..03`)**: Go/JS/TS rules for CWE-020/434/502/918 (+ Go CWE-094), language × CWE matrix test, `subprocess.check_output` arg-list matching, Go taint-CWE recall `13/34 -> 27/34` (`0.4667 -> 0.5714` precision).
   - [x] **Phase 9 (`MODEL-01..05`)**: Framework-Aware Source/Sink Model. Scan and fix default to `--source-mode framework`. Synth rescore on `bsommers/synth@9e90d89a` with `--source-mode all-params`: pooled precision `0.6433 -> 0.6923`, recall `0.5314 -> 0.5217`, MCC `+0.1392 -> +0.2140`. Real-CVE feasibility sample (n=6) pooled precision `0.2857 -> 0.1667`, recall `0.3333` unchanged, MCC `-0.1627 -> -0.5000`.
   - [x] **Phase 10 (`SYNTH-01..02`)**: Synth corpus expansion in the gitignored checkout. Five framework mirrors are 39 vulnerable and 39 safe. Python, JavaScript, TypeScript, and Go have the eight-pair taint matrix. Pinned at `bsommers/synth@3e4e66f`.

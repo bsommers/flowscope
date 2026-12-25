@@ -3,7 +3,7 @@
 **Target Benchmark**: [`bsommers/synth`](https://github.com/bsommers/synth) Security Corpus & Multi-Scanner Gold Standard  
 **Evaluator Tooling**: `eval/bench_summary.py`, `eval/bench_render.py`, and `flowscope compare --verify-recall`
 
-> **Generated Metrics**: Flowscope's per-language synth corpus precision, recall, F1, MCC, and 9-taint-CWE recall below are generated directly from `eval/results/bench-summary.json` (pooled precision: <!-- bench:begin precision-inline -->69.2%<!-- bench:end precision-inline -->). Third-party scanner rows and v0.3.1 depth/latency sections are carried over in dated historical blocks and were not re-run.
+> **Generated Metrics**: Flowscope's per-language synth corpus precision, recall, F1, MCC, and 9-taint-CWE recall below are generated directly from `eval/results/bench-summary.json` (pooled precision: <!-- bench:begin precision-inline -->77.0%<!-- bench:end precision-inline -->). Third-party scanner rows and v0.3.1 depth/latency sections are carried over in dated historical blocks and were not re-run.
 
 ---
 
@@ -12,21 +12,21 @@
 <!-- bench:begin synth-table -->
 | Language | TP | FP | FN | TN | Precision | Recall | F1 | MCC | 9-Taint-CWE Recall |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Python** | 29 | 7 | 21 | 32 | 0.8056 | 0.5800 | 0.6744 | +0.4049 | 28/34 |
-| **JavaScript** | 26 | 14 | 24 | 25 | 0.6500 | 0.5200 | 0.5778 | +0.1606 | 24/34 |
-| **TypeScript** | 26 | 13 | 24 | 26 | 0.6667 | 0.5200 | 0.5843 | +0.1867 | 26/34 |
-| **Go** | 27 | 14 | 30 | 25 | 0.6585 | 0.4737 | 0.5510 | +0.1139 | 26/34 |
-| **Pooled** | 108 | 48 | 99 | 108 | **0.6923** | **0.5217** | **0.5950** | **+0.2140** | 104/136 |
+| **Python** | 62 | 13 | 60 | 98 | 0.8267 | 0.5082 | 0.6294 | +0.4181 | 61/106 |
+| **JavaScript** | 46 | 14 | 76 | 97 | 0.7667 | 0.3770 | 0.5055 | +0.2866 | 44/106 |
+| **TypeScript** | 46 | 13 | 76 | 98 | 0.7797 | 0.3770 | 0.5083 | +0.2985 | 46/106 |
+| **Go** | 27 | 14 | 102 | 97 | 0.6585 | 0.2093 | 0.3176 | +0.1102 | 26/106 |
+| **Pooled** | 181 | 54 | 314 | 390 | **0.7702** | **0.3657** | **0.4959** | **+0.2813** | 177/424 |
 <!-- bench:end synth-table -->
 
 <!-- bench:begin synth-provenance -->
-*Generated from `eval/results/bench-summary.json` — Flowscope `v0.4.6` on `bsommers/synth@9e90d89a` (negative controls included; matching rule: `ruleId` + `uri` with ±3 line tolerance; wall-clock latency is deliberately not regenerated).*
+*Generated from `eval/results/bench-summary.json` — Flowscope `v0.5.0` on `bsommers/synth@3e4e66fc` (negative controls included; matching rule: `ruleId` + `uri` with ±3 line tolerance; wall-clock latency is deliberately not regenerated).*
 <!-- bench:end synth-provenance -->
 
 <!-- bench:begin synth-reading -->
-Precision is the share of alerts that match a gold bug (108 of 156, 69.2%). Recall is the share of gold bugs found (108 of 207, 52.2%). F1 (0.59) blends those two and stays positive whenever both are positive. MCC is the correlation of alerts with labels once safe cases count: +1 is perfect agreement, 0 is chance, and a negative value means the alerts and the labels disagree. Pooled MCC is +0.21 (modest agreement).
+Precision is the share of alerts that match a gold bug (181 of 235, 77.0%). Recall is the share of gold bugs found (181 of 495, 36.6%). F1 (0.50) blends those two and stays positive whenever both are positive. MCC is the correlation of alerts with labels once safe cases count: +1 is perfect agreement, 0 is chance, and a negative value means the alerts and the labels disagree. Pooled MCC is +0.28 (modest agreement).
 
-Go is the row where F1 and MCC part company: F1 is 0.55, while MCC is +0.11 (weak agreement). Use recall for missed bugs, precision for review noise, and MCC when you need to know whether alerts track the labels.
+Go is the row where F1 and MCC part company: F1 is 0.32, while MCC is +0.11 (weak agreement). Use recall for missed bugs, precision for review noise, and MCC when you need to know whether alerts track the labels.
 
 True negatives are the safe-file count minus unmatched alerts, so an extra alert on a vulnerable file also lowers MCC.
 <!-- bench:end synth-reading -->

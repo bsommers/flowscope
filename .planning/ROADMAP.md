@@ -10,7 +10,8 @@ Phase numbering continues from v0.4.3 (Phases 1-4). v0.4.4-v0.4.6 shipped as poi
 
 - ✅ **v0.4.3 Architecture Remediation & Hardening** — Phases 1–4 (shipped 2026-10-17)
 - ✅ **v0.4.4–v0.4.6 Post-Release Hardening, Distribution & Benchmark Power** — point releases, no numbered phases (shipped 2026-10-22 to 2026-11-02)
-- 🚧 **v0.5.0 Frontend Taint Fidelity, Real-World Ground Truth & Opt-in LLM Triage** — Phases 5–12 (in progress)
+- ✅ **v0.5.0 Frontend Taint Fidelity, Real-World Ground Truth & Opt-in LLM Triage** — Phases 5–12 (shipped 2026-12-25)
+- 🚧 **v0.6.0 Language Expansion (`LANG-01` Java Frontend)** — Phase 13+ (in progress)
 
 ## Phases
 

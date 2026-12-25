@@ -17,10 +17,10 @@
 
 # Flowscope: Sub-Second Interprocedural SAST Engine
 
-[![Version](https://img.shields.io/badge/version-v0.4.6-blue.svg)](Cargo.toml)
+[![Version](https://img.shields.io/badge/version-v0.5.0-blue.svg)](Cargo.toml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 [![Scan Latency](https://img.shields.io/badge/Scan%20Latency-~21ms-brightgreen.svg)](docs/BENCHMARK_REPORT.md)
-<!-- bench:begin badge-precision -->[![Synth Precision (Python, JavaScript, TypeScript, Go)](https://img.shields.io/badge/Synth%20Precision-69.2%25-orange.svg)](docs/BENCHMARK_REPORT.md)<!-- bench:end badge-precision -->
+<!-- bench:begin badge-precision -->[![Synth Precision (Python, JavaScript, TypeScript, Go)](https://img.shields.io/badge/Synth%20Precision-77.0%25-yellow.svg)](docs/BENCHMARK_REPORT.md)<!-- bench:end badge-precision -->
 [![Flow Fidelity](https://img.shields.io/badge/SARIF%20Flow%20Fidelity%20(synth)-100%25-brightgreen.svg)](docs/BENCHMARK_REPORT.md)
 [![Interactive HTML Dashboard](https://img.shields.io/badge/HTML%20Dashboard-Air--Gapped%20%26%20Interactive-blueviolet.svg)](specs/016-interactive-html-dashboard/spec.md)
 
@@ -52,7 +52,7 @@
 | **Build Required?** | Yes (compiler/database extraction) | No | **No (Zero-build Tree-Sitter IR)** |
 | **Interprocedural Recall** | Drops without entrypoint models | Drops to 0% across file imports | **88.9% interproc / 75.0% cross-file (v0.3.1 measurement, not regenerated)** |
 | **Trace Provenance** | Complex / high overhead | None (point alerts only) | **100% SARIF `codeFlows` coverage** |
-| **Precision & Noise** | High setup / tuning | Low precision (20–40% on AST) | **<!-- bench:begin precision-inline -->69.2%<!-- bench:end precision-inline --> synth precision (pooled)** |
+| **Precision & Noise** | High setup / tuning | Low precision (20–40% on AST) | **<!-- bench:begin precision-inline -->77.0%<!-- bench:end precision-inline --> synth precision (pooled)** |
 | **HTML Dashboard** | Cloud-tethered or heavy reporting | Plain CLI text / JSON | **100% Air-gapped & self-contained** |
 
 ---
@@ -64,21 +64,21 @@ Evaluated against the synthetic [`bsommers/synth`](https://github.com/bsommers/s
 <!-- bench:begin synth-table -->
 | Language | TP | FP | FN | TN | Precision | Recall | F1 | MCC | 9-Taint-CWE Recall |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Python** | 29 | 7 | 21 | 32 | 0.8056 | 0.5800 | 0.6744 | +0.4049 | 28/34 |
-| **JavaScript** | 26 | 14 | 24 | 25 | 0.6500 | 0.5200 | 0.5778 | +0.1606 | 24/34 |
-| **TypeScript** | 26 | 13 | 24 | 26 | 0.6667 | 0.5200 | 0.5843 | +0.1867 | 26/34 |
-| **Go** | 27 | 14 | 30 | 25 | 0.6585 | 0.4737 | 0.5510 | +0.1139 | 26/34 |
-| **Pooled** | 108 | 48 | 99 | 108 | **0.6923** | **0.5217** | **0.5950** | **+0.2140** | 104/136 |
+| **Python** | 62 | 13 | 60 | 98 | 0.8267 | 0.5082 | 0.6294 | +0.4181 | 61/106 |
+| **JavaScript** | 46 | 14 | 76 | 97 | 0.7667 | 0.3770 | 0.5055 | +0.2866 | 44/106 |
+| **TypeScript** | 46 | 13 | 76 | 98 | 0.7797 | 0.3770 | 0.5083 | +0.2985 | 46/106 |
+| **Go** | 27 | 14 | 102 | 97 | 0.6585 | 0.2093 | 0.3176 | +0.1102 | 26/106 |
+| **Pooled** | 181 | 54 | 314 | 390 | **0.7702** | **0.3657** | **0.4959** | **+0.2813** | 177/424 |
 <!-- bench:end synth-table -->
 
 <!-- bench:begin synth-provenance -->
-*Generated from `eval/results/bench-summary.json` — Flowscope `v0.4.6` on `bsommers/synth@9e90d89a` (negative controls included; matching rule: `ruleId` + `uri` with ±3 line tolerance; wall-clock latency is deliberately not regenerated).*
+*Generated from `eval/results/bench-summary.json` — Flowscope `v0.5.0` on `bsommers/synth@3e4e66fc` (negative controls included; matching rule: `ruleId` + `uri` with ±3 line tolerance; wall-clock latency is deliberately not regenerated).*
 <!-- bench:end synth-provenance -->
 
 <!-- bench:begin synth-reading -->
-Precision is the share of alerts that match a gold bug (108 of 156, 69.2%). Recall is the share of gold bugs found (108 of 207, 52.2%). F1 (0.59) blends those two and stays positive whenever both are positive. MCC is the correlation of alerts with labels once safe cases count: +1 is perfect agreement, 0 is chance, and a negative value means the alerts and the labels disagree. Pooled MCC is +0.21 (modest agreement).
+Precision is the share of alerts that match a gold bug (181 of 235, 77.0%). Recall is the share of gold bugs found (181 of 495, 36.6%). F1 (0.50) blends those two and stays positive whenever both are positive. MCC is the correlation of alerts with labels once safe cases count: +1 is perfect agreement, 0 is chance, and a negative value means the alerts and the labels disagree. Pooled MCC is +0.28 (modest agreement).
 
-Go is the row where F1 and MCC part company: F1 is 0.55, while MCC is +0.11 (weak agreement). Use recall for missed bugs, precision for review noise, and MCC when you need to know whether alerts track the labels.
+Go is the row where F1 and MCC part company: F1 is 0.32, while MCC is +0.11 (weak agreement). Use recall for missed bugs, precision for review noise, and MCC when you need to know whether alerts track the labels.
 
 True negatives are the safe-file count minus unmatched alerts, so an extra alert on a vulnerable file also lowers MCC.
 <!-- bench:end synth-reading -->
@@ -226,7 +226,7 @@ cargo install --git https://github.com/bsommers/flowscope.git
 | 📊 **[`docs/BENCHMARK_REPORT.md`](docs/BENCHMARK_REPORT.md)** | **Benchmark Matrix** — Detailed performance & accuracy scores vs CodeQL, Semgrep, Bearer, Bandit, gosec, flawfinder. |
 | 🔬 **[`docs/SCANNER_COMPARISON.md`](docs/SCANNER_COMPARISON.md)** | **Competitive & Architectural Comparison** — Deep dive into taint analysis depth and trade-offs. |
 | 📑 **[`docs/competitive_analysis_and_dashboard_design.md`](docs/competitive_analysis_and_dashboard_design.md)** | **Strategic Market Positioning & Dashboard Spec** — Commercial SAST analysis and UI architecture. |
-| 🚀 **[`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md)** | **Release Notes** — Highlights and summary of v0.4.6 statistical power & MCC benchmarking, v0.4.5 cross-platform distribution, and v0.4.4 fixes. |
+| 🚀 **[`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md)** | **Release Notes** — Highlights and summary of v0.5.0 frontend taint fidelity, real-CVE ground truth, opt-in LLM triage, and prior v0.4.x releases. |
 | 🔌 **[`docs/LSP_HOWTO.md`](docs/LSP_HOWTO.md)** | **LSP Daemon & Editor How-To** — Setup guides for Cursor, VS Code, Neovim, Zed, and Helix. |
 | 🗺️ **[`docs/BACKLOG.md`](docs/BACKLOG.md)** | **Project Roadmap & Pipeline** — Completed milestones and upcoming feature roadmap. |
 | 📋 **[`docs/CHANGELOG.md`](docs/CHANGELOG.md)** | **Release Changelog** — Comprehensive version history and shipped capabilities. |

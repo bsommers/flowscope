@@ -1,5 +1,18 @@
 # Milestones
 
+## v0.5.0 Frontend Taint Fidelity, Real-World Ground Truth & Opt-in LLM Triage (Shipped: 2026-12-25)
+
+**Phases completed:** 8 phases (Phases 5–12), 12 plans
+
+**Key accomplishments:**
+
+- Established re-derivable synth benchmarking (`eval/bench_summary.py`, `eval/bench_render.py`), unqualified-claim guard (`eval/claims.py`), 60-probe CI gate (`tests/contract/probe_gate.rs`), and fork-safe CI workflows (`SYNTH_TOKEN` active on both remotes).
+- Closed Python/JS/TS/Go frontend construct gaps (`60/60` probe gate) and parallelized the engine (`RuleSet::active_taint_cwes`, `RuleIndex`, `rayon`, compact cache) for 2.1×–7.0× speedups (`7.47 ms` interprocedural, `17.63 ms` 60-probe suite `< 25 ms`).
+- Built shared flow-aware real-CVE scoring (`--score-flow-aware`, `eval/real_cve.py`) expanded to 24 pinned, permissively-licensed CVEs (6 per language, `sample_size_too_small_for_headline: false`).
+- Added Go/JS/TS rule-pack parity (`CWE-020/434/502/918` + Go `CWE-094`), framework-aware `--source-mode framework` default, synth corpus expansion (`bsommers/synth@3e4e66f` rescored at 77.0% pooled precision / +0.2813 MCC), and the opt-in cached local-first `flowscope llm` layer (`verdict`, `mine`, `detect`, annotate-only `triage`).
+
+---
+
 ## v0.4.3 Flowscope Architecture Remediation & Hardening (Shipped: 2026-10-17)
 
 **Phases completed:** 4 phases, 9 plans, 19 tasks
