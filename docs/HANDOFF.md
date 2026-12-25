@@ -1,6 +1,6 @@
 ---
 status: v0.5.0 released; v0.6.0 in progress (LANG-01 Java)
-next: Confirm the v0.5.0 GitHub release assets, then discuss and plan Phase 13 (LANG-01 Java)
+next: Discuss and plan Phase 13 (LANG-01 Java)
 ---
 
 # Handoff — v0.5.0 release cut — 2026-12-25
@@ -36,7 +36,15 @@ next: Confirm the v0.5.0 GitHub release assets, then discuss and plan Phase 13 (
 
 ## Open items
 
-- **Release binaries.** `release.yml` is disabled on both repos, so the tag publishes nothing by itself. Binaries are uploaded with `./scripts/package_release.sh --all-targets --both`, which needs the owner's go-ahead each time. Until they are uploaded, the `v0.5.0` download URLs in `docs/DISTRIBUTION.md` and the installer fallback version do not resolve.
+- **Release binaries (uploaded 2026-12-25).** The `v0.5.0` GitHub release exists on `bsommers/flowscope` and `nonontic/flowscope` with 18 assets each. How it was done, for next time:
+  - `./scripts/package_release.sh --all-targets` (build only, 2 minutes on Linux x86_64 with `cargo-zigbuild` and zig `0.17.0`), then checks, then `gh release create v0.5.0 dist/flowscope-v0.5.0-* dist/install.sh dist/install.ps1 --repo <repo> --verify-tag --title "Flowscope v0.5.0" --notes-file <excerpt>` per repo.
+  - The script's `--both` flag was not used because it posts the whole of `docs/RELEASE_NOTES.md` as the release body. The body is the Executive Summary and Highlights of the `v0.5.0` section, with the three relative doc links rewritten to `https://github.com/<repo>/blob/v0.5.0/docs/...`.
+  - Checks before upload: all 8 `.sha256` files verify; `file` reports the expected format for each target; `flowscope --version` prints `flowscope 0.5.0` for the x86_64 gnu and musl binaries and for the Windows executable under Wine; `eval/harness.py probes --check --flowscope-bin <packaged binary>` passes for the x86_64 gnu and musl binaries. The aarch64 Linux and both macOS binaries were not executed.
+  - Checks after upload: asset digests on both repos equal the local `dist/` digests; `scripts/install.sh --dir <scratch dir>` resolves `v0.5.0` from `bsommers/flowscope`, verifies the SHA-256, and installs a binary that prints `flowscope 0.5.0`.
+  - `release.yml` is still disabled on both repos, so the next release needs the same manual run and the owner's go-ahead.
+- **Build paths in binaries.** Release binaries embed the build user's cargo registry path in panic locations because the build does not pass `--remap-path-prefix`.
+- **Report links.** The report templates compiled into the binary link to `nonontic/flowscope`, which is private; `bsommers/flowscope` is the public repo.
+- **macOS cross-link warning.** Both Apple targets print `invoking "xcrun" ... failed` during the build. The link still succeeds through zig.
 - **`scripts/install.ps1` byte-order mark.** A UTF-8 byte-order mark appeared at the start of the file during release prep with no recorded reason. It was left out of the release because it was not tested on Windows and the installer is run with `irm ... | iex`. The file has two non-ASCII `✓` characters, so decide deliberately: either test the mark on Windows PowerShell 5.1 and 7, or replace the two characters with ASCII.
 - **Cargo manifest note.** `package.homepage` duplicates `package.repository` in `Cargo.toml`.
 - **CI runners.** Both self-hosted `bench.yml` runners were offline on 2026-12-25, so `bench.yml` has not run on the release commit. When the runner VM is started, run it for one repo at a time.
@@ -45,6 +53,6 @@ next: Confirm the v0.5.0 GitHub release assets, then discuss and plan Phase 13 (
 
 ## Next
 
-1. `git status -sb && git describe --tags` — expect a clean `master` at `v0.5.0`, matching both remotes.
-2. `gh release view v0.5.0 --repo bsommers/flowscope` and the same for `nonontic/flowscope`. If either is missing, see the release-binaries item above.
+1. `git status -sb && git describe --tags` — expect a clean `master` one docs-only commit past `v0.5.0` (`v0.5.0-1-g…`), matching both remotes.
+2. `gh release view v0.5.0 --repo bsommers/flowscope` and the same for `nonontic/flowscope` — expect 18 assets on each.
 3. Start `LANG-01`: `/gsd-discuss-phase 13`, then `/gsd-plan-phase 13`. No phase directory, context, or plan exists yet. The synth `java` and `java-spring` corpora already exist.

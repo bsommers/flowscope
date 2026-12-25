@@ -5,8 +5,8 @@ milestone_name: Language Expansion (LANG-01 Java Frontend)
 current_phase: 13
 current_phase_name: Java Frontend & Spring/Servlet Rules (LANG-01)
 status: v0.5.0_released_lang01_next
-stopped_at: v0.5.0 release commit made and tagged v0.5.0; Phase 13 (LANG-01 Java) has no context or plan yet
-last_updated: "2026-12-25T21:00:00Z"
+stopped_at: v0.5.0 tagged and its GitHub release (18 assets) published on both repos; Phase 13 (LANG-01 Java) has no context or plan yet
+last_updated: "2026-12-25T22:48:00Z"
 last_activity: 2026-12-25
 last_activity_desc: Cut the v0.5.0 release (version bump, release notes, tag)
 state_head: f294cef
@@ -50,6 +50,6 @@ Progress: [████████] 100% (8 of 8 v0.5.0 phases complete)
 
 ## Session Continuity
 
-Last session: 2026-12-25T21:00:00Z
-Stopped at: v0.5.0 release commit made and tagged; next is Phase 13 (LANG-01 Java) discussion and planning
+Last session: 2026-12-25T22:48:00Z
+Stopped at: v0.5.0 tagged and its GitHub release published on both repos; next is Phase 13 (LANG-01 Java) discussion and planning
 Resume file: docs/HANDOFF.md

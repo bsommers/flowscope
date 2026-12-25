@@ -1,7 +1,7 @@
 # Session Checkpoint & Handoff State
 
 **Date:** 2026-12-25  
-**Branch:** `master` at the commit tagged `v0.5.0`  
+**Branch:** `master`, one docs-only commit past the tag `v0.5.0`  
 **Status:** `v0.4.4–v0.4.6` shipped; `v0.5.0` shipped (all 8 phases 5–12 complete, pre-release caveats closed, `synth@3e4e66f` rescored); `v0.6.0` is in progress (`LANG-01` Java frontend).
 
 ---
@@ -58,7 +58,7 @@
 
 ## 3. Working-Tree State & Next Steps
 
-- **Branch:** `master` at the commit tagged `v0.5.0`. It follows `2e30cad` and `f294cef`, which were replayed onto `upstream/master` at `e6f524a` (which added `.github/CODE_OF_CONDUCT.md` and `.github/CONTRIBUTING.md`). Do not force-push over the rewritten history. The sections above this one record the `v0.4.6`-era session and are kept as history.
+- **Branch:** `master`, one docs-only commit past the tag `v0.5.0`. The tagged commit follows `2e30cad` and `f294cef`, which were replayed onto `upstream/master` at `e6f524a` (which added `.github/CODE_OF_CONDUCT.md` and `.github/CONTRIBUTING.md`). Do not force-push over the rewritten history. The sections above this one record the `v0.4.6`-era session and are kept as history.
 - **Phases 5–8 Landed:**
   - **Phase 5 (`BASE-01..04`, `FRONT-01`, `OPS-01`)**: Complete. `SYNTH_TOKEN` active and `bench.yml` green on `bsommers/flowscope` (run `46800174497`, stability mean `13.28 ms`) and `nonontic/flowscope` (run `46800298220`, stability mean `11.90 ms`) at `8b94d8a`.
   - **Phase 6 (`FRONT-02..06`)**: Complete (`b5269a3`, latency closed in `2e30cad`); probe gate `60/60` (Python `24/24`, JS `20/20`, Go `16/16`). Release-binary medians: `tests/fixtures/interprocedural/` `7.47 ms`, 60-probe suite `17.63 ms`, `tests/fixtures/corpus/` `26.80 ms`, 242–331-file `synth@3e4e66f` corpora `54.5–200.1 ms`.
@@ -69,5 +69,5 @@
 - **Phase 11 (`LLM-01..03`, `LLM-06`, `MODEL-06`)**: Pushed in `cd5fb2d`. `flowscope scan` does not call the layer. `flowscope llm verdict` caches by finding, code context, model, and prompt version. Ollama is the default local provider. Mined YAML stays unloaded until `flowscope-mined-unreviewed: true` is removed. See `docs/LLM.md`.
 - **Phase 12 (`LLM-04`, `LLM-05`)**: Pushed in the same commit. `flowscope llm detect` covers CWE-862, 863, 306, 287, 269, 352, and 276 using `context.rs` slices (`9/14 = 0.6429` Python gold detection rate, `precision 0.2571`, file-level `TN 4/11`, `MCC -0.2584`). `flowscope llm triage` annotates SARIF under `properties["flowscope.llmTriage"]` without deleting any finding (`n=6`: precision `0.1667 -> 0.1818`, recall loss `0.0000`). With the layer off, scan SARIF omits result `properties`.
 - **Verification (2026-12-25, release tree):** `cargo clippy --all-targets -- -D warnings`, `cargo test`, the 60-probe gate, `bench-summary --check`, `bench-render --check`, `check-claims`, the planning and version sync scripts, and `pytest -q eval/tests` all exited 0. Counts are in [`docs/HANDOFF.md`](../docs/HANDOFF.md).
-- **Open:** release binaries are uploaded separately with `./scripts/package_release.sh --all-targets --both` because `release.yml` is disabled on both repos. See [`docs/HANDOFF.md`](../docs/HANDOFF.md) for the open items.
-- **Next Step:** `git status -sb && git describe --tags` — expect a clean `master` at `v0.5.0` on both remotes. Then `/gsd-discuss-phase 13` for `LANG-01` (Java). Do not force-push.
+- **Release binaries:** the `v0.5.0` GitHub release was published on both repos on 2026-12-25 with 18 assets each. `release.yml` is still disabled on both repos, so each release is a manual `./scripts/package_release.sh --all-targets` run. See [`docs/HANDOFF.md`](../docs/HANDOFF.md) for the steps and the open items.
+- **Next Step:** `git status -sb && git describe --tags` — expect a clean `master` one docs-only commit past `v0.5.0` (`v0.5.0-1-g…`) on both remotes. Then `/gsd-discuss-phase 13` for `LANG-01` (Java). Do not force-push.
